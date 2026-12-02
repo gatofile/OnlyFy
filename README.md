@@ -12,6 +12,17 @@ OnlyFy is an Android browser that opens the desktop Spotify web player. It inclu
 
 See [GitHub Releases](https://github.com/gatofile/OnlyFy/releases) for the APK and its SHA-256 checksum.
 
+## Technical details
+
+| Component | Technology |
+| --- | --- |
+| App code | Java |
+| Bundled dependencies | Kotlin standard library |
+| Browser engine | Mozilla GeckoView |
+| Content blocker | uBlock Origin 1.76.0 WebExtension |
+| Build system | Gradle and the Android SDK |
+| Android package | `app.onlyfy` |
+
 ## About
 
 OnlyFy is an independent app, unaffiliated with Spotify or OnlyFans.
