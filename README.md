@@ -4,11 +4,13 @@ OnlyFy is an Android browser that opens the desktop Spotify web player. It inclu
 
 ## Download and install
 
-**[Download OnlyFy v1.1.0 for Android](https://github.com/gatofile/OnlyFy/releases/download/OnlyFy-1.1.0/OnlyFy-1.1.0.apk)** · Android 8.0+ · 255 MB
+**[Download OnlyFy v1.1.1 for Android](https://github.com/gatofile/OnlyFy/releases/download/v1.1.1/OnlyFy-1.1.1.apk)** · Android 8.0+ · 255 MB
 
 1. Download the APK to your Android device and open it.
 2. If Android asks for permission, enable **Allow from this source** for the app that opened the APK.
 3. Tap **Install**, then open OnlyFy.
+
+If you have OnlyFy 1.1.0, install 1.1.1 manually and sign in once. The apps can sit side by side. For later versions, long-press the OnlyFy launcher icon, choose **Settings**, and tap **Check for updates**.
 
 See [GitHub Releases](https://github.com/gatofile/OnlyFy/releases) for the APK and its SHA-256 checksum.
 
@@ -21,7 +23,7 @@ See [GitHub Releases](https://github.com/gatofile/OnlyFy/releases) for the APK a
 | Browser engine | Mozilla GeckoView 160 |
 | Content blocker | uBlock Origin 1.76.0 WebExtension |
 | Build system | Gradle 9.3.1, Android Gradle Plugin 9.1.1, Android SDK 37 |
-| Android package | `app.onlyfy` |
+| Android package | `app.onlyfi` |
 
 ## Build from source
 
@@ -42,6 +44,12 @@ signing and device tests.
 The application source is licensed under the [GNU GPL v3](LICENSE).
 See [Third-party notices](THIRD_PARTY_NOTICES.txt) for bundled components and
 their licenses.
+
+## Build and release
+
+With JDK 17 or newer and Android SDK Platform 37.2 installed, run
+`./gradlew :app:assembleDebug` to build a debug APK. See [RELEASING.md](RELEASING.md)
+for release signing and the update feed.
 
 ## About
 
