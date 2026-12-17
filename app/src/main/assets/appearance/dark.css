@@ -1,2 +1,43 @@
-/* Paint a dark page canvas immediately, before Spotify's styles arrive. */
+/* Keep Spotify's desktop player, but make its three-column layout fit a phone. */
 html, body { background-color: #0f0f0f !important; color-scheme: dark !important; }
+
+@media (max-width: 1200px) {
+  /* Keep the library rail compact and give the main view the space left over. */
+  .Root__nav-bar {
+    flex: 0 0 54px !important;
+    width: 54px !important;
+    min-width: 54px !important;
+  }
+
+  .Root__main-view,
+  .main-view-container {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+
+  /* The right-hand Now Playing panel remains available, but cannot squeeze
+     the desktop home feed to an unusably narrow column on a phone. */
+  .Root__right-sidebar,
+  [data-testid="Desktop_Panel"] {
+    flex: 0 0 clamp(168px, 25vw, 230px) !important;
+    width: clamp(168px, 25vw, 230px) !important;
+    min-width: 0 !important;
+  }
+
+  .Root__top-container {
+    min-width: 0 !important;
+    gap: 6px !important;
+  }
+
+  .Root__now-playing-bar {
+    min-width: 0 !important;
+  }
+}
+
+/* Prevent desktop cards and text from forcing horizontal overflow. */
+.Root__main-view *,
+.main-view-container * {
+  max-width: 100%;
+  box-sizing: border-box;
+}
