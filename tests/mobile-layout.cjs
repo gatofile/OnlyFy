@@ -78,10 +78,23 @@ async function test(browser) {
     };
     toggle.addEventListener('click',()=>{window.libraryToggles++;window.setCompact(!library.classList.contains('compact'))});
     const queue=document.querySelector('[data-testid=control-button-queue]');
+    const nativeRail=document.querySelector('#native-rail');
+    const nativeContents=nativeRail.innerHTML;
+    nativeRail.replaceChildren();
+    window.queueMeasurements=[];
     queue.addEventListener('click',()=>{
       const open=queue.getAttribute('aria-pressed')!=='true';
       queue.setAttribute('aria-pressed',String(open));
-      document.querySelector('#native-rail').hidden=!open;
+      nativeRail.hidden=!open;
+      if (!open) { nativeRail.replaceChildren(); return; }
+      // Reproduce a list that refuses to mount if its desktop grid rail
+      // is hidden or zero-width at the moment Spotify handles the click.
+      const size=nativeRail.getBoundingClientRect();
+      window.queueMeasurements.push([innerWidth,size.width,size.height]);
+      if(size.width<100 || size.height<80) return;
+      setTimeout(()=>{
+        if(queue.getAttribute('aria-pressed')==='true') nativeRail.innerHTML=nativeContents;
+      },180);
     });
     const lyrics=document.querySelector('[data-testid=lyrics-button]');
     lyrics.addEventListener('click',()=>{
@@ -182,6 +195,7 @@ async function test(browser) {
       }
       if (kind === 'queue') {
         assert.equal(await panel.getAttribute('id'),'native-rail');
+        assert.ok(await page.evaluate(()=>window.queueMeasurements.every(([w,r,h])=>r>=w-1&&h>80)), 'Native rail must be measurable before list mount');
         const firstTrack = panel.locator('li').first();
         assert.equal(await firstTrack.textContent(),'Track 1');
         try {

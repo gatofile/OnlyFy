@@ -36,7 +36,7 @@ html.onlyfy-mobile-layout :is(#main-view, .Root__main-view, .main-view-container
   border-radius: 0 !important;
 }
 html.onlyfy-mobile-layout :is([data-testid="LayoutResizer__resize-bar"], .LayoutResizer__resize-bar),
-html.onlyfy-mobile-layout:not(.onlyfy-queue-open) :is([data-testid="right-sidebar"], #main-view + div:not(#lyrics-cinema):has(nav, aside, [data-testid="LayoutResizer__resize-bar"])):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])):not([data-onlyfy-player-pane="queue"] *) {
+html.onlyfy-mobile-layout:not(.onlyfy-queue-preparing):not(.onlyfy-queue-open) :is([data-testid="right-sidebar"], #main-view + div:not(#lyrics-cinema):has(nav, aside, [data-testid="LayoutResizer__resize-bar"])):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])):not([data-onlyfy-player-pane="queue"] *) {
   display: none !important;
 }
 html.onlyfy-mobile-layout :is(#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]) {
@@ -779,4 +779,32 @@ html.onlyfy-mobile-layout.onlyfy-queue-open [data-onlyfy-player-pane="queue"] :i
 html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-player-pane="queue"] :is([data-testid="queue-tracklist"],[data-testid="queue-track"],[data-testid="tracklist-row"],[role="row"],[role="listitem"],ol,li):not([hidden],[aria-hidden="true"]):not(:is([hidden],[aria-hidden="true"]) *) {
   visibility: visible !important;
   content-visibility: visible !important;
+}
+
+/* Native queue preflight: Spotify's own grid gets a real right-sidebar
+   track before it mounts the virtual list. Keep Home measured as well. */
+html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) :is([data-testid="root"] > div:has(> #main-view),.Root__top-container) {
+  grid-template-columns: 0 0 minmax(0,1fr) !important;
+  --right-sidebar-width: var(--of-queue-width,100vw) !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) :is(#main-view,#Desktop_LeftSidebar_Id) {
+  grid-column: main-view-start / right-sidebar-end !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) :is([data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id,#expanded-panel-portal):not([hidden],[aria-hidden="true"]) {
+  width: var(--of-queue-width,100vw) !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: 0 !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-queue-grid] {
+  grid-area: right-sidebar !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  align-self: stretch !important;
+  justify-self: stretch !important;
+  display: block !important;
 }
