@@ -7,15 +7,15 @@ OnlyFy is an independent Android app for Spotify's web player. It always loads S
 Open Spotify's profile menu using the picture in the top-right corner and switch **Mobile layout** on or off.
 
 - **Off (default):** Spotify's original desktop layout, with no OnlyFy layout overrides.
-- **On:** applies custom CSS to adapt the desktop site to a narrow portrait screen, reducing horizontal overflow and making content grids fit the available width.
+- **On:** gives the current page the full screen width. Tap **Library** to open or close your library, swipe sideways through album shelves and use the play button on a track row. On narrow screens the playback controls sit below the current track.
 
 The preference is saved on the device. Spotify's desktop site and desktop user agent remain in use in both modes.
 
 ## Download and install
 
-Download the single APK from the [OnlyFy 1.1.8 GitHub release](https://github.com/gatofile/OnlyFy/releases/tag/v1.1.8).
+Download the single APK from the [latest GitHub release](https://github.com/gatofile/OnlyFy/releases/latest).
 
-Android 8.0+ is required. Install over OnlyFy 1.1.7 to keep the existing app identity and sign-in.
+Android 8.0+ is required. If you use 1.3.0.1, download 1.3.0.3 manually and install over the existing app to preserve your sign-in. Version 1.3.0.1 checks a fixed release URL.
 
 ## Features
 

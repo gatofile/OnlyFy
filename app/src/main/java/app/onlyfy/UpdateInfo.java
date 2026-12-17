@@ -12,7 +12,7 @@ final class UpdateInfo {
             long code, String name, String url) throws java.io.IOException {
         try {
             if (!expectedPackage.equals(packageName) || code <= 0 || code > Integer.MAX_VALUE ||
-                name == null || !name.matches("[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?"))
+                name == null || !name.matches("[0-9]+\\.[0-9]+\\.[0-9]+(?:\\.[0-9]+)?(?:[-+][0-9A-Za-z.-]+)?"))
                 throw new IllegalArgumentException("Invalid version metadata");
             URI uri = new URI(url);
             String path = "/gatofile/"+repo+"/releases/download/v"+name+"/"+repo+"-"+name+".apk";
