@@ -26,7 +26,7 @@ async function run(browser) {
     });
     console.log(name, JSON.stringify(metrics));
     const shot = await page.screenshot({path:'phone-screens/'+name+'.jpg',quality:55});
-    if (name.endsWith('390')) {
+    if (name.endsWith('390') || name.endsWith('320')) {
       // Small preview in the CI log for clients without artifact downloads.
       for (const part of shot.toString('base64').match(/.{1,6000}/g)) console.log('preview-'+name+' '+part);
     }
@@ -38,11 +38,23 @@ async function run(browser) {
   await page.locator('#onlyfy-library').tap({timeout:4000});
   await capture('library390');
   await page.locator('#onlyfy-library').tap();
+  await page.setViewportSize({width:320,height:640});
+  await page.waitForTimeout(500);
+  await capture('home320');
   const album = page.locator('main a[href*="/album/"]').first();
   if (!await album.count()) throw Error('Public album link unavailable');
-  await page.goto(new URL(await album.getAttribute('href'), page.url()).href, {waitUntil:'domcontentloaded'});
+  const url = new URL(await album.getAttribute('href'), page.url()).href;
+  console.log('details',await page.evaluate(()=>Array.from(document.querySelectorAll('#global-nav-bar button, #global-nav-bar a, #global-nav-bar input'),e=>[e.dataset.testid,e.ariaLabel,e.getAttribute('href'),e.offsetWidth])));
+  const search = page.locator('#global-nav-bar [data-testid=search-input],#global-nav-bar [data-testid=search-icon], #global-nav-bar [aria-label="Search"],#global-nav-bar a[href="/search"]').filter({visible:true}).first();
+  if (await search.count()) {
+    await search.tap({timeout:3000}).catch(()=>{});
+    await capture('search320');
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.addStyleTag({path:assets+'dark.css'});
   await page.locator('[data-testid=tracklist-row]').first().waitFor({timeout:15000});
+  console.log('extra',await page.evaluate(()=>['[data-testid=tracklist-row] > :first-child','[data-testid=tracklist-row] > :last-child'].map(sel=>Array.from(document.querySelector(sel).querySelectorAll('*'),el=>[el.tagName,el.ariaLabel,el.dataset.testid,getComputedStyle(el).position, ...['x','y','width','height'].map(k=>Math.round(el.getBoundingClientRect()[k]))]))));
   for (const [width,height] of [[390,844],[320,640],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});
     await capture('album'+width);
