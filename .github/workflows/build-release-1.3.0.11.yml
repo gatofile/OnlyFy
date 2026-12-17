@@ -35,7 +35,7 @@ jobs:
           javac -d "$RUNNER_TEMP" app/src/main/java/app/onlyfy/UpdateInfo.java app/src/main/java/app/onlyfy/UpdateDownload.java tests/UpdateInfoTest.java
           java -cp "$RUNNER_TEMP" app.onlyfy.UpdateInfoTest
           node --check app/src/main/assets/appearance/mobile-layout.js
-      - name: Regression test mobile layout and visible queue rows (bounded overlay)
+      - name: Regression test mobile layout and visible queue rows (measured viewport)
         run: |
           npm install --no-save --no-package-lock playwright-core
           CHROME="$(command -v google-chrome)" node tests/mobile-layout.cjs
