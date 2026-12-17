@@ -42,7 +42,7 @@ public final class FyApp extends Application {
         session = new GeckoSession(new GeckoSessionSettings.Builder()
             .usePrivateMode(false).suspendMediaWhenInactive(false)
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE).build());
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
@@ -55,6 +55,8 @@ public final class FyApp extends Application {
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 PlaybackService.playing(FyApp.this);
                 session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
+                MainActivity current = activity.get();
+                if (current != null) ui.post(current::showSpotifyConflictWarning);
             }
             @Override public void onPause(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 position = currentPosition(); positionUpdatedAt = SystemClock.elapsedRealtime();
