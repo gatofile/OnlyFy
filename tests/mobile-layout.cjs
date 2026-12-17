@@ -135,9 +135,9 @@ async function test(browser) {
     const queue = page.locator('[data-onlyfy-player-pane="queue"]');
     await page.locator('#onlyfy-queue').tap();
     await queue.waitFor();
+    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/queue'+width+'.jpg',quality:80});
     assert.ok(await queue.evaluate(el=>{el.scrollTop=150;return el.scrollTop>0}));
     assert.ok((await queue.boundingBox()).height < height * .62);
-    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/queue'+width+'.jpg',quality:80});
     await page.locator('#onlyfy-queue').tap();
     await queue.waitFor({state:'detached'});
     assert.equal(await page.locator('[data-testid=right-sidebar]').isVisible(),false);
@@ -160,8 +160,8 @@ async function test(browser) {
     const playerBox=await page.locator('[data-testid=now-playing-bar]').boundingBox();
     assert.ok(lyricBox.y >= playerBox.y+playerBox.height-1 && lyricBox.height < height*.5 && lyricBox.y+lyricBox.height <= height,JSON.stringify({lyricBox,playerBox}));
     assert.equal(await page.locator('#onlyfy-minimize').isVisible(),true);
-    assert.ok(await lyrics.evaluate(el=>{el.scrollTop=180;return el.scrollTop>0}));
     if(process.env.SHOTS) await page.screenshot({path:'phone-screens/lyrics'+width+'.jpg',quality:80});
+    assert.ok(await lyrics.evaluate(el=>{el.scrollTop=180;return el.scrollTop>0}));
     await page.locator('#onlyfy-lyrics').tap();
     await lyrics.waitFor({state:'detached'});
     await page.locator('#onlyfy-minimize').tap();
