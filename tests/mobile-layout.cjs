@@ -191,6 +191,14 @@ async function test(browser) {
             return pane && pane.clientWidth===w && pane.firstElementChild?.clientWidth===w;
           },width,{timeout:4000});
           await firstTrack.scrollIntoViewIfNeeded();
+          // Overlay styling changes the native grid position. Repeated
+          // observer scans must retain the real rail, not the empty portal.
+          for (let scan=0;scan<3;scan++) {
+            await page.evaluate(()=>document.querySelector('#expanded-panel-portal').classList.toggle('scan-probe'));
+            await page.waitForTimeout(100);
+            assert.equal(await panel.getAttribute('id'),'native-rail');
+            assert.ok(await firstTrack.isVisible(),'Queue rows disappeared after observer scan');
+          }
         } catch (error) {
           console.error('Queue visibility diagnostics', width, await firstTrack.evaluate(el=>{
             const nodes=[];
