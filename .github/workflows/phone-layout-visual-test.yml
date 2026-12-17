@@ -2,6 +2,10 @@ name: OnlyFy phone layout visual test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [onlyfy/mobile-1.3.0.5]
+    paths:
+      - '.github/workflows/phone-layout-visual-test.yml' 
 
 permissions:
   contents: read
@@ -31,9 +35,19 @@ jobs:
             const main = document.querySelector('#main-view');
             const button = document.querySelector('#onlyfy-library');
             const cover = document.querySelector('[data-testid="card-image"]');
+            const owner = main?.querySelector('[data-onlyfy-scroll-owner]') ||
+                (main?.hasAttribute('data-onlyfy-scroll-owner') ? main : null);
             if (innerWidth < 500 && main?.clientWidth >= innerWidth - 2 &&
-                button?.offsetWidth && cover?.offsetWidth > 80) {
-              console.error('OnlyFy mobile layout ready', innerWidth, main.clientWidth);
+                button?.offsetWidth && cover?.offsetWidth > 80 && owner) {
+              const scrollable = [main,...main.querySelectorAll('div,main,section,nav')].filter(el =>
+                el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2 &&
+                /^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY));
+              const bars = scrollable.filter(el => getComputedStyle(el).scrollbarWidth !== 'none').length;
+              owner.scrollTop = 180;
+              const moved = owner.scrollTop > 0;
+              const r=button.getBoundingClientRect();
+              console.error('OnlyFy mobile layout ready', innerWidth, main.clientWidth,
+                'bars='+bars, 'scrolls='+moved, 'libraryCenter='+Math.round(r.x+r.width/2)+','+Math.round(r.y+r.height/2));
               clearInterval(checkLayout);
             }
           }, 1000);
@@ -62,9 +76,10 @@ jobs:
             adb shell am start -W -n app.onlyfi/app.onlyfy.MainActivity
             timeout 150s adb logcat -T 1 -m 1 -e 'OnlyFy mobile layout ready' > visual-test/layout.txt || true
             sleep 3
+            if adb shell dumpsys window | grep mCurrentFocus | grep -q 'Application Not Responding'; then adb shell am force-stop com.google.android.apps.nexuslauncher; fi
             adb shell screencap -p /sdcard/onlyfy-launch.png
             adb pull /sdcard/onlyfy-launch.png visual-test/01-launch.png
-            adb shell input tap 690 135
+            adb shell input tap 530 135
             sleep 2
             adb exec-out screencap -p > visual-test/02-library.png
             adb shell uiautomator dump /sdcard/window.xml
@@ -74,7 +89,15 @@ jobs:
             adb shell wm size > visual-test/display-size.txt
             adb shell wm density > visual-test/display-density.txt
       - name: Check phone layout appeared
-        run: grep -F 'OnlyFy mobile layout ready' visual-test/layout.txt
+        run: |
+          cat visual-test/layout.txt
+          grep -F 'OnlyFy mobile layout ready' visual-test/layout.txt | grep -F 'bars=1' | grep -F 'scrolls=true'
+      - name: Show emulator screenshots in logs
+        if: always()
+        run: |
+          for f in visual-test/01-launch.png visual-test/02-library.png; do
+            test ! -f "$f" || convert "$f" -resize 390x844 -quality 75 jpg:- | base64 -w 0 | fold -w 3000 | sed "s/^/preview-$(basename "$f" .png) /"
+          done
       - name: Upload visual test evidence
         if: always()
         uses: actions/upload-artifact@v4
