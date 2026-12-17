@@ -34,6 +34,7 @@
   };
   let preferredPane = "lyrics";
   let playerPane = null;
+  let inactivePane = null;
   let paneAncestors = [];
   const FULLSCREEN = '[data-testid="fullscreen-mode-button"], [data-testid="control-button-fullscreen"], [data-testid="fullscreen-button"], [data-testid="full-screen-button"]';
   const suppressedTitles = new Map();
@@ -248,6 +249,20 @@
       if (!paneAncestors.includes(ancestor)) ancestor.setAttribute("data-onlyfy-pane-path", "");
     }
     paneAncestors = ancestors;
+
+    // Queue can open while the cinema lyrics are still mounted. Hide the
+    // inactive branch so it cannot cover the controls or the selected pane.
+    const otherKind = kind === "queue" ? "lyrics" : "queue";
+    const otherButton = kind && player.querySelector(PLAYER_BUTTONS[otherKind]);
+    let other = isPanelActive(otherButton) ? findPlayerPane(otherKind, layout, otherButton) : null;
+    if (other?.contains(panel)) other = null;
+    while (other?.parentElement && other.parentElement !== layout && !other.parentElement.contains(panel))
+      other = other.parentElement;
+    if (inactivePane !== other) {
+      inactivePane?.removeAttribute("data-onlyfy-inactive-pane");
+      other?.setAttribute("data-onlyfy-inactive-pane", "");
+      inactivePane = other;
+    }
     document.documentElement.classList.toggle("onlyfy-player-pane-open", !!kind);
     return playerPane;
   }

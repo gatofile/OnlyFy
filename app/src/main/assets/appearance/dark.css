@@ -638,6 +638,9 @@ html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-onlyfy-pane-path] {
 html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-onlyfy-pane-path] > :not([data-onlyfy-pane-path],[data-onlyfy-player-pane]) {
   display: none !important;
 }
+html.onlyfy-mobile-layout [data-onlyfy-inactive-pane] {
+  display: none !important;
+}
 html.onlyfy-mobile-layout [data-onlyfy-player-pane] {
   grid-area: main-view !important;
   position: relative !important;
