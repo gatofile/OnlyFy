@@ -200,10 +200,13 @@
       // A rail or portal alone does not identify a queue: both can exist
       // while empty, or contain Now Playing instead. Prefer the actual
       // native queue content, including content mounted outside the grid.
-      const railSelector = '[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id,#expanded-panel-portal';
+      const railSelector = '[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id,#expanded-panel-portal,[data-onlyfy-player-pane="queue"]';
       const rails = [...layout.children].filter(el => available(el) &&
         (el.matches(railSelector) || getComputedStyle(el).gridColumnStart === "right-sidebar"));
       const surfaces = [...document.querySelectorAll(PLAYER_PANES.queue)].filter(available);
+      // The overlay changes computed grid-area to auto. Keep identifying
+      // the same native element across subsequent MutationObserver scans.
+      if (available(playerPane) && playerPane.getAttribute("data-onlyfy-player-pane") === "queue") surfaces.unshift(playerPane);
       if (available(controlled)) surfaces.unshift(controlled);
       const heading = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')].find(el =>
         /^(queue|play queue|fila de reprodução|fila)$/i.test(el.textContent.trim()) &&
