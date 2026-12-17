@@ -26,11 +26,7 @@ async function run(browser) {
       return result;
     });
     console.log(name, JSON.stringify(metrics));
-    const shot = await page.screenshot({path:'phone-screens/'+name+'.jpg',quality:55});
-    if (name.endsWith('390') || name.endsWith('320')) {
-      // Small preview in the CI log for clients without artifact downloads.
-      for (const part of shot.toString('base64').match(/.{1,6000}/g)) console.log('preview-'+name+' '+part);
-    }
+    await page.screenshot({path:'phone-screens/'+name+'.jpg',quality:80});
     for (const selector of ['#main-view','#global-nav-bar','[data-testid=now-playing-bar]']) {
       const [x,y,w,h] = metrics[selector];
       assert.ok(x>=-1 && y>=-1 && w>=metrics.width-2 && x+w<=metrics.width+1 &&
@@ -57,19 +53,20 @@ async function run(browser) {
   if (!await album.count()) throw Error('Public album link unavailable');
   await album.tap({trial:true, timeout:5000});
   const url = new URL(await album.getAttribute('href'), page.url()).href;
-  const search = page.locator('#global-nav-bar [data-testid=search-input],#global-nav-bar [data-testid=search-icon], #global-nav-bar [aria-label="Search"],#global-nav-bar a[href="/search"]').filter({visible:true}).first();
-  {
-    await search.tap({timeout:3000});
-    await page.locator('#global-nav-bar [data-testid=search-input]').fill('Piano',{timeout:3000});
-    await page.waitForTimeout(4200);
-    await capture('search320');
-    await page.locator('[data-testid=search-input]').blur();
-    await capture('results320');
-    await page.locator('[data-testid=home-button]').tap();
-    await capture('return320');
-    await page.locator('#onlyfy-library').tap({timeout:3000});
-    await page.locator('#onlyfy-library[aria-expanded=true]').tap({timeout:3000});
-  }
+  const search = page.locator('#global-nav-bar [data-testid=search-icon]').first();
+  await search.tap({timeout:3000});
+  const field = page.locator('#global-nav-bar [data-testid=search-input]');
+  await field.fill('Piano',{timeout:3000});
+  await page.locator('[data-testid=tracklist-row]').first().waitFor({timeout:15000});
+  await capture('search320');
+  await field.blur();
+  await capture('results320');
+  const title = page.locator('[data-testid=tracklist-row] > [role=gridcell]:first-child:nth-last-child(2)').first();
+  if (await title.count()) assert.ok((await title.boundingBox()).width > 100);
+  await page.locator('[data-testid=home-button]').tap();
+  await capture('return320');
+  await page.locator('#onlyfy-library').tap({timeout:3000});
+  await page.locator('#onlyfy-library[aria-expanded=true]').tap({timeout:3000});
   await page.setViewportSize({width:390,height:844});
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.addStyleTag({path:assets+'dark.css'});
