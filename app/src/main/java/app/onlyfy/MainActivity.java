@@ -154,6 +154,15 @@ public final class MainActivity extends Activity {
             }
             @Override public GeckoResult<PromptResponse> onTextPrompt(GeckoSession s, TextPrompt p) {
                 GeckoResult<PromptResponse> result = new GeckoResult<>();
+                if ("__ONLYFY_DISPLAY_MODE__".equals(p.message)) {
+                    boolean mobile = "mobile".equals(p.defaultValue);
+                    GeckoSessionSettings settings = s.getSettings();
+                    settings.setUserAgentMode(mobile ? GeckoSessionSettings.USER_AGENT_MODE_MOBILE : GeckoSessionSettings.USER_AGENT_MODE_DESKTOP);
+                    settings.setViewportMode(mobile ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP);
+                    result.complete(p.dismiss());
+                    s.reload();
+                    return result;
+                }
                 EditText text = new EditText(MainActivity.this); text.setText(p.defaultValue);
                 new AlertDialog.Builder(MainActivity.this).setTitle(p.title).setMessage(p.message).setView(text)
                     .setPositiveButton("OK", (d,w) -> result.complete(p.confirm(text.getText().toString())))
@@ -288,7 +297,7 @@ public final class MainActivity extends Activity {
                 .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
                 .setPositiveButton("Close", null).show();
             if (which == 6) updates.check(true);
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.2.0")
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.0")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened and asks before downloading. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
