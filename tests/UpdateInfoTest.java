@@ -1,7 +1,7 @@
 package app.onlyfy;
 
 public final class UpdateInfoTest {
-    private static final String PKG="app.onlyfy", REPO="OnlyFy", VERSION="1.1.0";
+    private static final String PKG="app.onlyfi", REPO="OnlyFy", VERSION="1.1.0";
     private static final String URL="https://github.com/gatofile/"+REPO+"/releases/download/v"+VERSION+"/"+REPO+"-"+VERSION+".apk";
     private static int cases;
     private static UpdateInfo validate(long installed, long code, String version, String url, String pkg) throws Exception {
@@ -16,6 +16,11 @@ public final class UpdateInfoTest {
         if(validate(1,2,VERSION,URL,PKG)==null)throw new AssertionError("New release was ignored");
         if(validate(2,2,VERSION,URL,PKG)!=null)throw new AssertionError("Equal version prompted");
         if(validate(3,2,VERSION,URL,PKG)!=null)throw new AssertionError("Downgrade prompted");
+        String fourPart = "1.3.0.3";
+        if (validate(15,17,fourPart,URL.replace(VERSION,fourPart),PKG)==null)
+            throw new AssertionError("Four-part release was ignored");
+        reject(17,"1.3.0.3.4",URL.replace(VERSION,"1.3.0.3.4"),PKG);
+        reject(17,fourPart,URL,PKG);
         reject(2,VERSION,URL.replace("https:","http:"),PKG);
         reject(2,VERSION,URL.replace("github.com","github.com.evil.example"),PKG);
         reject(2,VERSION,URL.replace("gatofile","other-owner"),PKG);

@@ -2,10 +2,6 @@ name: OnlyFy phone layout visual test
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/phone-layout-visual-test.yml"
 
 permissions:
   contents: read
@@ -25,11 +21,31 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;35.0.0" "platform-tools"
+      - name: Enable the mobile preference for this debug build only
+        run: |
+          sed -i 's/enabled = result\[KEY\] === true;/enabled = true;/' app/src/main/assets/appearance/mobile-layout.js
+          grep -q 'enabled = true;' app/src/main/assets/appearance/mobile-layout.js
+          sed -i 's/consoleOutput(false)/consoleOutput(true)/' app/src/main/java/app/onlyfy/FyApp.java
+          cat >> app/src/main/assets/appearance/mobile-layout.js <<'JS'
+          const checkLayout = setInterval(() => {
+            const main = document.querySelector('#main-view');
+            const button = document.querySelector('#onlyfy-library');
+            const cover = document.querySelector('[data-testid="card-image"]');
+            if (innerWidth < 500 && main?.clientWidth >= innerWidth - 2 &&
+                button?.offsetWidth && cover?.offsetWidth > 80) {
+              console.warn('OnlyFy mobile layout ready', innerWidth, main.clientWidth);
+              clearInterval(checkLayout);
+            }
+          }, 1000);
+          JS
       - name: Build app for emulator
         run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Allow the runner to use hardware acceleration
+        run: sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
       - name: Run 1080x1920 Android emulator and capture app
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          disable-linux-hw-accel: false
           api-level: 35
           arch: x86_64
           target: google_apis
@@ -37,14 +53,15 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
           script: |
-            set -euxo pipefail
+            adb wait-for-device
             mkdir -p visual-test
             adb shell wm size 1080x1920
             adb shell wm density 420
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop app.onlyfi || true
             adb shell monkey -p app.onlyfi 1
-            sleep 90
+            timeout 120s adb logcat -T 1 -m 1 -e 'OnlyFy mobile layout ready' > visual-test/layout.txt || true
+            sleep 3
             adb shell screencap -p /sdcard/onlyfy-launch.png
             adb pull /sdcard/onlyfy-launch.png visual-test/01-launch.png
             adb shell uiautomator dump /sdcard/window.xml
@@ -53,6 +70,8 @@ jobs:
             adb shell dumpsys activity activities > visual-test/activities.txt
             adb shell wm size > visual-test/display-size.txt
             adb shell wm density > visual-test/display-density.txt
+      - name: Check phone layout appeared
+        run: grep -F 'OnlyFy mobile layout ready' visual-test/layout.txt
       - name: Upload visual test evidence
         if: always()
         uses: actions/upload-artifact@v4

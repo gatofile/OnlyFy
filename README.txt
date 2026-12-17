@@ -1,6 +1,6 @@
-OnlyFy 1.1.1
+OnlyFy 1.3.0.3
 
-Independent Android 8.0+ browser dedicated to https://open.spotify.com/ in desktop user-agent and desktop viewport mode. Includes uBlock Origin, persistent sign-in, a dark startup with a blue Spotify-style icon and OnlyFy wordmark, background audio and silent Android media-session controls. Separate application ID app.onlyfi; installs alongside OnlyTube.
+Independent Android 8.0+ browser dedicated to https://open.spotify.com/ with a desktop user agent. Turn on Mobile layout in the profile menu to use the phone viewport and tap Library to show or hide your library. Includes uBlock Origin, persistent sign-in, a dark startup with a blue Spotify-style icon and OnlyFy wordmark, background audio and silent Android media-session controls. Separate application ID app.onlyfi; installs alongside OnlyTube.
 
 Spotify playback uses the device's Widevine DRM through GeckoView. Protected-content permission is allowed only for Spotify player/account origins. This app does not unlock Premium, downloads or bypass Spotify account restrictions. Blocking effectiveness and Spotify browser compatibility may change. Login is retained until logout, clearing data, uninstall or server session expiry. Some third-party login providers may restrict embedded browsers; use Spotify email sign-in if needed.
 
