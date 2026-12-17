@@ -31,7 +31,7 @@ async function test(browser) {
   await page.addStyleTag({path:dir+'dark.css'});
   await page.evaluate(()=>{
     window.prompt=(_,mode)=>{window.mode=mode};
-    window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async obj=>{window.setting=obj.onlyfyMobileLayout}}}};
+    window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   for (const [width,height] of [[320,568],[360,740],[390,844],[430,932],[844,390]]) {
@@ -61,6 +61,7 @@ async function test(browser) {
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
   await toggle.tap();
+  await page.waitForFunction(()=>window.mode==="desktop");
   assert.deepEqual(await page.evaluate(()=>[window.setting,window.mode,document.querySelector('meta').content,document.documentElement.className]),[false,'desktop','width=1000','']);
   assert.equal(await page.locator('#onlyfy-library').count(),0);
   console.log('PASS: player hit targets, navigation, viewport restoration, menu stability');

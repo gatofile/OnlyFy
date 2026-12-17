@@ -171,13 +171,14 @@
     item.append(label, state);
     item.addEventListener("pointerenter", () => { item.style.background = "rgba(255,255,255,.12)"; });
     item.addEventListener("pointerleave", () => { item.style.background = "transparent"; });
-    item.addEventListener("click", event => {
+    item.addEventListener("click", async event => {
       event.preventDefault();
       event.stopPropagation();
       enabled = !enabled;
       apply();
       syncToggle();
-      try { browser.storage.local.set({[KEY]: enabled}); } catch (_) {}
+      // Changing Gecko's viewport reloads the document. Save before requesting it.
+      try { await browser.storage.local.set({[KEY]: enabled}); } catch (_) {}
       requestNativeMode();
     });
     menu.appendChild(item);
