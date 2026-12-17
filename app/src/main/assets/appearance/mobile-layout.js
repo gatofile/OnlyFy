@@ -33,6 +33,8 @@
     queue: '#queue-panel,[data-testid="queue-panel"],[data-testid="queue-page"],[data-testid="queue-tracklist"],.main-queue-queue'
   };
   let preferredPane = "lyrics";
+  let queuePrepareUntil = 0;
+  let queueGridHost = null;
   let playerPane = null;
   let inactivePane = null;
   let paneAncestors = [];
@@ -219,7 +221,9 @@
       const hasRows = el => el.querySelector('[data-testid="tracklist-row"],[data-testid="queue-track"],[role="row"],[role="listitem"],li');
       const populated = surfaces.find(hasRows) || rails.find(hasRows) ||
         surfaces.find(el => /\S/.test(el.textContent));
-      let host = populated || rails.find(el => el.textContent.trim()) || surfaces[0] || rails[0];
+      // Empty generic portals are not the queue. Let the native rail mount
+      // at a usable size instead of pinning a blank placeholder over Home.
+      let host = populated || rails.find(el => el.textContent.trim());
       if (!host) return null;
       if (layout.contains(host)) {
         // Keep the entire native rail and its flex/scroll ancestors intact.
@@ -257,6 +261,12 @@
     }
     if (panel && panel.getAttribute("data-onlyfy-player-pane") !== kind)
       panel.setAttribute("data-onlyfy-player-pane", kind);
+    const gridHost = kind === "queue" && panel?.parentElement === layout && panel.id !== "main-view" ? panel : null;
+    if (queueGridHost !== gridHost) {
+      queueGridHost?.removeAttribute("data-onlyfy-queue-grid");
+      gridHost?.setAttribute("data-onlyfy-queue-grid", "");
+      queueGridHost = gridHost;
+    }
 
     // Let the selected surface participate in the phone grid without moving
     // Spotify's elements or inheriting the desktop cinema viewport.
@@ -287,14 +297,16 @@
     }
     document.documentElement.classList.toggle("onlyfy-player-pane-open", !!kind);
     document.documentElement.classList.toggle("onlyfy-queue-open", kind === "queue");
-    if (kind === "queue" && panel) {
+    document.documentElement.classList.toggle("onlyfy-queue-preparing", !!enabled &&
+      (kind === "queue" || performance.now() < queuePrepareUntil));
+    if (kind === "queue" || (enabled && performance.now() < queuePrepareUntil)) {
       const nav = document.querySelector(NAV)?.getBoundingClientRect();
-      const bottom = (player.closest('footer,.Root__now-playing-bar') || player).getBoundingClientRect();
+      const bottom = (player?.closest('footer,.Root__now-playing-bar') || player)?.getBoundingClientRect();
       const root = document.documentElement;
       const top = Math.round(nav?.bottom || 0);
       const width = root.clientWidth || innerWidth;
-      const height = Math.max(1, Math.floor(bottom.top - top));
-      for (const [key, val] of [["--of-queue-top", top+"px"],["--of-queue-bottom", Math.max(0, Math.round(innerHeight-bottom.top))+"px"],["--of-queue-width", width+"px"],["--of-queue-height", height+"px"]]) {
+      const height = Math.max(1, Math.floor((bottom?.top ?? innerHeight) - top));
+      for (const [key, val] of [["--of-queue-top", top+"px"],["--of-queue-bottom", Math.max(0, Math.round(innerHeight-(bottom?.top ?? innerHeight)))+"px"],["--of-queue-width", width+"px"],["--of-queue-height", height+"px"]]) {
         if (root.style.getPropertyValue(key) !== val) root.style.setProperty(key,val);
       }
     }
@@ -523,6 +535,20 @@
         for (const [kind, selector] of Object.entries(PLAYER_BUTTONS)) {
           if (!event.target.closest(selector)) continue;
           preferredPane = kind;
+          if (kind === "queue") {
+            if (!isPanelActive(event.target.closest(selector))) {
+              queuePrepareUntil = performance.now() + 1800;
+              document.documentElement.classList.add("onlyfy-queue-preparing");
+              // Flush geometry before Spotify's own click handler measures
+              // the rail; leave the native event and React tree intact.
+              void document.documentElement.offsetWidth;
+              setTimeout(scheduleScan, 1850);
+            } else {
+              queuePrepareUntil = 0;
+            }
+          } else {
+            queuePrepareUntil = 0;
+          }
           if (libraryOpen) showLibrary(false);
           break;
         }
