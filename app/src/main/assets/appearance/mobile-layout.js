@@ -197,27 +197,32 @@
     const candidates = [...layout.querySelectorAll(PLAYER_PANES[kind])];
     if (controlled && controlled !== layout && layout.contains(controlled)) candidates.unshift(controlled);
     if (kind === "queue") {
-      // The current Queue has no panel test ID. Its native play control
-      // tracks whether the right grid rail contains the Queue.
-      const list = layout.querySelector('[data-testid="queue-tracklist"],[data-testid="queue-page"],[data-testid="queue-panel"],.main-queue-queue');
-      if (available(list)) {
-        let host = list;
-        while (host.parentElement && host.parentElement !== layout && host.parentElement.id !== "main-view") host = host.parentElement;
-        return host;
+      // A rail or portal alone does not identify a queue: both can exist
+      // while empty, or contain Now Playing instead. Prefer the actual
+      // native queue content, including content mounted outside the grid.
+      const railSelector = '[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id,#expanded-panel-portal';
+      const rails = [...layout.children].filter(el => available(el) &&
+        (el.matches(railSelector) || getComputedStyle(el).gridColumnStart === "right-sidebar"));
+      const surfaces = [...document.querySelectorAll(PLAYER_PANES.queue)].filter(available);
+      if (available(controlled)) surfaces.unshift(controlled);
+      const heading = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')].find(el =>
+        /^(queue|play queue|fila de reprodução|fila)$/i.test(el.textContent.trim()) &&
+        !el.closest('[hidden],[aria-hidden="true"]'));
+      if (heading) {
+        const host = heading.closest(PLAYER_PANES.queue) || heading.closest(railSelector) ||
+          rails.find(el => el.contains(heading)) || heading.closest('aside,section,[role="dialog"]');
+        if (host) surfaces.unshift(host);
       }
-      const portal = layout.querySelector('#expanded-panel-portal');
-      // Prefer the actual grid rail over an empty or nested portal.
-      const rail = [...layout.children].find(el => available(el) &&
-        (el.matches("#expanded-panel-portal") && el.textContent.trim().length > 0 ||
-          el.matches('[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id') ||
-          getComputedStyle(el).gridColumnStart === "right-sidebar"));
-      if (rail && rail.textContent.trim()) return rail;
-      if (available(portal) && portal.textContent.trim()) {
-        let host = portal;
+      const populated = surfaces.find(el => el.querySelector('[data-testid="tracklist-row"],[data-testid="queue-track"],[role="row"],[role="listitem"],li') ||
+        /\S/.test(el.textContent));
+      let host = populated || rails.find(el => el.textContent.trim()) || surfaces[0] || rails[0];
+      if (!host) return null;
+      if (layout.contains(host)) {
+        // Keep the entire native rail and its flex/scroll ancestors intact.
+        // Never promote a list's inner node or flatten its measured wrappers.
         while (host.parentElement && host.parentElement !== layout) host = host.parentElement;
-        if (host.parentElement === layout && !host.matches("#main-view")) return host;
-        return portal;
       }
+      return host;
     } else {
       // Spotify sends synchronized lyrics into a cinema branch outside main-view.
       // Follow each new lyrics surface as it loads or is replaced between tracks.
@@ -226,11 +231,7 @@
       const line = layout.querySelector('[data-testid="lyrics-line"],[data-testid="lyrics-line-always-visible"]');
       if (line) candidates.push(line.parentElement);
     }
-    return candidates.find(available) || (kind === "queue" ? railFallback(layout) : null);
-  }
-
-  function railFallback(layout) {
-    return [...layout.children].find(el => el.matches('[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id') || getComputedStyle(el).gridColumnStart === "right-sidebar") || null;
+    return candidates.find(available) || null;
   }
 
   function syncPlayerPane() {
@@ -256,7 +257,7 @@
     // Let the selected surface participate in the phone grid without moving
     // Spotify's elements or inheriting the desktop cinema viewport.
     const ancestors = [];
-    for (let ancestor = panel?.parentElement; ancestor && ancestor !== layout; ancestor = ancestor.parentElement)
+    for (let ancestor = kind === "queue" ? null : panel?.parentElement; ancestor && ancestor !== layout; ancestor = ancestor.parentElement)
       ancestors.push(ancestor);
     for (const ancestor of paneAncestors) {
       if (!ancestors.includes(ancestor)) ancestor.removeAttribute("data-onlyfy-pane-path");
@@ -281,6 +282,14 @@
     }
     document.documentElement.classList.toggle("onlyfy-player-pane-open", !!kind);
     document.documentElement.classList.toggle("onlyfy-queue-open", kind === "queue");
+    if (kind === "queue" && panel) {
+      const nav = document.querySelector(NAV)?.getBoundingClientRect();
+      const bottom = player.getBoundingClientRect();
+      const root = document.documentElement;
+      for (const [key, val] of [["--of-queue-top", Math.round(nav?.bottom || 0)+"px"],["--of-queue-bottom", Math.max(0, Math.round(innerHeight-bottom.top))+"px"]]) {
+        if (root.style.getPropertyValue(key) !== val) root.style.setProperty(key,val);
+      }
+    }
     return playerPane;
   }
 
