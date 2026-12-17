@@ -1,10 +1,10 @@
 # OnlyFy
 
-OnlyFy is an Android browser that opens the desktop Spotify web player. It includes uBlock Origin, keeps you signed in between sessions, and supports background audio with silent lock-screen media controls.
+OnlyFy is an Android browser that opens Spotify's desktop web player with a phone-sized viewport. It includes uBlock Origin, keeps you signed in between sessions, and supports background audio with silent lock-screen media controls. It also warns about possible conflicts with the official Spotify Android app.
 
 ## Download and install
 
-**[Download OnlyFy v1.1.1 for Android](https://github.com/gatofile/OnlyFy/releases/download/v1.1.1/OnlyFy-1.1.1.apk)** · Android 8.0+ · 255 MB
+**[Download OnlyFy v1.1.3 for Android](https://github.com/gatofile/OnlyFy/releases/download/v1.1.3/OnlyFy-1.1.3.apk)** · Android 8.0+ · 255 MB
 
 1. Download the APK to your Android device and open it.
 2. If Android asks for permission, enable **Allow from this source** for the app that opened the APK.
