@@ -157,10 +157,13 @@ public final class MainActivity extends Activity {
                 if ("__ONLYFY_DISPLAY_MODE__".equals(p.message)) {
                     boolean mobile = "mobile".equals(p.defaultValue);
                     GeckoSessionSettings settings = s.getSettings();
-                    settings.setUserAgentMode(mobile ? GeckoSessionSettings.USER_AGENT_MODE_MOBILE : GeckoSessionSettings.USER_AGENT_MODE_DESKTOP);
-                    settings.setViewportMode(mobile ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP);
+                    int userAgent = mobile ? GeckoSessionSettings.USER_AGENT_MODE_MOBILE : GeckoSessionSettings.USER_AGENT_MODE_DESKTOP;
+                    int viewport = mobile ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
+                    boolean changed = settings.getUserAgentMode() != userAgent || settings.getViewportMode() != viewport;
+                    settings.setUserAgentMode(userAgent);
+                    settings.setViewportMode(viewport);
                     result.complete(p.dismiss());
-                    s.reload();
+                    if (changed) s.reload();
                     return result;
                 }
                 EditText text = new EditText(MainActivity.this); text.setText(p.defaultValue);
