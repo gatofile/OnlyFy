@@ -178,7 +178,7 @@ html.onlyfy-mobile-layout [data-testid="entity-header"] .contentSpacing {
   align-items: center !important;
   gap: 14px !important;
 }
-html.onlyfy-mobile-layout [data-testid="entity-header"] .contentSpacing > :has(img):not(:has(h1)) {
+html.onlyfy-mobile-layout [data-testid="entity-header"] .contentSpacing > :has(img):not(:has(h1)):not(:has([data-testid="entityTitle"])) {
   width: clamp(90px,29vw,148px) !important;
   height: clamp(90px,29vw,148px) !important;
   min-width: 0 !important;
@@ -718,4 +718,38 @@ html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] :is([data-testid="ri
   flex-direction: column !important;
   flex: 1 1 auto !important;
   height: 100% !important;
+}
+
+/* Playlist metadata must wrap independently of the square cover. */
+html.onlyfy-mobile-layout [data-testid="entity-header"] .contentSpacing > :has(h1) {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: auto !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-testid="entity-header"] :is([data-testid="entity-header-details"],.main-entityHeader-metaData,.main-entityHeader-metaDataText, [class*="entityHeader-metaData"]) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 4px 6px !important;
+  min-width: 0 !important;
+  height: auto !important;
+  white-space: normal !important;
+  line-height: 1.4 !important;
+}
+html.onlyfy-mobile-layout [data-testid="entity-header"] :is([data-testid="entity-header-details"],[class*="entityHeader-metaData"]) > * {
+  position: static !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  white-space: normal !important;
+}
+/* Give native queue virtualization a real, nonzero right-rail measurement. */
+html.onlyfy-mobile-layout.onlyfy-queue-open :is([data-testid="root"] > div:has(> #main-view),.Root__top-container) {
+  grid-template-columns: 0 0 minmax(0,1fr) !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-player-pane="queue"] {
+  grid-area: right-sidebar !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-open.onlyfy-library-open :is([data-testid="root"] > div:has(> #main-view),.Root__top-container) {
+  grid-template-columns: 0 minmax(0,1fr) 0 !important;
 }
