@@ -1,67 +1,13 @@
-name: Build and publish OnlyFy release
-
+name: Legacy release workflow (disabled)
 on:
-  push:
-    branches: [main]
-    paths:
-      - "app/build.gradle"
-      - ".github/workflows/release-on-version-bump.yml"
-
-permissions:
-  contents: write
-
-concurrency:
-  group: onlyfy-auto-release
-  cancel-in-progress: false
-
+  workflow_dispatch:
+    inputs:
+      note:
+        description: This legacy workflow is intentionally disabled; use the 1.1.7 dual-layout workflow.
+        required: false
+        type: string
 jobs:
-  release:
+  disabled:
     runs-on: ubuntu-latest
-    env:
-      TAG: v1.1.6
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      EXPECTED_CERT: d8a28a3a6d525f46ac7c66dec876d5cd5ce4b6c690ccef35bf9f778bc8c9df86
-      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-      - name: Install Android SDK components
-        run: |
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;35.0.0"
-      - name: Build unsigned release APK
-        run: ./gradlew --no-daemon :app:assembleRelease
-      - name: Validate, align and sign APK
-        shell: bash
-        env:
-          KEYSTORE_B64: ${{ secrets.ONLYFY_RELEASE_KEYSTORE_B64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ONLYFY_RELEASE_KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          umask 077
-          sdk_tools="$ANDROID_HOME/build-tools/35.0.0"
-          unsigned="app/build/outputs/apk/release/app-release-unsigned.apk"
-          test -f "$unsigned"
-          python3 scripts/update-metadata.py "$TAG" "$unsigned" --aapt2 "$sdk_tools/aapt2" --check-only
-          "$sdk_tools/zipalign" -f -P 16 4 "$unsigned" aligned.apk
-          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD"
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.p12
-          apk="OnlyFy-1.1.6.apk"
-          "$sdk_tools/apksigner" sign --ks release.p12 --ks-key-alias onlyfy \
-            --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out "$apk" aligned.apk
-          cert=$("$sdk_tools/apksigner" verify --print-certs "$apk" | awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}')
-          test "$cert" = "$EXPECTED_CERT"
-          python3 scripts/update-metadata.py "$TAG" "$apk" --aapt2 "$sdk_tools/aapt2" > update.json
-          rm -f release.p12 aligned.apk
-      - name: Publish signed release
-        run: |
-          gh release create "$TAG" "OnlyFy-${TAG#v}.apk" update.json \
-            --title "OnlyFy 1.1.6" \
-            --notes "Adds a one-time warning and shortcut to Spotify app settings for audio-session conflicts. Refines Spotify desktop layout on phones by removing CSS overrides that caused overlap and clipping, preserving Spotify's native player flow and hiding the optional right panel."
+      - run: echo "Use build-release-1.1.7.yml for the dual APK release."
