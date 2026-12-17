@@ -1,6 +1,6 @@
 # Publishing an OnlyFy update
 
-The 1.3.0.5 workflow builds and publishes the signed APK and update.json
+The 1.3.0.6 workflow builds and publishes the signed APK and update.json
 on the first push of its workflow file to main. It targets the triggering
 commit, checks the package and version, and verifies the signing certificate.
 It tests an in-place upgrade from the previous signed APK on an Android 15 emulator before publishing and verifies the latest feed afterward. It will not overwrite a published release.

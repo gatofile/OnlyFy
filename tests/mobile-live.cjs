@@ -72,7 +72,7 @@ async function run(browser) {
   if (!await album.count()) throw Error('Public album link unavailable');
   await album.tap({trial:true, timeout:5000});
   const url = new URL(await album.getAttribute('href'), page.url()).href;
-  const search = page.locator('#global-nav-bar [data-testid=search-icon]').first();
+  const search = page.locator('#onlyfy-search');
   await search.tap({timeout:3000});
   const field = page.locator('#global-nav-bar [data-testid=search-input]');
   await field.fill('Piano',{timeout:3000});
@@ -82,7 +82,7 @@ async function run(browser) {
   await capture('results320');
   const title = page.locator('[data-testid=tracklist-row] > [role=gridcell]:first-child:nth-last-child(2)').first();
   if (await title.count()) assert.ok((await title.boundingBox()).width > 100);
-  await page.locator('[data-testid=home-button]').tap();
+  await page.locator('#onlyfy-home').tap();
   await capture('return320');
   await page.locator('#onlyfy-library').tap({timeout:3000});
   await page.locator('#onlyfy-library[aria-expanded=true]').tap({timeout:3000});

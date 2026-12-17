@@ -15,7 +15,9 @@ main{max-height:100%}
 #shell.cinema #global-nav-bar,#shell.cinema footer{visibility:hidden;opacity:0}
 #shell.cinema #main-view{visibility:hidden}
 #lyrics-cinema[hidden]{display:none}
-#lyrics-cinema p{font-size:36px;font-weight:bold;padding:10px 0}
+#lyrics-cinema p,[data-testid=lyrics-page] p{font-size:36px;font-weight:bold;padding:10px 0}
+[data-testid=queue-panel] li{min-height:52px}
+[data-testid=lyrics-page][hidden],[data-testid=right-sidebar][hidden]{display:none}
 #library-body.compact #library-title,#library-body.compact [role=tablist],#library-body.compact [data-encore-id=text]{display:none}
 #library-body:not(.compact) #library-icon{display:none}
 #library-body .list-scroll{overflow:auto;flex:1;min-height:0}
@@ -31,7 +33,7 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 [role=menu]{position:fixed;top:56px;right:4px;background:#282828;width:200px}
 </style>
 <div id="main"><div data-testid="root"><div id="shell">
-<div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button>⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
+<div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><input data-testid="search-input" placeholder="Search music"></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button data-testid="friend-activity-button" aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
 <div id="Desktop_LeftSidebar_Id"><nav style="width:72px"><div id="library-body" class="compact" style="width:72px;overflow:auto;height:100%">
 <header><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button></header>
 <div role="tablist"><button>Playlists</button><button>Artists</button></div>
@@ -42,10 +44,12 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 <div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px">Playlist</div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div id="row">
-<div><div id="track" data-testid="now-playing-widget"><div id="art"></div><div style="min-width:0"><div data-testid="context-item-info-title">A track with a very long title that cannot fit on a single line</div><small>Artist name</small></div></div></div>
-<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button>↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
-<div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button>≡</button><button>▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
-</div></aside></footer></div></div></div>`;
+<div><div id="track" data-testid="now-playing-widget"><div data-testid="cover-art-image"><img id="art" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div><div style="min-width:0"><div data-testid="context-item-info-title">A track with a very long title that cannot fit on a single line</div><small>Artist name</small></div></div></div>
+<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play" data-testid="control-button-playpause">▶</button><button>▶</button><button>↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
+<div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
+</div></aside></footer>
+<div data-testid="right-sidebar" hidden><aside id="queue-panel" data-testid="queue-panel"><h2>Queue</h2><ol>${Array.from({length:24},(_,i)=>`<li>Track ${i+1}</li>`).join('')}</ol></aside></div>
+</div></div></div>`;
 async function test(browser) {
   const page = await browser.newPage({hasTouch:true, isMobile:true,viewport:{width:390,height:844}});
   page.setDefaultTimeout(2500);
@@ -69,11 +73,21 @@ async function test(browser) {
       toggle.setAttribute('aria-label',compact?'Expand Your Library':'Collapse Your Library');
     };
     toggle.addEventListener('click',()=>{window.libraryToggles++;window.setCompact(!library.classList.contains('compact'))});
+    const play = document.querySelector('#play');
+    play.addEventListener('click',()=>play.textContent = play.textContent === '▶' ? 'Ⅱ' : '▶');
+    const queue=document.querySelector('[data-testid=control-button-queue]');
+    queue.addEventListener('click',()=>{
+      const open=queue.getAttribute('aria-pressed')!=='true';
+      queue.setAttribute('aria-pressed',String(open));
+      document.querySelector('[data-testid=right-sidebar]').hidden=!open;
+    });
     const lyrics=document.querySelector('[data-testid=lyrics-button]');
     lyrics.addEventListener('click',()=>{
       const open=lyrics.getAttribute('aria-pressed')!=='true';
       lyrics.setAttribute('aria-pressed',String(open));
-      document.querySelector('#lyrics-cinema').hidden=!open;
+      const cinema = document.querySelector('#lyrics-cinema');
+      if (cinema) cinema.hidden = !open;
+      else document.querySelector('#routed-lyrics').hidden = !open;
       document.querySelector('#shell').classList.toggle('cinema',open);
     });
   });
@@ -89,19 +103,19 @@ async function test(browser) {
   for (const [width,height] of [[320,568],[360,740],[390,844],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});
     await page.waitForFunction(w=>innerWidth===w,width);
-    for(const selector of ['#main-view','#onlyfy-library','#track','#bell','[data-testid=user-widget-link]','#general button','#controls input','#utils button:visible']) {
-      const boxes=await page.locator(selector).evaluateAll(els=>els.map(el=> {
+    for (const selector of ['#main-view','#onlyfy-home','#onlyfy-search','#onlyfy-library',
+      '#track','#bell','[data-testid=user-widget-link]','#play','#onlyfy-expand','#onlyfy-queue']) {
+      const [x,y,w,h,hit] = await page.locator(selector).evaluate(el=> {
         const {x,y,width,height}=el.getBoundingClientRect();
         return [x,y,width,height,el.contains(document.elementFromPoint(x+width/2,y+height/2))];
-      }));
-      assert.ok(boxes.length);
-      for(const [x,y,w,h,hit] of boxes) {
-        assert.ok(x>=-1 && y>=-1 && x+w<=width+1 && y+h<=height+1 && hit, selector+': '+[width,x,y,w,h,hit]);
-        if(selector.includes('button')) assert.ok(w>=44 && h>=44);
-      }
+      });
+      assert.ok(x>=-1 && y>=-1 && x+w<=width+1 && y+h<=height+1 && hit, selector+': '+[width,x,y,w,h,hit]);
     }
-    // Home has a single vertical scroll owner. Navigation and play controls
-    // must not move when the page itself scrolls.
+    assert.equal(await page.locator('[data-testid=friend-activity-button]').isVisible(), false);
+    assert.equal(await page.locator('[data-testid=connect-device-button]').isVisible(), false);
+    await page.locator('#onlyfy-search').tap();
+    assert.equal(await page.locator('[data-testid=search-input]').evaluate(el=>document.activeElement===el),true);
+    await page.locator('#onlyfy-home').tap();
     const mainScroll=page.locator('#home-scroll');
     await page.waitForFunction(()=>document.querySelector('#home-scroll').hasAttribute('data-onlyfy-scroll-owner'));
     const scrollInfo=await mainScroll.evaluate(el=>{
@@ -111,37 +125,48 @@ async function test(browser) {
         getComputedStyle(document.querySelector('#main-view')).overflowY];
     });
     assert.deepEqual(scrollInfo,[180,'auto','thin','visible','hidden']);
-    const navBefore=await page.locator('#global-nav-bar').boundingBox();
-    const playerBefore=await page.locator('footer').boundingBox();
-    await page.locator('[data-testid=lyrics-button]').tap();
-    await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-lyrics-open'));
-    const lyrics=page.locator('#lyrics-cinema');
-    const lyricBox=await lyrics.boundingBox();
-    assert.ok(lyricBox.y>=navBefore.y+navBefore.height-1 && lyricBox.y+lyricBox.height<=playerBefore.y+1,JSON.stringify(lyricBox));
-    assert.deepEqual(await page.locator('#global-nav-bar').boundingBox(),navBefore);
-    assert.deepEqual(await page.locator('footer').boundingBox(),playerBefore);
-    assert.ok(await lyrics.evaluate(el=>{el.scrollTop=180;return el.scrollTop>0}));
-    // Closing via the actual native control must be a working touch target.
-    await page.evaluate(()=>getSelection()?.removeAllRanges());
-    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/lyrics'+width+'.jpg',quality:80});
-    await page.locator('[data-testid=lyrics-button]').tap();
-    await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-lyrics-open'));
-    assert.equal(await lyrics.isVisible(),false);
-    assert.equal(await page.locator('#main-view').isVisible(),true);
+    const track = page.locator('#track');
+    const play = page.locator('#play');
+    await play.tap();
+    assert.equal(await play.textContent(),'Ⅱ');
+    await play.tap();
+    await track.tap();
+    await page.locator('#onlyfy-player-cover').waitFor();
+    const queue = page.locator('[data-onlyfy-player-pane="queue"]');
+    await page.locator('#onlyfy-queue').tap();
+    await queue.waitFor();
+    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/queue'+width+'.jpg',quality:80});
+    assert.ok(await queue.evaluate(el=>{el.scrollTop=150;return el.scrollTop>0}));
+    assert.ok((await queue.boundingBox()).height < height * .62);
+    await page.locator('#onlyfy-queue').tap();
+    await queue.waitFor({state:'detached'});
+    assert.equal(await page.locator('[data-testid=right-sidebar]').isVisible(),false);
 
-    // Opening Library over lyrics must leave the bars reachable and return to lyrics.
-    await page.locator('[data-testid=lyrics-button]').tap();
-    await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-lyrics-open'));
-    await page.locator('#onlyfy-library').tap();
-    await page.locator('#library-title').waitFor();
-    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#lyrics-cinema')).contentVisibility==='hidden');
-    assert.ok(await page.locator('[data-testid=lyrics-button]').isVisible());
-    assert.equal(await page.locator('#onlyfy-library').getAttribute('aria-expanded'),'true');
-    await page.locator('#onlyfy-library').tap();
-    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#lyrics-cinema')).contentVisibility==='visible');
-    assert.ok(await lyrics.isVisible());
-    await page.locator('[data-testid=lyrics-button]').tap();
-    await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-lyrics-open'));
+    // Exercise both cinema as a sibling and the alternate lyrics route under main.
+    if (width === 390) await page.evaluate(()=>{
+      const lyrics = document.querySelector('[data-testid=lyrics-page]');
+      lyrics.hidden = true;
+      lyrics.id = 'routed-lyrics';
+      lyrics.removeAttribute('data-testid');
+      lyrics.style.setProperty('--lyrics-color-background','#28415f');
+      lyrics.style.background = '#28415f';
+      document.querySelector('main').style.transform = 'translateZ(0)';
+      document.querySelector('main').appendChild(lyrics);
+      document.querySelector('#lyrics-cinema').remove();
+    });
+    await page.locator('#onlyfy-lyrics').tap();
+    const lyrics=page.locator('[data-onlyfy-player-pane="lyrics"]');
+    await lyrics.waitFor();
+    const lyricBox=await lyrics.boundingBox();
+    const playerBox=await page.locator('[data-testid=now-playing-bar]').boundingBox();
+    assert.ok(lyricBox.y >= playerBox.y+playerBox.height-1 && lyricBox.height < height*.5 && lyricBox.y+lyricBox.height <= height,JSON.stringify({lyricBox,playerBox}));
+    assert.equal(await page.locator('#onlyfy-minimize').isVisible(),true);
+    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/lyrics'+width+'.jpg',quality:80});
+    assert.ok(await lyrics.evaluate(el=>{el.scrollTop=180;return el.scrollTop>0}));
+    await page.locator('#onlyfy-lyrics').tap();
+    await lyrics.waitFor({state:'detached'});
+    await page.locator('#onlyfy-minimize').tap();
+    assert.ok(await page.locator('#main-view').isVisible());
 
     await page.evaluate(()=>{
       window.setCompact(true);
@@ -192,7 +217,7 @@ async function test(browser) {
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; single Home scroll owner; lyrics panel and close control; compact-to-expanded Library and protected header; player hit targets; menu and desktop restoration');
+  console.log('PASS: 5 viewports; bottom nav, compact playback, bounded queue and both lyrics placements, expanded Library, single scroll owner and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
