@@ -39,11 +39,10 @@ public final class FyApp extends Application {
         network.speculativeConnect("https://open.spotify.com/");
         network.speculativeConnect("https://accounts.spotify.com/");
         network.speculativeConnect("https://i.scdn.co/");
-        boolean mobileLayout = getPackageName().endsWith(".mobile");
         session = new GeckoSession(new GeckoSessionSettings.Builder()
             .usePrivateMode(false).suspendMediaWhenInactive(false)
-            .userAgentMode(mobileLayout ? GeckoSessionSettings.USER_AGENT_MODE_MOBILE : GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-            .viewportMode(mobileLayout ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
+            .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE).build());
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
@@ -110,7 +109,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.1.2");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.1.3");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
