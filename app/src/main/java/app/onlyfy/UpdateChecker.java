@@ -26,7 +26,7 @@ final class UpdateChecker {
 
     UpdateChecker(Activity activity) {
         this.activity=activity;
-        FEED = "https://github.com/gatofile/"+REPO+"/releases/download/v1.1.8/update.json";
+        FEED = "https://github.com/gatofile/"+REPO+"/releases/download/v1.3.0.1/update.json";
     }
     void resume() { foreground=true; if (pending!=null) { UpdateInfo release=pending; pending=null; offer(release); } check(false); }
     void pause() { foreground=false; }
