@@ -1,0 +1,63 @@
+name: OnlyFy phone layout visual test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/phone-layout-visual-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  phone-layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Install Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;35.0.0" "platform-tools"
+      - name: Build app for emulator
+        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Run 1080x1920 Android emulator and capture app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          script: |
+            set -euxo pipefail
+            mkdir -p visual-test
+            adb shell wm size 1080x1920
+            adb shell wm density 420
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am force-stop app.onlyfi || true
+            adb shell monkey -p app.onlyfi 1
+            sleep 90
+            adb shell screencap -p /sdcard/onlyfy-launch.png
+            adb pull /sdcard/onlyfy-launch.png visual-test/01-launch.png
+            adb shell uiautomator dump /sdcard/window.xml
+            adb pull /sdcard/window.xml visual-test/01-window.xml
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > visual-test/window-focus.txt
+            adb shell dumpsys activity activities > visual-test/activities.txt
+            adb shell wm size > visual-test/display-size.txt
+            adb shell wm density > visual-test/display-density.txt
+      - name: Upload visual test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onlyfy-phone-layout-1080x1920
+          path: visual-test/
+          if-no-files-found: warn
+          retention-days: 7
