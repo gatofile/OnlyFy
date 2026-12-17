@@ -15,7 +15,7 @@ import javax.net.ssl.HttpsURLConnection;
 /** Optional GitHub update prompt. Page loading and audio never wait for network checks. */
 final class UpdateChecker {
     private static final String REPO = "OnlyFy";
-    private static final String FEED = "https://github.com/gatofile/"+REPO+"/releases/latest/download/update.json";
+    private final String FEED;
     private final Activity activity;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -24,7 +24,11 @@ final class UpdateChecker {
     private UpdateInfo pending;
     private AlertDialog dialog;
 
-    UpdateChecker(Activity activity) { this.activity=activity; }
+    UpdateChecker(Activity activity) {
+        this.activity=activity;
+        String feed = activity.getPackageName().endsWith(".mobile") ? "update-mobile.json" : "update.json";
+        FEED = "https://github.com/gatofile/"+REPO+"/releases/download/v1.1.7/"+feed;
+    }
     void resume() { foreground=true; if (pending!=null) { UpdateInfo release=pending; pending=null; offer(release); } check(false); }
     void pause() { foreground=false; }
     void close() { closed=true; network.shutdownNow(); ui.removeCallbacksAndMessages(null); if (dialog!=null) dialog.dismiss(); }
