@@ -7,7 +7,22 @@ const fixture = `<!doctype html><meta name="viewport" content="width=1000">
 body{margin:0;color:white;background:#121212;font:15px system-ui}
 #main{min-width:800px} #shell{display:grid;grid-template-areas:"top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "now-playing-bar now-playing-bar now-playing-bar";grid-template-columns:280px 1fr 40px;height:100vh}
 #global-nav-bar{grid-area:global-nav;display:flex;background:black}#main-view{grid-area:main-view;overflow:auto}
-#Desktop_LeftSidebar_Id{grid-area:left-sidebar}footer{grid-area:now-playing-bar;margin:-8px;min-width:620px}
+#Desktop_LeftSidebar_Id{grid-area:left-sidebar}
+#main-view,.main-view-container__scroll-node,.main-view-container__scroll-node>div{height:100%;min-height:0;box-sizing:border-box}
+.main-view-container__scroll-node>div,main{overflow:auto}
+main{max-height:100%}
+#lyrics-cinema{grid-area:1 / 2 / 4 / -1;background:#174d58;overflow:auto;z-index:20}
+#shell.cinema #global-nav-bar,#shell.cinema footer{visibility:hidden;opacity:0}
+#shell.cinema #main-view{visibility:hidden}
+#lyrics-cinema[hidden]{display:none}
+#lyrics-cinema p{font-size:36px;font-weight:bold;padding:10px 0}
+#library-body.compact #library-title,#library-body.compact [role=tablist],#library-body.compact [data-encore-id=text]{display:none}
+#library-body:not(.compact) #library-icon{display:none}
+#library-body .list-scroll{overflow:auto;flex:1;min-height:0}
+#library-body{display:flex;flex-direction:column;height:100%}
+#library-body .list-scroll a{min-height:54px;padding:8px;color:white;text-decoration:none}
+#library-body .list-scroll i{height:48px;background:#486b8d;border-radius:4px}
+footer{grid-area:now-playing-bar;margin:-8px;min-width:620px}
 #row,#general,#controls,#track,#utils,#left{display:flex;align-items:center}#row{height:72px}#row>div{width:30%;min-width:180px}
 #controls{flex-direction:column}#general{justify-content:center;gap:12px}
 #track{gap:10px}#art{width:42px;height:42px;flex-shrink:0;background:#278085;border-radius:4px}
@@ -17,17 +32,19 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 </style>
 <div id="main"><div data-testid="root"><div id="shell">
 <div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button>⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
-<div id="Desktop_LeftSidebar_Id"><nav style="width:72px"><div style="width:72px;overflow:auto;height:100%">
-<h2>Your Library</h2><div role="tablist"><button>Playlists</button><button>Artists</button></div>
-<div role="grid" style="min-width:500px"><div role="row"><div role="gridcell">
+<div id="Desktop_LeftSidebar_Id"><nav style="width:72px"><div id="library-body" class="compact" style="width:72px;overflow:auto;height:100%">
+<header><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button></header>
+<div role="tablist"><button>Playlists</button><button>Artists</button></div>
+<div class="list-scroll"><div role="grid" style="min-width:500px"><div role="row"><div role="gridcell">
 <a href="#mix" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none"></i>
-<div><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div></div>
-<div style="height:1300px"></div></div></nav></div>
-<div id="main-view"><div style="height:1400px">Playlist</div></div>
+<div style="min-width:0"><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div>
+${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#mix'+i+'" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none;background:hsl('+i*43+',38%,37%)"></i><div style="min-width:0"><div data-encore-id="text">Playlist '+(i+1)+'</div><small data-encore-id="text">Playlist · Local account</small></div></a></div></div>').join('')}</div></div></div></nav></div>
+<div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px">Playlist</div></main></div></div></div></div>
+<div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div id="row">
 <div><div id="track" data-testid="now-playing-widget"><div id="art"></div><div style="min-width:0"><div data-testid="context-item-info-title">A track with a very long title that cannot fit on a single line</div><small>Artist name</small></div></div></div>
 <div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button>↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
-<div><div id="utils"><button>≡</button><button>▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
+<div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button>≡</button><button>▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div></aside></footer></div></div></div>`;
 async function test(browser) {
   const page = await browser.newPage({hasTouch:true, isMobile:true,viewport:{width:390,height:844}});
@@ -44,6 +61,21 @@ async function test(browser) {
       document.body.insertAdjacentHTML('beforeend','<div role="tooltip">Notifications</div>');
     },{once:true});
     document.querySelector('#main-view').addEventListener('dblclick',()=>document.body.requestFullscreen());
+    window.libraryToggles=0;
+    const library=document.querySelector('#library-body');
+    const toggle=library.querySelector('[data-testid="collapse-library-button"]');
+    window.setCompact=compact=>{
+      library.classList.toggle('compact',compact);
+      toggle.setAttribute('aria-label',compact?'Expand Your Library':'Collapse Your Library');
+    };
+    toggle.addEventListener('click',()=>{window.libraryToggles++;window.setCompact(!library.classList.contains('compact'))});
+    const lyrics=document.querySelector('[data-testid=lyrics-button]');
+    lyrics.addEventListener('click',()=>{
+      const open=lyrics.getAttribute('aria-pressed')!=='true';
+      lyrics.setAttribute('aria-pressed',String(open));
+      document.querySelector('#lyrics-cinema').hidden=!open;
+      document.querySelector('#shell').classList.toggle('cinema',open);
+    });
   });
   await page.locator('#bell').tap();
   assert.equal(await page.locator('[role=tooltip]').isVisible(),false);
@@ -53,6 +85,7 @@ async function test(browser) {
   await page.locator('#main-view').dblclick();
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>!!document.fullscreenElement), false);
+  await page.evaluate(()=>getSelection()?.removeAllRanges());
   for (const [width,height] of [[320,568],[360,740],[390,844],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});
     await page.waitForFunction(w=>innerWidth===w,width);
@@ -67,12 +100,67 @@ async function test(browser) {
         if(selector.includes('button')) assert.ok(w>=44 && h>=44);
       }
     }
+    // Home has a single vertical scroll owner. Navigation and play controls
+    // must not move when the page itself scrolls.
+    const mainScroll=page.locator('#home-scroll');
+    await page.waitForFunction(()=>document.querySelector('#home-scroll').hasAttribute('data-onlyfy-scroll-owner'));
+    const scrollInfo=await mainScroll.evaluate(el=>{
+      el.scrollTop=180;
+      return [el.scrollTop,getComputedStyle(el).overflowY,getComputedStyle(el).scrollbarWidth,
+        getComputedStyle(document.querySelector('main')).overflowY,
+        getComputedStyle(document.querySelector('#main-view')).overflowY];
+    });
+    assert.deepEqual(scrollInfo,[180,'auto','thin','visible','hidden']);
+    const navBefore=await page.locator('#global-nav-bar').boundingBox();
+    const playerBefore=await page.locator('footer').boundingBox();
+    await page.locator('[data-testid=lyrics-button]').tap();
+    await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-lyrics-open'));
+    const lyrics=page.locator('#lyrics-cinema');
+    const lyricBox=await lyrics.boundingBox();
+    assert.ok(lyricBox.y>=navBefore.y+navBefore.height-1 && lyricBox.y+lyricBox.height<=playerBefore.y+1,JSON.stringify(lyricBox));
+    assert.deepEqual(await page.locator('#global-nav-bar').boundingBox(),navBefore);
+    assert.deepEqual(await page.locator('footer').boundingBox(),playerBefore);
+    assert.ok(await lyrics.evaluate(el=>{el.scrollTop=180;return el.scrollTop>0}));
+    // Closing via the actual native control must be a working touch target.
+    await page.evaluate(()=>getSelection()?.removeAllRanges());
+    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/lyrics'+width+'.jpg',quality:80});
+    await page.locator('[data-testid=lyrics-button]').tap();
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-lyrics-open'));
+    assert.equal(await lyrics.isVisible(),false);
+    assert.equal(await page.locator('#main-view').isVisible(),true);
+
+    // Opening Library over lyrics must leave the bars reachable and return to lyrics.
+    await page.locator('[data-testid=lyrics-button]').tap();
+    await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-lyrics-open'));
     await page.locator('#onlyfy-library').tap();
+    await page.locator('#library-title').waitFor();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#lyrics-cinema')).contentVisibility==='hidden');
+    assert.ok(await page.locator('[data-testid=lyrics-button]').isVisible());
+    assert.equal(await page.locator('#onlyfy-library').getAttribute('aria-expanded'),'true');
+    await page.locator('#onlyfy-library').tap();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#lyrics-cinema')).contentVisibility==='visible');
+    assert.ok(await lyrics.isVisible());
+    await page.locator('[data-testid=lyrics-button]').tap();
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-lyrics-open'));
+
+    await page.evaluate(()=>{
+      window.setCompact(true);
+      // A shared test ID with a localized accessible name, without aria-expanded.
+      if(innerWidth===360) document.querySelector('[data-testid=collapse-library-button]').setAttribute('aria-label','Biblioteca');
+    });
+    const clicks=await page.evaluate(()=>window.libraryToggles);
+    await page.locator('#onlyfy-library').tap();
+    await page.locator('#library-title').waitFor();
+    assert.equal(await page.evaluate(()=>window.libraryToggles),clicks+1);
+    assert.ok(await page.locator('[role=tablist]').isVisible());
+    assert.ok(await page.locator('[data-encore-id=text]').first().isVisible());
+    await page.locator('[data-testid=collapse-library-button]').tap();
+    assert.ok(await page.locator('#library-title').isVisible());
     assert.equal(await page.locator('#main-view').isVisible(),false);
     const library=page.locator('#Desktop_LeftSidebar_Id');
     const info=await library.evaluate(el=>{
       const rect=el.getBoundingClientRect();
-      const scroller=el.querySelector('nav > div');
+      const scroller=el.querySelector('.list-scroll');
       scroller.scrollTop=120;
       return [rect.width,rect.y,rect.bottom,el.scrollWidth,scroller.scrollWidth,scroller.scrollTop];
     });
@@ -80,9 +168,11 @@ async function test(browser) {
     assert.ok(info[1]>0 && info[2]<height && info[3]<=width && info[4]<=width && info[5]>0,JSON.stringify(info));
     await page.locator('[data-testid=user-widget-link]').tap();
     assert.ok(await library.isVisible());
+    await library.locator('.list-scroll').evaluate(el=>el.scrollTop=0);
+    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/library-signedin'+width+'.jpg',quality:80});
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#main-view').isVisible(),true);
-    if(process.env.SHOTS) await page.screenshot({path:'/tmp/controls'+width+'.png'});
+    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/controls'+width+'.jpg',quality:80});
   }
   await page.locator('[data-testid=user-widget-link]').tap();
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button></div>'));
@@ -102,9 +192,10 @@ async function test(browser) {
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: player hit targets, navigation, viewport restoration, menu stability');
+  console.log('PASS: 5 viewports; single Home scroll owner; lyrics panel and close control; compact-to-expanded Library and protected header; player hit targets; menu and desktop restoration');
 }
 (async()=>{
+  if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
   try { await test(browser); } finally { await browser.close(); }
 })();

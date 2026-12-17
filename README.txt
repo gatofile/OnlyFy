@@ -1,4 +1,4 @@
-OnlyFy 1.3.0.4
+OnlyFy 1.3.0.5
 
 Independent Android 8.0+ browser dedicated to https://open.spotify.com/ with a desktop user agent. Turn on Mobile layout in the profile menu to use the phone viewport and tap Library to show or hide your library. Includes uBlock Origin, persistent sign-in, a dark startup with a blue Spotify-style icon and OnlyFy wordmark, background audio and silent Android media-session controls. Separate application ID app.onlyfi; installs alongside OnlyTube.
 
