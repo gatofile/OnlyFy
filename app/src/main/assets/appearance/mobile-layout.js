@@ -2,6 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
+  const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"]';
   let enabled = false;
   let scanQueued = false;
@@ -10,14 +11,33 @@
     document.documentElement?.classList.toggle("onlyfy-mobile-layout", enabled);
   }
 
+  function requestNativeMode() {
+    // MainActivity handles this prompt as an internal bridge; it never shows a dialog.
+    try { window.prompt(NATIVE_MODE_PROMPT, enabled ? "mobile" : "desktop"); } catch (_) {}
+  }
+
   function loadSetting() {
     try {
       browser.storage.local.get(KEY).then(result => {
         enabled = result[KEY] === true;
         apply();
         syncToggle();
+        requestNativeMode();
       }).catch(apply);
     } catch (_) { apply(); }
+  }
+
+  const watchedMedia = new WeakSet();
+  function forceMaximumVolume() {
+    document.querySelectorAll("audio, video").forEach(media => {
+      if (!watchedMedia.has(media)) {
+        watchedMedia.add(media);
+        media.addEventListener("volumechange", () => {
+          if (media.volume !== 1) media.volume = 1;
+        });
+      }
+      if (media.volume !== 1) media.volume = 1;
+    });
   }
 
   function visible(element) {
@@ -80,7 +100,7 @@
     item.setAttribute("role", "menuitemcheckbox");
     item.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;";
     const label = document.createElement("span");
-    label.textContent = "Mobile layout";
+    label.textContent = "Mobile site";
     const state = document.createElement("span");
     state.className = "onlyfy-toggle-state";
     state.setAttribute("aria-hidden", "true");
@@ -94,6 +114,7 @@
       apply();
       syncToggle();
       try { browser.storage.local.set({[KEY]: enabled}); } catch (_) {}
+      requestNativeMode();
     });
     menu.appendChild(item);
     syncToggle();
@@ -111,11 +132,15 @@
   function start() {
     loadSetting();
     scheduleScan();
-    const observer = new MutationObserver(scheduleScan);
+    const observer = new MutationObserver(() => {
+      scheduleScan();
+      forceMaximumVolume();
+    });
     observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true,
       attributeFilter: ["class", "style", "aria-hidden", "role"]
     });
+    forceMaximumVolume();
     document.addEventListener("click", scheduleScan, true);
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") setTimeout(scheduleScan, 0);
