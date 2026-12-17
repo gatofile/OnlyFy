@@ -35,6 +35,7 @@ final class PlaybackController {
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAcceptsDelayedFocusGain(true)
             .setOnAudioFocusChangeListener(change -> {
                 if (app.media == null || app.closing) return;
                 if (change == AudioManager.AUDIOFOCUS_GAIN) {
@@ -42,8 +43,13 @@ final class PlaybackController {
                     if (resumeOnFocus) { resumeOnFocus = false; app.media.play(); }
                 } else {
                     focusHeld = false;
-                    resumeOnFocus = change != AudioManager.AUDIOFOCUS_LOSS && app.playing;
-                    app.media.pause();
+                    if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                        // Do not turn a temporary duck request into a hard stop.
+                        resumeOnFocus = true;
+                    } else {
+                        resumeOnFocus = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && app.playing;
+                        app.media.pause();
+                    }
                 }
             }).build();
         IntentFilter filter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
@@ -52,11 +58,17 @@ final class PlaybackController {
     }
 
     void play() {
-        if (!focusHeld) focusHeld = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
         if (!focusHeld) {
-            if (app.media != null) app.media.pause();
-            return;
+            int result = audio.requestAudioFocus(focus);
+            focusHeld = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            resumeOnFocus = result == AudioManager.AUDIOFOCUS_REQUEST_DELAYED;
+            if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
+                // GeckoView has already started the user-requested media. A denied or
+                // temporarily unavailable focus request must not immediately pause it.
+                android.util.Log.w("OnlyFy", "Audio focus request was denied; keeping playback active");
+            }
         }
+        // Keep the browser alive independently of whether Android grants focus.
         wakeLock.acquire(120_000L);
         ui.removeCallbacks(renew);
         ui.postDelayed(renew, 60_000L);
@@ -65,7 +77,8 @@ final class PlaybackController {
     void pause() {
         ui.removeCallbacks(renew);
         if (wakeLock.isHeld()) wakeLock.release();
-        if (!resumeOnFocus) { audio.abandonAudioFocusRequest(focus); focusHeld = false; }
+        if (focusHeld) audio.abandonAudioFocusRequest(focus);
+        focusHeld = false;
     }
 
     void stop() { resumeOnFocus = false; pause(); }
