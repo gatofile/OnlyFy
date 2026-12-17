@@ -62,9 +62,9 @@ async function run(browser) {
   await page.addStyleTag({path:assets+'dark.css'});
   await page.locator('[data-testid=card-image]').first().waitFor({timeout:25000});
   await capture('home390');
-  await page.locator('[data-onlyfy-library-control]').tap({timeout:4000});
+  await page.locator('#onlyfy-library').tap({timeout:4000});
   await capture('library390');
-  await page.locator('[data-onlyfy-library-control]').tap();
+  await page.locator('#onlyfy-library').tap();
   await page.setViewportSize({width:320,height:640});
   await page.waitForTimeout(500);
   await capture('home320');
@@ -84,8 +84,8 @@ async function run(browser) {
   if (await title.count()) assert.ok((await title.boundingBox()).width > 100);
   await page.locator('[data-testid=home-button]').tap();
   await capture('return320');
-  await page.locator('[data-onlyfy-library-control]').tap({timeout:3000});
-  await page.locator('html.onlyfy-library-open [data-onlyfy-library-control]').tap({timeout:3000});
+  await page.locator('#onlyfy-library').tap({timeout:3000});
+  await page.locator('html.onlyfy-library-open #onlyfy-library').tap({timeout:3000});
   await page.setViewportSize({width:390,height:844});
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.addStyleTag({path:assets+'dark.css'});
