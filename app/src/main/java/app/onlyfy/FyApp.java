@@ -57,9 +57,8 @@ public final class FyApp extends Application {
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 PlaybackService.playing(FyApp.this);
                 session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
-                MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 MainActivity current = activity.get();
-                if (current != null) ui.post(current::showSpotifyConflictWarning);
+                if (current != null) { ui.post(current::updateMiniPlayer); ui.post(current::showSpotifyConflictWarning); }
             }
             @Override public void onPause(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 position = currentPosition(); positionUpdatedAt = SystemClock.elapsedRealtime();
@@ -71,6 +70,7 @@ public final class FyApp extends Application {
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 playing = false; if (playback != null) playback.stop();
                 PlaybackService.ended();
+                MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onMetadata(GeckoSession s, org.mozilla.geckoview.MediaSession m, org.mozilla.geckoview.MediaSession.Metadata data) {
