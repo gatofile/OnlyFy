@@ -16,6 +16,11 @@ main{max-height:100%}
 #shell.cinema #main-view{visibility:hidden}
 #lyrics-cinema[hidden]{display:none}
 #lyrics-cinema p{font-size:36px;font-weight:bold;padding:10px 0}
+#native-rail{grid-area:right-sidebar;min-width:0}
+#native-rail[hidden],#late-cinema[hidden]{display:none}
+#late-cinema{grid-area:1 / 1 / -1 / -1;z-index:20;transform:translateY(12px);overflow:clip;container:cinema/size}
+#late-cinema #routed-lyrics{height:100vh;background:#174d58}
+#shell.late #global-nav-bar,#shell.late footer,[data-npb-layer].dimmed{opacity:0;visibility:hidden}
 #library-body.compact #library-title,#library-body.compact [role=tablist],#library-body.compact [data-encore-id=text]{display:none}
 #library-body:not(.compact) #library-icon{display:none}
 #library-body .list-scroll{overflow:auto;flex:1;min-height:0}
@@ -41,12 +46,12 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#mix'+i+'" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none;background:hsl('+i*43+',38%,37%)"></i><div style="min-width:0"><div data-encore-id="text">Playlist '+(i+1)+'</div><small data-encore-id="text">Playlist · Local account</small></div></a></div></div>').join('')}</div></div></div></nav></div>
 <div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px">Playlist</div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
-<footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div id="row">
+<footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
 <div><div id="track" data-testid="now-playing-widget"><div id="art"></div><div style="min-width:0"><div data-testid="context-item-info-title">A track with a very long title that cannot fit on a single line</div><small>Artist name</small></div></div></div>
 <div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button>↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div></aside></footer>
-<div data-testid="right-sidebar" hidden><aside id="queue-panel"><h2>Queue</h2><ol>${Array.from({length:24},(_,i)=>`<li style="min-height:44px">Track ${i+1}</li>`).join('')}</ol></aside></div>
+<div id="native-rail" hidden><div style="width:286px"><h2>Queue</h2><ol>${Array.from({length:24},(_,i)=>`<li style="min-height:44px">Track ${i+1}</li>`).join('')}</ol></div></div>
 </div></div></div>`;
 async function test(browser) {
   const page = await browser.newPage({hasTouch:true, isMobile:true,viewport:{width:390,height:844}});
@@ -75,20 +80,43 @@ async function test(browser) {
     queue.addEventListener('click',()=>{
       const open=queue.getAttribute('aria-pressed')!=='true';
       queue.setAttribute('aria-pressed',String(open));
-      document.querySelector('[data-testid=right-sidebar]').hidden=!open;
+      document.querySelector('#native-rail').hidden=!open;
     });
     const lyrics=document.querySelector('[data-testid=lyrics-button]');
     lyrics.addEventListener('click',()=>{
       const open=lyrics.getAttribute('aria-pressed')!=='true';
       lyrics.setAttribute('aria-pressed',String(open));
-      (document.querySelector('#lyrics-cinema') || document.querySelector('#routed-lyrics')).hidden=!open;
+      const current = document.querySelector('#lyrics-cinema') || document.querySelector('#routed-lyrics');
+      current.hidden = !open;
       document.querySelector('#shell').classList.toggle('cinema',open);
+      const existing = document.querySelector('#late-cinema');
+      if (existing) existing.hidden = !open;
+      if (!open) {
+        document.querySelector('#shell').classList.remove('late');
+        document.querySelector('[data-npb-layer]').classList.remove('dimmed');
+      } else if (innerWidth === 430 && !existing) {
+        setTimeout(()=>{
+          if (current.hidden) return;
+          const host = document.createElement('div');
+          host.id = 'late-cinema';
+          const viewport = document.createElement('div');
+          viewport.style.cssText = 'position:fixed;inset:0;transform:scale(1.05);contain:paint';
+          // Replace the previous container the way the production cinema view does.
+          const loaded = current.cloneNode(true);
+          current.remove();
+          viewport.append(loaded);
+          host.append(viewport);
+          document.querySelector('#shell').append(host);
+          document.querySelector('#shell').classList.add('late');
+          document.querySelector('[data-npb-layer]').classList.add('dimmed');
+        },3100);
+      }
     });
   });
-  assert.equal(await page.locator('#onlyfy-navigation,#onlyfy-player-actions,#onlyfy-library').count(),0);
+  assert.equal(await page.locator('#onlyfy-navigation,#onlyfy-player-actions').count(),0);
   assert.equal(await page.locator('[data-testid=friend-activity-button]').isVisible(),false);
   assert.equal(await page.locator('[data-testid=connect-device-button]').isVisible(),false);
-  const libraryControl = page.locator('[data-onlyfy-library-control]');
+  const libraryControl = page.locator('#onlyfy-library');
   await libraryControl.waitFor();
   await page.locator('#bell').tap();
   assert.equal(await page.locator('[role=tooltip]').isVisible(),false);
@@ -102,7 +130,7 @@ async function test(browser) {
   for (const [width,height] of [[320,568],[360,740],[390,844],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});
     await page.waitForFunction(w=>innerWidth===w,width);
-    for(const selector of ['#main-view','[data-onlyfy-library-control]','#track','#bell','[data-testid=user-widget-link]','#general button','#controls input','#utils button:visible']) {
+    for(const selector of ['#main-view','#onlyfy-library','#track','#bell','[data-testid=user-widget-link]','#general button','#controls input','#utils button:visible']) {
       const boxes=await page.locator(selector).evaluateAll(els=>els.map(el=> {
         const {x,y,width,height}=el.getBoundingClientRect();
         return [x,y,width,height,el.contains(document.elementFromPoint(x+width/2,y+height/2))];
@@ -124,6 +152,10 @@ async function test(browser) {
         getComputedStyle(document.querySelector('#main-view')).overflowY];
     });
     assert.deepEqual(scrollInfo,[180,'auto','thin','visible','hidden']);
+    assert.equal(await libraryControl.textContent(),'Library');
+    const libraryBox = await libraryControl.boundingBox();
+    const libraryColor = await libraryControl.evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.equal(libraryColor,'rgb(231, 248, 238)');
     const navBefore=await page.locator('#global-nav-bar').boundingBox();
     const playerBefore=await page.locator('footer').boundingBox();
     if (width === 390) await page.evaluate(()=>{
@@ -143,6 +175,14 @@ async function test(browser) {
       await button.tap();
       const panel = page.locator(`[data-onlyfy-player-pane="${kind}"]`);
       await panel.waitFor();
+      if (kind === 'lyrics' && width === 430) {
+        await page.locator('#late-cinema [data-onlyfy-player-pane="lyrics"]').waitFor({timeout:6000});
+        assert.ok(await lyricsButton.isVisible());
+      }
+      if (kind === 'queue') {
+        assert.equal(await panel.getAttribute('id'),'native-rail');
+        assert.equal(await panel.locator(':scope > div').evaluate(el=>el.clientWidth),width);
+      }
       const box = await panel.boundingBox();
       assert.ok(box.y>=navBefore.y+navBefore.height-1 && box.y+box.height<=playerBefore.y+1 && box.height>80,JSON.stringify(box));
       assert.deepEqual(await page.locator('#global-nav-bar').boundingBox(),navBefore);
@@ -177,9 +217,13 @@ async function test(browser) {
       if(innerWidth===360) document.querySelector('[data-testid=collapse-library-button]').setAttribute('aria-label','Biblioteca');
     });
     const clicks=await page.evaluate(()=>window.libraryToggles);
-    await page.locator('[data-onlyfy-library-control]').tap();
+    await page.locator('#onlyfy-library').tap();
     await page.locator('#library-title').waitFor();
     assert.equal(await page.evaluate(()=>window.libraryToggles),clicks+1);
+    assert.equal(await libraryControl.textContent(),'Library');
+    assert.equal(await libraryControl.getAttribute('aria-expanded'),'true');
+    assert.deepEqual(await libraryControl.boundingBox(),libraryBox);
+    assert.equal(await libraryControl.evaluate(el=>getComputedStyle(el).backgroundColor),libraryColor);
     assert.ok(await page.locator('[role=tablist]').isVisible());
     assert.ok(await page.locator('[data-encore-id=text]').first().isVisible());
     assert.equal(await page.locator('#main-view').isVisible(),false);
@@ -214,11 +258,11 @@ async function test(browser) {
   await toggle.tap();
   await page.waitForFunction(()=>window.mode==="desktop");
   assert.deepEqual(await page.evaluate(()=>[window.setting,window.mode,document.querySelector('meta').content,document.documentElement.className]),[false,'desktop','width=1000','']);
-  assert.equal(await page.locator('[data-onlyfy-library-control]').count(),0);
+  assert.equal(await page.locator('#onlyfy-library').count(),0);
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; single Home scroll owner; native lyrics and queue; native compact-to-expanded Library; player hit targets; menu and desktop restoration');
+  console.log('PASS: 5 viewports; single Home scroll owner; delayed cinema replacement; native Queue rail; stable Library shortcut; player hit targets; menu and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});

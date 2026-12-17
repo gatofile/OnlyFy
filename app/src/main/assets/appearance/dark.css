@@ -559,42 +559,27 @@ html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, [data-onlyfy-
   display: none !important;
 }
 
-/* The native Library header doubles as the shortcut while its list is hidden. */
-html.onlyfy-mobile-layout:not(.onlyfy-library-open) #Desktop_LeftSidebar_Id:has([data-onlyfy-library-control]) {
-  z-index: 7;
-  overflow: visible !important;
+/* Keep the Library shortcut visually independent of Spotify’s sidebar state. */
+html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]):has(> #onlyfy-library) {
+  position: relative !important;
 }
-html.onlyfy-mobile-layout:not(.onlyfy-library-open) #Desktop_LeftSidebar_Id :is(.Root__nav-bar,[data-testid="left-sidebar"]):has([data-onlyfy-library-control]) {
-  display: flex !important;
+html.onlyfy-mobile-layout #onlyfy-library {
+  position: absolute;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  border: none;
+  border-radius: 999px;
+  background: #e7f8ee;
+  color: #103321;
+  min-width: 76px;
+  min-height: var(--of-hit);
+  padding: 0 16px;
+  font: 600 14px/1 system-ui,sans-serif;
+  touch-action: manipulation;
 }
-html.onlyfy-mobile-layout:not(.onlyfy-library-open) #Desktop_LeftSidebar_Id :is(div,nav,header):has([data-onlyfy-library-control]) {
-  contain: none !important;
-  transform: none !important;
-  will-change: auto !important;
-}
-html.onlyfy-mobile-layout:not(.onlyfy-library-open) [data-onlyfy-library-control] {
-  position: fixed !important;
-  inset: var(--of-library-top, 28px) auto auto 50% !important;
-  transform: translate(-50%,-50%) !important;
-  min-width: var(--of-hit) !important;
-  max-width: max(var(--of-hit), calc(100vw - 210px)) !important;
-  min-height: var(--of-hit) !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
-  overflow: hidden !important;
-  white-space: nowrap !important;
-  z-index: 7;
-}
-html.onlyfy-mobile-layout:not(.onlyfy-library-open) [data-onlyfy-library-heading] {
-  display: grid !important;
-  align-items: center;
-  margin: 0 !important;
-  cursor: pointer;
-}
-html.onlyfy-mobile-layout:not(.onlyfy-library-open):has(#global-nav-bar [data-testid="search-input"]:is(:focus,:not(:placeholder-shown)))
-    [data-onlyfy-library-control] {
-  visibility: hidden !important;
-  pointer-events: none !important;
+html.onlyfy-mobile-layout #global-nav-bar:has([data-testid="search-input"]:is(:focus,:not(:placeholder-shown))) > #onlyfy-library {
+  display: none;
 }
 
 html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) :is(
@@ -621,7 +606,7 @@ html.onlyfy-mobile-layout.onlyfy-player-pane-open :is(#global-nav-bar,[data-test
   display: flex !important;
   visibility: visible !important;
   opacity: 1 !important;
-  z-index: 6 !important;
+  z-index: 7 !important;
 }
 html.onlyfy-mobile-layout.onlyfy-player-pane-open :is(.Root__now-playing-bar,footer:has([data-testid="now-playing-bar"]),
     div:has(> [data-testid="now-playing-bar"])) {
@@ -631,40 +616,64 @@ html.onlyfy-mobile-layout.onlyfy-player-pane-open :is(.Root__now-playing-bar,foo
   opacity: 1 !important;
   position: relative !important;
   inset: auto !important;
-  z-index: 6 !important;
+  z-index: 7 !important;
 }
 html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-testid="now-playing-bar"] {
   display: block !important;
   visibility: visible !important;
   opacity: 1 !important;
 }
-html.onlyfy-mobile-layout.onlyfy-player-pane-open :is(#main-view,.main-view-container__scroll-node,
-    .main-view-container__scroll-node > div,.main-view-container__scroll-node-child,main):has([data-onlyfy-player-pane]) {
-  contain: none !important;
+html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-testid="now-playing-bar"] [data-npb-layer] {
+  opacity: 1 !important;
   transform: none !important;
-  will-change: auto !important;
-  overflow: visible !important;
+  translate: none !important;
+  pointer-events: auto !important;
+}
+html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-onlyfy-pane-path] {
+  display: contents !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-onlyfy-pane-path] > :not([data-onlyfy-pane-path],[data-onlyfy-player-pane]) {
+  display: none !important;
 }
 html.onlyfy-mobile-layout [data-onlyfy-player-pane] {
-  position: fixed !important;
-  inset: var(--of-player-pane-top, 56px) 0 auto !important;
+  grid-area: main-view !important;
+  position: relative !important;
+  inset: auto !important;
   width: 100% !important;
-  height: var(--of-player-pane-height, 0px) !important;
+  height: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
   max-width: none !important;
   max-height: none !important;
   box-sizing: border-box !important;
   margin: 0 !important;
+  transform: none !important;
+  translate: none !important;
   display: block !important;
   visibility: visible !important;
   opacity: 1 !important;
-  z-index: 4 !important;
+  z-index: 6 !important;
   overflow: hidden auto !important;
   overscroll-behavior: contain;
 }
 html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] {
   background: var(--background-base, #121212);
+  display: flex !important;
+  flex-direction: column !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] > div {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"] {
+  background-color: var(--lyrics-color-background, var(--background-base, #121212));
+}
+/* Skip the desktop cinema snapshot animation on the phone layout. */
+html.onlyfy-mobile-layout::view-transition {
+  display: none;
 }
 html.onlyfy-mobile-layout.onlyfy-player-pane-open :is(#lyrics-cinema,.Root__lyrics-cinema):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])) {
   visibility: hidden !important;
@@ -683,7 +692,11 @@ html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"] :is(.lyrics-lyricsC
   font-size: clamp(20px,5.6vw,32px) !important;
   overflow-wrap: anywhere;
 }
+html.onlyfy-mobile-layout.onlyfy-library-open #Desktop_LeftSidebar_Id {
+  transform: none !important;
+}
 html.onlyfy-mobile-layout.onlyfy-library-open [data-onlyfy-player-pane] {
   content-visibility: hidden;
+  visibility: hidden !important;
   pointer-events: none;
 }
