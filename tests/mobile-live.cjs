@@ -1,6 +1,7 @@
 // Public, signed-out desktop site with phone dimensions. Never starts playback.
 const { chromium } = require('playwright-core');
 const fs = require('node:fs');
+const assert = require('node:assert/strict');
 const assets = 'app/src/main/assets/appearance/';
 async function run(browser) {
   fs.mkdirSync('phone-screens', {recursive:true});
@@ -30,10 +31,21 @@ async function run(browser) {
       // Small preview in the CI log for clients without artifact downloads.
       for (const part of shot.toString('base64').match(/.{1,6000}/g)) console.log('preview-'+name+' '+part);
     }
+    for (const selector of ['#main-view','#global-nav-bar','[data-testid=now-playing-bar]']) {
+      const [x,y,w,h] = metrics[selector];
+      assert.ok(x>=-1 && y>=-1 && w>=metrics.width-2 && x+w<=metrics.width+1 &&
+        h>0 && y+h<=metrics.height+1, name+' viewport: '+selector);
+    }
+    if (name.startsWith('home')) assert.ok(metrics['[data-testid=card-image]'][2]>=100);
+    if (name.startsWith('library')) assert.equal(metrics['#Desktop_LeftSidebar_Id'][2],metrics.width);
+    if (name.startsWith('album')) {
+      const [x,,w] = metrics['[data-testid=tracklist-row]'];
+      assert.ok(x>=0 && w>0 && x+w<=metrics.width);
+    }
   }
   await page.goto('https://open.spotify.com/', {waitUntil:'domcontentloaded'});
   await page.addStyleTag({path:assets+'dark.css'});
-  await page.locator('#main-view').waitFor({timeout:20000}).catch(()=>{});
+  await page.locator('[data-testid=card-image]').first().waitFor({timeout:25000});
   await capture('home390');
   await page.locator('#onlyfy-library').tap({timeout:4000});
   await capture('library390');
@@ -43,19 +55,21 @@ async function run(browser) {
   await capture('home320');
   const album = page.locator('main a[href*="/album/"]').first();
   if (!await album.count()) throw Error('Public album link unavailable');
+  await album.tap({trial:true, timeout:5000});
   const url = new URL(await album.getAttribute('href'), page.url()).href;
-  console.log('details',await page.evaluate(()=>Array.from(document.querySelectorAll('#global-nav-bar button, #global-nav-bar a, #global-nav-bar input'),e=>[e.dataset.testid,e.ariaLabel,e.getAttribute('href'),e.offsetWidth])));
   const search = page.locator('#global-nav-bar [data-testid=search-input],#global-nav-bar [data-testid=search-icon], #global-nav-bar [aria-label="Search"],#global-nav-bar a[href="/search"]').filter({visible:true}).first();
-  if (await search.count()) {
+  {
     await search.tap({timeout:3000});
     await page.locator('#global-nav-bar [data-testid=search-input]').fill('Piano',{timeout:3000});
+    await page.waitForTimeout(4200);
     await capture('search320');
+    await page.locator('[data-testid=search-input]').blur();
+    await capture('results320');
   }
   await page.setViewportSize({width:390,height:844});
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.addStyleTag({path:assets+'dark.css'});
   await page.locator('[data-testid=tracklist-row]').first().waitFor({timeout:15000});
-  console.log('extra',await page.evaluate(()=>['[data-testid=tracklist-row] > :first-child','[data-testid=tracklist-row] > :last-child'].map(sel=>Array.from(document.querySelector(sel).querySelectorAll('*'),el=>[el.tagName,el.ariaLabel,el.dataset.testid,getComputedStyle(el).position, ...['x','y','width','height'].map(k=>Math.round(el.getBoundingClientRect()[k]))]))));
   for (const [width,height] of [[390,844],[320,640],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});
     await capture('album'+width);
