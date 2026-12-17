@@ -18,7 +18,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: v1.1.5
+      TAG: v1.1.6
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       EXPECTED_CERT: d8a28a3a6d525f46ac7c66dec876d5cd5ce4b6c690ccef35bf9f778bc8c9df86
@@ -53,7 +53,7 @@ jobs:
           "$sdk_tools/zipalign" -f -P 16 4 "$unsigned" aligned.apk
           test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD"
           printf '%s' "$KEYSTORE_B64" | base64 --decode > release.p12
-          apk="OnlyFy-1.1.5.apk"
+          apk="OnlyFy-1.1.6.apk"
           "$sdk_tools/apksigner" sign --ks release.p12 --ks-key-alias onlyfy \
             --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out "$apk" aligned.apk
           cert=$("$sdk_tools/apksigner" verify --print-certs "$apk" | awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}')
@@ -63,5 +63,5 @@ jobs:
       - name: Publish signed release
         run: |
           gh release create "$TAG" OnlyFy-1.1.5.apk update.json \
-            --title "OnlyFy 1.1.5" \
-            --notes "Adds a one-time warning and shortcut to Spotify app settings for audio-session conflicts. Improves Spotify desktop layout on phones by collapsing the navigation rail, prioritizing the main feed and keeping the bottom player within screen width."
+            --title "OnlyFy 1.1.6" \
+            --notes "Adds a one-time warning and shortcut to Spotify app settings for audio-session conflicts. Refines Spotify desktop layout on phones by removing CSS overrides that caused overlap and clipping, preserving Spotify's native player flow and hiding the optional right panel."
