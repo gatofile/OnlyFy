@@ -60,8 +60,9 @@ jobs:
           test "$cert" = "$EXPECTED_CERT"
           python3 scripts/update-metadata.py "$TAG" OnlyFy-1.1.8.apk --aapt2 "$sdk_tools/aapt2" > update.json
           rm -f release.p12 aligned.apk
-      - name: Publish single APK
+      - name: Update existing release assets
         run: |
-          gh release create "$TAG" OnlyFy-1.1.8.apk update.json \
+          gh release edit "$TAG" \
             --title "OnlyFy 1.1.8 — Responsive desktop site" \
-            --notes "Single OnlyFy edition. Spotify always loads with the desktop user agent. A Mobile layout switch is added to the top-right profile menu; it applies optional responsive CSS for portrait screens without switching to Spotify's mobile website."
+            --notes "Single OnlyFy edition. Spotify keeps the original desktop user agent and viewport by default. The Mobile layout switch appears in Spotify menus and applies optional responsive CSS without switching to Spotify's mobile website."
+          gh release upload "$TAG" OnlyFy-1.1.8.apk update.json --clobber
