@@ -14,6 +14,7 @@
   const PLAYER = '[data-testid="now-playing-bar"]';
   let libraryOpen = false;
   let libraryControl = null;
+  let libraryHeading = null;
   let previousLocation = "";
   let expansion = null;
   let scrollOwner = null;
@@ -21,7 +22,7 @@
     '[data-testid="collapse-library-button"]', '[data-testid="expand-library-button"]',
     '[data-testid="collapse-your-library"]', '[data-testid="expand-your-library"]',
     '[data-testid="collapse-library"]', '[data-testid="expand-library"]',
-    'button[aria-label*="Your Library" i]', '[role="button"][aria-label*="Your Library" i]', '[aria-label="Your Library" i]',
+    'button[aria-label*="Your Library" i]', '[role="button"][aria-label*="Your Library" i]',
     'button[title*="Your Library" i]'
   ].join(",");
   const PLAYER_BUTTONS = {
@@ -104,7 +105,19 @@
   function syncLibrary() {
     const nav = enabled && document.querySelector(NAV);
     const library = nav && document.querySelector(LIBRARY);
-    const control = library ? libraryToggle(library) : null;
+    const toggle = library ? libraryToggle(library) : null;
+    // Signed-out Spotify renders a heading and has no separate collapse button.
+    const heading = library && !toggle ? library.querySelector('nav h1:not([role]):not([tabindex]),h1[data-onlyfy-library-heading]') : null;
+    const control = toggle || heading;
+    if (heading !== libraryHeading) {
+      libraryHeading?.removeAttribute("data-onlyfy-library-heading");
+      libraryHeading?.removeAttribute("role");
+      libraryHeading?.removeAttribute("tabindex");
+      heading?.setAttribute("data-onlyfy-library-heading", "");
+      heading?.setAttribute("role", "button");
+      heading?.setAttribute("tabindex", "0");
+      libraryHeading = heading;
+    }
     if (control !== libraryControl) {
       libraryControl?.removeAttribute("data-onlyfy-library-control");
       libraryControl?.style.removeProperty("--of-library-top");
@@ -115,7 +128,7 @@
       previousLocation = location.href;
       if (libraryOpen) showLibrary(false);
     }
-    if (libraryOpen && library) expandLibrary(library);
+    if (libraryOpen && toggle) expandLibrary(library);
     else if (control) {
       const {top, height} = nav.getBoundingClientRect();
       setPosition(control, "--of-library-top", top + height / 2);
@@ -127,6 +140,13 @@
     if (element.style.getPropertyValue(property) !== value) element.style.setProperty(property, value);
   }
 
+  function toggleLibrary(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    showLibrary(!libraryOpen);
+    scheduleScan();
+  }
+
   function libraryToggle(library) {
     // The same native header control can be called "collapse" even when
     // opening a collapsed rail. Prefer that control over create/maximize.
@@ -135,7 +155,7 @@
       const label = [el.getAttribute("aria-label"),el.title,el.dataset.testid].join(" ");
       return !/fullscreen|full.screen|maximi[sz]e|expand.button/i.test(label);
     }) || [...library.querySelectorAll('button,[role="button"]')].find(el => {
-      if (el.closest('[role="grid"],[data-encore-id="listRow"]')) return false;
+      if (el === libraryHeading || el.closest('[role="grid"],[data-encore-id="listRow"]')) return false;
       const label = [el.getAttribute("aria-label"),el.title].join(" ");
       return /(?:expand|collapse) (?:your )?library/i.test(label);
     });
@@ -436,10 +456,7 @@
       if (enabled && event.isTrusted && libraryControl?.contains(event.target)) {
         // Use Spotify's own header as the mobile Library control and keep
         // its compact/expanded state independent from the visible phone pane.
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        showLibrary(!libraryOpen);
-        scheduleScan();
+        toggleLibrary(event);
         return;
       }
       if (enabled && event.target.closest(PLAYER)) {
@@ -464,6 +481,10 @@
     }, true);
     window.addEventListener("popstate", () => showLibrary(false));
     document.addEventListener("keydown", event => {
+      if (enabled && event.target === libraryHeading && ["Enter", " "].includes(event.key)) {
+        toggleLibrary(event);
+        return;
+      }
       if (event.key === "Escape") {
         if (libraryOpen) {
           showLibrary(false);

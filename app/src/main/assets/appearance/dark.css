@@ -585,6 +585,12 @@ html.onlyfy-mobile-layout:not(.onlyfy-library-open) [data-onlyfy-library-control
   white-space: nowrap !important;
   z-index: 7;
 }
+html.onlyfy-mobile-layout:not(.onlyfy-library-open) [data-onlyfy-library-heading] {
+  display: grid !important;
+  align-items: center;
+  margin: 0 !important;
+  cursor: pointer;
+}
 html.onlyfy-mobile-layout:not(.onlyfy-library-open):has(#global-nav-bar [data-testid="search-input"]:is(:focus,:not(:placeholder-shown)))
     [data-onlyfy-library-control] {
   visibility: hidden !important;
