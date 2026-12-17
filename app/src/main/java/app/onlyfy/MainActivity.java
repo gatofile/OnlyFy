@@ -104,6 +104,11 @@ public final class MainActivity extends Activity {
                 view.coverUntilFirstPaint(Color.rgb(15,15,15));
             }
             @Override public void onFullScreen(GeckoSession s, boolean enabled) {
+                // A video or a double tap must not rotate a phone or hide transport controls.
+                if (enabled && s.getSettings().getViewportMode() == GeckoSessionSettings.VIEWPORT_MODE_MOBILE) {
+                    s.exitFullScreen();
+                    return;
+                }
                 fullscreen = enabled;
                 if (enabled) {
                     getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -163,6 +168,8 @@ public final class MainActivity extends Activity {
                         ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE
                         : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
                     boolean changed = settings.getUserAgentMode() != userAgent || settings.getViewportMode() != viewport;
+                    if (fullscreen && viewport == GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
+                        s.exitFullScreen();
                     settings.setUserAgentMode(userAgent);
                     settings.setViewportMode(viewport);
                     result.complete(p.dismiss());

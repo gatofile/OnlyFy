@@ -26,7 +26,12 @@ async function run(browser) {
       return result;
     });
     console.log(name, JSON.stringify(metrics));
-    await page.screenshot({path:'phone-screens/'+name+'.jpg',quality:80});
+    const preview = await page.screenshot({path:'phone-screens/'+name+'.jpg',quality:55});
+    if (['home390','home320','library390','album320','results320','menu320'].includes(name))
+      for (const part of preview.toString('base64').match(/.{1,6000}/g)) console.log('preview-'+name+' '+part);
+    if (name.startsWith('home')) {
+      console.log('sizes', await page.evaluate(()=>JSON.stringify([...document.querySelectorAll('#main-view,main,[data-testid=home-page],[data-testid=carousel-scroller],[data-testid=component-shelf]')].map(e=>[e.dataset.testid||e.tagName,e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight]))));
+    }
     for (const selector of ['#main-view','#global-nav-bar','[data-testid=now-playing-bar]']) {
       const [x,y,w,h] = metrics[selector];
       assert.ok(x>=-1 && y>=-1 && w>=metrics.width-2 && x+w<=metrics.width+1 &&
@@ -74,6 +79,11 @@ async function run(browser) {
   for (const [width,height] of [[390,844],[320,640],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});
     await capture('album'+width);
+    if(width===320) {
+      await page.locator('[data-testid=action-bar-row] [data-testid=more-button]').first().tap({timeout:4000});
+      await capture('menu320');
+      await page.keyboard.press('Escape');
+    }
   }
 }
 (async () => {

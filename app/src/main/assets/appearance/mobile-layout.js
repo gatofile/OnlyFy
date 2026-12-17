@@ -11,6 +11,66 @@
   const LIBRARY_BUTTON = "onlyfy-library";
   let libraryOpen = false;
   let previousLocation = "";
+  const FULLSCREEN = '[data-testid="fullscreen-mode-button"], [data-testid="control-button-fullscreen"], [data-testid="fullscreen-button"], [data-testid="full-screen-button"]';
+  const suppressedTitles = new Map();
+
+  // A native title can appear even when the site's tooltip is hidden. Keep
+  // its accessible name and restore the original attributes in desktop mode.
+  function onTouch(event) {
+    if (!enabled || event.pointerType === "mouse") return;
+    const target = event.target.closest('button,a,[role="button"],[role="menuitem"]');
+    if (!target?.title || suppressedTitles.has(target)) return;
+    const addedLabel = !target.hasAttribute("aria-label") &&
+      !target.hasAttribute("aria-labelledby") && !target.textContent.trim();
+    if (addedLabel) target.setAttribute("aria-label", target.title);
+    suppressedTitles.set(target, {title:target.title, addedLabel});
+    target.removeAttribute("title");
+  }
+
+  function restoreTitles() {
+    for (const [el, original] of suppressedTitles) {
+      if (enabled && el.isConnected && !el.hasAttribute("title")) continue;
+      if (!el.hasAttribute("title")) el.title = original.title;
+      if (original.addedLabel && el.getAttribute("aria-label") === original.title)
+        el.removeAttribute("aria-label");
+      suppressedTitles.delete(el);
+    }
+  }
+
+  function exitMobileFullscreen() {
+    if (enabled && document.fullscreenElement)
+      document.exitFullscreen().catch(() => {});
+  }
+
+  // Floating menus may be anchored to either edge or positioned by a
+  // translated ancestor. Correct only the residual offset after CSS sizing.
+  const positionedMenus = new Set();
+  function fitMenus() {
+    for (const el of positionedMenus) {
+      if (enabled && el.isConnected && visible(el)) continue;
+      el.style.removeProperty("--of-menu-x");
+      el.style.removeProperty("--of-menu-y");
+      positionedMenus.delete(el);
+    }
+    if (!enabled) return;
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
+    for (const el of document.querySelectorAll(MENU_SELECTOR)) {
+      if (el.parentElement?.closest(MENU_SELECTOR) || !visible(el)) continue;
+      const rect = el.getBoundingClientRect();
+      for (const [axis, start, end, size] of [
+        ["x", rect.left, rect.right, width], ["y", rect.top, rect.bottom, height]
+      ]) {
+        const key = "--of-menu-" + axis;
+        const old = parseFloat(el.style.getPropertyValue(key)) || 0;
+        const shift = Math.round(Math.max(8 - start + old, Math.min(0, size - 8 - end + old)));
+        if (shift !== old) {
+          el.style.setProperty(key, shift + "px");
+          positionedMenus.add(el);
+        }
+      }
+    }
+  }
 
   function showLibrary(open) {
     libraryOpen = open;
@@ -31,6 +91,17 @@
       previousLocation = location.href;
       if (libraryOpen) showLibrary(false);
     }
+    // A compact desktop rail can survive a layout switch. Expand it once
+    // when the user enters Library, without changing filters or sort order.
+    if (libraryOpen && !library.hasAttribute("data-onlyfy-checked")) {
+      const expand = library.querySelector('[data-testid="expand-library-button"],button[aria-label="Expand Your Library" i]');
+      if (expand && (expand.getAttribute("aria-expanded") === "false" ||
+          !library.querySelector('[role="gridcell"] a, [data-encore-id="listRow"]'))) {
+        library.setAttribute("data-onlyfy-checked", "");
+        expand.click();
+      }
+    }
+    if (!libraryOpen) library.removeAttribute("data-onlyfy-checked");
     if (button && nav.contains(button)) return;
     button?.remove();
     const toggle = document.createElement("button");
@@ -72,6 +143,9 @@
     document.documentElement?.classList.toggle("onlyfy-mobile-layout", enabled);
     syncViewport();
     syncLibrary();
+    restoreTitles();
+    exitMobileFullscreen();
+    scheduleScan();
   }
 
   function requestNativeMode() {
@@ -193,6 +267,8 @@
       syncViewport();
       syncLibrary();
       addToActiveMenu();
+      fitMenus();
+      restoreTitles();
       forceMaximumVolume();
     });
   }
@@ -206,10 +282,17 @@
       attributeFilter: ["class", "style", "aria-hidden", "role"]
     });
     forceMaximumVolume();
+    document.addEventListener("pointerdown", onTouch, true);
+    document.addEventListener("fullscreenchange", exitMobileFullscreen);
+    window.addEventListener("resize", scheduleScan);
     document.addEventListener("click", event => {
+      if (enabled && event.target.closest(FULLSCREEN)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (libraryOpen && !event.target.closest("#" + LIBRARY_BUTTON) &&
-          (event.target.closest('a[href], [data-testid="home-button"]') ||
-           event.target.closest('#global-nav-bar, [data-testid="global-nav-bar"]'))) {
+          (event.target.closest('a[href], [data-testid="home-button"], [data-testid="search-input"], [data-testid="search-icon"]'))) {
         showLibrary(false);
       }
       scheduleScan();
