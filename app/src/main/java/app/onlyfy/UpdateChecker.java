@@ -30,6 +30,7 @@ final class UpdateChecker {
     private UpdateInfo pending, ready;
     private boolean waitingForPermission;
     private Future<?> download;
+    private int downloadId;
     private final SharedPreferences preferences;
     private AlertDialog dialog;
 
@@ -65,12 +66,14 @@ final class UpdateChecker {
 
     void check(boolean manual) {
         long now=SystemClock.elapsedRealtime();
+        if (closed) return;
         if (manual && ready!=null && apk(ready).isFile()) { readyDialog(); return; }
         if (download!=null) {
             if (manual) Toast.makeText(activity,"An update is downloading.",Toast.LENGTH_SHORT).show();
             return;
         }
-        if (closed || running || (!manual && lastAttempt>=0 && now-lastAttempt<5*60_000L)) return;
+        if (running && manual) Toast.makeText(activity,"Already checking for updates…",Toast.LENGTH_SHORT).show();
+        if (running || (!manual && lastAttempt>=0 && now-lastAttempt<5*60_000L)) return;
         running=true; lastAttempt=now;
         if (manual) Toast.makeText(activity,"Checking for updates…",Toast.LENGTH_SHORT).show();
         network.execute(() -> {
@@ -126,11 +129,13 @@ final class UpdateChecker {
 
     private void download(UpdateInfo release, boolean automatic) {
         if (download!=null || closed) return;
+        final int request=++downloadId;
         android.widget.ProgressBar bar=new android.widget.ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);
         bar.setIndeterminate(true);
         if (!automatic) {
             dialog=new AlertDialog.Builder(activity).setTitle("Downloading "+release.versionName)
                 .setView(bar).setCancelable(false).setNegativeButton("Cancel",(d,w)->{
+                    downloadId++;
                     if (download!=null) download.cancel(true);
                     download=null;
                 }).show();
@@ -149,7 +154,7 @@ final class UpdateChecker {
                         UpdateDownload.copy(input,out,connection.getContentLengthLong(),release.sha256,percent->{
                             if (automatic && activity.getSystemService(ConnectivityManager.class).isActiveNetworkMetered())
                                 throw new CancellationException();
-                            if (!automatic) ui.post(()->{bar.setIndeterminate(false); bar.setProgress(percent);});
+                            if (!automatic && percent>=0) ui.post(()->{bar.setIndeterminate(false); bar.setProgress(percent);});
                         });
                     } finally { connection.disconnect(); }
                     if (!tmp.renameTo(destination)) throw new IOException("Could not save update");
@@ -175,7 +180,7 @@ final class UpdateChecker {
             boolean verified=success;
             if (Thread.currentThread().isInterrupted()) return;
             ui.post(()->{
-                if (closed || download==null) return;
+                if (closed || download==null || request!=downloadId) return;
                 download=null;
                 if (!automatic && dialog!=null) dialog.dismiss();
                 if (verified) {

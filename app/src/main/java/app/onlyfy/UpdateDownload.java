@@ -25,8 +25,10 @@ final class UpdateDownload {
             if (count > LIMIT) throw new IOException("Download too large");
             sha.update(buffer, 0, n);
             output.write(buffer, 0, n);
-            if (size > 0) {
-                int percent = (int)(100 * count / size);
+            {
+                // Chunked responses have no total: report each MiB to let
+                // automatic downloads stop on a newly metered connection.
+                int percent = size > 0 ? (int)(100 * count / size) : -2 - (int)(count >> 20);
                 if (percent != previous) progress.accept(percent);
                 previous = percent;
             }

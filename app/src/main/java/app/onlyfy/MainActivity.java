@@ -296,9 +296,12 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        if (!app.ready) return;
         String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates"};
         new AlertDialog.Builder(this).setTitle("OnlyFy").setItems(entries, (d, which) -> {
+            if (which < 2 && !app.ready) {
+                Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
+                return;
+            }
             if (which == 0) app.session.loadUri("https://open.spotify.com/");
             if (which == 1) showExtension("ublock");
             if (which == 2) new AlertDialog.Builder(this).setTitle("Background playback")
