@@ -31,6 +31,7 @@ jobs:
       - name: Check release version and update handling
         run: |
           grep -Fq "versionName '${TAG#v}'" app/build.gradle
+          grep -Fq "const APP_VERSION = \"${TAG#v}\";" app/src/main/assets/appearance/mobile-layout.js
           javac -d "$RUNNER_TEMP" app/src/main/java/app/onlyfy/UpdateInfo.java app/src/main/java/app/onlyfy/UpdateDownload.java tests/UpdateInfoTest.java
           java -cp "$RUNNER_TEMP" app.onlyfy.UpdateInfoTest
           node --check app/src/main/assets/appearance/mobile-layout.js

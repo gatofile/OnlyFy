@@ -3,11 +3,12 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.1.02";
+  const APP_VERSION = "1.3.1.03";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"]';
   let enabled = false;
   let scanQueued = false;
+  let searchDismissQueued = false;
   let accountMenu = false;
   const ACCOUNT = '[data-testid="user-widget-link"],[data-testid="user-widget-avatar"],[data-testid="user-widget-dropdown"],[data-testid="unauth-user-widget-link"],#global-nav-bar [aria-haspopup="menu"]';
 
@@ -16,6 +17,7 @@
   const NAV = '#global-nav-bar,[data-testid="global-nav-bar"]';
   const PLAYER = '[data-testid="now-playing-bar"]';
   const SEARCH_INPUT = '[data-testid="search-input"]';
+  const SEARCH_DROPDOWN = '#search-dropdown,[data-testid="search-dropdown"]';
   const SEARCH_TRACK = '#main-view [data-testid="tracklist-row"]';
   const SEARCH_PLAY = '[data-testid="play-button"],[data-testid="play-track-button"],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i]';
   const CONNECT_BAR = '[data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar';
@@ -523,6 +525,7 @@
       scanQueued = false;
       syncViewport();
       syncLibrary();
+      syncSearch();
       if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR))
         bar.toggleAttribute("data-onlyfy-remote-playback", !!bar.textContent.trim());
       syncScrollOwner(syncPlayerPane());
@@ -533,12 +536,53 @@
     });
   }
 
-  function closeSearchAfterPlayback() {
-    if (!enabled || !/^\/search(?:\/|$)/.test(location.pathname)) return;
+  function isSearchPage() {
+    return /^\/search(?:\/|$)/.test(location.pathname);
+  }
+
+  function syncSearch() {
+    const root = document.documentElement;
+    const searchPage = enabled && isSearchPage();
+    if (searchPage && !root.classList.contains("onlyfy-search-page")) dismissPlayerPanesForSearch();
+    root.classList.toggle("onlyfy-search-page", searchPage);
+    const input = enabled && document.querySelector(SEARCH_INPUT);
+    if (!input || input.getAttribute("aria-expanded") !== "true") return;
+    const top = Math.ceil(input.getBoundingClientRect().bottom) + 6;
+    const viewport = window.visualViewport;
+    const viewportBottom = viewport ? viewport.offsetTop + viewport.height : innerHeight;
+    const dockTop = document.querySelector(PLAYER)?.getBoundingClientRect().top;
+    const bottom = dockTop > top ? Math.min(dockTop, viewportBottom) : viewportBottom;
+    const height = Math.max(0, Math.floor(bottom - top - 8));
+    for (const [key, value] of [["--of-search-top", top + "px"], ["--of-search-height", height + "px"]]) {
+      if (root.style.getPropertyValue(key) !== value) root.style.setProperty(key, value);
+    }
+  }
+
+  function dismissPlayerPanesForSearch() {
+    if (!enabled || searchDismissQueued) return;
+    searchDismissQueued = true;
+    requestAnimationFrame(() => {
+      searchDismissQueued = false;
+      if (!enabled) return;
+      const player = document.querySelector(PLAYER);
+      for (const selector of Object.values(PLAYER_BUTTONS)) {
+        const button = player?.querySelector(selector);
+        if (isPanelActive(button)) button.click();
+      }
+    });
+  }
+
+  function closeSearchAfterPlayback(fromSuggestion = false) {
+    if (!enabled || (!fromSuggestion && !isSearchPage())) return;
     setTimeout(() => {
-      if (!enabled || !/^\/search(?:\/|$)/.test(location.pathname)) return;
-      document.querySelector(SEARCH_INPUT)?.blur();
-      document.querySelector('[data-testid="home-button"]')?.click();
+      if (!enabled) return;
+      const input = document.querySelector(SEARCH_INPUT);
+      if (fromSuggestion) {
+        input?.closest("form")?.querySelector('[data-testid="clear-button"]')?.click();
+        input?.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", code:"Escape", bubbles:true}));
+      }
+      input?.blur();
+      if (isSearchPage()) document.querySelector('[data-testid="home-button"]')?.click();
     }, 0);
   }
 
@@ -557,6 +601,11 @@
     }, true);
     document.addEventListener("fullscreenchange", exitMobileFullscreen);
     window.addEventListener("resize", scheduleScan);
+    window.visualViewport?.addEventListener("resize", scheduleScan);
+    window.visualViewport?.addEventListener("scroll", scheduleScan);
+    document.addEventListener("focusin", event => {
+      if (event.target.matches(SEARCH_INPUT)) dismissPlayerPanesForSearch();
+    });
     document.addEventListener("dblclick", event => {
       if (event.target.closest(SEARCH_TRACK) && !event.target.closest('button,a')) closeSearchAfterPlayback();
     }, true);
@@ -611,7 +660,11 @@
         showLibrary(false);
       }
       const control = event.target.closest('button,[role="button"]');
-      if (control?.closest(SEARCH_PLAY)?.closest("#main-view")) closeSearchAfterPlayback();
+      if (control?.matches('[data-testid="search-icon"]')) dismissPlayerPanesForSearch();
+      if (control?.closest(SEARCH_PLAY)) {
+        if (control.closest(SEARCH_DROPDOWN)) closeSearchAfterPlayback(true);
+        else if (control.closest("#main-view")) closeSearchAfterPlayback();
+      }
       scheduleScan();
     }, true);
     window.addEventListener("popstate", () => showLibrary(false));
