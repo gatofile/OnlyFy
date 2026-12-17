@@ -35,8 +35,8 @@ html.onlyfy-mobile-layout :is(#main-view, .Root__main-view, .main-view-container
   margin: 0 !important;
   border-radius: 0 !important;
 }
-html.onlyfy-mobile-layout :is([data-testid="LayoutResizer__resize-bar"], .LayoutResizer__resize-bar,
-    [data-testid="right-sidebar"], #main-view + div:not(#lyrics-cinema):has(nav, aside, [data-testid="LayoutResizer__resize-bar"])):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])):not([data-onlyfy-player-pane="queue"] *) {
+html.onlyfy-mobile-layout :is([data-testid="LayoutResizer__resize-bar"], .LayoutResizer__resize-bar),
+html.onlyfy-mobile-layout:not(.onlyfy-queue-open) :is([data-testid="right-sidebar"], #main-view + div:not(#lyrics-cinema):has(nav, aside, [data-testid="LayoutResizer__resize-bar"])):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])):not([data-onlyfy-player-pane="queue"] *) {
   display: none !important;
 }
 html.onlyfy-mobile-layout :is(#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]) {
@@ -743,13 +743,27 @@ html.onlyfy-mobile-layout [data-testid="entity-header"] :is([data-testid="entity
   max-width: 100% !important;
   white-space: normal !important;
 }
-/* Give native queue virtualization a real, nonzero right-rail measurement. */
+/* Queue uses a bounded overlay, leaving the central grid measurable.
+   Do not flatten its native flex/virtual-scroll ancestors. */
 html.onlyfy-mobile-layout.onlyfy-queue-open :is([data-testid="root"] > div:has(> #main-view),.Root__top-container) {
-  grid-template-columns: 0 0 minmax(0,1fr) !important;
+  grid-template-columns: 0 minmax(0,1fr) 0 !important;
 }
 html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-player-pane="queue"] {
-  grid-area: right-sidebar !important;
+  grid-area: main-view !important;
+  position: fixed !important;
+  inset: var(--of-queue-top, 56px) 0 var(--of-queue-bottom, 140px) !important;
+  width: 100% !important;
+  height: auto !important;
+  z-index: 6 !important;
+  background: var(--background-base,#121212);
 }
-html.onlyfy-mobile-layout.onlyfy-queue-open.onlyfy-library-open :is([data-testid="root"] > div:has(> #main-view),.Root__top-container) {
-  grid-template-columns: 0 minmax(0,1fr) 0 !important;
+html.onlyfy-mobile-layout.onlyfy-queue-open [data-onlyfy-player-pane="queue"] > :is(div,section,aside) {
+  min-height: 0 !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-open [data-onlyfy-player-pane="queue"] :is([data-testid="queue-tracklist"],.main-queue-queue) {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
 }
