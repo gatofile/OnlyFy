@@ -199,14 +199,20 @@
     if (kind === "queue") {
       // The current Queue has no panel test ID. Its native play control
       // tracks whether the right grid rail contains the Queue.
+      const list = layout.querySelector('[data-testid="queue-tracklist"],[data-testid="queue-page"],[data-testid="queue-panel"],.main-queue-queue');
+      if (available(list)) {
+        let host = list;
+        while (host.parentElement && host.parentElement !== layout && host.parentElement.id !== "main-view") host = host.parentElement;
+        return host;
+      }
       const portal = layout.querySelector('#expanded-panel-portal');
       // Prefer the actual grid rail over an empty or nested portal.
       const rail = [...layout.children].find(el => available(el) &&
-        (el.getAttribute("data-onlyfy-player-pane") === "queue" ||
+        (el.matches("#expanded-panel-portal") && el.textContent.trim().length > 0 ||
           el.matches('[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id') ||
           getComputedStyle(el).gridColumnStart === "right-sidebar"));
-      if (rail) return rail;
-      if (available(portal)) {
+      if (rail && rail.textContent.trim()) return rail;
+      if (available(portal) && portal.textContent.trim()) {
         let host = portal;
         while (host.parentElement && host.parentElement !== layout) host = host.parentElement;
         if (host.parentElement === layout && !host.matches("#main-view")) return host;
@@ -220,7 +226,11 @@
       const line = layout.querySelector('[data-testid="lyrics-line"],[data-testid="lyrics-line-always-visible"]');
       if (line) candidates.push(line.parentElement);
     }
-    return candidates.find(available) || null;
+    return candidates.find(available) || (kind === "queue" ? railFallback(layout) : null);
+  }
+
+  function railFallback(layout) {
+    return [...layout.children].find(el => el.matches('[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id') || getComputedStyle(el).gridColumnStart === "right-sidebar") || null;
   }
 
   function syncPlayerPane() {
