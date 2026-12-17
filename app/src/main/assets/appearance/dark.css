@@ -1,66 +1,72 @@
-/* OnlyFy dark canvas. Layout changes are opt-in through the profile menu. */
+/* OnlyFy dark canvas. The responsive layout is opt-in from Spotify's open menu. */
 html, body {
   background: #0f0f0f !important;
   color-scheme: dark !important;
 }
 
-/* Keep Spotify's desktop site and desktop user agent; only adapt its presentation. */
-@media (max-width: 700px) {
-  html.onlyfy-mobile-layout,
-  html.onlyfy-mobile-layout body {
-    min-width: 0 !important;
-    width: 100% !important;
-    max-width: 100vw !important;
-    overflow-x: hidden !important;
-  }
-  html.onlyfy-mobile-layout #main,
-  html.onlyfy-mobile-layout .Root__top-container,
-  html.onlyfy-mobile-layout .main-view-container,
-  html.onlyfy-mobile-layout main[role="main"] {
-    min-width: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    flex: 1 1 auto !important;
-  }
-  html.onlyfy-mobile-layout [data-testid="left-sidebar"],
-  html.onlyfy-mobile-layout [data-testid="left-sidebar-container"],
-  html.onlyfy-mobile-layout .Root__nav-bar,
-  html.onlyfy-mobile-layout .LayoutResizer__resize-bar,
-  html.onlyfy-mobile-layout [data-testid="right-sidebar"] {
-    display: none !important;
-  }
-  html.onlyfy-mobile-layout .main-view-container__scroll-node,
-  html.onlyfy-mobile-layout .main-view-container__scroll-node-child,
-  html.onlyfy-mobile-layout [data-testid="main-view-container"] {
-    min-width: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-  html.onlyfy-mobile-layout .main-view-container__scroll-node-child {
-    padding: 12px !important;
-    box-sizing: border-box !important;
-  }
-  html.onlyfy-mobile-layout [data-testid="grid-container"] {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fill, minmax(min(42vw, 156px), 1fr)) !important;
-    gap: 12px !important;
-    width: 100% !important;
-    min-width: 0 !important;
-  }
-  html.onlyfy-mobile-layout [data-testid="card"],
-  html.onlyfy-mobile-layout [data-testid="playlist-card"],
-  html.onlyfy-mobile-layout [data-testid="album-card"] {
-    min-width: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-  html.onlyfy-mobile-layout [data-testid="topbar"] {
-    min-width: 0 !important;
-    max-width: 100% !important;
-  }
-  html.onlyfy-mobile-layout img,
-  html.onlyfy-mobile-layout video,
-  html.onlyfy-mobile-layout canvas {
-    max-width: 100%;
-  }
+/* Keep the original desktop viewport unless the user enables this layout. */
+html.onlyfy-mobile-layout,
+html.onlyfy-mobile-layout body {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+}
+
+html.onlyfy-mobile-layout #main,
+html.onlyfy-mobile-layout .Root__top-container,
+html.onlyfy-mobile-layout .main-view-container,
+html.onlyfy-mobile-layout main[role="main"] {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: 1 1 auto !important;
+}
+
+html.onlyfy-mobile-layout [data-testid="left-sidebar"],
+html.onlyfy-mobile-layout [data-testid="left-sidebar-container"],
+html.onlyfy-mobile-layout .Root__nav-bar,
+html.onlyfy-mobile-layout .LayoutResizer__resize-bar,
+html.onlyfy-mobile-layout [data-testid="right-sidebar"] {
+  display: none !important;
+}
+
+html.onlyfy-mobile-layout .main-view-container__scroll-node,
+html.onlyfy-mobile-layout .main-view-container__scroll-node-child,
+html.onlyfy-mobile-layout [data-testid="main-view-container"] {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+html.onlyfy-mobile-layout .main-view-container__scroll-node-child {
+  padding: 12px !important;
+  box-sizing: border-box !important;
+}
+
+html.onlyfy-mobile-layout [data-testid="grid-container"] {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+html.onlyfy-mobile-layout [data-testid="card"],
+html.onlyfy-mobile-layout [data-testid="playlist-card"],
+html.onlyfy-mobile-layout [data-testid="album-card"] {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+html.onlyfy-mobile-layout [data-testid="topbar"] {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+html.onlyfy-mobile-layout img,
+html.onlyfy-mobile-layout video,
+html.onlyfy-mobile-layout canvas {
+  max-width: 100%;
 }
