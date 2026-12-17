@@ -39,10 +39,12 @@ public final class FyApp extends Application {
         network.speculativeConnect("https://open.spotify.com/");
         network.speculativeConnect("https://accounts.spotify.com/");
         network.speculativeConnect("https://i.scdn.co/");
+        // Match the original 1.1.7 desktop edition exactly. Responsive styling is opt-in
+        // through the appearance extension; the browser viewport must remain desktop by default.
         session = new GeckoSession(new GeckoSessionSettings.Builder()
             .usePrivateMode(false).suspendMediaWhenInactive(false)
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE).build());
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
@@ -133,8 +135,6 @@ public final class FyApp extends Application {
     }
 
     private void startPageWhenProtected() {
-        // Start networking and rendering as soon as blocking and dark canvas support are ready.
-        // Spotify uses the browser media session for background playback.
         if (!navigationStarted && error == null && extensions.containsKey("ublock") && extensions.containsKey("appearance")) {
             navigationStarted = true;
             runtime.getWebExtensionController().setTabActive(session, true);
@@ -183,7 +183,6 @@ public final class FyApp extends Application {
         stopService(new Intent(this, TaskLifecycleService.class));
         stopService(new Intent(this, PlaybackService.class));
         if (runtime == null) { android.os.Process.killProcess(android.os.Process.myPid()); return; }
-        // Let Gecko close its profile and cookie database before terminating this process.
         runtime.setDelegate(new GeckoRuntime.Delegate() {
             @Override public void onShutdown() {
                 android.os.Process.killProcess(android.os.Process.myPid());
