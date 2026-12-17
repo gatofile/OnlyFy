@@ -47,7 +47,8 @@ async function run(browser) {
   console.log('details',await page.evaluate(()=>Array.from(document.querySelectorAll('#global-nav-bar button, #global-nav-bar a, #global-nav-bar input'),e=>[e.dataset.testid,e.ariaLabel,e.getAttribute('href'),e.offsetWidth])));
   const search = page.locator('#global-nav-bar [data-testid=search-input],#global-nav-bar [data-testid=search-icon], #global-nav-bar [aria-label="Search"],#global-nav-bar a[href="/search"]').filter({visible:true}).first();
   if (await search.count()) {
-    await search.tap({timeout:3000}).catch(()=>{});
+    await search.tap({timeout:3000});
+    await page.locator('#global-nav-bar [data-testid=search-input]').fill('Piano',{timeout:3000});
     await capture('search320');
   }
   await page.setViewportSize({width:390,height:844});

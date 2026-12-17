@@ -54,7 +54,7 @@ async function test(browser) {
     assert.equal(await page.locator('#main-view').isVisible(),true);
     if(process.env.SHOTS) await page.screenshot({path:'/tmp/controls'+width+'.png'});
   }
-  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu"></div>'));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu"><button>Account</button></div>'));
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});

@@ -327,3 +327,26 @@ html.onlyfy-mobile-layout [data-testid="now-playing-widget"] :is([data-testid="c
     grid-area: 1 / 2 !important;
   }
 }
+
+/* The desktop search field expands over its siblings on focus. Give it
+   the whole row except Home, and keep the remaining controls in reach. */
+html.onlyfy-mobile-layout #global-nav-bar:has([data-testid="search-input"]:focus) > :is(#onlyfy-library,div:not(:has([data-testid="search-input"]))) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar:has([data-testid="search-input"]:focus) :is(form[role="search"], div:has([data-testid="search-input"])) {
+  width: 100% !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  margin-inline: 0 !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar [data-testid="search-input"]:focus {
+  width: 100% !important;
+  padding-inline: 46px !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar [data-testid="browse-button"] { display: none !important; }
+html.onlyfy-mobile-layout [data-testid="tracklist-row"] > :last-child > button,
+html.onlyfy-mobile-layout [data-testid="action-bar-row"] > [data-testid="more-button"] {
+  min-width: 40px !important;
+  min-height: var(--of-hit) !important;
+  margin-inline: 0 !important;
+}
