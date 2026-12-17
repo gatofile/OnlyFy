@@ -4,7 +4,7 @@ OnlyFy is an Android browser that opens Spotify's desktop web player with a resp
 
 ## Download and install
 
-**[Download OnlyFy v1.1.4 for Android](https://github.com/gatofile/OnlyFy/releases/download/v1.1.4/OnlyFy-1.1.3.apk)** · Android 8.0+ · 255 MB
+**[Download OnlyFy v1.1.5 for Android](https://github.com/gatofile/OnlyFy/releases/download/v1.1.5/OnlyFy-1.1.3.apk)** · Android 8.0+ · 255 MB
 
 1. Download the APK to your Android device and open it.
 2. If Android asks for permission, enable **Allow from this source** for the app that opened the APK.
