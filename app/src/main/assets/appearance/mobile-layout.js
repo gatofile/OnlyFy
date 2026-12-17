@@ -2,12 +2,12 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
+  const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"]';
   let enabled = false;
+  let scanQueued = false;
 
   function apply() {
-    if (document.documentElement) {
-      document.documentElement.classList.toggle("onlyfy-mobile-layout", enabled);
-    }
+    document.documentElement?.classList.toggle("onlyfy-mobile-layout", enabled);
   }
 
   function loadSetting() {
@@ -15,58 +15,111 @@
       browser.storage.local.get(KEY).then(result => {
         enabled = result[KEY] === true;
         apply();
+        syncToggle();
       }).catch(apply);
     } catch (_) { apply(); }
   }
 
   function visible(element) {
-    if (!element || !element.isConnected) return false;
+    if (!element?.isConnected || element.getAttribute("aria-hidden") === "true") return false;
     const rect = element.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0;
+    const style = getComputedStyle(element);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== "none" && style.visibility !== "hidden" &&
+      Number(style.opacity || 1) > 0;
   }
 
-  function addToMenu(menu) {
-    if (!visible(menu) || menu.querySelector("#" + ITEM_ID)) return;
-    const item = document.createElement("button");
+  function menuDepth(element) {
+    let depth = 0;
+    for (let node = element; node; node = node.parentElement) depth++;
+    return depth;
+  }
+
+  function activeMenu() {
+    const menus = [...document.querySelectorAll(MENU_SELECTOR)].filter(visible);
+    if (!menus.length) return null;
+    // Spotify can expose a menu and one or more nested menu wrappers at once.
+    // Prefer the deepest visible menu, then the visually topmost/smallest one.
+    menus.sort((a, b) => {
+      const depth = menuDepth(b) - menuDepth(a);
+      if (depth) return depth;
+      const za = parseInt(getComputedStyle(a).zIndex, 10) || 0;
+      const zb = parseInt(getComputedStyle(b).zIndex, 10) || 0;
+      if (za !== zb) return zb - za;
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      return (ra.width * ra.height) - (rb.width * rb.height);
+    });
+    return menus[0];
+  }
+
+  function syncToggle() {
+    document.querySelectorAll("#" + ITEM_ID).forEach(item => {
+      item.setAttribute("aria-checked", String(enabled));
+      const state = item.querySelector(".onlyfy-toggle-state");
+      if (state) state.textContent = enabled ? "On" : "Off";
+    });
+  }
+
+  function addToActiveMenu() {
+    const menu = activeMenu();
+    const existing = [...document.querySelectorAll("#" + ITEM_ID)];
+    if (!menu) {
+      existing.forEach(item => item.remove());
+      return;
+    }
+    let item = menu.querySelector("#" + ITEM_ID);
+    existing.forEach(other => { if (other !== item) other.remove(); });
+    if (item) {
+      syncToggle();
+      return;
+    }
+
+    item = document.createElement("button");
     item.id = ITEM_ID;
     item.type = "button";
     item.setAttribute("role", "menuitemcheckbox");
-    item.setAttribute("aria-checked", String(enabled));
-    item.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:24px;width:100%;min-height:44px;padding:10px 16px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;";
+    item.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;";
     const label = document.createElement("span");
     label.textContent = "Mobile layout";
     const state = document.createElement("span");
     state.className = "onlyfy-toggle-state";
-    state.textContent = enabled ? "On" : "Off";
     state.setAttribute("aria-hidden", "true");
     item.append(label, state);
-    item.addEventListener("mouseenter", () => item.style.background = "rgba(255,255,255,.12)");
-    item.addEventListener("mouseleave", () => item.style.background = "transparent");
+    item.addEventListener("pointerenter", () => { item.style.background = "rgba(255,255,255,.12)"; });
+    item.addEventListener("pointerleave", () => { item.style.background = "transparent"; });
     item.addEventListener("click", event => {
       event.preventDefault();
       event.stopPropagation();
       enabled = !enabled;
       apply();
-      item.setAttribute("aria-checked", String(enabled));
-      state.textContent = enabled ? "On" : "Off";
+      syncToggle();
       try { browser.storage.local.set({[KEY]: enabled}); } catch (_) {}
     });
     menu.appendChild(item);
+    syncToggle();
   }
 
-  function scanMenus() {
-    const menus = document.querySelectorAll(
-      '[role="menu"], [data-testid*="context-menu"], [data-testid*="menu"], [role="dialog"]'
-    );
-    menus.forEach(addToMenu);
+  function scheduleScan() {
+    if (scanQueued) return;
+    scanQueued = true;
+    requestAnimationFrame(() => {
+      scanQueued = false;
+      addToActiveMenu();
+    });
   }
 
   function start() {
     loadSetting();
-    scanMenus();
-    const observer = new MutationObserver(scanMenus);
-    observer.observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:["class","style","aria-hidden"]});
-    document.addEventListener("click", () => setTimeout(scanMenus, 0), true);
+    scheduleScan();
+    const observer = new MutationObserver(scheduleScan);
+    observer.observe(document.documentElement, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ["class", "style", "aria-hidden", "role"]
+    });
+    document.addEventListener("click", scheduleScan, true);
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") setTimeout(scheduleScan, 0);
+    }, true);
   }
 
   if (document.documentElement) start();
