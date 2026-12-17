@@ -523,7 +523,7 @@ html.onlyfy-mobile-layout {
   --of-player-bg: #14243c;
   --of-panel-height: clamp(150px, 42dvh, 420px);
 }
-html.onlyfy-mobile-layout[data-onlyfy-player-pane="queue"] {
+html.onlyfy-mobile-layout[data-onlyfy-player-mode="queue"] {
   --of-panel-height: clamp(150px, 57dvh, 520px);
 }
 html.onlyfy-mobile-layout #onlyfy-navigation {
@@ -593,7 +593,8 @@ html.onlyfy-mobile-layout #onlyfy-library .onlyfy-icon::before {
 }
 html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) :is(
     [data-testid="friend-activity-button"], [data-testid="friend-activity-toggle"],
-    [data-testid="friend-activity"], button[aria-label*="Friend Activity" i], button[aria-label="Friends" i],
+    [data-testid="friend-activity"], [data-testid="friend-feed-button"], button[aria-label*="Friend Activity" i], button[aria-label="Friends" i],
+    button[aria-label*="Friend Feed" i],
     button[aria-label*="Listening Activity" i], button[title*="Friend Activity" i]) {
   display: none !important;
 }
@@ -709,7 +710,7 @@ html.onlyfy-mobile-layout.onlyfy-player-open [data-testid="now-playing-bar"]:has
   background: radial-gradient(ellipse at 70% 8%, #243f63 0, transparent 56%), #101b2d;
   color: #f7f9ff;
 }
-html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-pane] [data-testid="now-playing-bar"]:has([data-onlyfy-transport]) {
+html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-mode] [data-testid="now-playing-bar"]:has([data-onlyfy-transport]) {
   height: calc(100dvh - var(--of-panel-height)) !important;
 }
 html.onlyfy-mobile-layout.onlyfy-player-open #onlyfy-player-header {
@@ -736,7 +737,7 @@ html.onlyfy-mobile-layout #onlyfy-player-cover {
   margin: 5px 0;
   box-shadow: 0 10px 32px #0006;
 }
-html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-pane] #onlyfy-player-cover {
+html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-mode] #onlyfy-player-cover {
   display: none !important;
 }
 html.onlyfy-mobile-layout.onlyfy-player-open [data-testid="now-playing-bar"] [data-onlyfy-transport] {
@@ -821,15 +822,15 @@ html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"] :is(.lyrics-lyricsC
   box-sizing: border-box !important;
   padding-inline: var(--of-pad) !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"] :is(.lyrics-lyricsContent-lyric,[data-testid="lyrics-line"]) {
+html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"] :is(.lyrics-lyricsContent-lyric,[data-testid="lyrics-line"],[data-testid="lyrics-line-always-visible"]) {
   font-size: clamp(19px,5.2vw,28px) !important;
   overflow-wrap: anywhere;
 }
 @media (max-height: 560px) {
-  html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-pane="queue"] { --of-panel-height: 44dvh; }
-  html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-pane] #onlyfy-player-header { padding-bottom: 0; }
-  html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-pane] [data-onlyfy-transport] { padding-block: 0 !important; }
-  html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-pane] [data-onlyfy-transport] [data-testid="control-button-playpause"] {
+  html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-mode="queue"] { --of-panel-height: 44dvh; }
+  html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-mode] #onlyfy-player-header { padding-bottom: 0; }
+  html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-mode] [data-onlyfy-transport] { padding-block: 0 !important; }
+  html.onlyfy-mobile-layout.onlyfy-player-open[data-onlyfy-player-mode] [data-onlyfy-transport] [data-testid="control-button-playpause"] {
     height: 44px !important;
     width: 44px !important;
   }

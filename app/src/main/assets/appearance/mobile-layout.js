@@ -32,7 +32,7 @@
     queue: '[data-testid="queue-button"],[data-testid="control-button-queue"],button[aria-label="Queue" i]'
   };
   const PLAYER_PANES = {
-    lyrics: '#lyrics-cinema,.Root__lyrics-cinema,[data-testid="lyrics-page"],[data-testid="lyrics-container"],.lyrics-lyrics-background,.lyrics-lyricsContent-lyricsContent',
+    lyrics: '#lyrics-cinema,.Root__lyrics-cinema,[data-testid="lyrics-page"],[data-testid="lyrics-container"],.lyrics-lyrics-background,.lyrics-lyricsContent-lyricsContent,#main-view [style*="--lyrics-color-background"]',
     queue: '#queue-panel,[data-testid="queue-panel"],[data-testid="queue-page"],[data-testid="queue-tracklist"],.main-queue-queue'
   };
   let player = null;
@@ -260,6 +260,10 @@
     const controlledId = button?.getAttribute("aria-controls");
     const candidates = [...document.querySelectorAll(PLAYER_PANES[kind])];
     if (controlledId) candidates.unshift(document.getElementById(controlledId));
+    if (kind === "lyrics") {
+      const line = document.querySelector('#main-view [data-testid="lyrics-line"],#main-view [data-testid="lyrics-line-always-visible"]');
+      if (line) candidates.push(line.parentElement);
+    }
     const panel = candidates.find(el => el?.childElementCount && !el.closest('[hidden],[aria-hidden="true"]'));
     if (!panel) return null;
     // The desktop queue is often nested inside a rail that mobile CSS hides.
@@ -357,8 +361,8 @@
     if (panel && panel.getAttribute("data-onlyfy-player-pane") !== playerPane)
       panel.setAttribute("data-onlyfy-player-pane", playerPane);
     const root = document.documentElement;
-    if (playerOpen && playerPane) root.dataset.onlyfyPlayerPane = playerPane;
-    else delete root.dataset.onlyfyPlayerPane;
+    if (playerOpen && playerPane) root.dataset.onlyfyPlayerMode = playerPane;
+    else delete root.dataset.onlyfyPlayerMode;
     if (player) {
       setHidden(player.status, !playerOpen || !playerPane || !!panel);
       const label = playerPane === "lyrics" ? "Lyrics" : "Queue";

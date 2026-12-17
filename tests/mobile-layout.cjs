@@ -87,7 +87,7 @@ async function test(browser) {
       lyrics.setAttribute('aria-pressed',String(open));
       const cinema = document.querySelector('#lyrics-cinema');
       if (cinema) cinema.hidden = !open;
-      else document.querySelector('[data-testid=lyrics-page]').hidden = !open;
+      else document.querySelector('#routed-lyrics').hidden = !open;
       document.querySelector('#shell').classList.toggle('cinema',open);
     });
   });
@@ -146,6 +146,9 @@ async function test(browser) {
     if (width === 390) await page.evaluate(()=>{
       const lyrics = document.querySelector('[data-testid=lyrics-page]');
       lyrics.hidden = true;
+      lyrics.id = 'routed-lyrics';
+      lyrics.removeAttribute('data-testid');
+      lyrics.style.setProperty('--lyrics-color-background','#28415f');
       lyrics.style.background = '#28415f';
       document.querySelector('main').appendChild(lyrics);
       document.querySelector('#lyrics-cinema').remove();
