@@ -207,3 +207,40 @@ html.onlyfy-mobile-layout [role="button"] {
     min-height: 70px !important;
   }
 }
+
+/* Reset the desktop left-rail offset when the sidebar is hidden. */
+html.onlyfy-mobile-layout .Root__main-view {
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: 1 1 auto !important;
+}
+
+/* On narrow CSS viewports, let the Spotify top bar wrap instead of clipping
+   its search field off the right edge. */
+@media (max-width: 600px) {
+  html.onlyfy-mobile-layout [data-testid="topbar"],
+  html.onlyfy-mobile-layout .main-topBar-container {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    height: auto !important;
+    min-height: 60px !important;
+    padding: 8px !important;
+  }
+
+  html.onlyfy-mobile-layout [data-testid="topbar"] > *,
+  html.onlyfy-mobile-layout .main-topBar-container > * {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  html.onlyfy-mobile-layout [data-testid="topbar"] input,
+  html.onlyfy-mobile-layout [data-testid="topbar"] [role="search"],
+  html.onlyfy-mobile-layout .main-topBar-container input {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+}
