@@ -512,3 +512,35 @@ html.onlyfy-mobile-layout [data-testid="home-page"] [data-testid="component-shel
     grid-template-columns: repeat(4,minmax(0,1fr)) !important;
   }
 }
+
+/* Keep the rail measured even when it is behind Home. A zero-width library
+   makes the desktop player switch to its icon-only layout on the next visit. */
+html.onlyfy-mobile-layout:not(.onlyfy-library-open) #Desktop_LeftSidebar_Id {
+  display: flex !important;
+  grid-area: main-view !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+}
+html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id :is([data-testid="expand-your-library"],
+    [data-testid="collapse-your-library"],[data-testid="expand-button"][aria-controls="Desktop_LeftSidebar_Id"]) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id [data-encore-id="listRow"] :has(> [data-encore-id="text"]) {
+  min-width: 0 !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar > div:has([data-testid="user-widget-link"],[data-testid="user-widget-avatar"]) {
+  max-width: calc(100% - 190px) !important;
+}
+@media (max-width: 360px) {
+  html.onlyfy-mobile-layout #global-nav-bar > div:has([data-testid="user-widget-link"],[data-testid="user-widget-avatar"]) button {
+    min-width: 36px !important;
+    width: 38px !important;
+    min-height: 42px !important;
+    padding-inline: 0 !important;
+  }
+}
