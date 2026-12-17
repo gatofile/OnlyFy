@@ -60,7 +60,7 @@ jobs:
           test "$cert" = "$EXPECTED_CERT"
           python3 scripts/update-metadata.py "$TAG" OnlyFy-1.3.0.1.apk --aapt2 "$sdk_tools/aapt2" > update.json
           rm -f release.p12 aligned.apk
-      - name: Publish 1.3.0 release
+      - name: Publish 1.3.0.1 release
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "OnlyFy 1.3.0.1 — Responsive desktop layout" --notes "Single OnlyFy edition. Spotify always loads the desktop website, preserving desktop playback and song selection. The Mobile layout toggle changes the viewport and responsive styling only; it does not switch to Spotify mobile website."
