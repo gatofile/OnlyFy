@@ -615,26 +615,33 @@ html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, [data-onlyfy-
   display: none !important;
 }
 
-/* Keep the Library shortcut visually independent of Spotify’s sidebar state. */
-html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]):has(> #onlyfy-library) {
-  position: relative !important;
-}
 html.onlyfy-mobile-layout #onlyfy-library {
-  position: absolute;
-  inset-inline-start: 50%;
-  transform: translateX(-50%);
-  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
   border: none;
-  border-radius: 999px;
-  background: #e7f8ee;
-  color: #103321;
-  min-width: 76px;
-  min-height: var(--of-hit);
-  padding: 0 16px;
-  font: 600 14px/1 system-ui,sans-serif;
+  border-radius: 50%;
+  background: var(--background-highlight, #1f1f1f);
+  color: var(--text-subdued, #b3b3b3);
+  padding: 0;
+  cursor: pointer;
   touch-action: manipulation;
 }
-html.onlyfy-mobile-layout #global-nav-bar:has([data-testid="search-input"]:is(:focus,:not(:placeholder-shown))) > #onlyfy-library {
+html.onlyfy-mobile-layout #onlyfy-library svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+html.onlyfy-mobile-layout #onlyfy-library:is(:hover,[aria-expanded="true"]) {
+  color: var(--text-base, #fff);
+}
+html.onlyfy-mobile-layout #onlyfy-library:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+html.onlyfy-mobile-layout #global-nav-bar:has([data-testid="search-input"]:is(:focus,:not(:placeholder-shown))) #onlyfy-library {
   display: none;
 }
 

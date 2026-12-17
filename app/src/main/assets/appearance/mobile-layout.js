@@ -3,7 +3,7 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.2";
+  const APP_VERSION = "1.3.3";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"]';
   let enabled = false;
@@ -14,6 +14,8 @@
 
   const LIBRARY = '#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]';
   const LIBRARY_BUTTON = "onlyfy-library";
+  const LIBRARY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M14.5 2.134a1 1 0 0 1 1 0l6 3.464a1 1 0 0 1 .5.866V21a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V3a1 1 0 0 1 .5-.866M16 4.732V20h4V7.041zM3 22a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1m6 0a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1"/></svg>';
   const NAV = '#global-nav-bar,[data-testid="global-nav-bar"]';
   const PLAYER = '[data-testid="now-playing-bar"]';
   const SEARCH_INPUT = '[data-testid="search-input"]';
@@ -122,7 +124,8 @@
   function syncLibrary() {
     const button = document.getElementById(LIBRARY_BUTTON);
     const nav = enabled && document.querySelector(NAV);
-    const library = nav && document.querySelector(LIBRARY);
+    const home = nav && nav.querySelector('[data-testid="home-button"]');
+    const library = home && document.querySelector(LIBRARY);
     if (!library || location.pathname !== previousLocation) {
       previousLocation = location.pathname;
       if (libraryOpen) showLibrary(false);
@@ -131,20 +134,33 @@
       button?.remove();
       return;
     }
+    const shortcut = button || document.createElement("button");
+    if (!button) {
+      shortcut.type = "button";
+      shortcut.id = LIBRARY_BUTTON;
+      shortcut.setAttribute("aria-label", "Library");
+      shortcut.setAttribute("aria-expanded", String(libraryOpen));
+      shortcut.innerHTML = LIBRARY_ICON;
+      shortcut.addEventListener("click", () => {
+        showLibrary(!libraryOpen);
+        scheduleScan();
+      });
+    }
+    if (library.id && shortcut.getAttribute("aria-controls") !== library.id)
+      shortcut.setAttribute("aria-controls", library.id);
+    if (!shortcut.hasAttribute("data-onlyfy-native-icon")) {
+      const toggle = libraryToggle(library);
+      // The expanded rail swaps the Library glyph for its collapse arrow.
+      const glyph = compactLibrary(toggle) && toggle.querySelector("svg path");
+      if (glyph) {
+        const icon = shortcut.querySelector("svg");
+        icon.setAttribute("viewBox", glyph.ownerSVGElement.getAttribute("viewBox") || "0 0 24 24");
+        icon.replaceChildren(glyph.cloneNode(true));
+        shortcut.setAttribute("data-onlyfy-native-icon", "");
+      }
+    }
+    if (home.nextElementSibling !== shortcut) home.after(shortcut);
     if (libraryOpen) expandLibrary(library);
-    if (button && nav.contains(button)) return;
-    button?.remove();
-    const shortcut = document.createElement("button");
-    shortcut.type = "button";
-    shortcut.id = LIBRARY_BUTTON;
-    shortcut.textContent = "Library";
-    shortcut.setAttribute("aria-expanded", String(libraryOpen));
-    if (library.id) shortcut.setAttribute("aria-controls", library.id);
-    shortcut.addEventListener("click", () => {
-      showLibrary(!libraryOpen);
-      scheduleScan();
-    });
-    nav.appendChild(shortcut);
   }
 
   function libraryToggle(library) {

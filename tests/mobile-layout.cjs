@@ -33,11 +33,12 @@ footer{grid-area:now-playing-bar;margin:-8px;min-width:620px}
 #controls{flex-direction:column}#general{justify-content:center;gap:12px}
 #track{gap:10px}#art{width:42px;height:42px;flex-shrink:0;background:#278085;border-radius:4px}
 button{color:white;background:#292929;border-radius:30px;border:0;height:44px;min-width:44px;font:inherit}
+#left>[data-testid=home-button],#left>[data-testid=search-icon]{width:48px;height:48px;border-radius:50%;background:#1f1f1f}
 #play{background:white;color:black}#left{gap:4px}small{color:#bbb}input{width:90%}
 [role=menu]{position:fixed;top:56px;right:4px;background:#282828;width:200px;z-index:20}
 </style>
 <div id="main"><div data-testid="root"><div id="shell">
-<div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button>⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button data-testid="friend-activity-button" aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
+<div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button data-testid="search-icon">⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button data-testid="friend-activity-button" aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
 <div id="Desktop_LeftSidebar_Id"><nav style="width:72px"><div id="library-body" class="compact" style="width:72px;overflow:auto;height:100%">
 <header><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button></header>
 <div role="tablist"><button>Playlists</button><button>Artists</button></div>
@@ -196,10 +197,19 @@ async function test(browser) {
         getComputedStyle(document.querySelector('#main-view')).overflowY];
     });
     assert.deepEqual(scrollInfo,[180,'auto','thin','visible','hidden']);
-    assert.equal(await libraryControl.textContent(),'Library');
+    assert.equal(await libraryControl.getAttribute('aria-label'),'Library');
+    assert.equal(await libraryControl.locator('svg path').getAttribute('d'),await page.locator('#library-icon path').getAttribute('d'));
     const libraryBox = await libraryControl.boundingBox();
     const libraryColor = await libraryControl.evaluate(el=>getComputedStyle(el).backgroundColor);
-    assert.equal(libraryColor,'rgb(231, 248, 238)');
+    const home = page.locator('[data-testid=home-button]');
+    const searchIcon = page.locator('[data-testid=search-icon]');
+    const homeBox = await home.boundingBox();
+    const searchBox = await searchIcon.boundingBox();
+    assert.equal(libraryBox.width,homeBox.width);
+    assert.equal(libraryBox.height,homeBox.height);
+    assert.ok(homeBox.x + homeBox.width <= libraryBox.x && libraryBox.x + libraryBox.width <= searchBox.x);
+    assert.equal(await libraryControl.evaluate(el=>getComputedStyle(el).borderRadius),'50%');
+    assert.equal(libraryColor,await home.evaluate(el=>getComputedStyle(el).backgroundColor));
     const navBefore=await page.locator('#global-nav-bar').boundingBox();
     const playerBefore=await page.locator('footer').boundingBox();
     if (width === 390) await page.evaluate(()=>{
@@ -306,7 +316,7 @@ async function test(browser) {
     await page.locator('#onlyfy-library').tap();
     await page.locator('#library-title').waitFor();
     assert.equal(await page.evaluate(()=>window.libraryToggles),clicks+1);
-    assert.equal(await libraryControl.textContent(),'Library');
+    assert.equal(await libraryControl.getAttribute('aria-label'),'Library');
     assert.equal(await libraryControl.getAttribute('aria-expanded'),'true');
     assert.deepEqual(await libraryControl.boundingBox(),libraryBox);
     assert.equal(await libraryControl.evaluate(el=>getComputedStyle(el).backgroundColor),libraryColor);
@@ -414,7 +424,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.2');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.3');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);

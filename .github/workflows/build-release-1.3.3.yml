@@ -1,0 +1,150 @@
+name: Build and publish OnlyFy 1.3.3
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-release-1.3.3.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onlyfy-1.3.3-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: v1.3.3
+      EXPECTED_CERT: d8a28a3a6d525f46ac7c66dec876d5cd5ce4b6c690ccef35bf9f778bc8c9df86
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Check release version and update handling
+        run: |
+          grep -Fq "versionName '${TAG#v}'" app/build.gradle
+          grep -Fq "const APP_VERSION = \"${TAG#v}\";" app/src/main/assets/appearance/mobile-layout.js
+          javac -d "$RUNNER_TEMP" app/src/main/java/app/onlyfy/UpdateInfo.java app/src/main/java/app/onlyfy/UpdateDownload.java tests/UpdateInfoTest.java
+          java -cp "$RUNNER_TEMP" app.onlyfy.UpdateInfoTest
+          node --check app/src/main/assets/appearance/mobile-layout.js
+      - name: Regression test the phone layout, queue, Connect banner, lyrics, and search
+        run: |
+          npm install --no-save --no-package-lock playwright-core
+          CHROME="$(command -v google-chrome)" node tests/mobile-layout.cjs
+      - name: Install Android SDK components
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;35.0.0"
+      - name: Build release and Android UI test APKs
+        run: ./gradlew --no-daemon :app:assembleRelease :app:assembleReleaseAndroidTest
+      - name: Validate, align and sign APKs
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ONLYFY_RELEASE_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ONLYFY_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f release.p12 aligned.apk aligned-test.apk' EXIT
+          sdk_tools="$ANDROID_HOME/build-tools/35.0.0"
+          unsigned="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$unsigned"
+          python3 scripts/update-metadata.py "$TAG" "$unsigned" --aapt2 "$sdk_tools/aapt2" --check-only --version-name 1.3.3
+          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.p12
+          "$sdk_tools/zipalign" -f -P 16 4 "$unsigned" aligned.apk
+          "$sdk_tools/apksigner" sign --ks release.p12 --ks-key-alias onlyfy --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out OnlyFy-1.3.3.apk aligned.apk
+          cert=$("$sdk_tools/apksigner" verify --print-certs OnlyFy-1.3.3.apk | awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}')
+          test "$cert" = "$EXPECTED_CERT"
+          python3 scripts/update-metadata.py "$TAG" OnlyFy-1.3.3.apk --aapt2 "$sdk_tools/aapt2" > update.json
+          test_apk=$(find app/build/outputs/apk/androidTest/release -maxdepth 1 -name '*.apk' -print -quit)
+          test -f "$test_apk"
+          "$sdk_tools/zipalign" -f -P 16 4 "$test_apk" aligned-test.apk
+          "$sdk_tools/apksigner" sign --ks release.p12 --ks-key-alias onlyfy --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out update-ui-test.apk aligned-test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-release
+          compression-level: 0
+          retention-days: 1
+          path: |
+            OnlyFy-1.3.3.apk
+            update.json
+            update-ui-test.apk
+  upgrade:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-release
+      - name: Fetch and verify the previous signed APK
+        run: |
+          curl --retry 3 -fLsS https://github.com/gatofile/OnlyFy/releases/download/v1.3.2/OnlyFy-1.3.2.apk -o previous.apk
+          echo "7f152b4caae58536333098bed15088320a87c5298b91bc4323144da0ebc0948f  previous.apk" | sha256sum -c -
+          sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
+      - name: Upgrade the existing app on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          disable-linux-hw-accel: false
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            adb install previous.apk
+            adb shell dumpsys package app.onlyfi | grep -F 'versionName=1.3.2'
+            adb logcat -c
+            adb shell am start -W -n app.onlyfi/app.onlyfy.MainActivity
+            for attempt in $(seq 15); do adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance' && break; sleep 2; done
+            adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance'
+            adb install -r OnlyFy-1.3.3.apk
+            adb shell dumpsys package app.onlyfi | grep -F 'versionName=1.3.3'
+            adb logcat -c
+            adb shell am start -W -n app.onlyfi/app.onlyfy.MainActivity
+            for attempt in $(seq 15); do adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.3.3' && break; sleep 2; done
+            adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.3.3'
+            adb shell pidof app.onlyfi
+            adb install update-ui-test.apk
+            adb shell am instrument -w -e updatePrompt true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee update-ui.txt
+            grep -F 'PASS: update prompt layout and actions.' update-ui.txt
+  publish:
+    needs: upgrade
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-release
+      - name: Publish OnlyFy 1.3.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "$(jq -r .sha256 update.json)  OnlyFy-1.3.3.apk" | sha256sum -c -
+          gh release create v1.3.3 OnlyFy-1.3.3.apk update.json --target "$GITHUB_SHA" --latest \
+            --title "OnlyFy 1.3.3" \
+            --notes "Moves Library between Home and Search and gives it a circular button with the native Spotify Library icon. Signed in-place update from 1.3.2."
+      - name: Verify the public update feed
+        run: |
+          for attempt in {1..8}; do
+            if curl -fsSL -A OnlyFy-UpdateChecker -H 'Accept: application/json' https://github.com/gatofile/OnlyFy/releases/latest/download/update.json -o public.json && cmp update.json public.json; then
+              echo "Latest feed matches the signed APK"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
