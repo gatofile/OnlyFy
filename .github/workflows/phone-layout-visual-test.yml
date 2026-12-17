@@ -33,7 +33,7 @@ jobs:
             const cover = document.querySelector('[data-testid="card-image"]');
             if (innerWidth < 500 && main?.clientWidth >= innerWidth - 2 &&
                 button?.offsetWidth && cover?.offsetWidth > 80) {
-              console.warn('OnlyFy mobile layout ready', innerWidth, main.clientWidth);
+              console.error('OnlyFy mobile layout ready', innerWidth, main.clientWidth);
               clearInterval(checkLayout);
             }
           }, 1000);
@@ -59,11 +59,14 @@ jobs:
             adb shell wm density 420
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop app.onlyfi || true
-            adb shell monkey -p app.onlyfi 1
-            timeout 120s adb logcat -T 1 -m 1 -e 'OnlyFy mobile layout ready' > visual-test/layout.txt || true
+            adb shell am start -W -n app.onlyfi/app.onlyfy.MainActivity
+            timeout 150s adb logcat -T 1 -m 1 -e 'OnlyFy mobile layout ready' > visual-test/layout.txt || true
             sleep 3
             adb shell screencap -p /sdcard/onlyfy-launch.png
             adb pull /sdcard/onlyfy-launch.png visual-test/01-launch.png
+            adb shell input tap 690 135
+            sleep 2
+            adb exec-out screencap -p > visual-test/02-library.png
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml visual-test/01-window.xml
             adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > visual-test/window-focus.txt

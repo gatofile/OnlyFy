@@ -7,7 +7,7 @@ OnlyFy is an independent Android app for Spotify's web player. It always loads S
 Open Spotify's profile menu using the picture in the top-right corner and switch **Mobile layout** on or off.
 
 - **Off (default):** Spotify's original desktop layout, with no OnlyFy layout overrides.
-- **On:** gives the current page the full screen width. Tap **Library** to open or close your library, swipe sideways through album shelves and use the play button on a track row. On narrow screens the playback controls sit below the current track.
+- **On:** gives the current page the full screen width. Home uses a vertical grid. Tap **Show all** for the rest of a shelf, **Library** for the full-width list or the play button on a track row. Mobile mode keeps the Android bars visible and hides hover tooltips. On narrow screens the playback controls sit below the current track.
 
 The preference is saved on the device. Spotify's desktop site and desktop user agent remain in use in both modes.
 
@@ -15,7 +15,13 @@ The preference is saved on the device. Spotify's desktop site and desktop user a
 
 Download the single APK from the [latest GitHub release](https://github.com/gatofile/OnlyFy/releases/latest).
 
-Android 8.0+ is required. If you use 1.3.0.1, download 1.3.0.3 manually and install over the existing app to preserve your sign-in. Version 1.3.0.1 checks a fixed release URL.
+Android 8.0+ is required. Install over the existing app to preserve sign-in. Version 1.3.0.3 offers the upgrade in the app and opens the browser for the APK. Version 1.3.0.1 needs a manual download.
+
+## Updates in 1.3.0.4 and later
+
+OnlyFy checks GitHub when opened or resumed, at most once every five minutes. Long-press the launcher icon and choose **Settings → Check for updates** to check immediately. Downloads stay in OnlyFy. The app verifies the checksum, package, version and signer before offering installation.
+
+To download future updates automatically, choose **Settings → Automatic updates → Download automatically on unmetered networks**. By default the app asks first. Android may ask you to allow installations from OnlyFy and confirms the update. If you leave the app or interrupt a download, check again after reopening it.
 
 ## Features
 

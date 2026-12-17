@@ -1,15 +1,15 @@
 # Publishing an OnlyFy update
 
-The 1.3.0.3 workflow builds and publishes the signed APK and update.json
+The 1.3.0.4 workflow builds and publishes the signed APK and update.json
 on the first push of its workflow file to main. It targets the triggering
 commit, checks the package and version, and verifies the signing certificate.
-It will not overwrite a published release.
+It tests an in-place upgrade from the previous signed APK on an Android 15 emulator before publishing and verifies the latest feed afterward. It will not overwrite a published release.
 
 For a new version, increment versionCode, set versionName in app/build.gradle
 and update the About title. When changing the appearance extension, also bump
 its version in manifest.json and FyApp.java so installed copies are refreshed.
 Prepare a workflow for the new version and check the version, paths and
-release notes before pushing to main. Never commit signing material.
+release notes before pushing to main. Update the previous APK URL, digest and upgrade assertions for each release. Never commit signing material.
 
 Run Mobile web layout to test the signed-out site and simulated player
 controls. OnlyFy phone layout visual test enables Mobile layout in a debug

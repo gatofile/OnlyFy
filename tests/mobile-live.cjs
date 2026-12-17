@@ -27,6 +27,12 @@ async function run(browser) {
     });
     console.log(name, JSON.stringify(metrics));
     await page.screenshot({path:'phone-screens/'+name+'.jpg',quality:80});
+    if (name.startsWith('home')) {
+      const overflow = await page.evaluate(()=>[...document.querySelectorAll(
+        '#main-view, main, [data-testid=home-page], [data-testid=home-page] [data-testid=carousel-scroller]'
+      )].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.dataset.testid||el.tagName));
+      assert.deepEqual(overflow, [], 'Lateral overflow on Home');
+    }
     for (const selector of ['#main-view','#global-nav-bar','[data-testid=now-playing-bar]']) {
       const [x,y,w,h] = metrics[selector];
       assert.ok(x>=-1 && y>=-1 && w>=metrics.width-2 && x+w<=metrics.width+1 &&
@@ -74,6 +80,15 @@ async function run(browser) {
   for (const [width,height] of [[390,844],[320,640],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});
     await capture('album'+width);
+    if(width===320) {
+      await page.locator('[data-testid=action-bar-row] [data-testid=more-button]').first().tap({timeout:4000});
+      await capture('menu320');
+      assert.equal(await page.locator('#onlyfy-mobile-layout-toggle').count(),0);
+      const popup = page.locator('[role=menu]:visible').first();
+      await popup.waitFor({timeout:3000});
+      assert.ok(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await page.keyboard.press('Escape');
+    }
   }
 }
 (async () => {

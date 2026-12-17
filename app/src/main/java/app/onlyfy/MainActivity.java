@@ -104,6 +104,11 @@ public final class MainActivity extends Activity {
                 view.coverUntilFirstPaint(Color.rgb(15,15,15));
             }
             @Override public void onFullScreen(GeckoSession s, boolean enabled) {
+                // A video or a double tap must not rotate a phone or hide transport controls.
+                if (enabled && s.getSettings().getViewportMode() == GeckoSessionSettings.VIEWPORT_MODE_MOBILE) {
+                    s.exitFullScreen();
+                    return;
+                }
                 fullscreen = enabled;
                 if (enabled) {
                     getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -163,6 +168,8 @@ public final class MainActivity extends Activity {
                         ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE
                         : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
                     boolean changed = settings.getUserAgentMode() != userAgent || settings.getViewportMode() != viewport;
+                    if (fullscreen && viewport == GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
+                        s.exitFullScreen();
                     settings.setUserAgentMode(userAgent);
                     settings.setViewportMode(viewport);
                     result.complete(p.dismiss());
@@ -289,9 +296,12 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        if (!app.ready) return;
-        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates"};
+        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates"};
         new AlertDialog.Builder(this).setTitle("OnlyFy").setItems(entries, (d, which) -> {
+            if (which < 2 && !app.ready) {
+                Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
+                return;
+            }
             if (which == 0) app.session.loadUri("https://open.spotify.com/");
             if (which == 1) showExtension("ublock");
             if (which == 2) new AlertDialog.Builder(this).setTitle("Background playback")
@@ -303,8 +313,9 @@ public final class MainActivity extends Activity {
                 .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
                 .setPositiveButton("Close", null).show();
             if (which == 6) updates.check(true);
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.0.3")
-                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened and asks before downloading. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+            if (which == 7) updates.preferences();
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.0.4")
+                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened. You can enable automatic downloads on unmetered networks in Automatic updates. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
     }
