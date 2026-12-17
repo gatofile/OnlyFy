@@ -62,9 +62,9 @@ async function run(browser) {
   await page.addStyleTag({path:assets+'dark.css'});
   await page.locator('[data-testid=card-image]').first().waitFor({timeout:25000});
   await capture('home390');
-  await page.locator('#onlyfy-library').tap({timeout:4000});
+  await page.locator('[data-onlyfy-library-control]').tap({timeout:4000});
   await capture('library390');
-  await page.locator('#onlyfy-library').tap();
+  await page.locator('[data-onlyfy-library-control]').tap();
   await page.setViewportSize({width:320,height:640});
   await page.waitForTimeout(500);
   await capture('home320');
@@ -72,7 +72,7 @@ async function run(browser) {
   if (!await album.count()) throw Error('Public album link unavailable');
   await album.tap({trial:true, timeout:5000});
   const url = new URL(await album.getAttribute('href'), page.url()).href;
-  const search = page.locator('#onlyfy-search');
+  const search = page.locator('#global-nav-bar [data-testid=search-icon]').first();
   await search.tap({timeout:3000});
   const field = page.locator('#global-nav-bar [data-testid=search-input]');
   await field.fill('Piano',{timeout:3000});
@@ -82,10 +82,10 @@ async function run(browser) {
   await capture('results320');
   const title = page.locator('[data-testid=tracklist-row] > [role=gridcell]:first-child:nth-last-child(2)').first();
   if (await title.count()) assert.ok((await title.boundingBox()).width > 100);
-  await page.locator('#onlyfy-home').tap();
+  await page.locator('[data-testid=home-button]').tap();
   await capture('return320');
-  await page.locator('#onlyfy-library').tap({timeout:3000});
-  await page.locator('#onlyfy-library[aria-expanded=true]').tap({timeout:3000});
+  await page.locator('[data-onlyfy-library-control]').tap({timeout:3000});
+  await page.locator('html.onlyfy-library-open [data-onlyfy-library-control]').tap({timeout:3000});
   await page.setViewportSize({width:390,height:844});
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.addStyleTag({path:assets+'dark.css'});

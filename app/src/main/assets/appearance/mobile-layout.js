@@ -10,13 +10,11 @@
   const ACCOUNT = '[data-testid="user-widget-link"],[data-testid="user-widget-avatar"],[data-testid="user-widget-dropdown"],[data-testid="unauth-user-widget-link"],#global-nav-bar [aria-haspopup="menu"]';
 
   const LIBRARY = '#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]';
-  const LIBRARY_BUTTON = "onlyfy-library";
   const NAV = '#global-nav-bar,[data-testid="global-nav-bar"]';
-  const HOME = '[data-testid="home-button"]';
-  const SEARCH = '[data-testid="search-input"]';
-  const CREATE = '[data-testid="create-playlist-button"],[data-testid="library-create-button"],[data-testid="create-button"],button[aria-label^="Create" i],button[title^="Create" i]';
+  const PLAYER = '[data-testid="now-playing-bar"]';
   let libraryOpen = false;
-  let searchOpen = false;
+  let libraryControl = null;
+  let libraryHeading = null;
   let previousLocation = "";
   let expansion = null;
   let scrollOwner = null;
@@ -24,23 +22,19 @@
     '[data-testid="collapse-library-button"]', '[data-testid="expand-library-button"]',
     '[data-testid="collapse-your-library"]', '[data-testid="expand-your-library"]',
     '[data-testid="collapse-library"]', '[data-testid="expand-library"]',
-    'button[aria-label*="Your Library" i]', 'button[title*="Your Library" i]'
+    'button[aria-label*="Your Library" i]', '[role="button"][aria-label*="Your Library" i]',
+    'button[title*="Your Library" i]'
   ].join(",");
-  const PLAYER = '[data-testid="now-playing-bar"]';
   const PLAYER_BUTTONS = {
     lyrics: '[data-testid="lyrics-button"],[data-testid="control-button-lyrics"],button[aria-label="Lyrics" i]',
     queue: '[data-testid="queue-button"],[data-testid="control-button-queue"],button[aria-label="Queue" i]'
   };
   const PLAYER_PANES = {
-    lyrics: '#lyrics-cinema,.Root__lyrics-cinema,[data-testid="lyrics-page"],[data-testid="lyrics-container"],.lyrics-lyrics-background,.lyrics-lyricsContent-lyricsContent,#main-view [style*="--lyrics-color-background"]',
+    lyrics: '#lyrics-cinema,.Root__lyrics-cinema,[data-testid="lyrics-page"],[data-testid="lyrics-container"],.lyrics-lyrics-background,#main-view [style*="--lyrics-color-background"]',
     queue: '#queue-panel,[data-testid="queue-panel"],[data-testid="queue-page"],[data-testid="queue-tracklist"],.main-queue-queue'
   };
-  let player = null;
-  let playerOpen = false;
+  let preferredPane = "lyrics";
   let playerPane = null;
-  let paneElement = null;
-  let paneStatusTimer = 0;
-  let paneTimedOut = false;
   const FULLSCREEN = '[data-testid="fullscreen-mode-button"], [data-testid="control-button-fullscreen"], [data-testid="fullscreen-button"], [data-testid="full-screen-button"]';
   const suppressedTitles = new Map();
 
@@ -106,102 +100,51 @@
     if (libraryOpen !== open) expansion = null;
     libraryOpen = open;
     document.documentElement.classList.toggle("onlyfy-library-open", open);
-    setExpanded(document.getElementById(LIBRARY_BUTTON), open);
-  }
-
-  function setExpanded(button, open) {
-    if (button && button.getAttribute("aria-expanded") !== String(open))
-      button.setAttribute("aria-expanded", String(open));
-  }
-
-  function setHidden(element, hidden) {
-    if (element.hidden !== hidden) element.hidden = hidden;
-  }
-
-  function showSearch(open) {
-    searchOpen = open;
-    document.documentElement.classList.toggle("onlyfy-search-open", open);
-  }
-
-  function makeButton(id, label, symbol, action) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.id = id;
-    const icon = document.createElement("span");
-    icon.className = "onlyfy-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = symbol;
-    const text = document.createElement("span");
-    text.textContent = label;
-    button.append(icon, text);
-    button.addEventListener("click", action);
-    return button;
   }
 
   function syncLibrary() {
-    let mobileNav = document.getElementById("onlyfy-navigation");
     const nav = enabled && document.querySelector(NAV);
     const library = nav && document.querySelector(LIBRARY);
-    if (!nav) {
-      mobileNav?.remove();
-      showLibrary(false);
-      showSearch(false);
-      return;
+    const toggle = library ? libraryToggle(library) : null;
+    // Signed-out Spotify renders a heading and has no separate collapse button.
+    const heading = library && !toggle ? library.querySelector('nav h1:not([role]):not([tabindex]),h1[data-onlyfy-library-heading]') : null;
+    const control = toggle || heading;
+    if (heading !== libraryHeading) {
+      libraryHeading?.removeAttribute("data-onlyfy-library-heading");
+      libraryHeading?.removeAttribute("role");
+      libraryHeading?.removeAttribute("tabindex");
+      heading?.setAttribute("data-onlyfy-library-heading", "");
+      heading?.setAttribute("role", "button");
+      heading?.setAttribute("tabindex", "0");
+      libraryHeading = heading;
     }
-    if (location.href !== previousLocation) {
+    if (control !== libraryControl) {
+      libraryControl?.removeAttribute("data-onlyfy-library-control");
+      libraryControl?.style.removeProperty("--of-library-top");
+      control?.setAttribute("data-onlyfy-library-control", "");
+      libraryControl = control;
+    }
+    if (!library || location.href !== previousLocation) {
       previousLocation = location.href;
       if (libraryOpen) showLibrary(false);
-      if (!location.pathname.startsWith("/search") && !document.activeElement?.matches(SEARCH)) showSearch(false);
     }
-    if (libraryOpen && library) expandLibrary(library);
-    const host = nav.parentElement;
-    if (mobileNav?.parentElement !== host) {
-      mobileNav?.remove();
-      mobileNav = document.createElement("nav");
-      mobileNav.id = "onlyfy-navigation";
-      mobileNav.setAttribute("aria-label", "OnlyFy navigation");
-      mobileNav.append(
-        makeButton("onlyfy-home", "Home", "⌂", () => {
-          showLibrary(false);
-          showSearch(false);
-          document.querySelector(NAV)?.querySelector(HOME)?.click();
-          scheduleScan();
-        }),
-        makeButton("onlyfy-search", "Search", "", () => {
-          showLibrary(false);
-          showSearch(true);
-          const currentNav = document.querySelector(NAV);
-          currentNav?.querySelector('[data-testid="search-icon"]')?.closest('button')?.click();
-          currentNav?.querySelector(SEARCH)?.focus();
-          scheduleScan();
-        }),
-        makeButton(LIBRARY_BUTTON, "Library", "", () => {
-          showSearch(false);
-          showLibrary(!libraryOpen);
-          scheduleScan();
-        }),
-        makeButton("onlyfy-create", "Create", "+", () => {
-          showSearch(false);
-          showLibrary(true);
-          const currentLibrary = document.querySelector(LIBRARY);
-          if (currentLibrary) expandLibrary(currentLibrary);
-          requestAnimationFrame(() => currentLibrary?.querySelector(CREATE)?.click());
-        })
-      );
-      host.appendChild(mobileNav);
+    if (libraryOpen && toggle) expandLibrary(library);
+    else if (control) {
+      const {top, height} = nav.getBoundingClientRect();
+      setPosition(control, "--of-library-top", top + height / 2);
     }
-    const searching = !libraryOpen && (searchOpen || location.pathname.startsWith("/search"));
-    const active = libraryOpen ? LIBRARY_BUTTON : searching ? "onlyfy-search" : "onlyfy-home";
-    mobileNav.querySelectorAll("button").forEach(button => {
-      if (button.id === active) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
-    });
-    const toggle = mobileNav.querySelector(`#${LIBRARY_BUTTON}`);
-    setHidden(toggle, !library);
-    setExpanded(toggle, libraryOpen);
-    if (library?.id) toggle.setAttribute("aria-controls", library.id);
-    setHidden(mobileNav.querySelector("#onlyfy-search"), !nav.querySelector(SEARCH));
-    setHidden(mobileNav.querySelector("#onlyfy-create"), !library?.querySelector(CREATE));
+  }
+
+  function setPosition(element, property, pixels) {
+    const value = `${Math.round(pixels)}px`;
+    if (element.style.getPropertyValue(property) !== value) element.style.setProperty(property, value);
+  }
+
+  function toggleLibrary(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    showLibrary(!libraryOpen);
+    scheduleScan();
   }
 
   function libraryToggle(library) {
@@ -211,8 +154,8 @@
     return candidates.find(el => {
       const label = [el.getAttribute("aria-label"),el.title,el.dataset.testid].join(" ");
       return !/fullscreen|full.screen|maximi[sz]e|expand.button/i.test(label);
-    }) || [...library.querySelectorAll('button')].find(el => {
-      if (el.closest('[role="grid"],[data-encore-id="listRow"]')) return false;
+    }) || [...library.querySelectorAll('button,[role="button"]')].find(el => {
+      if (el === libraryHeading || el.closest('[role="grid"],[data-encore-id="listRow"]')) return false;
       const label = [el.getAttribute("aria-label"),el.title].join(" ");
       return /(?:expand|collapse) (?:your )?library/i.test(label);
     });
@@ -255,126 +198,55 @@
     setTimeout(scheduleScan, 450);
   }
 
-  function nativePlayerPane(kind) {
-    const button = player?.bar.querySelector(PLAYER_BUTTONS[kind]);
-    const controlledId = button?.getAttribute("aria-controls");
+  function findPlayerPane(kind, player) {
+    const button = player.querySelector(PLAYER_BUTTONS[kind]);
+    const pressed = button?.getAttribute("aria-pressed") ?? button?.getAttribute("aria-expanded");
+    if (pressed === "false" && !(kind === "lyrics" && location.pathname === "/lyrics")) return null;
     const candidates = [...document.querySelectorAll(PLAYER_PANES[kind])];
-    if (controlledId) candidates.unshift(document.getElementById(controlledId));
+    const id = button?.getAttribute("aria-controls");
+    const controlled = id && document.getElementById(id);
+    if (controlled && !controlled.matches('html,body,#main,#main-view,[data-testid="root"]')) candidates.unshift(controlled);
     if (kind === "lyrics") {
       const line = document.querySelector('#main-view [data-testid="lyrics-line"],#main-view [data-testid="lyrics-line-always-visible"]');
       if (line) candidates.push(line.parentElement);
     }
-    const panel = candidates.find(el => el?.childElementCount && !el.closest('[hidden],[aria-hidden="true"]'));
-    if (!panel) return null;
-    // The desktop queue is often nested inside a rail that mobile CSS hides.
-    return kind === "queue" ? panel.closest('[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id') || panel : panel;
+    const pane = candidates.find(el => el?.childElementCount && !el.closest('[hidden],[aria-hidden="true"]'));
+    if (kind !== "queue" || !pane) return pane || null;
+    // Restore the native rail around the queue so list menus and row controls work.
+    return pane.closest('[data-testid="right-sidebar"],.Root__right-sidebar') ||
+      pane.closest('#Desktop_PanelContainer_Id') || pane;
   }
 
-  function setPlayerPane(kind) {
-    if (kind === playerPane) return;
-    const before = playerPane;
-    if (before) {
-      const old = player?.bar.querySelector(PLAYER_BUTTONS[before]);
-      const pressed = old?.getAttribute("aria-pressed") ?? old?.getAttribute("aria-expanded");
-      if (pressed === "true" || (pressed === null && nativePlayerPane(before))) old.click();
+  function syncPlayerPane() {
+    const player = enabled && document.querySelector(PLAYER);
+    const kinds = preferredPane === "queue" ? ["queue", "lyrics"] : ["lyrics", "queue"];
+    let panel, kind;
+    for (const candidate of kinds) {
+      if (!player) break;
+      panel = findPlayerPane(candidate, player);
+      if (panel) { kind = candidate; break; }
     }
-    playerPane = kind;
-    clearTimeout(paneStatusTimer);
-    paneTimedOut = false;
-    if (kind) {
-      const button = player?.bar.querySelector(PLAYER_BUTTONS[kind]);
-      const pressed = button?.getAttribute("aria-pressed") ?? button?.getAttribute("aria-expanded");
-      if (button && pressed !== "true" && (pressed === "false" || !nativePlayerPane(kind))) button.click();
-      paneStatusTimer = setTimeout(() => { paneTimedOut = true; scheduleScan(); }, 3500);
+    panel ??= null;
+    if (panel !== playerPane) {
+      playerPane?.removeAttribute("data-onlyfy-player-pane");
+      playerPane?.style.removeProperty("--of-player-pane-top");
+      playerPane?.style.removeProperty("--of-player-pane-height");
+      playerPane = panel || null;
     }
-    scheduleScan();
+    document.documentElement.classList.toggle("onlyfy-player-pane-open", !!panel);
+    if (panel) {
+      if (panel.getAttribute("data-onlyfy-player-pane") !== kind) panel.setAttribute("data-onlyfy-player-pane", kind);
+      const top = document.querySelector(NAV)?.getBoundingClientRect().bottom ?? 0;
+      const bottom = player.getBoundingClientRect().top;
+      setPosition(panel, "--of-player-pane-top", top);
+      setPosition(panel, "--of-player-pane-height", Math.max(0, bottom - top));
+    }
+    return playerPane;
   }
 
-  function showPlayer(open) {
-    playerOpen = open;
-    if (!open) setPlayerPane(null);
-    document.documentElement.classList.toggle("onlyfy-player-open", open);
-    scheduleScan();
-  }
-
-  function mountPlayer(bar, row) {
-    const header = document.createElement("div");
-    header.id = "onlyfy-player-header";
-    const title = document.createElement("h2");
-    title.textContent = "Now Playing";
-    const close = makeButton("onlyfy-minimize", "Minimize player", "⌄", () => {
-      showPlayer(false);
-      player?.open.focus();
-    });
-    const cover = document.createElement("img");
-    cover.alt = "";
-    cover.id = "onlyfy-player-cover";
-    header.append(close, title, cover);
-
-    const actions = document.createElement("div");
-    actions.id = "onlyfy-player-actions";
-    const open = makeButton("onlyfy-expand", "Open Now Playing", "⌃", () => showPlayer(true));
-    const paneButtons = Object.fromEntries(Object.keys(PLAYER_BUTTONS).map(kind => [kind,
-      makeButton(`onlyfy-${kind}`, kind === "lyrics" ? "Lyrics" : "Queue", kind === "lyrics" ? "♪" : "≡", () => {
-        showPlayer(true);
-        setPlayerPane(playerPane === kind ? null : kind);
-      })
-    ]));
-    actions.append(open, ...Object.values(paneButtons));
-    const status = document.createElement("div");
-    status.id = "onlyfy-player-status";
-    status.setAttribute("role", "status");
-    status.hidden = true;
-    row.setAttribute("data-onlyfy-transport", "");
-    bar.prepend(header);
-    bar.append(actions, status);
-    return {bar, row, header, actions, cover, open, paneButtons, status};
-  }
-
-  function syncPlayer() {
-    const bar = enabled && document.querySelector(PLAYER);
-    const row = bar && bar.querySelector('[data-testid="player-controls"]')?.parentElement?.parentElement;
-    if (player && player.row !== row) {
-      player.row.removeAttribute("data-onlyfy-transport");
-      player.header.remove();
-      player.actions.remove();
-      player.status.remove();
-      showPlayer(false);
-      player = null;
-    }
-    if (!player && row) player = mountPlayer(bar, row);
-    if (player) {
-      const art = bar.querySelector('[data-testid="now-playing-widget"] img,[data-testid="cover-art-image"] img,img[data-testid="cover-art-image"]');
-      const src = art?.currentSrc || art?.getAttribute("src") || "";
-      if (src && player.cover.getAttribute("src") !== src) player.cover.src = src;
-      setHidden(player.cover, !src);
-      for (const [kind, button] of Object.entries(player.paneButtons)) {
-        setHidden(button, !bar.querySelector(PLAYER_BUTTONS[kind]));
-        setExpanded(button, playerPane === kind);
-      }
-    }
-    const panel = playerOpen && playerPane && nativePlayerPane(playerPane) || null;
-    if (paneElement !== panel) {
-      paneElement?.removeAttribute("data-onlyfy-player-pane");
-      paneElement = panel;
-    }
-    if (panel && panel.getAttribute("data-onlyfy-player-pane") !== playerPane)
-      panel.setAttribute("data-onlyfy-player-pane", playerPane);
-    const root = document.documentElement;
-    if (playerOpen && playerPane) root.dataset.onlyfyPlayerMode = playerPane;
-    else delete root.dataset.onlyfyPlayerMode;
-    if (player) {
-      setHidden(player.status, !playerOpen || !playerPane || !!panel);
-      const label = playerPane === "lyrics" ? "Lyrics" : "Queue";
-      const message = player.status.hidden ? "" : paneTimedOut ? `${label} unavailable for this playback.` : `Loading ${label.toLowerCase()}…`;
-      if (player.status.textContent !== message) player.status.textContent = message;
-    }
-    return panel;
-  }
-
-  function syncScrollOwner(playerPanel) {
-    const pane = enabled && (playerOpen ? playerPanel :
-      libraryOpen ? document.querySelector(LIBRARY) : document.querySelector("#main-view"));
+  function syncScrollOwner(panel) {
+    const pane = enabled && (libraryOpen ? document.querySelector(LIBRARY) :
+      panel || document.querySelector("#main-view"));
     let owner = null;
     if (pane && visible(pane)) {
       // Keep Spotify's scroll node for virtual lists and sticky headings.
@@ -555,7 +427,7 @@
       scanQueued = false;
       syncViewport();
       syncLibrary();
-      syncScrollOwner(syncPlayer());
+      syncScrollOwner(syncPlayerPane());
       addToActiveMenu();
       fitMenus();
       restoreTitles();
@@ -569,7 +441,7 @@
     const observer = new MutationObserver(scheduleScan);
     observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true,
-      attributeFilter: ["class", "style", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "src"]
+      attributeFilter: ["class", "style", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role"]
     });
     forceMaximumVolume();
     document.addEventListener("pointerdown", event => {
@@ -581,54 +453,42 @@
     document.addEventListener("click", event => {
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
       else if (!event.target.closest("#" + ITEM_ID)) accountMenu = false;
-      if (enabled && event.isTrusted && libraryOpen) {
-        const library = document.querySelector(LIBRARY);
-        const toggle = library && libraryToggle(library);
-        if (toggle?.contains(event.target) && !compactLibrary(toggle)) {
-          // A phone has no useful icon-only rail. The top Library button
-          // closes the panel, so leave the native expanded header in place.
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          return;
-        }
-      }
-      if (enabled && player && !playerOpen &&
-          event.target.closest('[data-testid="now-playing-widget"]') && !event.target.closest('button')) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        showPlayer(true);
+      if (enabled && event.isTrusted && libraryControl?.contains(event.target)) {
+        // Use Spotify's own header as the mobile Library control and keep
+        // its compact/expanded state independent from the visible phone pane.
+        toggleLibrary(event);
         return;
       }
-      if (enabled && playerOpen && paneElement?.contains(event.target) &&
-          event.target.closest('[data-testid="queue-close-button"],button[aria-label="Close Queue" i],button[aria-label="Close Lyrics" i]')) {
-        // Let Spotify dismiss its own panel before clearing the phone sheet.
-        setTimeout(() => { setPlayerPane(null); }, 0);
+      if (enabled && event.target.closest(PLAYER)) {
+        for (const [kind, selector] of Object.entries(PLAYER_BUTTONS)) {
+          if (!event.target.closest(selector)) continue;
+          preferredPane = kind;
+          if (libraryOpen) showLibrary(false);
+          break;
+        }
       }
       if (enabled && event.target.closest(FULLSCREEN)) {
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
       }
-      if (libraryOpen && !event.target.closest("#" + LIBRARY_BUTTON) &&
+      if (libraryOpen &&
           (event.target.closest('[data-testid="home-button"], [data-testid="search-input"], [data-testid="search-icon"]') ||
            (event.target.closest(LIBRARY) && event.target.closest("a[href]")))) {
         showLibrary(false);
       }
       scheduleScan();
     }, true);
-    window.addEventListener("popstate", () => {
-      showLibrary(false);
-      showSearch(false);
-      scheduleScan();
-    });
+    window.addEventListener("popstate", () => showLibrary(false));
     document.addEventListener("keydown", event => {
+      if (enabled && event.target === libraryHeading && ["Enter", " "].includes(event.key)) {
+        toggleLibrary(event);
+        return;
+      }
       if (event.key === "Escape") {
-        if (playerOpen) {
-          if (playerPane) setPlayerPane(null);
-          else showPlayer(false);
-        } else if (libraryOpen) {
+        if (libraryOpen) {
           showLibrary(false);
-          document.getElementById(LIBRARY_BUTTON)?.focus();
+          libraryControl?.focus();
         }
         setTimeout(scheduleScan, 0);
       }
