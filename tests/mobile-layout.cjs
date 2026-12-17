@@ -51,6 +51,7 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 <div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button>↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div></aside></footer>
+<div id="expanded-panel-portal" style="grid-area:right-sidebar"><div></div></div>
 <div id="native-rail" hidden><div style="width:286px"><h2>Queue</h2><ol>${Array.from({length:24},(_,i)=>`<li style="min-height:44px">Track ${i+1}</li>`).join('')}</ol></div></div>
 </div></div></div>`;
 async function test(browser) {
@@ -182,6 +183,13 @@ async function test(browser) {
       if (kind === 'queue') {
         assert.equal(await panel.getAttribute('id'),'native-rail');
         assert.equal(await panel.locator(':scope > div').evaluate(el=>el.clientWidth),width);
+        const firstTrack = panel.locator('li').first();
+        assert.equal(await firstTrack.textContent(),'Track 1');
+        assert.ok(await firstTrack.isVisible(), 'Queue song row must be visible');
+        assert.ok(await firstTrack.evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return r.width>0 && r.height>0 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }), 'Queue song row must not be hidden behind another panel');
       }
       const box = await panel.boundingBox();
       assert.ok(box.y>=navBefore.y+navBefore.height-1 && box.y+box.height<=playerBefore.y+1 && box.height>80,JSON.stringify(box));
