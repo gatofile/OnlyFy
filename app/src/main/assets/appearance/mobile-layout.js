@@ -14,7 +14,7 @@
   const NAV = '#global-nav-bar,[data-testid="global-nav-bar"]';
   const HOME = '[data-testid="home-button"]';
   const SEARCH = '[data-testid="search-input"]';
-  const CREATE = '[data-testid="create-playlist-button"],button[aria-label^="Create" i],button[title^="Create" i]';
+  const CREATE = '[data-testid="create-playlist-button"],[data-testid="library-create-button"],[data-testid="create-button"],button[aria-label^="Create" i],button[title^="Create" i]';
   let libraryOpen = false;
   let searchOpen = false;
   let previousLocation = "";
@@ -258,9 +258,9 @@
   function nativePlayerPane(kind) {
     const button = player?.bar.querySelector(PLAYER_BUTTONS[kind]);
     const controlledId = button?.getAttribute("aria-controls");
-    const controlled = controlledId && document.getElementById(controlledId);
-    const panel = controlled || [...document.querySelectorAll(PLAYER_PANES[kind])].find(el =>
-      !el.closest('[hidden],[aria-hidden="true"]') && el.childElementCount > 0);
+    const candidates = [...document.querySelectorAll(PLAYER_PANES[kind])];
+    if (controlledId) candidates.unshift(document.getElementById(controlledId));
+    const panel = candidates.find(el => el?.childElementCount && !el.closest('[hidden],[aria-hidden="true"]'));
     if (!panel) return null;
     // The desktop queue is often nested inside a rail that mobile CSS hides.
     return kind === "queue" ? panel.closest('[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id') || panel : panel;
@@ -352,9 +352,10 @@
     const panel = playerOpen && playerPane && nativePlayerPane(playerPane) || null;
     if (paneElement !== panel) {
       paneElement?.removeAttribute("data-onlyfy-player-pane");
-      panel?.setAttribute("data-onlyfy-player-pane", playerPane);
       paneElement = panel;
     }
+    if (panel && panel.getAttribute("data-onlyfy-player-pane") !== playerPane)
+      panel.setAttribute("data-onlyfy-player-pane", playerPane);
     const root = document.documentElement;
     if (playerOpen && playerPane) root.dataset.onlyfyPlayerPane = playerPane;
     else delete root.dataset.onlyfyPlayerPane;
@@ -593,6 +594,11 @@
         event.stopImmediatePropagation();
         showPlayer(true);
         return;
+      }
+      if (enabled && playerOpen && paneElement?.contains(event.target) &&
+          event.target.closest('[data-testid="queue-close-button"],button[aria-label="Close Queue" i],button[aria-label="Close Lyrics" i]')) {
+        // Let Spotify dismiss its own panel before clearing the phone sheet.
+        setTimeout(() => { setPlayerPane(null); }, 0);
       }
       if (enabled && event.target.closest(FULLSCREEN)) {
         event.preventDefault();
