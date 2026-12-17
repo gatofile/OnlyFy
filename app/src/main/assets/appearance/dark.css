@@ -625,6 +625,7 @@ html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-testid="now-playing-bar"
 }
 html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-testid="now-playing-bar"] [data-npb-layer] {
   opacity: 1 !important;
+  visibility: visible !important;
   transform: none !important;
   translate: none !important;
   pointer-events: auto !important;
