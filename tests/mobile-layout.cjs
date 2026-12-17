@@ -33,12 +33,12 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 <div id="main"><div data-testid="root"><div id="shell">
 <div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button>⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
 <div id="Desktop_LeftSidebar_Id"><nav style="width:72px"><div id="library-body" class="compact" style="width:72px;overflow:auto;height:100%">
-<header><button data-testid="collapse-library-button" aria-label="Expand Your Library"><span id="library-icon">▥</span><span id="library-title">Your Library</span></button><button aria-label="Create">+</button></header>
+<header><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button></header>
 <div role="tablist"><button>Playlists</button><button>Artists</button></div>
 <div class="list-scroll"><div role="grid" style="min-width:500px"><div role="row"><div role="gridcell">
 <a href="#mix" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none"></i>
 <div style="min-width:0"><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div></div>
-<div style="height:1300px"></div></div></div></nav></div>
+${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#mix'+i+'" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none;background:hsl('+i*43+',38%,37%)"></i><div style="min-width:0"><div data-encore-id="text">Playlist '+(i+1)+'</div><small data-encore-id="text">Playlist · Local account</small></div></a></div></div>').join('')}</div></div></nav></div>
 <div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px">Playlist</div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div id="row">
@@ -85,6 +85,7 @@ async function test(browser) {
   await page.locator('#main-view').dblclick();
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>!!document.fullscreenElement), false);
+  await page.evaluate(()=>getSelection()?.removeAllRanges());
   for (const [width,height] of [[320,568],[360,740],[390,844],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});
     await page.waitForFunction(w=>innerWidth===w,width);
@@ -121,18 +122,23 @@ async function test(browser) {
     assert.deepEqual(await page.locator('footer').boundingBox(),playerBefore);
     assert.ok(await lyrics.evaluate(el=>{el.scrollTop=180;return el.scrollTop>0}));
     // Closing via the actual native control must be a working touch target.
+    await page.evaluate(()=>getSelection()?.removeAllRanges());
     if(process.env.SHOTS) await page.screenshot({path:'phone-screens/lyrics'+width+'.jpg',quality:80});
     await page.locator('[data-testid=lyrics-button]').tap();
     await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-lyrics-open'));
     assert.equal(await lyrics.isVisible(),false);
     assert.equal(await page.locator('#main-view').isVisible(),true);
-    await page.evaluate(()=>window.setCompact(true));
+    await page.evaluate(()=>{
+      window.setCompact(true);
+      // A shared test ID with a localized accessible name, without aria-expanded.
+      if(innerWidth===360) document.querySelector('[data-testid=collapse-library-button]').setAttribute('aria-label','Biblioteca');
+    });
     const clicks=await page.evaluate(()=>window.libraryToggles);
     await page.locator('#onlyfy-library').tap();
     await page.locator('#library-title').waitFor();
     assert.equal(await page.evaluate(()=>window.libraryToggles),clicks+1);
     assert.ok(await page.locator('[role=tablist]').isVisible());
-    assert.ok(await page.locator('[data-encore-id=text]').isVisible());
+    assert.ok(await page.locator('[data-encore-id=text]').first().isVisible());
     await page.locator('[data-testid=collapse-library-button]').tap();
     assert.ok(await page.locator('#library-title').isVisible());
     assert.equal(await page.locator('#main-view').isVisible(),false);
@@ -147,6 +153,7 @@ async function test(browser) {
     assert.ok(info[1]>0 && info[2]<height && info[3]<=width && info[4]<=width && info[5]>0,JSON.stringify(info));
     await page.locator('[data-testid=user-widget-link]').tap();
     assert.ok(await library.isVisible());
+    await library.locator('.list-scroll').evaluate(el=>el.scrollTop=0);
     if(process.env.SHOTS) await page.screenshot({path:'phone-screens/library-signedin'+width+'.jpg',quality:80});
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#main-view').isVisible(),true);

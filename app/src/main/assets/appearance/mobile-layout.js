@@ -145,8 +145,16 @@
         toggle.getAttribute("aria-expanded") === "false") return true;
     // Localized labels and shared test IDs: the compact header has only
     // an icon. Expanded headers have actual visible text.
-    return !toggle.textContent.trim() ||
-      ![...toggle.querySelectorAll('span,h1,h2,h3')].some(el => el.textContent.trim() && visible(el));
+    const walker = document.createTreeWalker(toggle, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (!walker.currentNode.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walker.currentNode);
+      const rect = range.getBoundingClientRect();
+      if (rect.width >= 12 && rect.height >= 8 && visible(walker.currentNode.parentElement))
+        return false;
+    }
+    return true;
   }
 
   function expandLibrary(library) {

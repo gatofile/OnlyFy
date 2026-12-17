@@ -30,7 +30,7 @@ jobs:
         if: always()
         run: |
           for f in phone-screens/lyrics390.jpg phone-screens/library-signedin390.jpg phone-screens/home390.jpg; do
-            test ! -f "$f" || base64 -w 0 "$f" | fold -w 3000 | sed "s/^/preview-$(basename "$f" .jpg) /"
+            test ! -f "$f" || { base64 -w 0 "$f"; echo; } | fold -w 3000 | sed "s/^/preview-$(basename "$f" .jpg) /"
           done
       - uses: actions/upload-artifact@v4
         if: always()
