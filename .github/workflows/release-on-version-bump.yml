@@ -62,6 +62,6 @@ jobs:
           rm -f release.p12 aligned.apk
       - name: Publish signed release
         run: |
-          gh release create "$TAG" OnlyFy-1.1.5.apk update.json \
+          gh release create "$TAG" "OnlyFy-${TAG#v}.apk" update.json \
             --title "OnlyFy 1.1.6" \
             --notes "Adds a one-time warning and shortcut to Spotify app settings for audio-session conflicts. Refines Spotify desktop layout on phones by removing CSS overrides that caused overlap and clipping, preserving Spotify's native player flow and hiding the optional right panel."
