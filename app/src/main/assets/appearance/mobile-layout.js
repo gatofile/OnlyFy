@@ -200,12 +200,18 @@
       // The current Queue has no panel test ID. Its native play control
       // tracks whether the right grid rail contains the Queue.
       const portal = layout.querySelector('#expanded-panel-portal');
-      if (available(portal)) return portal;
+      // Prefer the actual grid rail over an empty or nested portal.
       const rail = [...layout.children].find(el => available(el) &&
         (el.getAttribute("data-onlyfy-player-pane") === "queue" ||
           el.matches('[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id') ||
           getComputedStyle(el).gridColumnStart === "right-sidebar"));
       if (rail) return rail;
+      if (available(portal)) {
+        let host = portal;
+        while (host.parentElement && host.parentElement !== layout) host = host.parentElement;
+        if (host.parentElement === layout && !host.matches("#main-view")) return host;
+        return portal;
+      }
     } else {
       // Spotify sends synchronized lyrics into a cinema branch outside main-view.
       // Follow each new lyrics surface as it loads or is replaced between tracks.
