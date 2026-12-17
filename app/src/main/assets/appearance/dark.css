@@ -1,80 +1,56 @@
-/* OnlyFy: responsive Spotify desktop layout for phone-sized screens. */
+/* OnlyFy phone layout: keep Spotify's own desktop layout engine in control.
+   Avoid fixed positioning and broad child sizing; these caused overlap/clipping. */
 html, body {
   background: #0f0f0f !important;
   color-scheme: dark !important;
   width: 100% !important;
   min-width: 0 !important;
-  overflow-x: hidden !important;
 }
 
 @media (max-width: 800px) {
-  /* Spotify's desktop shell is a horizontal flex layout. Collapse its
-     navigation rail and let the content column consume the remaining width. */
-  #main, .Root, .Root__top-container {
+  /* Let the desktop shell and its normal document flow size themselves. */
+  #main,
+  .Root,
+  .Root__top-container {
     width: 100% !important;
     max-width: 100vw !important;
     min-width: 0 !important;
-    overflow-x: hidden !important;
   }
 
-  .Root__top-container {
-    display: flex !important;
-    gap: 8px !important;
-  }
-
-  .Root__top-container > :first-child,
+  /* Keep the library rail compact without changing its internal layout. */
   .Root__nav-bar,
   [data-testid="left-sidebar"] {
-    flex: 0 0 64px !important;
-    width: 64px !important;
-    min-width: 64px !important;
-    max-width: 64px !important;
+    flex: 0 0 56px !important;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
   }
 
+  /* The main feed gets the available width. */
   .Root__main-view,
   .main-view-container,
   [data-testid="main-view"] {
     flex: 1 1 0% !important;
-    width: 0 !important;
+    width: auto !important;
     min-width: 0 !important;
-    max-width: none !important;
-    overflow-x: hidden !important;
+    max-width: 100% !important;
   }
 
-  /* Keep the main feed readable. The right-hand Now Playing panel is
-     accessible through Spotify's player controls, but must not steal
-     half the width from the home feed on a phone. */
+  /* Hide the optional desktop details column on a phone. It can be opened
+     from Spotify's own controls when wanted, but should not squeeze content. */
   .Root__right-sidebar,
   [data-testid="Desktop_Panel"],
   [data-testid="right-sidebar"] {
     display: none !important;
   }
 
-  /* Keep Spotify's own bottom player visible and constrained to the screen. */
+  /* Do not reposition the player: Spotify reserves its own player space.
+     Only remove desktop minimum-width constraints that cause clipping. */
   .Root__now-playing-bar,
   [data-testid="now-playing-bar"] {
-    position: fixed !important;
-    left: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
     width: 100% !important;
-    max-width: 100vw !important;
     min-width: 0 !important;
+    max-width: 100% !important;
     box-sizing: border-box !important;
-    z-index: 1000 !important;
-  }
-
-  .Root__now-playing-bar > *,
-  [data-testid="now-playing-bar"] > * {
-    min-width: 0 !important;
-    max-width: 100% !important;
-  }
-
-  /* Let card grids wrap into the available main-column width. */
-  .main-view-container__scroll-node-child,
-  .main-view-container__scroll-node-child > *,
-  [data-testid="home-page"] {
-    min-width: 0 !important;
-    max-width: 100% !important;
   }
 }
