@@ -31,12 +31,12 @@ public final class MainActivity extends Activity {
         updates = new UpdateChecker(this);
         app = (FyApp)getApplication();
         app.activity = new WeakReference<>(this);
-        mobileLayout = getPackageName().endsWith(".mobile");
+        mobileLayout = false;
         root = new FrameLayout(this); root.setBackgroundColor(Color.rgb(15,15,15));
         view = new GeckoView(this);
         view.setBackgroundColor(Color.rgb(15,15,15));
         FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(-1,-1);
-        if (mobileLayout) webParams.bottomMargin = dp(76);
+        
         root.addView(view, webParams);
         if (mobileLayout) createMiniPlayer();
         startup = new LinearLayout(this);
@@ -288,7 +288,7 @@ public final class MainActivity extends Activity {
                 .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
                 .setPositiveButton("Close", null).show();
             if (which == 6) updates.check(true);
-            if (which == 5) new AlertDialog.Builder(this).setTitle(mobileLayout ? "OnlyFy 1.1.7B" : "OnlyFy 1.1.7")
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.1.8")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened and asks before downloading. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();

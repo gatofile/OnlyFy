@@ -1,79 +1,14 @@
-name: Build and publish OnlyFy 1.1.7 dual layouts
+name: Legacy dual-edition release (disabled)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "app/**"
-      - "scripts/update-metadata.py"
-      - ".github/workflows/build-release-1.1.7.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: onlyfy-1.1.7-release
-  cancel-in-progress: false
+  contents: read
 
 jobs:
-  release:
+  retired:
+    if: false
     runs-on: ubuntu-latest
-    env:
-      TAG: v1.1.7
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      EXPECTED_CERT: d8a28a3a6d525f46ac7c66dec876d5cd5ce4b6c690ccef35bf9f778bc8c9df86
-      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-      - name: Install Android SDK components
-        run: |
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;35.0.0"
-      - name: Build both release APKs
-        run: ./gradlew --no-daemon :app:assembleDesktopRelease :app:assembleMobileRelease
-      - name: Validate, align and sign both APKs
-        shell: bash
-        env:
-          KEYSTORE_B64: ${{ secrets.ONLYFY_RELEASE_KEYSTORE_B64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ONLYFY_RELEASE_KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          umask 077
-          sdk_tools="$ANDROID_HOME/build-tools/35.0.0"
-          desktop_unsigned="app/build/outputs/apk/desktop/release/app-desktop-release-unsigned.apk"
-          mobile_unsigned="app/build/outputs/apk/mobile/release/app-mobile-release-unsigned.apk"
-          test -f "$desktop_unsigned"
-          test -f "$mobile_unsigned"
-          python3 scripts/update-metadata.py "$TAG" "$desktop_unsigned" --aapt2 "$sdk_tools/aapt2" --check-only --version-name 1.1.7
-          python3 scripts/update-metadata.py "$TAG" "$mobile_unsigned" --aapt2 "$sdk_tools/aapt2" --check-only --version-name 1.1.7B
-          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD"
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.p12
-
-          "$sdk_tools/zipalign" -f -P 16 4 "$desktop_unsigned" desktop-aligned.apk
-          "$sdk_tools/zipalign" -f -P 16 4 "$mobile_unsigned" mobile-aligned.apk
-
-          "$sdk_tools/apksigner" sign --ks release.p12 --ks-key-alias onlyfy --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out OnlyFy-1.1.7.apk desktop-aligned.apk
-          "$sdk_tools/apksigner" sign --ks release.p12 --ks-key-alias onlyfy --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out OnlyFy-1.1.7B.apk mobile-aligned.apk
-
-          for apk in OnlyFy-1.1.7.apk OnlyFy-1.1.7B.apk; do
-            cert=$("$sdk_tools/apksigner" verify --print-certs "$apk" | awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}')
-            test "$cert" = "$EXPECTED_CERT"
-          done
-
-          python3 scripts/update-metadata.py "$TAG" OnlyFy-1.1.7.apk --aapt2 "$sdk_tools/aapt2" --version-name 1.1.7 > update.json
-          python3 scripts/update-metadata.py "$TAG" OnlyFy-1.1.7B.apk --aapt2 "$sdk_tools/aapt2" --version-name 1.1.7B > update-mobile.json
-          rm -f release.p12 desktop-aligned.apk mobile-aligned.apk
-      - name: Publish both APKs
-        run: |
-          gh release create "$TAG" OnlyFy-1.1.7.apk OnlyFy-1.1.7B.apk update.json update-mobile.json \
-            --title "OnlyFy 1.1.7 — Desktop and Mobile" \
-            --notes "Two separate Android editions. OnlyFy 1.1.7 restores Spotify's unmodified desktop website. OnlyFy 1.1.7B uses a mobile browser layout and a responsive native playback bar with previous, play/pause and next controls. Both editions can be installed side by side."
+      - run: echo "The dual-edition release workflow is retired. Use build-release-1.1.8.yml."

@@ -26,8 +26,7 @@ final class UpdateChecker {
 
     UpdateChecker(Activity activity) {
         this.activity=activity;
-        String feed = activity.getPackageName().endsWith(".mobile") ? "update-mobile.json" : "update.json";
-        FEED = "https://github.com/gatofile/"+REPO+"/releases/download/v1.1.7/"+feed;
+        FEED = "https://github.com/gatofile/"+REPO+"/releases/download/v1.1.8/update.json";
     }
     void resume() { foreground=true; if (pending!=null) { UpdateInfo release=pending; pending=null; offer(release); } check(false); }
     void pause() { foreground=false; }
