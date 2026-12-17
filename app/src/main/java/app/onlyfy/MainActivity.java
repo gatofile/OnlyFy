@@ -314,7 +314,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Close", null).show();
             if (which == 6) updates.check(true);
             if (which == 7) updates.preferences();
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.1.03")
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.2")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened. You can enable automatic downloads on unmetered networks in Automatic updates. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();

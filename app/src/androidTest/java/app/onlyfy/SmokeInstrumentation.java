@@ -7,11 +7,21 @@ import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Base64;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); start(); }
+    private boolean updatePromptTest;
+
+    @Override public void onCreate(Bundle arguments) {
+        super.onCreate(arguments);
+        updatePromptTest = arguments != null && "true".equals(arguments.getString("updatePrompt"));
+        start();
+    }
 
     private void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
@@ -28,11 +38,52 @@ public final class SmokeInstrumentation extends Instrumentation {
         throw new AssertionError(message);
     }
 
+    private void checkUpdatePrompts(Activity activity) {
+        for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values()) {
+            AtomicBoolean actionCalled = new AtomicBoolean();
+            UpdatePrompt[] shown = new UpdatePrompt[1];
+            boolean downloading = stage == UpdatePrompt.Stage.DOWNLOADING;
+            Runnable action = () -> actionCalled.set(true);
+            runOnMainSync(() -> {
+                UpdatePrompt prompt = new UpdatePrompt(activity, stage, "1.3.2",
+                    downloading ? null : action, downloading ? action : null);
+                prompt.show();
+                if (downloading) prompt.setDownloadProgress(43);
+                shown[0] = prompt;
+            });
+            waitForIdleSync();
+            UpdatePrompt prompt = shown[0];
+            TextView version = prompt.findViewById(R.id.update_version);
+            check(version.isShown() && "OnlyFy 1.3.2".contentEquals(version.getText()), "Update version must be visible");
+            Button button = prompt.findViewById(downloading ? R.id.update_secondary : R.id.update_primary);
+            android.graphics.Rect visible = new android.graphics.Rect();
+            int minimum = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+            check(button.getGlobalVisibleRect(visible) && visible.height() >= minimum, "Update action is clipped for " + stage);
+            if (downloading) {
+                ProgressBar progress = prompt.findViewById(R.id.update_progress);
+                check(progress.getVisibility() == View.VISIBLE && !progress.isIndeterminate() && progress.getProgress() == 43,
+                    "Download progress did not update");
+                runOnMainSync(() -> prompt.setDownloadProgress(100));
+                TextView label = prompt.findViewById(R.id.update_progress_label);
+                check(progress.isIndeterminate() && activity.getText(R.string.update_verifying).equals(label.getText()),
+                    "Verification status did not display");
+            }
+            runOnMainSync(button::performClick);
+            check(actionCalled.get() && !prompt.isShowing(), "Update action did not dismiss " + stage);
+        }
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             MainActivity activity = (MainActivity)startActivitySync(intent);
+            if (updatePromptTest) {
+                checkUpdatePrompts(activity);
+                result.putString("stream", "PASS: update prompt layout and actions.\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             FyApp app = (FyApp)activity.getApplication();
             Bitmap launch = getUiAutomation().takeScreenshot();
             if (launch != null) {

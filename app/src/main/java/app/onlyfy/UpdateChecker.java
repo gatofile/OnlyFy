@@ -32,7 +32,7 @@ final class UpdateChecker {
     private Future<?> download;
     private int downloadId;
     private final SharedPreferences preferences;
-    private AlertDialog dialog;
+    private Dialog dialog;
 
     UpdateChecker(Activity activity) {
         this.activity=activity;
@@ -121,25 +121,24 @@ final class UpdateChecker {
             download(release,true);
             return;
         }
-        dialog=new AlertDialog.Builder(activity).setTitle("Update available")
-            .setMessage("Download OnlyFy "+release.versionName+" here? Android will ask before installing. Your sign-in will be kept.")
-            .setPositiveButton("Download",(d,w)->download(release,false))
-            .setNegativeButton("Later",null).show();
+        showPrompt(UpdatePrompt.Stage.AVAILABLE, release, () -> download(release,false), null);
+    }
+
+    private UpdatePrompt showPrompt(UpdatePrompt.Stage stage, UpdateInfo release, Runnable primary, Runnable cancel) {
+        UpdatePrompt prompt = new UpdatePrompt(activity, stage, release.versionName, primary, cancel);
+        dialog = prompt;
+        prompt.show();
+        return prompt;
     }
 
     private void download(UpdateInfo release, boolean automatic) {
         if (download!=null || closed) return;
         final int request=++downloadId;
-        android.widget.ProgressBar bar=new android.widget.ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);
-        bar.setIndeterminate(true);
-        if (!automatic) {
-            dialog=new AlertDialog.Builder(activity).setTitle("Downloading "+release.versionName)
-                .setView(bar).setCancelable(false).setNegativeButton("Cancel",(d,w)->{
-                    downloadId++;
-                    if (download!=null) download.cancel(true);
-                    download=null;
-                }).show();
-        }
+        UpdatePrompt progress = automatic ? null : showPrompt(UpdatePrompt.Stage.DOWNLOADING, release, null, () -> {
+            downloadId++;
+            if (download!=null) download.cancel(true);
+            download=null;
+        });
         download=network.submit(()->{
             File destination=apk(release);
             File tmp=null;
@@ -154,7 +153,10 @@ final class UpdateChecker {
                         UpdateDownload.copy(input,out,connection.getContentLengthLong(),release.sha256,percent->{
                             if (automatic && activity.getSystemService(ConnectivityManager.class).isActiveNetworkMetered())
                                 throw new CancellationException();
-                            if (!automatic && percent>=0) ui.post(()->{bar.setIndeterminate(false); bar.setProgress(percent);});
+                            if (progress!=null) ui.post(() -> {
+                                if (!closed && request==downloadId && progress.isShowing())
+                                    progress.setDownloadProgress(percent);
+                            });
                         });
                     } finally { connection.disconnect(); }
                     if (!tmp.renameTo(destination)) throw new IOException("Could not save update");
@@ -182,16 +184,14 @@ final class UpdateChecker {
             ui.post(()->{
                 if (closed || download==null || request!=downloadId) return;
                 download=null;
-                if (!automatic && dialog!=null) dialog.dismiss();
+                if (progress!=null) progress.dismiss();
                 if (verified) {
                     ready=release;
                     if (foreground) readyDialog(); else promptedCode=0;
                 } else {
                     promptedCode=0;
                     if (foreground && !automatic) {
-                        dialog=new AlertDialog.Builder(activity).setTitle("Update unavailable")
-                            .setMessage("The download or verification failed. Check your connection and free space, then try again.")
-                            .setPositiveButton("Retry",(d,w)->download(release,false)).setNegativeButton("Later",null).show();
+                        showPrompt(UpdatePrompt.Stage.FAILED, release, () -> download(release,false), null);
                     }
                 }
             });
@@ -200,9 +200,7 @@ final class UpdateChecker {
 
     private void readyDialog() {
         promptedCode=ready.versionCode;
-        dialog=new AlertDialog.Builder(activity).setTitle("OnlyFy "+ready.versionName+" is ready")
-            .setMessage("Install the verified update now? Android may ask you to allow installs from OnlyFy.")
-            .setPositiveButton("Install",(d,w)->install()).setNegativeButton("Later",null).show();
+        showPrompt(UpdatePrompt.Stage.READY, ready, this::install, null);
     }
 
     private void install() {
