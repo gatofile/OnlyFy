@@ -25,6 +25,8 @@ html.onlyfy-mobile-layout :is([data-testid="root"] > div:has(> :is(#main-view,#l
   height: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
+  background: #121212 !important;
+  transition: none !important;
 }
 html.onlyfy-mobile-layout :is(#main-view, .Root__main-view, .main-view-container,
     .main-view-container__scroll-node, .main-view-container__scroll-node-child) {
@@ -67,11 +69,13 @@ html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) {
   align-items: center !important;
   justify-content: space-between !important;
   background: #000 !important;
+  transition: none !important;
 }
-html.onlyfy-mobile-layout:not(.onlyfy-player-pane-open) #main-view :is(
+html.onlyfy-mobile-layout #main-view :is(
     .h1AjDPMDbQn9UTUl6owY,.main-home-homeHeader,.main-home-filterChipsContainer,
     [data-testid="home-page"] [data-testid="background-color"]) {
   background: var(--background-base, #121212) !important;
+  transition: none !important;
 }
 html.onlyfy-mobile-layout #global-nav-bar > div {
   min-width: 0 !important;
@@ -688,12 +692,23 @@ html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] > div {
 html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"] {
   background-color: var(--lyrics-color-background, var(--background-base, #121212));
 }
-/* Skip the desktop cinema snapshot animation on the phone layout. */
-html.onlyfy-mobile-layout::view-transition {
-  display: none;
+/* Spotify can retain its cinema snapshot and the old lyrics DOM during exit. */
+html.onlyfy-mobile-layout::view-transition,
+html.onlyfy-mobile-layout::view-transition-old(*),
+html.onlyfy-mobile-layout::view-transition-new(*) {
+  display: none !important;
+  animation: none !important;
 }
-html.onlyfy-mobile-layout.onlyfy-player-pane-open :is(#lyrics-cinema,.Root__lyrics-cinema):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])) {
+html.onlyfy-mobile-layout :is(#lyrics-cinema,.Root__lyrics-cinema):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])) {
   visibility: hidden !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-dismissed-lyrics],
+html.onlyfy-mobile-layout.onlyfy-lyrics-closing :is(#lyrics-cinema,.Root__lyrics-cinema,[data-onlyfy-player-pane="lyrics"]) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout.onlyfy-lyrics-closing:not(.onlyfy-library-open) #main-view {
+  visibility: visible !important;
+  transition: none !important;
 }
 html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"]:not(:has(.lyrics-lyricsContent-lyricsContent,[data-testid="lyrics-page"])) {
   padding-inline: var(--of-pad) !important;
@@ -769,7 +784,7 @@ html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-only
   min-width: var(--of-queue-width, 100vw) !important;
   max-width: var(--of-queue-width, 100vw) !important;
   height: var(--of-queue-height, calc(100dvh - var(--of-queue-top, 56px) - var(--of-queue-bottom, 140px))) !important;
-  display: block !important;
+  display: flex !important;
   content-visibility: visible !important;
   z-index: 6 !important;
   background: var(--background-base,#121212);
@@ -803,7 +818,7 @@ html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) :is([
 html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) :is(#main-view,#Desktop_LeftSidebar_Id) {
   grid-column: main-view-start / right-sidebar-end !important;
 }
-html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) :is([data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id,#expanded-panel-portal):not([hidden],[aria-hidden="true"]) {
+html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) :is([data-testid="right-sidebar"],.Root__right-sidebar,.dMf_PkfPVTEuSmc11MZp,#Desktop_PanelContainer_Id,#expanded-panel-portal):not([hidden],[aria-hidden="true"]) {
   width: var(--of-queue-width,100vw) !important;
   min-width: 0 !important;
   max-width: 100% !important;
@@ -811,6 +826,32 @@ html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) :is([
 }
 html.onlyfy-mobile-layout.onlyfy-queue-preparing:not(.onlyfy-library-open) .IZcjIS3GveeQ1JB2E7EF {
   width: 100% !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) :is([data-onlyfy-queue-path],[data-onlyfy-queue-grid] [data-onlyfy-player-pane="queue"]) {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  translate: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  content-visibility: visible !important;
+  animation: none !important;
+  transition: none !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-queue-path] {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: visible !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-queue-path] > :not([data-onlyfy-queue-path],[data-onlyfy-player-pane="queue"]) {
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-queue-grid] {
   grid-area: right-sidebar !important;
@@ -822,5 +863,5 @@ html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-only
   height: 100% !important;
   align-self: stretch !important;
   justify-self: stretch !important;
-  display: block !important;
+  z-index: 6 !important;
 }

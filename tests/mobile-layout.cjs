@@ -14,6 +14,7 @@ main{max-height:100%}
 #lyrics-cinema{grid-area:1 / 2 / 4 / -1;background:#174d58;overflow:auto;z-index:20}
 #shell.cinema #global-nav-bar,#shell.cinema footer{visibility:hidden;opacity:0}
 #shell.cinema #main-view{visibility:hidden}
+#shell.lingering{background:#a02445;transition:background 600ms}
 #lyrics-cinema[hidden]{display:none}
 #lyrics-cinema p{font-size:36px;font-weight:bold;padding:10px 0}
 #native-rail{grid-area:right-sidebar;min-width:0}
@@ -95,9 +96,12 @@ async function test(browser) {
       if(size.width<100 || size.height<80) return;
       setTimeout(()=>{
         if(queue.getAttribute('aria-pressed')!=='true') return;
-        if (innerWidth===360) {
-          nativeRail.innerHTML = '<div class="IZcjIS3GveeQ1JB2E7EF" style="width:24px"><aside id="Desktop_PanelContainer_Id" aria-label="Warteschlange">'+nativeContents.replace('<h2>Queue</h2>','<button role="tab">Warteschlange</button>')+'</aside></div>';
-        } else nativeRail.innerHTML=nativeContents;
+        if (innerWidth===320) {
+          nativeRail.innerHTML=nativeContents;
+          return;
+        }
+        const label = queue.getAttribute('aria-label');
+        nativeRail.innerHTML = '<div class="IZcjIS3GveeQ1JB2E7EF" style="width:24px;height:100%;position:relative;container:panel-slot/size"><div class="kZoNS_e7FIElxakwzOff" style="position:absolute;inset:0;overflow:clip"><div class="nl5bXOJ0vdWM2WEZY_ep" style="height:100%;opacity:0;transform:translateY(200px)"><aside id="Desktop_PanelContainer_Id" aria-label="'+label+'">'+nativeContents.replace('<h2>Queue</h2>','<header class="Zd85PTpVPKbaRgAxiDDr">'+label+'</header>')+'</aside></div></div></div>';
       },180);
     });
     const lyrics=document.querySelector('[data-testid=lyrics-button]');
@@ -105,11 +109,21 @@ async function test(browser) {
       const open=lyrics.getAttribute('aria-pressed')!=='true';
       lyrics.setAttribute('aria-pressed',String(open));
       const current = document.querySelector('#lyrics-cinema') || document.querySelector('#routed-lyrics');
-      current.hidden = !open;
-      document.querySelector('#shell').classList.toggle('cinema',open);
+      const shell = document.querySelector('#shell');
+      shell.classList.toggle('cinema',open);
       const existing = document.querySelector('#late-cinema');
-      if (existing) existing.hidden = !open;
+      if (open) {
+        current.hidden = false;
+        if (existing) existing.hidden = false;
+      }
       if (!open) {
+        shell.classList.add('lingering');
+        setTimeout(()=>{
+          shell.classList.remove('lingering');
+          if (lyrics.getAttribute('aria-pressed')==='true') return;
+          current.hidden = true;
+          if (existing) existing.hidden = true;
+        },600);
         document.querySelector('#shell').classList.remove('late');
         document.querySelector('[data-npb-layer]').classList.remove('dimmed');
       } else if (innerWidth === 430 && !existing) {
@@ -211,7 +225,8 @@ async function test(browser) {
         assert.ok(await lyricsButton.isVisible());
       }
       if (kind === 'queue') {
-        assert.equal(await panel.getAttribute('id'),'native-rail');
+        const panelId = width===320?'native-rail':'Desktop_PanelContainer_Id';
+        assert.equal(await panel.getAttribute('id'),panelId);
         assert.ok(await page.evaluate(()=>window.queueMeasurements.every(([w,r,h])=>r>=w-1&&h>80)), 'Native rail must be measurable before list mount');
         const firstTrack = panel.locator('li').first();
         assert.equal(await firstTrack.textContent(),'Track 1');
@@ -227,7 +242,7 @@ async function test(browser) {
           for (let scan=0;scan<3;scan++) {
             await page.evaluate(()=>document.querySelector('#expanded-panel-portal').classList.toggle('scan-probe'));
             await page.waitForTimeout(100);
-            assert.equal(await panel.getAttribute('id'),'native-rail');
+            assert.equal(await panel.getAttribute('id'),panelId);
             assert.ok(await firstTrack.isVisible(),'Queue rows disappeared after observer scan');
           }
         } catch (error) {
@@ -242,6 +257,7 @@ async function test(browser) {
           throw error;
         }
         assert.equal(await panel.locator(':scope > div').evaluate(el=>el.clientWidth),width);
+        if (width!==320) assert.equal(await page.locator('.nl5bXOJ0vdWM2WEZY_ep').evaluate(el=>getComputedStyle(el).opacity),'1');
         assert.ok(await firstTrack.isVisible(), 'Queue song row must be visible');
         assert.ok(await firstTrack.evaluate(el=>{
           const r=el.getBoundingClientRect();
@@ -274,8 +290,11 @@ async function test(browser) {
       await button.tap();
       await panel.waitFor({state:'detached'});
       assert.equal(await page.locator('#main-view').isVisible(),true);
-      if (kind === 'lyrics')
+      if (kind === 'lyrics') {
+        const shell = page.locator('#shell');
+        assert.deepEqual(await shell.evaluate(el=>[el.classList.contains('lingering'),getComputedStyle(el).backgroundColor]),[true,'rgb(18, 18, 18)']);
         assert.equal(await page.locator('.h1AjDPMDbQn9UTUl6owY').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+      }
     }
 
     await page.evaluate(()=>{
@@ -332,6 +351,8 @@ async function test(browser) {
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button></div>'));
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
+  const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.1.02');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);

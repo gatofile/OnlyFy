@@ -2,6 +2,8 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
+  const VERSION_ID = "onlyfy-app-version";
+  const APP_VERSION = "1.3.1.02";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"]';
   let enabled = false;
@@ -39,6 +41,9 @@
   let preferredPane = "lyrics";
   let queuePrepareUntil = 0;
   let queueGridHost = null;
+  let queuePath = [];
+  let lyricsClosing = false;
+  let dismissedLyricsPane = null;
   let playerPane = null;
   let inactivePane = null;
   let paneAncestors = [];
@@ -210,30 +215,23 @@
       const surfaces = [...document.querySelectorAll(PLAYER_PANES.queue)].filter(available);
       if (available(controlled) && !controlled.matches(railSelector)) surfaces.unshift(controlled);
       const label = button.getAttribute("aria-label")?.trim().toLowerCase();
-      const landmark = [...document.querySelectorAll('#Desktop_PanelContainer_Id[aria-label]')].find(el =>
-        available(el) && !el.closest('[inert]') && el.getAttribute("aria-label").trim().toLowerCase() === label);
-      if (landmark) surfaces.unshift(landmark);
+      const landmarks = [...document.querySelectorAll('#Desktop_PanelContainer_Id[aria-label]')].filter(el =>
+        available(el) && !el.closest('[inert]') &&
+        (el.getAttribute("aria-label").trim().toLowerCase() === label || el.querySelector(".Zd85PTpVPKbaRgAxiDDr")));
+      surfaces.unshift(...landmarks);
       const heading = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')].find(el =>
         /^(queue|play queue|fila de reprodução|fila)$/i.test(el.textContent.trim()) &&
         !el.closest('[hidden],[aria-hidden="true"]'));
       if (heading) {
-        const host = heading.closest(PLAYER_PANES.queue) || heading.closest(railSelector) ||
+        const host = heading.closest(PLAYER_PANES.queue) || heading.closest('aside,section,[role="dialog"]') ||
+          heading.closest(railSelector) ||
           [...layout.children].find(el => el.contains(heading) &&
-            getComputedStyle(el).gridColumnStart === "right-sidebar") ||
-          heading.closest('aside,section,[role="dialog"]');
+            getComputedStyle(el).gridColumnStart === "right-sidebar");
         if (host) surfaces.unshift(host);
       }
       const hasRows = el => [...el.querySelectorAll('[data-testid="tracklist-row"],[data-testid="queue-track"],[role="row"],[role="listitem"],li')]
         .some(row => !row.closest('[hidden],[aria-hidden="true"]'));
-      const surface = surfaces.find(hasRows) || surfaces.find(el => el.textContent.trim());
-      if (!surface) return null;
-      let host = surface.closest("#expanded-panel-portal") || surface.closest(railSelector) || surface;
-      if (layout.contains(host) && !host.closest("#main-view")) {
-        // Keep the entire native rail and its flex/scroll ancestors intact.
-        // Never promote a list's inner node or flatten its measured wrappers.
-        while (host.parentElement && host.parentElement !== layout) host = host.parentElement;
-      }
-      return host;
+      return surfaces.find(hasRows) || surfaces.find(el => el.textContent.trim()) || null;
     } else {
       // Spotify sends synchronized lyrics into a cinema branch outside main-view.
       // Follow each new lyrics surface as it loads or is replaced between tracks.
@@ -253,6 +251,11 @@
     for (const candidate of kinds) {
       if (!player || !layout) break;
       const button = player.querySelector(PLAYER_BUTTONS[candidate]);
+      if (candidate === "lyrics" && lyricsClosing) {
+        if (isPanelActive(button) || location.pathname === "/lyrics") continue;
+        lyricsClosing = false;
+        document.documentElement.classList.remove("onlyfy-lyrics-closing");
+      }
       if (!isPanelActive(button) && !(candidate === "lyrics" && location.pathname === "/lyrics")) continue;
       kind = candidate;
       panel = findPlayerPane(kind, layout, button);
@@ -264,7 +267,19 @@
     }
     if (panel && panel.getAttribute("data-onlyfy-player-pane") !== kind)
       panel.setAttribute("data-onlyfy-player-pane", kind);
-    const gridHost = kind === "queue" && panel?.parentElement === layout && panel.id !== "main-view" ? panel : null;
+    // Keep Spotify's queue landmark in the grid and size its container
+    // query, absolute overlay and animated wrappers.
+    const path = [];
+    let gridHost = null;
+    if (kind === "queue" && panel && layout.contains(panel) && !panel.closest("#main-view")) {
+      for (let node = panel; node && node !== layout; node = node.parentElement) {
+        gridHost = node;
+        if (node !== panel) path.push(node);
+      }
+    }
+    queuePath.filter(node => !path.includes(node)).forEach(node => node.removeAttribute("data-onlyfy-queue-path"));
+    path.filter(node => !queuePath.includes(node)).forEach(node => node.setAttribute("data-onlyfy-queue-path", ""));
+    queuePath = path;
     if (queueGridHost !== gridHost) {
       queueGridHost?.removeAttribute("data-onlyfy-queue-grid");
       gridHost?.setAttribute("data-onlyfy-queue-grid", "");
@@ -454,6 +469,9 @@
       active.querySelector('a[href*="/account/"],[data-testid="user-widget-dropdown-logout"],[data-testid="logout-button"]'))
       ? active : null;
     const existing = [...document.querySelectorAll("#" + ITEM_ID)];
+    document.querySelectorAll("#" + VERSION_ID).forEach(version => {
+      if (version.parentElement !== menu) version.remove();
+    });
     if (!menu) {
       existing.forEach(item => item.remove());
       return;
@@ -489,6 +507,12 @@
       requestNativeMode();
     });
     menu.appendChild(item);
+    menu.querySelector("#" + VERSION_ID)?.remove();
+    const version = document.createElement("div");
+    version.id = VERSION_ID;
+    version.style.cssText = "padding:8px 16px;font-size:12px;color:var(--text-subdued,#b3b3b3);";
+    version.textContent = "OnlyFy " + APP_VERSION;
+    item.after(version);
     syncToggle();
   }
 
@@ -566,6 +590,12 @@
             }
           } else {
             queuePrepareUntil = 0;
+            lyricsClosing = isPanelActive(event.target.closest(selector)) ||
+              playerPane?.getAttribute("data-onlyfy-player-pane") === "lyrics";
+            document.documentElement.classList.toggle("onlyfy-lyrics-closing", lyricsClosing);
+            dismissedLyricsPane?.removeAttribute("data-onlyfy-dismissed-lyrics");
+            dismissedLyricsPane = lyricsClosing && playerPane?.getAttribute("data-onlyfy-player-pane") === "lyrics" ? playerPane : null;
+            dismissedLyricsPane?.setAttribute("data-onlyfy-dismissed-lyrics", "");
           }
           break;
         }
