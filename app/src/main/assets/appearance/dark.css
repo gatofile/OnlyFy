@@ -359,3 +359,21 @@ html.onlyfy-mobile-layout [data-testid="tracklist-row"] > [role="gridcell"]:firs
   width: auto !important;
   overflow: hidden !important;
 }
+@media (max-width: 600px) {
+  /* After returning Home the site can leave the empty search pill expanded
+     and intercept taps on Library. Collapse the entire form, not just its input. */
+  html.onlyfy-mobile-layout #global-nav-bar form:has([data-testid="search-input"]:placeholder-shown:not(:focus)),
+  html.onlyfy-mobile-layout #global-nav-bar [data-testid="search-input"]:placeholder-shown:not(:focus) {
+    width: 48px !important;
+    max-width: 48px !important;
+    padding-inline: 0 !important;
+    overflow: hidden !important;
+  }
+  html.onlyfy-mobile-layout #global-nav-bar [data-testid="search-input"]:placeholder-shown:not(:focus)::placeholder {
+    color: transparent !important;
+  }
+  html.onlyfy-mobile-layout #onlyfy-library {
+    position: relative;
+    z-index: 1;
+  }
+}

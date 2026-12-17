@@ -65,9 +65,10 @@ async function run(browser) {
     await capture('search320');
     await page.locator('[data-testid=search-input]').blur();
     await capture('results320');
-    console.log('cells',await page.evaluate(()=>JSON.stringify(Array.from(document.querySelector('[data-testid=tracklist-row]')?.children||[], c=>[c.role,c.getAttribute('aria-colindex'),c.offsetWidth,c.innerText.slice(0,40)]))));
     await page.locator('[data-testid=home-button]').tap();
     await capture('return320');
+    await page.locator('#onlyfy-library').tap({timeout:3000});
+    await page.locator('#onlyfy-library[aria-expanded=true]').tap({timeout:3000});
   }
   await page.setViewportSize({width:390,height:844});
   await page.goto(url,{waitUntil:'domcontentloaded'});
