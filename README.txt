@@ -1,4 +1,4 @@
-OnlyFy 1.3.0.3
+OnlyFy 1.3.0.4
 
 Independent Android 8.0+ browser dedicated to https://open.spotify.com/ with a desktop user agent. Turn on Mobile layout in the profile menu to use the phone viewport and tap Library to show or hide your library. Includes uBlock Origin, persistent sign-in, a dark startup with a blue Spotify-style icon and OnlyFy wordmark, background audio and silent Android media-session controls. Separate application ID app.onlyfi; installs alongside OnlyTube.
 
@@ -6,7 +6,7 @@ Spotify playback uses the device's Widevine DRM through GeckoView. Protected-con
 
 Press Home or lock the screen for background audio. One silent media notification exposes track metadata and artwork when supplied, play/pause/stop and next/previous/seek when supported by the website. No general notification permission prompt. Recents dismissal stops playback and closes the app. PiP is disabled. Long-press the launcher icon for Settings or Spotify home.
 
-Checks GitHub for updates when opened, with a five-minute cooldown during quick app switching. Asks before opening the official release APK download in the browser; Android confirms installation. Install over this app to preserve login. The release feed becomes active when the public GitHub release is published. The APK includes ARM64, ARMv7 and x86-64. A real Spotify account and DRM-capable phone are required for end-to-end Spotify music playback; the emulator test exercises local media, background audio and Android media controls without an account.
+Checks GitHub for updates when opened, with a five-minute cooldown during quick app switching. Downloads verified APKs in the app. Select Automatic updates in Settings to download on unmetered networks. Android confirms installation. Install over this app to preserve login. The release feed becomes active when the public GitHub release is published. The APK includes ARM64, ARMv7 and x86-64. A real Spotify account and DRM-capable phone are required for end-to-end Spotify music playback; the emulator test exercises local media, background audio and Android media controls without an account.
 
 Build with JDK 17+, Android SDK 37.2 and Build Tools 36.0.0: ./gradlew :app:assembleDebug. Release builds use ONLYFY_KEYSTORE and ONLYFY_KEY_PASSWORD, alias onlyfy. Signing secrets are supplied externally and never included in this source archive.
 

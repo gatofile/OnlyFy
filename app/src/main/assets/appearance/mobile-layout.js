@@ -302,7 +302,8 @@
         return;
       }
       if (libraryOpen && !event.target.closest("#" + LIBRARY_BUTTON) &&
-          (event.target.closest('a[href], [data-testid="home-button"], [data-testid="search-input"], [data-testid="search-icon"]'))) {
+          (event.target.closest('[data-testid="home-button"], [data-testid="search-input"], [data-testid="search-icon"]') ||
+           (event.target.closest(LIBRARY) && event.target.closest("a[href]")))) {
         showLibrary(false);
       }
       scheduleScan();

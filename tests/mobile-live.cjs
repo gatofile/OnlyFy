@@ -26,11 +26,12 @@ async function run(browser) {
       return result;
     });
     console.log(name, JSON.stringify(metrics));
-    const preview = await page.screenshot({path:'phone-screens/'+name+'.jpg',quality:55});
-    if (['home390','home320','library390','album320','results320','menu320'].includes(name))
-      for (const part of preview.toString('base64').match(/.{1,6000}/g)) console.log('preview-'+name+' '+part);
+    await page.screenshot({path:'phone-screens/'+name+'.jpg',quality:80});
     if (name.startsWith('home')) {
-      console.log('sizes', await page.evaluate(()=>JSON.stringify([...document.querySelectorAll('#main-view,main,[data-testid=home-page],[data-testid=carousel-scroller],[data-testid=component-shelf]')].map(e=>[e.dataset.testid||e.tagName,e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight]))));
+      const overflow = await page.evaluate(()=>[...document.querySelectorAll(
+        '#main-view, main, [data-testid=home-page], [data-testid=home-page] [data-testid=carousel-scroller]'
+      )].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.dataset.testid||el.tagName));
+      assert.deepEqual(overflow, [], 'Lateral overflow on Home');
     }
     for (const selector of ['#main-view','#global-nav-bar','[data-testid=now-playing-bar]']) {
       const [x,y,w,h] = metrics[selector];
