@@ -182,11 +182,14 @@ async function test(browser) {
       }
       if (kind === 'queue') {
         assert.equal(await panel.getAttribute('id'),'native-rail');
-        assert.equal(await panel.locator(':scope > div').evaluate(el=>el.clientWidth),width);
         const firstTrack = panel.locator('li').first();
         assert.equal(await firstTrack.textContent(),'Track 1');
         try {
           await firstTrack.waitFor({state:'visible', timeout:4000});
+          await page.waitForFunction(w=>{
+            const pane=document.querySelector('[data-onlyfy-player-pane="queue"]');
+            return pane && pane.clientWidth===w && pane.firstElementChild?.clientWidth===w;
+          },width,{timeout:4000});
           await firstTrack.scrollIntoViewIfNeeded();
         } catch (error) {
           console.error('Queue visibility diagnostics', width, await firstTrack.evaluate(el=>{
@@ -199,6 +202,7 @@ async function test(browser) {
           }));
           throw error;
         }
+        assert.equal(await panel.locator(':scope > div').evaluate(el=>el.clientWidth),width);
         assert.ok(await firstTrack.isVisible(), 'Queue song row must be visible');
         assert.ok(await firstTrack.evaluate(el=>{
           const r=el.getBoundingClientRect();
