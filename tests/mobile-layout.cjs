@@ -185,6 +185,20 @@ async function test(browser) {
         assert.equal(await panel.locator(':scope > div').evaluate(el=>el.clientWidth),width);
         const firstTrack = panel.locator('li').first();
         assert.equal(await firstTrack.textContent(),'Track 1');
+        try {
+          await firstTrack.waitFor({state:'visible', timeout:4000});
+          await firstTrack.scrollIntoViewIfNeeded();
+        } catch (error) {
+          console.error('Queue visibility diagnostics', width, await firstTrack.evaluate(el=>{
+            const nodes=[];
+            for(let n=el;n;n=n.parentElement) {
+              const s=getComputedStyle(n), r=n.getBoundingClientRect();
+              nodes.push({tag:n.tagName,id:n.id,display:s.display,visibility:s.visibility,contentVisibility:s.contentVisibility,rect:[r.x,r.y,r.width,r.height],scroll:n.scrollTop,hidden:n.hidden});
+            }
+            return nodes;
+          }));
+          throw error;
+        }
         assert.ok(await firstTrack.isVisible(), 'Queue song row must be visible');
         assert.ok(await firstTrack.evaluate(el=>{
           const r=el.getBoundingClientRect();
