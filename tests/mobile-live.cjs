@@ -35,9 +35,13 @@ async function run(browser) {
   await page.addStyleTag({path:assets+'dark.css'});
   await page.locator('#main-view').waitFor({timeout:20000}).catch(()=>{});
   await capture('home390');
+  await page.locator('#onlyfy-library').tap({timeout:4000});
+  await capture('library390');
+  await page.locator('#onlyfy-library').tap();
   const album = page.locator('main a[href*="/album/"]').first();
   if (!await album.count()) throw Error('Public album link unavailable');
-  await album.click({timeout:8000});
+  await page.goto(new URL(await album.getAttribute('href'), page.url()).href, {waitUntil:'domcontentloaded'});
+  await page.addStyleTag({path:assets+'dark.css'});
   await page.locator('[data-testid=tracklist-row]').first().waitFor({timeout:15000});
   for (const [width,height] of [[390,844],[320,640],[430,932],[844,390]]) {
     await page.setViewportSize({width,height});

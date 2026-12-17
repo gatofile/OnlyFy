@@ -1,256 +1,238 @@
-/* OnlyFy mobile layout — opt-in, designed for portrait phone screens.
-   Desktop rendering remains untouched while the switch is Off. */
-html.onlyfy-mobile-layout,
-html.onlyfy-mobile-layout body {
-  width: 100% !important;
+/* Keep the web player's named areas, scroll owner and virtual row heights.
+   Only the centre column takes space. Side panels can overlay that column. */
+html.onlyfy-mobile-layout {
+  --of-pad: clamp(12px, 4vw, 22px);
+  --of-hit: 44px;
+}
+html.onlyfy-mobile-layout :is(body, #main, [data-testid="root"], .Root__top-container),
+html.onlyfy-mobile-layout {
   min-width: 0 !important;
-  max-width: 100% !important;
+  width: 100% !important;
   height: 100% !important;
-  min-height: 100% !important;
-  overflow: hidden !important;
-  overscroll-behavior: none !important;
-}
-
-html.onlyfy-mobile-layout *,
-html.onlyfy-mobile-layout *::before,
-html.onlyfy-mobile-layout *::after {
-  box-sizing: border-box !important;
-}
-
-html.onlyfy-mobile-layout #main,
-html.onlyfy-mobile-layout .Root__top-container,
-html.onlyfy-mobile-layout .Root__main-view,
-html.onlyfy-mobile-layout .main-view-container,
-html.onlyfy-mobile-layout main[role="main"],
-html.onlyfy-mobile-layout [data-testid="main-view-container"] {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  flex: 1 1 auto !important;
-}
-
-html.onlyfy-mobile-layout .Root__top-container,
-html.onlyfy-mobile-layout #main {
-  display: flex !important;
-  flex-direction: column !important;
   min-height: 0 !important;
-  height: 100% !important;
+  overflow: hidden !important;
+}
+html.onlyfy-mobile-layout :is([data-testid="root"] > div:has(> #main-view), .Root__top-container) {
+  grid-template-columns: 0 minmax(0, 1fr) 0 !important;
+  grid-template-rows: auto auto minmax(0, 1fr) auto !important;
   gap: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+html.onlyfy-mobile-layout :is(#main-view, .Root__main-view, .main-view-container,
+    .main-view-container__scroll-node, .main-view-container__scroll-node-child) {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+html.onlyfy-mobile-layout :is([data-testid="LayoutResizer__resize-bar"], .LayoutResizer__resize-bar,
+    [data-testid="right-sidebar"], #main-view + div:not(#lyrics-cinema):has(nav, aside, [data-testid="LayoutResizer__resize-bar"])) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout :is(#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout.onlyfy-library-open :is(#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]) {
+  display: flex !important;
+  grid-area: main-view !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  overflow: hidden auto !important;
+  z-index: 5 !important;
+  background: #121212;
+}
+html.onlyfy-mobile-layout.onlyfy-library-open :is(#main-view,.Root__main-view) {
+  visibility: hidden !important;
+}
+html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) {
+  box-sizing: border-box !important;
+  padding: 6px 10px !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 56px !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar > div {
+  min-width: 0 !important;
+  flex: 0 1 auto !important;
+  max-width: 100% !important;
+  gap: 4px !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar > div:has([data-testid="home-button"]) {
+  flex: 1 1 auto !important;
+  justify-content: flex-start !important;
+  order: 0;
+}
+html.onlyfy-mobile-layout #global-nav-bar > div:has([data-testid="login-button"], [data-testid="user-widget-link"],[data-testid="user-widget-avatar"]) {
+  order: 2;
+  flex-shrink: 0 !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar :is([data-testid="signup-button"],a[href*="/download"],a[href*="/premium"]),
+html.onlyfy-mobile-layout #global-nav-bar > div:has([data-testid="login-button"]) > div > :not(:has([data-testid="login-button"])):not([data-testid="login-button"]),
+html.onlyfy-mobile-layout #global-nav-bar > div:first-of-type:not(:has(button, input)) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar :is(form[role="search"],div:has([data-testid="search-input"])) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout #global-nav-bar [data-testid="search-input"] {
+  min-width: 0 !important;
+  font-size: 16px !important;
+}
+html.onlyfy-mobile-layout #onlyfy-library {
+  flex: none;
+  order: 1;
+  background: #242424;
+  color: #fff;
+  border: none;
+  border-radius: 24px;
+  min-height: var(--of-hit);
+  padding: 0 16px;
+  font: 600 14px/1 system-ui,sans-serif;
+  touch-action: manipulation;
+}
+html.onlyfy-mobile-layout #onlyfy-library[aria-expanded=true] {
+  background: #e7f8ee;
+  color: #103321;
+}
+html.onlyfy-mobile-layout :is([role="menu"],[data-testid="context-menu"]) {
+  max-width: calc(100vw - 16px) !important;
+  max-height: 75dvh !important;
+  overflow-y: auto !important;
+}
+html.onlyfy-mobile-layout :is([role="menuitem"],[role="menuitemcheckbox"]) {
+  min-height: var(--of-hit) !important;
 }
 
-/* Remove desktop-only navigation rails and side panels to give Spotify's
-   actual page content the full portrait width. The top bar stays visible. */
-html.onlyfy-mobile-layout [data-testid="left-sidebar"],
-html.onlyfy-mobile-layout [data-testid="left-sidebar-container"],
-html.onlyfy-mobile-layout [data-testid="right-sidebar"],
-html.onlyfy-mobile-layout .Root__nav-bar,
-html.onlyfy-mobile-layout .LayoutResizer__resize-bar {
+/* Size cards, never virtualized track grids. Preserve horizontal shelf swipes. */
+html.onlyfy-mobile-layout .contentSpacing {
+  --content-spacing: var(--of-pad) !important;
+  padding-inline: var(--of-pad) !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+}
+html.onlyfy-mobile-layout [data-testid="component-shelf"] {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-testid="carousel-scroller"] {
+  overflow-x: auto !important;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+html.onlyfy-mobile-layout [data-testid="carousel-scroller"] [role="grid"] {
+  grid-auto-columns: clamp(134px, 42vw, 194px) !important;
+  grid-template-columns: none !important;
+  grid-auto-flow: column !important;
+  gap: 4px !important;
+}
+html.onlyfy-mobile-layout [data-carousel-gridlist-item] {
+  width: auto !important;
+  min-width: 0 !important;
+  scroll-snap-align: start;
+}
+html.onlyfy-mobile-layout [data-encore-id="card"] {
+  padding: 6px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout :is([data-testid="grid-container"],.main-gridContainer-gridContainer,
+    .contentSpacing > [role="grid"]:has([data-encore-id="card"])):not([data-testid="track-list"]) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill,minmax(min(100%, 138px),1fr)) !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+}
+html.onlyfy-mobile-layout [data-testid="entity-header"] {
+  height: auto !important;
+  min-height: 0 !important;
+  padding-block: 18px !important;
+}
+html.onlyfy-mobile-layout [data-testid="entity-header"] .contentSpacing {
+  height: auto !important;
+  align-items: center !important;
+  gap: 14px !important;
+}
+html.onlyfy-mobile-layout [data-testid="entity-header"] .contentSpacing > :has(img):not(:has(h1)) {
+  width: clamp(90px,29vw,148px) !important;
+  height: clamp(90px,29vw,148px) !important;
+  min-width: 0 !important;
+  flex: none !important;
+  margin: 0 !important;
+}
+html.onlyfy-mobile-layout [data-testid="entityTitle"] h1 {
+  font-size: clamp(23px,6.6vw,36px) !important;
+  line-height: 1.12 !important;
+  text-wrap: balance;
+  overflow-wrap: anywhere !important;
+  white-space: normal !important;
+}
+html.onlyfy-mobile-layout [data-testid="action-bar-row"] {
+  gap: 8px !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+html.onlyfy-mobile-layout [data-testid="action-bar-row"] > * { flex-shrink: 0 !important; }
+html.onlyfy-mobile-layout [data-testid="track-list"] {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+html.onlyfy-mobile-layout :is([data-testid="tracklist-row"], [data-testid="track-list"] [role="row"]:has(> [role="columnheader"])) {
+  display: grid !important;
+  grid-template-columns: 40px minmax(0,1fr) auto !important;
+  padding-inline: 0 !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+html.onlyfy-mobile-layout :is([data-testid="tracklist-row"], [data-testid="track-list"] [role="row"]) > :is([role="gridcell"],[role="columnheader"]) {
+  min-width: 0 !important;
+  grid-column: auto !important;
+}
+html.onlyfy-mobile-layout :is([data-testid="tracklist-row"], [data-testid="track-list"] [role="row"]) > :is([role="gridcell"],[role="columnheader"]):nth-child(n+3):not(:last-child) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout [data-testid="tracklist-row"] > [role="gridcell"]:last-child {
+  gap: 0 !important;
+  justify-content: flex-end !important;
+}
+html.onlyfy-mobile-layout [data-testid="tracklist-row"] :is([role="gridcell"]:first-child button, [data-testid="more-button"]) {
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: 40px !important;
+  min-height: var(--of-hit) !important;
+}
+html.onlyfy-mobile-layout [data-testid="tracklist-row"] > :first-child:has(button) span,
+html.onlyfy-mobile-layout [data-testid="tracklist-row"] > :last-child > div:not(:has(button)) {
   display: none !important;
 }
 
-html.onlyfy-mobile-layout .Root__main-view,
-html.onlyfy-mobile-layout .main-view-container {
-  min-height: 0 !important;
-  overflow: hidden !important;
-  border-radius: 0 !important;
-  margin: 0 !important;
-}
-
-html.onlyfy-mobile-layout .main-view-container__scroll-node,
-html.onlyfy-mobile-layout .main-view-container__scroll-node-child,
-html.onlyfy-mobile-layout [data-testid="main-view-container"] > div {
+/* Signed-out preview and signed-in controls have separate wrappers. */
+html.onlyfy-mobile-layout :is(.Root__now-playing-bar,div:has(> [data-testid="now-playing-bar"]),[data-testid="now-playing-bar"]) {
   min-width: 0 !important;
   width: 100% !important;
-  max-width: 100% !important;
+  height: auto !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
 }
-
-html.onlyfy-mobile-layout .main-view-container__scroll-node {
-  height: 100% !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  overscroll-behavior-y: contain !important;
+html.onlyfy-mobile-layout [data-testid="signup-bar"] {
+  padding: 8px 12px !important;
+  gap: 8px !important;
+  align-items: center !important;
 }
-
-html.onlyfy-mobile-layout .main-view-container__scroll-node-child {
-  padding: clamp(12px, 2.2vw, 22px) !important;
-  padding-bottom: 28px !important;
-  min-height: 100% !important;
-}
-
-/* Keep Spotify's top navigation and search controls inside the viewport. */
-html.onlyfy-mobile-layout [data-testid="topbar"],
-html.onlyfy-mobile-layout .main-topBar-container,
-html.onlyfy-mobile-layout header {
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-  flex-shrink: 0 !important;
-}
-
-html.onlyfy-mobile-layout [data-testid="topbar"] {
-  min-height: 60px !important;
-  padding-inline: 12px !important;
-}
-
-html.onlyfy-mobile-layout [data-testid="topbar"] button,
-html.onlyfy-mobile-layout [data-testid="topbar"] a {
-  min-width: 40px !important;
-  min-height: 40px !important;
-}
-
-/* Spotify's home shelves and library grids become a consistent two-column
-   phone grid instead of retaining desktop card widths. */
-html.onlyfy-mobile-layout [data-testid="grid-container"],
-html.onlyfy-mobile-layout .main-gridContainer-gridContainer,
-html.onlyfy-mobile-layout .contentSpacing > [role="grid"] {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: clamp(10px, 1.8vw, 16px) !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-}
-
-html.onlyfy-mobile-layout [data-testid*="card"],
-html.onlyfy-mobile-layout .main-card-card,
-html.onlyfy-mobile-layout .main-shelf-shelf,
-html.onlyfy-mobile-layout .main-entityHeader-container {
-  min-width: 0 !important;
-  max-width: 100% !important;
-}
-
-html.onlyfy-mobile-layout [data-testid*="card"] {
-  width: 100% !important;
-  overflow: hidden !important;
-}
-
-html.onlyfy-mobile-layout [data-testid*="card"] img,
-html.onlyfy-mobile-layout .main-cardImage-image,
-html.onlyfy-mobile-layout .main-cardImage-imageWrapper {
-  max-width: 100% !important;
-  height: auto;
-  object-fit: cover !important;
-}
-
-html.onlyfy-mobile-layout [data-testid*="card"] a,
-html.onlyfy-mobile-layout [data-testid*="card"] button {
-  min-width: 0 !important;
-  max-width: 100% !important;
-}
-
-html.onlyfy-mobile-layout [data-testid*="card"] [data-encore-id="text"],
-html.onlyfy-mobile-layout .main-cardHeader-text,
-html.onlyfy-mobile-layout .main-cardSubHeader-root {
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  overflow-wrap: anywhere !important;
-}
-
-/* Long lists, search results and playlists stay single-column and readable. */
-html.onlyfy-mobile-layout [role="row"],
-html.onlyfy-mobile-layout [data-testid="tracklist-row"] {
-  min-width: 0 !important;
-  width: 100% !important;
-  max-width: 100% !important;
-}
-
-html.onlyfy-mobile-layout [role="row"] > *,
-html.onlyfy-mobile-layout [data-testid="tracklist-row"] > * {
-  min-width: 0 !important;
-}
-
-html.onlyfy-mobile-layout [role="row"] img,
-html.onlyfy-mobile-layout [data-testid="tracklist-row"] img {
-  flex-shrink: 0 !important;
-}
-
-/* Keep the playback controls visible without allowing the player to push
-   the content outside the available screen height. */
-html.onlyfy-mobile-layout [data-testid="now-playing-bar"],
-html.onlyfy-mobile-layout .Root__now-playing-bar,
-html.onlyfy-mobile-layout footer {
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-  flex-shrink: 0 !important;
-}
-
-html.onlyfy-mobile-layout [data-testid="now-playing-bar"] {
-  min-height: 76px !important;
-  padding: 6px 10px !important;
-}
-
-html.onlyfy-mobile-layout img,
-html.onlyfy-mobile-layout video,
-html.onlyfy-mobile-layout canvas,
-html.onlyfy-mobile-layout svg {
-  max-width: 100%;
-}
-
-html.onlyfy-mobile-layout input,
-html.onlyfy-mobile-layout button,
-html.onlyfy-mobile-layout [role="button"] {
-  max-width: 100%;
-}
-
-@media (max-width: 600px) {
-  html.onlyfy-mobile-layout [data-testid="grid-container"],
-  html.onlyfy-mobile-layout .main-gridContainer-gridContainer,
-  html.onlyfy-mobile-layout .contentSpacing > [role="grid"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 10px !important;
-  }
-  html.onlyfy-mobile-layout .main-view-container__scroll-node-child {
-    padding: 12px !important;
-  }
-  html.onlyfy-mobile-layout [data-testid="now-playing-bar"] {
-    min-height: 70px !important;
-  }
-}
-
-/* Reset the desktop left-rail offset when the sidebar is hidden. */
-html.onlyfy-mobile-layout .Root__main-view {
-  margin: 0 !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  flex: 1 1 auto !important;
-}
-
-/* On narrow CSS viewports, let the Spotify top bar wrap instead of clipping
-   its search field off the right edge. */
-@media (max-width: 600px) {
-  html.onlyfy-mobile-layout [data-testid="topbar"],
-  html.onlyfy-mobile-layout .main-topBar-container {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 6px !important;
-    height: auto !important;
-    min-height: 60px !important;
-    padding: 8px !important;
-  }
-
-  html.onlyfy-mobile-layout [data-testid="topbar"] > *,
-  html.onlyfy-mobile-layout .main-topBar-container > * {
-    min-width: 0 !important;
-    max-width: 100% !important;
-  }
-
-  html.onlyfy-mobile-layout [data-testid="topbar"] input,
-  html.onlyfy-mobile-layout [data-testid="topbar"] [role="search"],
-  html.onlyfy-mobile-layout .main-topBar-container input {
-    flex: 1 1 100% !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-  }
-}
-
- 
-/* Keep desktop playback controls, but remove the volume slider in phone layout.
-   The media element remains at full volume and Android hardware keys control it. */
-html.onlyfy-mobile-layout [data-testid="volume-bar"],
-html.onlyfy-mobile-layout [data-testid="volume-bar-container"],
-html.onlyfy-mobile-layout .volume-bar,
-html.onlyfy-mobile-layout [aria-label*="Volume"] {
+html.onlyfy-mobile-layout [data-testid="signup-bar"] > button { flex-shrink: 0 !important; }
+html.onlyfy-mobile-layout [data-testid="signup-bar"] > div > :last-child:not(:only-child) { display:none !important; }
+html.onlyfy-mobile-layout :is([data-testid="volume-bar"],[data-testid="volume-bar-container"],.volume-bar) {
   display: none !important;
 }

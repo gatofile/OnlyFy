@@ -7,8 +7,71 @@
   let enabled = false;
   let scanQueued = false;
 
+  const LIBRARY = '#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]';
+  const LIBRARY_BUTTON = "onlyfy-library";
+  let libraryOpen = false;
+  let previousLocation = "";
+
+  function showLibrary(open) {
+    libraryOpen = open;
+    document.documentElement.classList.toggle("onlyfy-library-open", open);
+    document.getElementById(LIBRARY_BUTTON)?.setAttribute("aria-expanded", String(open));
+  }
+
+  function syncLibrary() {
+    const button = document.getElementById(LIBRARY_BUTTON);
+    const nav = enabled && document.querySelector('#global-nav-bar, [data-testid="global-nav-bar"]');
+    const library = nav && document.querySelector(LIBRARY);
+    if (!library) {
+      button?.remove();
+      if (libraryOpen) showLibrary(false);
+      return;
+    }
+    if (location.href !== previousLocation) {
+      previousLocation = location.href;
+      if (libraryOpen) showLibrary(false);
+    }
+    if (button && nav.contains(button)) return;
+    button?.remove();
+    const toggle = document.createElement("button");
+    toggle.id = LIBRARY_BUTTON;
+    toggle.type = "button";
+    toggle.textContent = "Library";
+    toggle.setAttribute("aria-expanded", String(libraryOpen));
+    if (library.id) toggle.setAttribute("aria-controls", library.id);
+    toggle.addEventListener("click", () => showLibrary(!libraryOpen));
+    nav.appendChild(toggle);
+  }
+
+  // Gecko's mobile viewport still defaults to desktop width on pages without
+  // a device-width viewport. Restore the site's original value on switch-off.
+  let viewport, originalViewport;
+  function syncViewport() {
+    if (!document.head) return;
+    if (enabled) {
+      if (!viewport?.isConnected) {
+        viewport = document.head.querySelector('meta[name="viewport"]');
+        originalViewport = viewport?.getAttribute("content");
+        if (!viewport) {
+          viewport = document.createElement("meta");
+          viewport.name = "viewport";
+          document.head.appendChild(viewport);
+        }
+      }
+      if (!/width\s*=\s*device-width/i.test(viewport.content))
+        viewport.content = "width=device-width, initial-scale=1";
+    } else if (viewport) {
+      if (originalViewport === undefined) viewport.remove();
+      else if (originalViewport === null) viewport.removeAttribute("content");
+      else viewport.content = originalViewport;
+      viewport = null;
+    }
+  }
+
   function apply() {
     document.documentElement?.classList.toggle("onlyfy-mobile-layout", enabled);
+    syncViewport();
+    syncLibrary();
   }
 
   function requestNativeMode() {
@@ -76,7 +139,8 @@
     document.querySelectorAll("#" + ITEM_ID).forEach(item => {
       item.setAttribute("aria-checked", String(enabled));
       const state = item.querySelector(".onlyfy-toggle-state");
-      if (state) state.textContent = enabled ? "On" : "Off";
+      const value = enabled ? "On" : "Off";
+      if (state && state.textContent !== value) state.textContent = value;
     });
   }
 
@@ -125,25 +189,39 @@
     scanQueued = true;
     requestAnimationFrame(() => {
       scanQueued = false;
+      syncViewport();
+      syncLibrary();
       addToActiveMenu();
+      forceMaximumVolume();
     });
   }
 
   function start() {
     loadSetting();
     scheduleScan();
-    const observer = new MutationObserver(() => {
-      scheduleScan();
-      forceMaximumVolume();
-    });
+    const observer = new MutationObserver(scheduleScan);
     observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true,
       attributeFilter: ["class", "style", "aria-hidden", "role"]
     });
     forceMaximumVolume();
-    document.addEventListener("click", scheduleScan, true);
+    document.addEventListener("click", event => {
+      if (libraryOpen && !event.target.closest("#" + LIBRARY_BUTTON) &&
+          (event.target.closest('a[href], [data-testid="home-button"]') ||
+           event.target.closest('#global-nav-bar, [data-testid="global-nav-bar"]'))) {
+        showLibrary(false);
+      }
+      scheduleScan();
+    }, true);
+    window.addEventListener("popstate", () => showLibrary(false));
     document.addEventListener("keydown", event => {
-      if (event.key === "Escape") setTimeout(scheduleScan, 0);
+      if (event.key === "Escape") {
+        if (libraryOpen) {
+          showLibrary(false);
+          document.getElementById(LIBRARY_BUTTON)?.focus();
+        }
+        setTimeout(scheduleScan, 0);
+      }
     }, true);
   }
 
