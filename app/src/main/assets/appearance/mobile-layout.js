@@ -100,7 +100,7 @@
     item.setAttribute("role", "menuitemcheckbox");
     item.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;";
     const label = document.createElement("span");
-    label.textContent = "Mobile site";
+    label.textContent = "Mobile layout";
     const state = document.createElement("span");
     state.className = "onlyfy-toggle-state";
     state.setAttribute("aria-hidden", "true");
