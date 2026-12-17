@@ -634,5 +634,8 @@ html.onlyfy-mobile-layout.onlyfy-lyrics-open :is(#lyrics-cinema,.Root__lyrics-ci
   overflow-wrap: anywhere;
 }
 html.onlyfy-mobile-layout.onlyfy-library-open :is(#lyrics-cinema,.Root__lyrics-cinema) {
-  visibility: hidden !important;
+  /* Keep the panel measurable while Library covers it so cinema mode's
+     navigation and player overrides stay active until lyrics actually close. */
+  content-visibility: hidden;
+  pointer-events: none;
 }

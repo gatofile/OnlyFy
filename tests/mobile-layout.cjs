@@ -37,8 +37,8 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 <div role="tablist"><button>Playlists</button><button>Artists</button></div>
 <div class="list-scroll"><div role="grid" style="min-width:500px"><div role="row"><div role="gridcell">
 <a href="#mix" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none"></i>
-<div style="min-width:0"><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div></div>
-${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#mix'+i+'" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none;background:hsl('+i*43+',38%,37%)"></i><div style="min-width:0"><div data-encore-id="text">Playlist '+(i+1)+'</div><small data-encore-id="text">Playlist · Local account</small></div></a></div></div>').join('')}</div></div></nav></div>
+<div style="min-width:0"><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div>
+${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#mix'+i+'" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none;background:hsl('+i*43+',38%,37%)"></i><div style="min-width:0"><div data-encore-id="text">Playlist '+(i+1)+'</div><small data-encore-id="text">Playlist · Local account</small></div></a></div></div>').join('')}</div></div></div></nav></div>
 <div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px">Playlist</div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div id="row">
@@ -128,6 +128,21 @@ async function test(browser) {
     await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-lyrics-open'));
     assert.equal(await lyrics.isVisible(),false);
     assert.equal(await page.locator('#main-view').isVisible(),true);
+
+    // Opening Library over lyrics must leave the bars reachable and return to lyrics.
+    await page.locator('[data-testid=lyrics-button]').tap();
+    await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-lyrics-open'));
+    await page.locator('#onlyfy-library').tap();
+    await page.locator('#library-title').waitFor();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#lyrics-cinema')).contentVisibility==='hidden');
+    assert.ok(await page.locator('[data-testid=lyrics-button]').isVisible());
+    assert.equal(await page.locator('#onlyfy-library').getAttribute('aria-expanded'),'true');
+    await page.locator('#onlyfy-library').tap();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#lyrics-cinema')).contentVisibility==='visible');
+    assert.ok(await lyrics.isVisible());
+    await page.locator('[data-testid=lyrics-button]').tap();
+    await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-lyrics-open'));
+
     await page.evaluate(()=>{
       window.setCompact(true);
       // A shared test ID with a localized accessible name, without aria-expanded.
