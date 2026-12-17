@@ -4,10 +4,10 @@ OnlyFy is an independent Android app for Spotify's web player. It always loads S
 
 ## Mobile layout
 
-Open Spotify's profile menu using the picture in the top-right corner and switch **Mobile layout** on or off.
+Tap the profile picture and switch **Mobile layout** on or off.
 
 - **Off (default):** Spotify's original desktop layout, with no OnlyFy layout overrides.
-- **On:** gives the current page the full screen width. Home uses a vertical grid. Tap **Show all** for the rest of a shelf, **Library** for the always-expanded full-width list or the play button on a track row. Mobile mode keeps the Android bars visible and hides hover tooltips. Lyrics stay inside the content pane, with navigation and playback controls accessible. On narrow screens the playback controls sit below the current track.
+- **On:** puts Home, Search and Library in the bottom navigation. Tap the track in the compact player to open **Now Playing**. **Lyrics** opens a scrollable card below the playback controls, and **Queue** opens a scrollable list.
 
 The preference is saved on the device. Spotify's desktop site and desktop user agent remain in use in both modes.
 
