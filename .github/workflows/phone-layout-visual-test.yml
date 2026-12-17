@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [onlyfy/mobile-1.3.0.3]
-    paths:
-      - ".github/workflows/phone-layout-visual-test.yml"
+    paths: [".github/workflows/phone-layout-visual-test.yml"]
 
 permissions:
   contents: read
@@ -29,9 +28,29 @@ jobs:
         run: |
           sed -i 's/enabled = result\[KEY\] === true;/enabled = true;/' app/src/main/assets/appearance/mobile-layout.js
           grep -q 'enabled = true;' app/src/main/assets/appearance/mobile-layout.js
+          sed -i 's/consoleOutput(false)/consoleOutput(true)/' app/src/main/java/app/onlyfy/FyApp.java
+          sed -i '/boolean changed = settings.getUserAgentMode()/a\                    android.util.Log.i("OnlyFy", "Mode " + p.defaultValue + " reload=" + changed);' app/src/main/java/app/onlyfy/MainActivity.java
+          cat >> app/src/main/assets/appearance/mobile-layout.js <<'JS'
+          setInterval(() => {
+            const main = document.querySelector('#main-view');
+            console.error('OnlyfyScreen', innerWidth, innerHeight, main?.clientWidth, document.readyState, document.querySelectorAll('[data-testid="card-image"]').length, document.body?.innerText?.length);
+          }, 5000);
+          JS
+          cat > /tmp/Preview.java <<'JAVA'
+          import java.awt.image.BufferedImage;
+          import java.io.File;
+          import javax.imageio.ImageIO;
+          class Preview {
+            public static void main(String[] args) throws Exception {
+              BufferedImage image = ImageIO.read(new File(args[0]));
+              BufferedImage out = new BufferedImage(390,693,BufferedImage.TYPE_INT_RGB);
+              out.createGraphics().drawImage(image,0,0,390,693,null);
+              ImageIO.write(out, "jpg",new File("phone.jpg"));
+            }
+          }
+          JAVA
       - name: Build app for emulator
         run: ./gradlew --no-daemon :app:assembleDebug
-      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - name: Allow the runner to use hardware acceleration
         run: sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
       - name: Run 1080x1920 Android emulator and capture app
@@ -52,13 +71,16 @@ jobs:
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop app.onlyfi || true
             adb shell monkey -p app.onlyfi 1
-            sleep 38
+            sleep 70
             adb shell screencap -p /sdcard/onlyfy-launch.png
             adb pull /sdcard/onlyfy-launch.png visual-test/01-launch.png
-            ffmpeg -loglevel error -i visual-test/01-launch.png -vf scale=390:-2 -q:v 6 visual-test/phone.jpg
-            base64 -w 6000 visual-test/phone.jpg | sed 's/^/preview-android390 /'
+            java /tmp/Preview.java visual-test/01-launch.png
+            base64 -w 6000 phone.jpg | sed 's/^/preview-android390 /'
+            adb logcat -d -s OnlyFy:I AndroidRuntime:E | tail -50
+            adb logcat -d | grep -E 'OnlyfyScreen|Uncaught|TypeError|SyntaxError|ReferenceError' | cut -c1-210 | tail -30 || true
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml visual-test/01-window.xml
+            head -c 1000 visual-test/01-window.xml
             adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > visual-test/window-focus.txt
             adb shell dumpsys activity activities > visual-test/activities.txt
             adb shell wm size > visual-test/display-size.txt
