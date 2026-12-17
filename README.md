@@ -1,31 +1,31 @@
 # OnlyFy
 
-OnlyFy is an independent Android app for Spotify's web player. Version 1.1.7 is provided in two editions so you can choose the interface that works best on your phone.
+OnlyFy is an independent Android app for Spotify's web player. It always loads Spotify with a **desktop user agent**. On phones, users can optionally enable a responsive layout without switching to Spotify's mobile website.
 
-## Choose your edition
+## Mobile layout
 
-- **OnlyFy 1.1.7 — Desktop:** restores Spotify's original desktop website without the experimental phone-layout CSS.
-- **OnlyFy 1.1.7B — Mobile:** uses Spotify's mobile browser layout and adds a responsive native playback bar with previous, play/pause and next controls. The bar is laid out by Android and adapts to the available screen width.
+Open Spotify's profile menu using the picture in the top-right corner and switch **Mobile layout** on or off.
 
-The two editions use separate Android package IDs, so you can install both at the same time and compare them. They keep separate app data and sign-ins.
+- **Off (default):** Spotify's original desktop layout, with no OnlyFy layout overrides.
+- **On:** applies custom CSS to adapt the desktop site to a narrow portrait screen, reducing horizontal overflow and making content grids fit the available width.
+
+The preference is saved on the device. Spotify's desktop site and desktop user agent remain in use in both modes.
 
 ## Download and install
 
-Download both APKs from the [OnlyFy 1.1.7 GitHub release](https://github.com/gatofile/OnlyFy/releases/tag/v1.1.7):
+Download the single APK from the [OnlyFy 1.1.8 GitHub release](https://github.com/gatofile/OnlyFy/releases/tag/v1.1.8).
 
-- `OnlyFy-1.1.7.apk` — desktop edition
-- `OnlyFy-1.1.7B.apk` — mobile edition
-
-Android 8.0+ is required. Open the APK, allow installation from that source if prompted, and tap Install.
+Android 8.0+ is required. Install over OnlyFy 1.1.7 to keep the existing app identity and sign-in.
 
 ## Features
 
-- Persistent Spotify web sign-in per edition
+- Persistent Spotify web sign-in
 - uBlock Origin content blocking
 - Background playback and Android lock-screen media controls
-- Previous, play/pause and next controls in the mobile edition
+- Optional responsive layout switch in Spotify's profile menu
 - Dark browser canvas
 - Optional warning about conflicts with the official Spotify Android app
+- In-app update checks from GitHub
 
 OnlyFy uses Spotify's web player, so available streaming quality and features are subject to Spotify's web-player limits. It does not unlock Premium, offline downloads or account restrictions.
 
@@ -37,15 +37,14 @@ OnlyFy uses Spotify's web player, so available streaming quality and features ar
 | Browser engine | Mozilla GeckoView 160 |
 | Content blocker | uBlock Origin 1.76.0 WebExtension |
 | Build system | Gradle / Android Gradle Plugin |
-| Desktop package | `app.onlyfi` |
-| Mobile package | `app.onlyfi.mobile` |
+| Package | `app.onlyfi` |
 
 ## Build from source
 
 Install JDK 17 or later and Android SDK Platform 37.2. Run:
 
 ```sh
-./gradlew :app:assembleDesktopRelease :app:assembleMobileRelease
+./gradlew :app:assembleRelease
 ```
 
 On Windows, use `gradlew.bat`.
