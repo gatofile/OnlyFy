@@ -39,15 +39,17 @@ public final class FyApp extends Application {
         network.speculativeConnect("https://open.spotify.com/");
         network.speculativeConnect("https://accounts.spotify.com/");
         network.speculativeConnect("https://i.scdn.co/");
+        boolean mobileLayout = getPackageName().endsWith(".mobile");
         session = new GeckoSession(new GeckoSessionSettings.Builder()
             .usePrivateMode(false).suspendMediaWhenInactive(false)
-            .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE).build());
+            .userAgentMode(mobileLayout ? GeckoSessionSettings.USER_AGENT_MODE_MOBILE : GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            .viewportMode(mobileLayout ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 playing = false; media = null; if (playback != null) playback.stop();
                 PlaybackService.ended();
+                MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onPlay(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
@@ -56,17 +58,19 @@ public final class FyApp extends Application {
                 PlaybackService.playing(FyApp.this);
                 session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
                 MainActivity current = activity.get();
-                if (current != null) ui.post(current::showSpotifyConflictWarning);
+                if (current != null) { ui.post(current::updateMiniPlayer); ui.post(current::showSpotifyConflictWarning); }
             }
             @Override public void onPause(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 position = currentPosition(); positionUpdatedAt = SystemClock.elapsedRealtime();
                 playing = false; if (playback != null) playback.pause();
                 PlaybackService.refresh();
+                MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 playing = false; if (playback != null) playback.stop();
                 PlaybackService.ended();
+                MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onMetadata(GeckoSession s, org.mozilla.geckoview.MediaSession m, org.mozilla.geckoview.MediaSession.Metadata data) {
@@ -75,6 +79,7 @@ public final class FyApp extends Application {
                 title = nextTitle;
                 artist = data.artist == null ? "" : data.artist;
                 PlaybackService.refresh();
+                MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 long request = ++artworkGeneration;
                 if (data.artwork != null) data.artwork.getBitmap(384).accept(bitmap -> ui.post(() -> {
                     if (!closing && request == artworkGeneration) { artwork = bitmap; PlaybackService.refresh(); }

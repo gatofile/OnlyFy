@@ -1,56 +1,59 @@
 # OnlyFy
 
-OnlyFy is an Android browser that opens Spotify's desktop web player with a responsive phone layout. It includes uBlock Origin, keeps you signed in between sessions, and supports background audio with silent lock-screen media controls. It also warns about possible conflicts with the official Spotify Android app.
+OnlyFy is an independent Android app for Spotify's web player. Version 1.1.7 is provided in two editions so you can choose the interface that works best on your phone.
+
+## Choose your edition
+
+- **OnlyFy 1.1.7 — Desktop:** restores Spotify's original desktop website without the experimental phone-layout CSS.
+- **OnlyFy 1.1.7B — Mobile:** uses Spotify's mobile browser layout and adds a responsive native playback bar with previous, play/pause and next controls. The bar is laid out by Android and adapts to the available screen width.
+
+The two editions use separate Android package IDs, so you can install both at the same time and compare them. They keep separate app data and sign-ins.
 
 ## Download and install
 
-**[Download OnlyFy v1.1.6 for Android](https://github.com/gatofile/OnlyFy/releases/download/v1.1.6/OnlyFy-1.1.3.apk)** · Android 8.0+ · 255 MB
+Download both APKs from the [OnlyFy 1.1.7 GitHub release](https://github.com/gatofile/OnlyFy/releases/tag/v1.1.7):
 
-1. Download the APK to your Android device and open it.
-2. If Android asks for permission, enable **Allow from this source** for the app that opened the APK.
-3. Tap **Install**, then open OnlyFy.
+- `OnlyFy-1.1.7.apk` — desktop edition
+- `OnlyFy-1.1.7B.apk` — mobile edition
 
-If you have OnlyFy 1.1.0, install 1.1.1 manually and sign in once. The apps can sit side by side. For later versions, long-press the OnlyFy launcher icon, choose **Settings**, and tap **Check for updates**.
+Android 8.0+ is required. Open the APK, allow installation from that source if prompted, and tap Install.
 
-See [GitHub Releases](https://github.com/gatofile/OnlyFy/releases) for the APK and its SHA-256 checksum.
+## Features
+
+- Persistent Spotify web sign-in per edition
+- uBlock Origin content blocking
+- Background playback and Android lock-screen media controls
+- Previous, play/pause and next controls in the mobile edition
+- Dark browser canvas
+- Optional warning about conflicts with the official Spotify Android app
+
+OnlyFy uses Spotify's web player, so available streaming quality and features are subject to Spotify's web-player limits. It does not unlock Premium, offline downloads or account restrictions.
 
 ## Technical details
 
 | Component | Technology |
 | --- | --- |
 | App code | Java 17 |
-| Bundled dependencies | Kotlin standard library |
 | Browser engine | Mozilla GeckoView 160 |
 | Content blocker | uBlock Origin 1.76.0 WebExtension |
-| Build system | Gradle 9.3.1, Android Gradle Plugin 9.1.1, Android SDK 37 |
-| Android package | `app.onlyfi` |
+| Build system | Gradle / Android Gradle Plugin |
+| Desktop package | `app.onlyfi` |
+| Mobile package | `app.onlyfi.mobile` |
 
 ## Build from source
 
-Install JDK 17 or later, Android SDK Platform 37 and Android Build Tools
-36.0.0. Set `ANDROID_HOME` to your SDK directory and run the Gradle wrapper
-from the repository root.
+Install JDK 17 or later and Android SDK Platform 37.2. Run:
 
 ```sh
-./gradlew :app:assembleDebug
+./gradlew :app:assembleDesktopRelease :app:assembleMobileRelease
 ```
 
-On Windows, run `gradlew.bat :app:assembleDebug`. Gradle writes the APK to
-`app/build/outputs/apk/debug/`. See the [app notes](README.txt) for release
-signing and device tests.
+On Windows, use `gradlew.bat`.
 
 ## License
 
-The application source is licensed under the [GNU GPL v3](LICENSE).
-See [Third-party notices](THIRD_PARTY_NOTICES.txt) for bundled components and
-their licenses.
-
-## Build and release
-
-With JDK 17 or newer and Android SDK Platform 37.2 installed, run
-`./gradlew :app:assembleDebug` to build a debug APK. See [RELEASING.md](RELEASING.md)
-for release signing and the update feed.
+The application source is licensed under the [GNU GPL v3](LICENSE). See [Third-party notices](THIRD_PARTY_NOTICES.txt) for bundled components and their licenses.
 
 ## About
 
-OnlyFy is an independent app, unaffiliated with Spotify or OnlyFans.
+OnlyFy is an independent app, unaffiliated with Spotify.

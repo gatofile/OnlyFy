@@ -19,7 +19,9 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private LinearLayout startup;
     private TextView startupStatus;
-    private boolean fullscreen, showingOptions;
+    private boolean fullscreen, showingOptions, mobileLayout;
+    private LinearLayout miniPlayer;
+    private TextView miniTitle, miniArtist, miniPlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String optionsUrl;
     private UpdateChecker updates;
@@ -29,10 +31,14 @@ public final class MainActivity extends Activity {
         updates = new UpdateChecker(this);
         app = (FyApp)getApplication();
         app.activity = new WeakReference<>(this);
+        mobileLayout = getPackageName().endsWith(".mobile");
         root = new FrameLayout(this); root.setBackgroundColor(Color.rgb(15,15,15));
         view = new GeckoView(this);
         view.setBackgroundColor(Color.rgb(15,15,15));
-        root.addView(view, new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(-1,-1);
+        if (mobileLayout) webParams.bottomMargin = dp(76);
+        root.addView(view, webParams);
+        if (mobileLayout) createMiniPlayer();
         startup = new LinearLayout(this);
         startup.setOrientation(LinearLayout.VERTICAL);
         startup.setGravity(Gravity.CENTER);
@@ -173,6 +179,57 @@ public final class MainActivity extends Activity {
 
     }
 
+    private void createMiniPlayer() {
+        miniPlayer = new LinearLayout(this);
+        miniPlayer.setOrientation(LinearLayout.HORIZONTAL);
+        miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
+        miniPlayer.setPadding(dp(12), dp(8), dp(8), dp(8));
+        miniPlayer.setBackgroundColor(Color.rgb(32,32,32));
+        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(-1, dp(68), Gravity.BOTTOM);
+        root.addView(miniPlayer, barParams);
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setGravity(Gravity.CENTER_VERTICAL);
+        miniTitle = new TextView(this); miniTitle.setText("Not playing");
+        miniTitle.setTextColor(Color.WHITE); miniTitle.setTextSize(14); miniTitle.setSingleLine(true); miniTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        miniArtist = new TextView(this); miniArtist.setText("Choose a track in Spotify");
+        miniArtist.setTextColor(Color.LTGRAY); miniArtist.setTextSize(11); miniArtist.setSingleLine(true); miniArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        labels.addView(miniTitle, new LinearLayout.LayoutParams(-1, -2));
+        labels.addView(miniArtist, new LinearLayout.LayoutParams(-1, -2));
+        miniPlayer.addView(labels, new LinearLayout.LayoutParams(0, -1, 1));
+
+        Button previous = miniButton("|◀");
+        previous.setOnClickListener(v -> { if (app.media != null) app.media.previousTrack(); });
+        miniPlayer.addView(previous, new LinearLayout.LayoutParams(dp(42), dp(48)));
+        miniPlay = miniButton("▶");
+        miniPlay.setOnClickListener(v -> {
+            if (app.media == null) return;
+            if (app.playing) app.media.pause(); else app.media.play();
+        });
+        miniPlayer.addView(miniPlay, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        Button next = miniButton("▶|");
+        next.setOnClickListener(v -> { if (app.media != null) app.media.nextTrack(); });
+        miniPlayer.addView(next, new LinearLayout.LayoutParams(dp(42), dp(48)));
+        updateMiniPlayer();
+    }
+
+    private Button miniButton(String label) {
+        Button button = new Button(this);
+        button.setText(label); button.setTextSize(14); button.setAllCaps(false);
+        button.setTextColor(Color.WHITE); button.setMinWidth(0); button.setMinimumWidth(0);
+        button.setPadding(0, 0, 0, 0);
+        return button;
+    }
+
+    void updateMiniPlayer() {
+        if (!mobileLayout || miniPlayer == null) return;
+        miniTitle.setText(app.title == null || app.title.isEmpty() ? "Not playing" : app.title);
+        miniArtist.setText(app.artist == null || app.artist.isEmpty() ? "Choose a track in Spotify" : app.artist);
+        miniPlay.setText(app.playing ? "Ⅱ" : "▶");
+        miniPlay.setContentDescription(app.playing ? "Pause" : "Play");
+    }
+
     private static void flatten(GeckoSession.PromptDelegate.ChoicePrompt.Choice[] input, java.util.ArrayList<GeckoSession.PromptDelegate.ChoicePrompt.Choice> out) {
         for (GeckoSession.PromptDelegate.ChoicePrompt.Choice c : input) {
             if (c.items != null) flatten(c.items, out); else if (!c.separator) out.add(c);
@@ -231,7 +288,7 @@ public final class MainActivity extends Activity {
                 .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
                 .setPositiveButton("Close", null).show();
             if (which == 6) updates.check(true);
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.1.6")
+            if (which == 5) new AlertDialog.Builder(this).setTitle(mobileLayout ? "OnlyFy 1.1.7B" : "OnlyFy 1.1.7")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened and asks before downloading. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
