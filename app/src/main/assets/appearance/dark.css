@@ -36,7 +36,7 @@ html.onlyfy-mobile-layout :is(#main-view, .Root__main-view, .main-view-container
   border-radius: 0 !important;
 }
 html.onlyfy-mobile-layout :is([data-testid="LayoutResizer__resize-bar"], .LayoutResizer__resize-bar,
-    [data-testid="right-sidebar"], #main-view + div:not(#lyrics-cinema):has(nav, aside, [data-testid="LayoutResizer__resize-bar"])):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])) {
+    [data-testid="right-sidebar"], #main-view + div:not(#lyrics-cinema):has(nav, aside, [data-testid="LayoutResizer__resize-bar"])):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])):not([data-onlyfy-player-pane="queue"] *) {
   display: none !important;
 }
 html.onlyfy-mobile-layout :is(#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]) {
@@ -703,4 +703,19 @@ html.onlyfy-mobile-layout.onlyfy-library-open [data-onlyfy-player-pane] {
   content-visibility: hidden;
   visibility: hidden !important;
   pointer-events: none;
+}
+
+/* Keep the native Queue rail and its nested virtual-list viewport measurable. */
+html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] :is([data-testid="right-sidebar"],#Desktop_PanelContainer_Id,.Root__right-sidebar,#expanded-panel-portal,[data-testid="queue-panel"],[data-testid="queue-page"],[data-testid="queue-tracklist"]) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: 0 !important;
+  visibility: visible !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] :is([data-testid="right-sidebar"],#Desktop_PanelContainer_Id,.Root__right-sidebar,#expanded-panel-portal) {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  height: 100% !important;
 }
