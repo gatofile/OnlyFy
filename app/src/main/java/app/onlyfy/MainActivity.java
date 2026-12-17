@@ -155,10 +155,13 @@ public final class MainActivity extends Activity {
             @Override public GeckoResult<PromptResponse> onTextPrompt(GeckoSession s, TextPrompt p) {
                 GeckoResult<PromptResponse> result = new GeckoResult<>();
                 if ("__ONLYFY_DISPLAY_MODE__".equals(p.message)) {
-                    boolean mobile = "mobile".equals(p.defaultValue);
+                    // Always request Spotify's desktop website. The toggle changes only
+                    // the CSS viewport so the desktop UI can reflow for a phone screen.
                     GeckoSessionSettings settings = s.getSettings();
-                    int userAgent = mobile ? GeckoSessionSettings.USER_AGENT_MODE_MOBILE : GeckoSessionSettings.USER_AGENT_MODE_DESKTOP;
-                    int viewport = mobile ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
+                    int userAgent = GeckoSessionSettings.USER_AGENT_MODE_DESKTOP;
+                    int viewport = "mobile".equals(p.defaultValue)
+                        ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+                        : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
                     boolean changed = settings.getUserAgentMode() != userAgent || settings.getViewportMode() != viewport;
                     settings.setUserAgentMode(userAgent);
                     settings.setViewportMode(viewport);
