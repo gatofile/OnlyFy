@@ -749,11 +749,13 @@ html.onlyfy-mobile-layout.onlyfy-queue-open :is([data-testid="root"] > div:has(>
   grid-template-columns: 0 minmax(0,1fr) 0 !important;
 }
 html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-player-pane="queue"] {
-  grid-area: main-view !important;
+  grid-area: auto !important;
   position: fixed !important;
-  inset: var(--of-queue-top, 56px) 0 var(--of-queue-bottom, 140px) !important;
-  width: 100% !important;
-  height: auto !important;
+  inset: var(--of-queue-top, 56px) 0 auto !important;
+  width: 100vw !important;
+  height: max(1px, calc(100dvh - var(--of-queue-top, 56px) - var(--of-queue-bottom, 140px))) !important;
+  display: block !important;
+  content-visibility: visible !important;
   z-index: 6 !important;
   background: var(--background-base,#121212);
 }
@@ -766,4 +768,11 @@ html.onlyfy-mobile-layout.onlyfy-queue-open [data-onlyfy-player-pane="queue"] :i
   min-width: 0 !important;
   min-height: 0 !important;
   width: 100% !important;
+}
+
+/* Native queue descendants can inherit the hidden desktop rail state.
+   Restore the rendered rows, but never unhide explicitly hidden branches. */
+html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-player-pane="queue"] :is([data-testid="queue-tracklist"],[data-testid="queue-track"],[data-testid="tracklist-row"],[role="row"],[role="listitem"],ol,li):not([hidden],[aria-hidden="true"]):not(:is([hidden],[aria-hidden="true"]) *) {
+  visibility: visible !important;
+  content-visibility: visible !important;
 }
