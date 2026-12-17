@@ -280,6 +280,7 @@
       inactivePane = other;
     }
     document.documentElement.classList.toggle("onlyfy-player-pane-open", !!kind);
+    document.documentElement.classList.toggle("onlyfy-queue-open", kind === "queue");
     return playerPane;
   }
 
