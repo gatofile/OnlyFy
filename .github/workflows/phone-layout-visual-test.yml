@@ -1,10 +1,7 @@
-name: In-app update verification with an Android debug fixture
+name: OnlyFy phone layout visual test
 
 on:
   workflow_dispatch:
-  push:
-    branches: [onlyfy/mobile-1.3.0.4]
-    paths: [".github/workflows/phone-layout-visual-test.yml"]
 
 permissions:
   contents: read
@@ -24,34 +21,23 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;35.0.0" "platform-tools"
-      - name: Simulate an available update with the current debug-signed APK
+      - name: Enable the mobile preference for this debug build only
         run: |
-          python3 - <<'PYTEST'
-          from pathlib import Path
-          p=Path('app/src/main/java/app/onlyfy/UpdateChecker.java')
-          s=p.read_text()
-          s=s.replace('JSONObject json=new JSONObject(fetch());',"""
-                          File source=new File(activity.getApplicationInfo().sourceDir);
-                          java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
-                          try (InputStream in=new FileInputStream(source)) {
-                              byte[] buf=new byte[65536];
-                              for(int n;(n=in.read(buf))!=-1;) md.update(buf,0,n);
-                          }
-                          StringBuilder hash=new StringBuilder();
-                          for(byte b:md.digest())hash.append(Integer.toHexString((b&255)+256).substring(1));
-                          JSONObject json=new JSONObject().put("versionCode",18).put("versionName","1.3.0.4")
-                              .put("packageName","app.onlyfi").put("sha256",hash.toString())
-                              .put("apkUrl","https://github.com/gatofile/OnlyFy/releases/download/v1.3.0.4/OnlyFy-1.3.0.4.apk");
-                      """)
-          s=s.replace('activity.getPackageName(),code,','activity.getPackageName(),17,')
-          s=s.replace('preferences.getBoolean("autoDownload",false) &&','true &&')
-          s=s.replace('network!=null && !network.isActiveNetworkMetered()', 'network!=null')
-          s=s.replace('if (automatic && activity.getSystemService(ConnectivityManager.class).isActiveNetworkMetered())','if (false)')
-          s=s.replace('HttpsURLConnection connection=open(release.apkUrl,false);','File source=new File(activity.getApplicationInfo().sourceDir);')
-          s=s.replace('connection.getInputStream(); OutputStream out=', 'new FileInputStream(source); OutputStream out=')
-          s=s.replace('connection.getContentLengthLong()', 'source.length()').replace('} finally { connection.disconnect(); }','}',1)
-          p.write_text(s)
-          PYTEST
+          sed -i 's/enabled = result\[KEY\] === true;/enabled = true;/' app/src/main/assets/appearance/mobile-layout.js
+          grep -q 'enabled = true;' app/src/main/assets/appearance/mobile-layout.js
+          sed -i 's/consoleOutput(false)/consoleOutput(true)/' app/src/main/java/app/onlyfy/FyApp.java
+          cat >> app/src/main/assets/appearance/mobile-layout.js <<'JS'
+          const checkLayout = setInterval(() => {
+            const main = document.querySelector('#main-view');
+            const button = document.querySelector('#onlyfy-library');
+            const cover = document.querySelector('[data-testid="card-image"]');
+            if (innerWidth < 500 && main?.clientWidth >= innerWidth - 2 &&
+                button?.offsetWidth && cover?.offsetWidth > 80) {
+              console.error('OnlyFy mobile layout ready', innerWidth, main.clientWidth);
+              clearInterval(checkLayout);
+            }
+          }, 1000);
+          JS
       - name: Build app for emulator
         run: ./gradlew --no-daemon :app:assembleDebug
       - name: Allow the runner to use hardware acceleration
@@ -74,12 +60,23 @@ jobs:
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop app.onlyfi || true
             adb shell monkey -p app.onlyfi 1
-            sleep 35
+            timeout 150s adb logcat -T 1 -m 1 -e 'OnlyFy mobile layout ready' > visual-test/layout.txt || true
+            sleep 3
+            adb shell screencap -p /sdcard/onlyfy-launch.png
+            adb pull /sdcard/onlyfy-launch.png visual-test/01-launch.png
             adb shell uiautomator dump /sdcard/window.xml
             adb pull /sdcard/window.xml visual-test/01-window.xml
-            grep -o 'OnlyFy 1.3.0.4 is ready' visual-test/01-window.xml
-            adb shell input keyevent KEYCODE_TAB
-            adb shell input keyevent KEYCODE_TAB
-            adb shell input keyevent KEYCODE_ENTER
-            sleep 2
-            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' > visual-test/window-focus.txt
+            adb shell dumpsys activity activities > visual-test/activities.txt
+            adb shell wm size > visual-test/display-size.txt
+            adb shell wm density > visual-test/display-density.txt
+      - name: Check phone layout appeared
+        run: grep -F 'OnlyFy mobile layout ready' visual-test/layout.txt
+      - name: Upload visual test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onlyfy-phone-layout-1080x1920
+          path: visual-test/
+          if-no-files-found: warn
+          retention-days: 7
