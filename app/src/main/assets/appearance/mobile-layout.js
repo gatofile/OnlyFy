@@ -213,8 +213,9 @@
           rails.find(el => el.contains(heading)) || heading.closest('aside,section,[role="dialog"]');
         if (host) surfaces.unshift(host);
       }
-      const populated = surfaces.find(el => el.querySelector('[data-testid="tracklist-row"],[data-testid="queue-track"],[role="row"],[role="listitem"],li') ||
-        /\S/.test(el.textContent));
+      const hasRows = el => el.querySelector('[data-testid="tracklist-row"],[data-testid="queue-track"],[role="row"],[role="listitem"],li');
+      const populated = surfaces.find(hasRows) || rails.find(hasRows) ||
+        surfaces.find(el => /\S/.test(el.textContent));
       let host = populated || rails.find(el => el.textContent.trim()) || surfaces[0] || rails[0];
       if (!host) return null;
       if (layout.contains(host)) {
