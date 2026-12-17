@@ -366,6 +366,52 @@ html.onlyfy-mobile-layout #global-nav-bar [data-testid="search-input"]:is(:focus
   width: 100% !important;
   padding-inline: 46px !important;
 }
+html.onlyfy-mobile-layout #global-nav-bar [data-testid="clear-button"] {
+  min-height: var(--of-hit) !important;
+}
+/* Spotify sizes suggestions to the input and hides actions when there is no
+   hover. Give suggestions their own width and expose the native track menu. */
+html.onlyfy-mobile-layout :is(#search-dropdown,[data-testid="search-dropdown"]) {
+  position: fixed !important;
+  inset: var(--of-search-top, 60px) 8px auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  max-height: var(--of-search-height, 65dvh) !important;
+  margin: 0 !important;
+  transform: none !important;
+  translate: none !important;
+  overflow: hidden auto !important;
+  overscroll-behavior: contain;
+  z-index: 8;
+}
+html.onlyfy-mobile-layout :is(#search-dropdown,[data-testid="search-dropdown"]) > div {
+  max-height: var(--of-search-height, 65dvh) !important;
+}
+html.onlyfy-mobile-layout :is(#search-dropdown,[data-testid="search-dropdown"]) [role="gridcell"]:has(> [data-testid="more-button"]) {
+  display: flex !important;
+  flex: 0 0 auto !important;
+}
+html.onlyfy-mobile-layout.onlyfy-search-page #main-view :is([role="row"],[data-testid="tracklist-row"]) [data-testid="context-menu-button"] {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  visibility: visible !important;
+}
+html.onlyfy-mobile-layout :is(#search-dropdown,[data-testid="search-dropdown"]) button[data-testid="more-button"],
+html.onlyfy-mobile-layout.onlyfy-search-page #main-view :is([role="row"],[data-testid="tracklist-row"]) button[data-testid="more-button"] {
+  display: inline-flex !important;
+  width: var(--of-hit) !important;
+  height: var(--of-hit) !important;
+  min-width: var(--of-hit) !important;
+  min-height: var(--of-hit) !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  touch-action: manipulation;
+}
 html.onlyfy-mobile-layout #global-nav-bar [data-testid="browse-button"] { display: none !important; }
 html.onlyfy-mobile-layout [data-testid="tracklist-row"] > :last-child > button,
 html.onlyfy-mobile-layout [data-testid="action-bar-row"] > [data-testid="more-button"] {

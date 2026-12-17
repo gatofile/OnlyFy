@@ -34,7 +34,7 @@ footer{grid-area:now-playing-bar;margin:-8px;min-width:620px}
 #track{gap:10px}#art{width:42px;height:42px;flex-shrink:0;background:#278085;border-radius:4px}
 button{color:white;background:#292929;border-radius:30px;border:0;height:44px;min-width:44px;font:inherit}
 #play{background:white;color:black}#left{gap:4px}small{color:#bbb}input{width:90%}
-[role=menu]{position:fixed;top:56px;right:4px;background:#282828;width:200px}
+[role=menu]{position:fixed;top:56px;right:4px;background:#282828;width:200px;z-index:20}
 </style>
 <div id="main"><div data-testid="root"><div id="shell">
 <div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button>⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button data-testid="friend-activity-button" aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
@@ -330,20 +330,82 @@ async function test(browser) {
     assert.equal(await page.locator('#main-view').isVisible(),true);
     if(process.env.SHOTS) await page.screenshot({path:'phone-screens/controls'+width+'.jpg',quality:80});
   }
+  await page.setViewportSize({width:320,height:680});
+  await page.locator('[data-testid=control-button-queue]').tap();
+  await page.locator('[data-onlyfy-player-pane=queue]').waitFor();
   await page.evaluate(()=>{
-    history.pushState({}, '', '/search/test');
     const home = document.querySelector('[data-testid=home-button]');
-    home.parentElement.insertAdjacentHTML('beforeend','<input data-testid="search-input" placeholder="Search" value="test">');
+    home.parentElement.insertAdjacentHTML('beforeend',`<form role="search">
+      <input data-testid="search-input" placeholder="Search" value="test" aria-expanded="true">
+      <button type="button" data-testid="clear-button" aria-label="Clear search"></button>
+      <div id="search-dropdown" role="listbox" style="position:absolute;left:100px;width:175px">
+        <div role="row"><button type="button" aria-label="Play Suggested song">Play</button>
+          <div role="gridcell" style="display:none"><button type="button" data-testid="more-button" aria-label="More options for Suggested song">More</button></div>
+        </div>
+      </div>
+    </form>`);
+    const form = home.parentElement.querySelector("form");
+    const input = form.querySelector("input");
+    const dropdown = form.querySelector("#search-dropdown");
+    input.addEventListener("keydown",event=>{
+      if(event.key!=="Escape") return;
+      dropdown.hidden=true;
+      input.setAttribute("aria-expanded","false");
+    });
+    form.querySelector('[data-testid=clear-button]').addEventListener('click',()=>{
+      input.value='';
+      dropdown.hidden=false;
+      input.setAttribute("aria-expanded","true");
+    });
+    dropdown.querySelector('[aria-label^=Play]').addEventListener('click',()=>{window.suggestionPlayed=true});
     home.addEventListener('click',()=>{
       if (!window.searchPlayback) throw new Error('Search closed before playback was handled');
       history.pushState({}, '', '/');
-      document.querySelector('[data-testid=search-input]').remove();
+      form.remove();
     });
-    document.querySelector('main').innerHTML = '<div data-testid="tracklist-row"><button data-testid="play-button">Play track</button><button>More options</button></div>';
+    window.searchQueue = [];
+    window.openTrackMenu = track => {
+      document.body.insertAdjacentHTML('beforeend','<div role="menu"><button role="menuitem">Add to queue</button><button role="menuitem">Add to playlist</button></div>');
+      const menu = document.querySelector('[role=menu]');
+      menu.firstElementChild.addEventListener('click',()=>{window.searchQueue.push(track);menu.remove()});
+    };
+    dropdown.querySelector('[data-testid=more-button]').addEventListener('click',()=>window.openTrackMenu('Suggested song'));
+  });
+  const search = page.locator('[data-testid=search-input]');
+  await search.tap();
+  await page.locator('[data-onlyfy-player-pane=queue]').waitFor({state:'hidden'});
+  const suggestions = page.locator('#search-dropdown');
+  const suggestionMore = suggestions.locator('[data-testid=more-button]');
+  await suggestionMore.tap();
+  assert.ok((await suggestionMore.boundingBox()).width>=44);
+  const dropdown = await suggestions.boundingBox();
+  assert.ok(dropdown.x>=7 && dropdown.x+dropdown.width<=313 && dropdown.width>=302);
+  await page.getByRole('menuitem',{name:'Add to queue'}).tap();
+  assert.equal(await search.inputValue(),'test');
+  await suggestions.getByRole('button',{name:'Play Suggested song'}).tap();
+  await suggestions.waitFor({state:'hidden'});
+  assert.equal(await search.inputValue(),'');
+  assert.equal(await page.evaluate(()=>window.suggestionPlayed),true);
+
+  await page.evaluate(()=>{
+    history.pushState({}, '', '/search/test');
+    document.querySelector('[data-testid=search-input]').value='test';
+    document.querySelector('main').innerHTML = `<div role="row" style="display:flex;align-items:center">
+      <span>Result song</span><div data-testid="context-menu-button" style="display:none">
+        <button data-testid="more-button" aria-label="More options for Result song" style="opacity:0">More</button>
+      </div><button data-testid="play-button">Play track</button></div>`;
+    document.querySelector('[data-testid=context-menu-button] button').addEventListener('click',()=>window.openTrackMenu('Result song'));
     document.querySelector('[data-testid=play-button]').addEventListener('click',()=>{window.searchPlayback=true});
   });
-  await page.locator('button').filter({hasText:'More options'}).tap();
+  await page.getByRole('button',{name:'More options for Result song'}).tap();
+  await page.getByRole('menuitem',{name:'Add to queue'}).tap();
+  assert.deepEqual(await page.evaluate(()=>window.searchQueue),['Suggested song','Result song']);
   assert.match(page.url(),/\/search\/test$/);
+  const searchQueueButton=page.locator('[data-testid=control-button-queue]');
+  await searchQueueButton.tap();
+  await page.locator('[data-onlyfy-player-pane=queue]').waitFor();
+  await searchQueueButton.tap();
+  await page.locator('[data-onlyfy-player-pane=queue]').waitFor({state:'hidden'});
   await page.locator('[data-testid=play-button]').tap();
   await page.waitForURL('https://open.spotify.com/');
   assert.equal(await page.locator('[data-testid=search-input]').count(),0);
@@ -352,7 +414,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.1.02');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.1.03');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -367,7 +429,7 @@ async function test(browser) {
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; native Queue and Lyrics; device strip; search dismissal; stable navigation, player controls and desktop restoration');
+  console.log('PASS: 5 viewports; native Queue and Lyrics; search menus, queue actions and dismissal; device strip and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
