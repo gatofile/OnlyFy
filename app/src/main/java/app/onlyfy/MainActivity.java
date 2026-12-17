@@ -218,7 +218,7 @@ public final class MainActivity extends Activity {
 
     private void settings() {
         if (!app.ready) return;
-        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "About OnlyFy", "Check for updates"};
+        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates"};
         new AlertDialog.Builder(this).setTitle("OnlyFy").setItems(entries, (d, which) -> {
             if (which == 0) app.session.loadUri("https://open.spotify.com/");
             if (which == 1) showExtension("ublock");
@@ -226,11 +226,43 @@ public final class MainActivity extends Activity {
                 .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")
                 .setPositiveButton("App settings", (x,w) -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))))
                 .setNegativeButton("Close", null).show();
-            if (which == 4) updates.check(true);
-            if (which == 3) new AlertDialog.Builder(this).setTitle("OnlyFy 1.1.0")
-                .setMessage("An independent desktop Spotify browser. Not affiliated with Spotify or OnlyFans.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened and asks before downloading. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+            if (which == 3) openSpotifyAppSettings();
+            if (which == 4) new AlertDialog.Builder(this).setTitle("Spotify audio quality")
+                .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
+                .setPositiveButton("Close", null).show();
+            if (which == 6) updates.check(true);
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.1.3")
+                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened and asks before downloading. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
+    }
+
+
+    void showSpotifyConflictWarning() {
+        if (isFinishing() || isDestroyed()) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
+        if (prefs.getBoolean("spotify_conflict_notice_shown", false)) return;
+        try {
+            getPackageManager().getPackageInfo("com.spotify.music", 0);
+        } catch (PackageManager.NameNotFoundException notInstalled) {
+            return;
+        }
+        prefs.edit().putBoolean("spotify_conflict_notice_shown", true).apply();
+        new AlertDialog.Builder(this)
+            .setTitle("Spotify app may interrupt playback")
+            .setMessage("The official Spotify app is installed. If it is open in the background, it may compete with OnlyFy for audio playback. Android does not allow OnlyFy to force-stop another app automatically. If playback stops, open Spotify's App info and tap Force stop, then return to OnlyFy.")
+            .setPositiveButton("Open Spotify app settings", (d, w) -> openSpotifyAppSettings())
+            .setNegativeButton("Not now", null)
+            .show();
+    }
+
+    private void openSpotifyAppSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:com.spotify.music")));
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this, "Couldn't open Spotify app settings", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void showExtension(String key) {
