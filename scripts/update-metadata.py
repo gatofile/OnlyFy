@@ -13,30 +13,34 @@ parser.add_argument("tag")
 parser.add_argument("apk", type=Path)
 parser.add_argument("--aapt2", default="aapt2")
 parser.add_argument("--check-only", action="store_true")
+parser.add_argument("--version-name", default=None)
+parser.add_argument("--feed-name", default=None)
 args = parser.parse_args()
 
 if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.tag):
-    parser.error("Use a stable release tag in the form v1.1.1.")
+    parser.error("Use a stable release tag in the form v1.1.7.")
 
 badging = subprocess.check_output(
     [args.aapt2, "dump", "badging", str(args.apk)], text=True
 )
 match = re.search(
-    r"^package: name='app\.onlyfi' versionCode='([0-9]+)' versionName='([^']+)'",
+    r"^package: name='(app\.onlyfi(?:\.mobile)?)' versionCode='([0-9]+)' versionName='([^']+)'",
     badging,
     re.MULTILINE,
 )
-version = args.tag[1:]
-if not match or match[2] != version or not 3 <= int(match[1]) <= 2147483647:
-    parser.error("The APK must use app.onlyfi, match the tag, and have a valid version code.")
+version = args.version_name or args.tag[1:]
+if not match or match[3] != version or not 3 <= int(match[2]) <= 2147483647:
+    parser.error("The APK package, version name, and version code are invalid.")
 if not args.check_only:
-    if args.apk.name != f"OnlyFy-{version}.apk":
-        parser.error("The signed APK filename must match its release version.")
+    expected_name = f"OnlyFy-{version}.apk"
+    if args.apk.name != expected_name:
+        parser.error(f"The signed APK filename must be {expected_name}.")
     with args.apk.open("rb") as stream:
         sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+    feed_name = args.feed_name or ("update-mobile.json" if match[1].endswith(".mobile") else "update.json")
     print(json.dumps({
-        "packageName": "app.onlyfi",
-        "versionCode": int(match[1]),
+        "packageName": match[1],
+        "versionCode": int(match[2]),
         "versionName": version,
         "apkUrl": f"https://github.com/gatofile/OnlyFy/releases/download/{args.tag}/{args.apk.name}",
         "sha256": sha256,
