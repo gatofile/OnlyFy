@@ -752,17 +752,21 @@ html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-only
   grid-area: auto !important;
   position: fixed !important;
   inset: var(--of-queue-top, 56px) 0 auto !important;
-  width: 100vw !important;
-  height: max(1px, calc(100dvh - var(--of-queue-top, 56px) - var(--of-queue-bottom, 140px))) !important;
+  width: var(--of-queue-width, 100vw) !important;
+  min-width: var(--of-queue-width, 100vw) !important;
+  max-width: var(--of-queue-width, 100vw) !important;
+  height: var(--of-queue-height, calc(100dvh - var(--of-queue-top, 56px) - var(--of-queue-bottom, 140px))) !important;
   display: block !important;
   content-visibility: visible !important;
   z-index: 6 !important;
   background: var(--background-base,#121212);
 }
-html.onlyfy-mobile-layout.onlyfy-queue-open [data-onlyfy-player-pane="queue"] > :is(div,section,aside) {
+html.onlyfy-mobile-layout.onlyfy-queue-open [data-onlyfy-player-pane="queue"] > :is(div,section,aside):not([hidden],[aria-hidden="true"]) {
+  width: var(--of-queue-width, 100vw) !important;
   min-height: 0 !important;
   min-width: 0 !important;
   max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 html.onlyfy-mobile-layout.onlyfy-queue-open [data-onlyfy-player-pane="queue"] :is([data-testid="queue-tracklist"],.main-queue-queue) {
   min-width: 0 !important;
