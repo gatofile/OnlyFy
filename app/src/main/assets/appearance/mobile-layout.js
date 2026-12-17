@@ -6,6 +6,8 @@
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"]';
   let enabled = false;
   let scanQueued = false;
+  let accountMenu = false;
+  const ACCOUNT = '[data-testid="user-widget-link"],[data-testid="user-widget-avatar"],[data-testid="user-widget-dropdown"],[data-testid="unauth-user-widget-link"],#global-nav-bar [aria-haspopup="menu"]';
 
   const LIBRARY = '#Desktop_LeftSidebar_Id, .Root__nav-bar, [data-testid="left-sidebar"]';
   const LIBRARY_BUTTON = "onlyfy-library";
@@ -219,7 +221,10 @@
   }
 
   function addToActiveMenu() {
-    const menu = activeMenu();
+    const active = activeMenu();
+    const menu = active && (accountMenu || active.closest('[data-testid="user-widget-dropdown"]') ||
+      active.querySelector('a[href*="/account/"],[data-testid="user-widget-dropdown-logout"],[data-testid="logout-button"]'))
+      ? active : null;
     const existing = [...document.querySelectorAll("#" + ITEM_ID)];
     if (!menu) {
       existing.forEach(item => item.remove());
@@ -282,10 +287,15 @@
       attributeFilter: ["class", "style", "aria-hidden", "role"]
     });
     forceMaximumVolume();
-    document.addEventListener("pointerdown", onTouch, true);
+    document.addEventListener("pointerdown", event => {
+      if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
+      onTouch(event);
+    }, true);
     document.addEventListener("fullscreenchange", exitMobileFullscreen);
     window.addEventListener("resize", scheduleScan);
     document.addEventListener("click", event => {
+      if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
+      else if (!event.target.closest("#" + ITEM_ID)) accountMenu = false;
       if (enabled && event.target.closest(FULLSCREEN)) {
         event.preventDefault();
         event.stopImmediatePropagation();
