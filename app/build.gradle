@@ -19,14 +19,12 @@ android {
             dimension 'layout'
             versionCode 9
             versionName '1.1.7'
-            resValue 'string', 'app_name', 'OnlyFy'
         }
         mobile {
             dimension 'layout'
             applicationIdSuffix '.mobile'
             versionCode 10
             versionName '1.1.7B'
-            resValue 'string', 'app_name', 'OnlyFy B'
         }
     }
     signingConfigs {
