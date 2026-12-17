@@ -1,0 +1,70 @@
+name: Build and publish OnlyFy 1.3.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "scripts/update-metadata.py"
+      - ".github/workflows/build-release-1.3.0.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: onlyfy-1.3.0-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: v1.3.0
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EXPECTED_CERT: d8a28a3a6d525f46ac7c66dec876d5cd5ce4b6c690ccef35bf9f778bc8c9df86
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Install Android SDK components
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;35.0.0"
+      - name: Build single release APK
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Validate, align and sign APK
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ONLYFY_RELEASE_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ONLYFY_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          sdk_tools="$ANDROID_HOME/build-tools/35.0.0"
+          unsigned="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$unsigned"
+          python3 scripts/update-metadata.py "$TAG" "$unsigned" --aapt2 "$sdk_tools/aapt2" --check-only --version-name 1.3.0
+          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release.p12
+          "$sdk_tools/zipalign" -f -P 16 4 "$unsigned" aligned.apk
+          "$sdk_tools/apksigner" sign --ks release.p12 --ks-key-alias onlyfy --ks-pass env:KEYSTORE_PASSWORD --v4-signing-enabled false --out OnlyFy-1.3.0.apk aligned.apk
+          cert=$("$sdk_tools/apksigner" verify --print-certs OnlyFy-1.3.0.apk | awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}')
+          test "$cert" = "$EXPECTED_CERT"
+          python3 scripts/update-metadata.py "$TAG" OnlyFy-1.3.0.apk --aapt2 "$sdk_tools/aapt2" > update.json
+          rm -f release.p12 aligned.apk
+      - name: Publish 1.3.0 release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "OnlyFy 1.3.0 — Native Spotify mobile website mode" --notes "Single OnlyFy edition. Keeps desktop mode as the default. The Mobile site mode switches Spotify to its native mobile website, with desktop mode retained as the default."
+            gh release upload "$TAG" OnlyFy-1.3.0.apk update.json --clobber
+          else
+            gh release create "$TAG" OnlyFy-1.3.0.apk update.json --title "OnlyFy 1.3.0 — Desktop mode and menu fixes" --notes "Single OnlyFy edition. Restores the original desktop user agent and viewport by default. Includes the Mobile site switch in Spotify menus, using Spotify's native mobile user agent and viewport."
+          fi
