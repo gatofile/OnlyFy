@@ -666,6 +666,12 @@ html.onlyfy-mobile-layout [data-onlyfy-player-pane] {
 html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] {
   background: var(--background-base, #121212);
 }
+html.onlyfy-mobile-layout.onlyfy-player-pane-open :is(#lyrics-cinema,.Root__lyrics-cinema):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])) {
+  visibility: hidden !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"]:not(:has(.lyrics-lyricsContent-lyricsContent,[data-testid="lyrics-page"])) {
+  padding-inline: var(--of-pad) !important;
+}
 html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"] :is(.lyrics-lyricsContent-lyricsContent,[data-testid="lyrics-page"]) {
   max-width: 100% !important;
   min-height: 0 !important;

@@ -156,6 +156,15 @@ async function test(browser) {
         await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-onlyfy-player-pane]')).contentVisibility==='hidden');
         await libraryControl.tap();
         await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-onlyfy-player-pane]')).contentVisibility==='visible');
+        // Desktop can leave Lyrics open behind Queue. Keep each native pane
+        // reachable and present only the selected one in the phone viewport.
+        await queueButton.tap();
+        const queue = page.locator('[data-onlyfy-player-pane="queue"]');
+        await queue.waitFor();
+        await panel.waitFor({state:'detached'});
+        assert.ok(await lyricsButton.isVisible());
+        await queueButton.tap();
+        await panel.waitFor();
       }
       await button.tap();
       await panel.waitFor({state:'detached'});
