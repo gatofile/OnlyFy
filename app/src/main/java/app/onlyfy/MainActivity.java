@@ -288,7 +288,7 @@ public final class MainActivity extends Activity {
                 .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
                 .setPositiveButton("Close", null).show();
             if (which == 6) updates.check(true);
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.1.8")
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.2.0")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened and asks before downloading. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
