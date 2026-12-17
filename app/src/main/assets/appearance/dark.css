@@ -702,7 +702,6 @@ html.onlyfy-mobile-layout.onlyfy-player-open body::after {
   inset: 0;
   z-index: 39;
   background: radial-gradient(ellipse at 70% 8%, #243f63 0, transparent 56%), #101b2d;
-  pointer-events: none;
 }
 html.onlyfy-mobile-layout.onlyfy-player-open [data-testid="now-playing-bar"]:has([data-onlyfy-transport]) {
   position: fixed !important;
@@ -797,6 +796,14 @@ html.onlyfy-mobile-layout.onlyfy-player-open #onlyfy-player-actions button[aria-
 
 /* Keep Spotify's live content mounted wherever its player places it. Give
    either a bounded phone surface regardless of the desktop grid or route. */
+html.onlyfy-mobile-layout.onlyfy-player-open #main-view:has([data-onlyfy-player-pane]) :is(
+    .main-view-container__scroll-node,.main-view-container__scroll-node > div,
+    .main-view-container__scroll-node-child,main):has([data-onlyfy-player-pane]) {
+  contain: none !important;
+  transform: none !important;
+  will-change: auto !important;
+  overflow: visible !important;
+}
 html.onlyfy-mobile-layout :is(#lyrics-cinema,.Root__lyrics-cinema):not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane])) {
   visibility: hidden !important;
   pointer-events: none !important;

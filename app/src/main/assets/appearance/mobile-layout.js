@@ -344,7 +344,7 @@
     }
     if (!player && row) player = mountPlayer(bar, row);
     if (player) {
-      const art = bar.querySelector('[data-testid="now-playing-widget"] img,[data-testid="cover-art-image"]');
+      const art = bar.querySelector('[data-testid="now-playing-widget"] img,[data-testid="cover-art-image"] img,img[data-testid="cover-art-image"]');
       const src = art?.currentSrc || art?.getAttribute("src") || "";
       if (src && player.cover.getAttribute("src") !== src) player.cover.src = src;
       setHidden(player.cover, !src);
