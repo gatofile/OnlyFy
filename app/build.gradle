@@ -13,19 +13,13 @@ android {
         targetSdk 35
         testInstrumentationRunner 'app.onlyfy.SmokeInstrumentation'
     }
-    flavorDimensions += 'layout'
-    productFlavors {
-        desktop {
-            dimension 'layout'
-            versionCode 9
-            versionName '1.1.7'
-        }
-        mobile {
-            dimension 'layout'
-            applicationIdSuffix '.mobile'
-            versionCode 10
-            versionName '1.1.7B'
-        }
+    defaultConfig {
+        applicationId 'app.onlyfi'
+        minSdk 26
+        targetSdk 35
+        versionCode 11
+        versionName '1.1.8'
+        testInstrumentationRunner 'app.onlyfy.SmokeInstrumentation'
     }
     signingConfigs {
         release {
