@@ -273,9 +273,10 @@
     const otherKind = kind === "queue" ? "lyrics" : "queue";
     const otherButton = kind && player.querySelector(PLAYER_BUTTONS[otherKind]);
     let other = isPanelActive(otherButton) ? findPlayerPane(otherKind, layout, otherButton) : null;
-    if (other?.contains(panel)) other = null;
+    if (other && panel && (other.contains(panel) || panel.contains(other))) other = null;
     while (other?.parentElement && other.parentElement !== layout && !other.parentElement.contains(panel))
       other = other.parentElement;
+    if (panel?.hasAttribute("data-onlyfy-inactive-pane")) panel.removeAttribute("data-onlyfy-inactive-pane");
     if (inactivePane !== other) {
       inactivePane?.removeAttribute("data-onlyfy-inactive-pane");
       other?.setAttribute("data-onlyfy-inactive-pane", "");
@@ -285,9 +286,12 @@
     document.documentElement.classList.toggle("onlyfy-queue-open", kind === "queue");
     if (kind === "queue" && panel) {
       const nav = document.querySelector(NAV)?.getBoundingClientRect();
-      const bottom = player.getBoundingClientRect();
+      const bottom = (player.closest('footer,.Root__now-playing-bar') || player).getBoundingClientRect();
       const root = document.documentElement;
-      for (const [key, val] of [["--of-queue-top", Math.round(nav?.bottom || 0)+"px"],["--of-queue-bottom", Math.max(0, Math.round(innerHeight-bottom.top))+"px"]]) {
+      const top = Math.round(nav?.bottom || 0);
+      const width = root.clientWidth || innerWidth;
+      const height = Math.max(1, Math.floor(bottom.top - top));
+      for (const [key, val] of [["--of-queue-top", top+"px"],["--of-queue-bottom", Math.max(0, Math.round(innerHeight-bottom.top))+"px"],["--of-queue-width", width+"px"],["--of-queue-height", height+"px"]]) {
         if (root.style.getPropertyValue(key) !== val) root.style.setProperty(key,val);
       }
     }
