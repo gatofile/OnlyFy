@@ -12,9 +12,13 @@ html.onlyfy-mobile-layout {
   min-height: 0 !important;
   overflow: hidden !important;
 }
-html.onlyfy-mobile-layout :is([data-testid="root"] > div:has(> #main-view), .Root__top-container) {
+html.onlyfy-mobile-layout :is([data-testid="root"] > div:has(> :is(#main-view,#lyrics-cinema)), .Root__top-container) {
   grid-template-columns: 0 minmax(0, 1fr) 0 !important;
   grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+  grid-template-areas: "top-banner top-banner top-banner"
+    "global-nav global-nav global-nav"
+    "left-sidebar main-view right-sidebar"
+    "now-playing-bar now-playing-bar now-playing-bar" !important;
   gap: 0 !important;
   padding: 0 !important;
   width: 100% !important;
@@ -44,7 +48,7 @@ html.onlyfy-mobile-layout.onlyfy-library-open :is(#Desktop_LeftSidebar_Id, .Root
   min-width: 0 !important;
   width: 100% !important;
   max-width: none !important;
-  overflow: hidden auto !important;
+  overflow: hidden !important;
   z-index: 5 !important;
   background: #121212;
 }
@@ -423,10 +427,6 @@ html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id > nav > div {
   min-height: 0 !important;
   box-sizing: border-box !important;
 }
-html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id :is([data-testid="collapse-library-button"],
-    [data-testid="expand-library-button"], [data-testid="expand-library"], [data-testid="collapse-library"]) {
-  display: none !important;
-}
 html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id :is([role="grid"],[role="row"],[role="gridcell"],
     [data-encore-id="listRow"],[data-testid="library-list"]) {
   min-width: 0 !important;
@@ -448,7 +448,6 @@ html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id [role="tablist"] {
 }
 html.onlyfy-mobile-layout :is(#main-view,.main-view-container__scroll-node-child,main,
     [data-testid="home-page"],[data-testid="home-page"] .contentSpacing) {
-  overflow-x: clip !important;
   min-width: 0 !important;
   max-width: 100% !important;
 }
@@ -526,8 +525,7 @@ html.onlyfy-mobile-layout:not(.onlyfy-library-open) #Desktop_LeftSidebar_Id {
   pointer-events: none !important;
   overflow: hidden !important;
 }
-html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id :is([data-testid="expand-your-library"],
-    [data-testid="collapse-your-library"],[data-testid="expand-button"][aria-controls="Desktop_LeftSidebar_Id"]) {
+html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id [data-testid="expand-button"][aria-controls="Desktop_LeftSidebar_Id"] {
   display: none !important;
 }
 html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id [data-encore-id="listRow"] :has(> [data-encore-id="text"]) {
@@ -543,4 +541,98 @@ html.onlyfy-mobile-layout #global-nav-bar > div:has([data-testid="user-widget-li
     min-height: 42px !important;
     padding-inline: 0 !important;
   }
+}
+
+/* A single bounded page. The native scroll node, not its surrounding
+   wrappers or the document, owns the main view's vertical scrolling. */
+html.onlyfy-mobile-layout #main-view { overflow: hidden auto !important; }
+html.onlyfy-mobile-layout #main-view:has(.main-view-container__scroll-node-child) {
+  overflow: hidden !important;
+}
+html.onlyfy-mobile-layout #main-view .main-view-container__scroll-node > div:has(> .main-view-container__scroll-node-child) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden auto !important;
+  overscroll-behavior-y: contain;
+}
+html.onlyfy-mobile-layout #main-view :is(.main-view-container__scroll-node-child, main, [data-testid="home-page"]) {
+  overflow: visible !important;
+  max-height: none !important;
+}
+html.onlyfy-mobile-layout #main-view [data-testid="home-page"] .contentSpacing {
+  overflow: visible !important;
+}
+
+/* Suppress competing native and library-generated scrollbar tracks, and
+   expose only the measured active scroll viewport's native indicator. */
+html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, #lyrics-cinema, .Root__lyrics-cinema),
+html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, #lyrics-cinema, .Root__lyrics-cinema) * {
+  scrollbar-width: none !important;
+}
+html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, #lyrics-cinema, .Root__lyrics-cinema)[data-onlyfy-scroll-owner],
+html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, #lyrics-cinema, .Root__lyrics-cinema) [data-onlyfy-scroll-owner] {
+  scrollbar-width: thin !important;
+  scrollbar-color: #777 transparent;
+  overscroll-behavior-y: contain;
+}
+html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, #lyrics-cinema, .Root__lyrics-cinema)
+    :is(.os-scrollbar,.os-scrollbar-vertical,.os-scrollbar-horizontal) {
+  display: none !important;
+}
+
+/* The lyrics button is an in-app panel, not immersive cinema mode.
+   Keep the real navigation and transport bars in their own grid rows. */
+html.onlyfy-mobile-layout.onlyfy-lyrics-open :is(#lyrics-cinema,.Root__lyrics-cinema) {
+  grid-area: main-view !important;
+  align-self: stretch !important;
+  justify-self: stretch !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  z-index: 4 !important;
+  overflow: hidden auto !important;
+}
+html.onlyfy-mobile-layout.onlyfy-lyrics-open #global-nav-bar {
+  grid-area: global-nav !important;
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 6 !important;
+}
+html.onlyfy-mobile-layout.onlyfy-lyrics-open :is(.Root__now-playing-bar,div:has(> [data-testid="now-playing-bar"])) {
+  grid-area: now-playing-bar !important;
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: relative !important;
+  inset: auto !important;
+  z-index: 6 !important;
+}
+html.onlyfy-mobile-layout.onlyfy-lyrics-open [data-testid="now-playing-bar"] {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+html.onlyfy-mobile-layout.onlyfy-lyrics-open :is(#lyrics-cinema,.Root__lyrics-cinema)
+    :is(.lyrics-lyricsContent-lyricsContent,[data-testid="lyrics-page"]) {
+  max-width: 100% !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  padding-inline: var(--of-pad) !important;
+}
+html.onlyfy-mobile-layout.onlyfy-lyrics-open :is(#lyrics-cinema,.Root__lyrics-cinema)
+    :is(.lyrics-lyricsContent-lyric,[data-testid="lyrics-line"]) {
+  font-size: clamp(20px,5.6vw,32px) !important;
+  overflow-wrap: anywhere;
+}
+html.onlyfy-mobile-layout.onlyfy-library-open :is(#lyrics-cinema,.Root__lyrics-cinema) {
+  visibility: hidden !important;
 }

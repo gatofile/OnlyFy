@@ -13,6 +13,16 @@
   const LIBRARY_BUTTON = "onlyfy-library";
   let libraryOpen = false;
   let previousLocation = "";
+  let expansion = null;
+  let scrollOwner = null;
+  const LIBRARY_TOGGLE = [
+    '[data-testid="collapse-library-button"]', '[data-testid="expand-library-button"]',
+    '[data-testid="collapse-your-library"]', '[data-testid="expand-your-library"]',
+    '[data-testid="collapse-library"]', '[data-testid="expand-library"]',
+    'button[aria-label*="Your Library" i]', 'button[title*="Your Library" i]'
+  ].join(",");
+  const LYRICS = "#lyrics-cinema, .Root__lyrics-cinema";
+  const LYRICS_BUTTON = '[data-testid="lyrics-button"],[data-testid="control-button-lyrics"]';
   const FULLSCREEN = '[data-testid="fullscreen-mode-button"], [data-testid="control-button-fullscreen"], [data-testid="fullscreen-button"], [data-testid="full-screen-button"]';
   const suppressedTitles = new Map();
 
@@ -75,6 +85,7 @@
   }
 
   function showLibrary(open) {
+    if (libraryOpen !== open) expansion = null;
     libraryOpen = open;
     document.documentElement.classList.toggle("onlyfy-library-open", open);
     document.getElementById(LIBRARY_BUTTON)?.setAttribute("aria-expanded", String(open));
@@ -93,17 +104,7 @@
       previousLocation = location.href;
       if (libraryOpen) showLibrary(false);
     }
-    // A compact desktop rail can survive a layout switch. Expand it once
-    // when the user enters Library, without changing filters or sort order.
-    if (libraryOpen && !library.hasAttribute("data-onlyfy-checked")) {
-      const expand = library.querySelector('[data-testid="expand-library-button"],button[aria-label="Expand Your Library" i]');
-      if (expand && (expand.getAttribute("aria-expanded") === "false" ||
-          !library.querySelector('[role="gridcell"] a, [data-encore-id="listRow"]'))) {
-        library.setAttribute("data-onlyfy-checked", "");
-        expand.click();
-      }
-    }
-    if (!libraryOpen) library.removeAttribute("data-onlyfy-checked");
+    if (libraryOpen) expandLibrary(library);
     if (button && nav.contains(button)) return;
     button?.remove();
     const toggle = document.createElement("button");
@@ -112,8 +113,91 @@
     toggle.textContent = "Library";
     toggle.setAttribute("aria-expanded", String(libraryOpen));
     if (library.id) toggle.setAttribute("aria-controls", library.id);
-    toggle.addEventListener("click", () => showLibrary(!libraryOpen));
+    toggle.addEventListener("click", () => {
+      showLibrary(!libraryOpen);
+      // Let the site's own toggle update its state, not just its CSS width.
+      if (libraryOpen) expandLibrary(library);
+      scheduleScan();
+    });
     nav.appendChild(toggle);
+  }
+
+  function libraryToggle(library) {
+    // The same native header control can be called "collapse" even when
+    // opening a collapsed rail. Prefer that control over create/maximize.
+    const candidates = [...library.querySelectorAll(LIBRARY_TOGGLE)];
+    return candidates.find(el => {
+      const label = [el.getAttribute("aria-label"),el.title,el.dataset.testid].join(" ");
+      return !/fullscreen|full.screen|maximi[sz]e|expand.button/i.test(label);
+    }) || [...library.querySelectorAll('button')].find(el => {
+      if (el.closest('[role="grid"],[data-encore-id="listRow"]')) return false;
+      const label = [el.getAttribute("aria-label"),el.title].join(" ");
+      return /(?:expand|collapse) (?:your )?library/i.test(label);
+    });
+  }
+
+  function compactLibrary(toggle) {
+    if (!toggle) return false;
+    const label = [toggle.getAttribute("aria-label"),toggle.title].join(" ");
+    if (/(?:collapse|close|shrink) (?:your )?library/i.test(label) ||
+        toggle.getAttribute("aria-expanded") === "true") return false;
+    if (/(?:expand|open) (?:your )?library/i.test(label) ||
+        toggle.getAttribute("aria-expanded") === "false") return true;
+    // Localized labels and shared test IDs: the compact header has only
+    // an icon. Expanded headers have actual visible text.
+    return !toggle.textContent.trim() ||
+      ![...toggle.querySelectorAll('span,h1,h2,h3')].some(el => el.textContent.trim() && visible(el));
+  }
+
+  function expandLibrary(library) {
+    const toggle = libraryToggle(library);
+    if (!compactLibrary(toggle)) {
+      expansion = null;
+      return;
+    }
+    const now = performance.now();
+    const attempts = expansion?.toggle === toggle ? expansion.attempts : 0;
+    if (attempts >= 3 || (attempts && now - expansion.time < 400)) return;
+    expansion = {toggle, attempts:attempts+1, time:now};
+    toggle.click();
+    // The site can update the header asynchronously. Retry only if it
+    // is still compact, and never repeatedly toggle an expanded header.
+    setTimeout(scheduleScan, 450);
+  }
+
+  function syncLyrics() {
+    const lyrics = enabled && [...document.querySelectorAll(LYRICS)].find(el =>
+      visible(el) && el.childElementCount > 0);
+    document.documentElement.classList.toggle("onlyfy-lyrics-open", !!lyrics);
+    return lyrics || null;
+  }
+
+  function syncScrollOwner(lyrics) {
+    const pane = enabled && (libraryOpen ? document.querySelector(LIBRARY) :
+      lyrics || document.querySelector("#main-view"));
+    let owner = null;
+    if (pane && visible(pane)) {
+      // Keep Spotify's scroll node for virtual lists and sticky headings.
+      // Select one scrollbar for the active pane, not a second outer bar.
+      const native = pane.querySelector('.main-view-container__scroll-node-child')?.parentElement;
+      const scrollable = el => el && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2 &&
+        /^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY) && visible(el);
+      if (scrollable(native)) owner = native;
+      else {
+        const candidates = [pane,...pane.querySelectorAll('div,main,section,nav,[role="grid"]')]
+          .filter(scrollable);
+        // Ignore small independent controls. Prefer the largest usable
+        // scroll viewport, using its inner node when the sizes match.
+        owner = candidates.reduce((best, el) => !best ||
+          el.clientWidth * el.clientHeight >= best.clientWidth * best.clientHeight * .95
+          ? el : best, null);
+      }
+    }
+    if (scrollOwner !== owner) {
+      scrollOwner?.removeAttribute("data-onlyfy-scroll-owner");
+      owner?.setAttribute("data-onlyfy-scroll-owner", "");
+      scrollOwner = owner;
+    }
   }
 
   // Gecko's mobile viewport still defaults to desktop width on pages without
@@ -271,6 +355,7 @@
       scanQueued = false;
       syncViewport();
       syncLibrary();
+      syncScrollOwner(syncLyrics());
       addToActiveMenu();
       fitMenus();
       restoreTitles();
@@ -284,7 +369,7 @@
     const observer = new MutationObserver(scheduleScan);
     observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true,
-      attributeFilter: ["class", "style", "aria-hidden", "role"]
+      attributeFilter: ["class", "style", "aria-hidden", "aria-expanded", "aria-label", "title", "hidden", "role"]
     });
     forceMaximumVolume();
     document.addEventListener("pointerdown", event => {
@@ -296,6 +381,18 @@
     document.addEventListener("click", event => {
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
       else if (!event.target.closest("#" + ITEM_ID)) accountMenu = false;
+      if (enabled && event.isTrusted && libraryOpen) {
+        const library = document.querySelector(LIBRARY);
+        const toggle = library && libraryToggle(library);
+        if (toggle?.contains(event.target) && !compactLibrary(toggle)) {
+          // A phone has no useful icon-only rail. The top Library button
+          // closes the panel, so leave the native expanded header in place.
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+      }
+      if (enabled && event.target.closest(LYRICS_BUTTON) && libraryOpen) showLibrary(false);
       if (enabled && event.target.closest(FULLSCREEN)) {
         event.preventDefault();
         event.stopImmediatePropagation();

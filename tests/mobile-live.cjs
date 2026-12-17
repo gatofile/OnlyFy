@@ -32,6 +32,19 @@ async function run(browser) {
         '#main-view, main, [data-testid=home-page], [data-testid=home-page] [data-testid=carousel-scroller]'
       )].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.dataset.testid||el.tagName));
       assert.deepEqual(overflow, [], 'Lateral overflow on Home');
+      const scroll = await page.locator('#main-view').evaluate(pane=>{
+        const nodes=[pane,...pane.querySelectorAll('div,main,section,nav')].filter(el=>
+          el.clientHeight>0 && el.scrollHeight>el.clientHeight+2 &&
+          /^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY));
+        const owners=nodes.filter(el=>el.hasAttribute('data-onlyfy-scroll-owner'));
+        return {nodes:nodes.map(el=>[el.id||el.className.toString().slice(0,90),el.clientHeight,el.scrollHeight,getComputedStyle(el).scrollbarWidth]),
+          bars:nodes.filter(el=>getComputedStyle(el).scrollbarWidth!=='none').length,
+          owners:owners.length,scrolled:owners.some(el=>{const before=el.scrollTop;el.scrollTop=before+200;const moved=el.scrollTop>before;el.scrollTop=before;return moved;})};
+      });
+      console.log(name,'scroll',JSON.stringify(scroll));
+      assert.equal(scroll.bars,1);
+      assert.equal(scroll.owners,1);
+      assert.ok(scroll.scrolled,'Home must remain scrollable');
     }
     for (const selector of ['#main-view','#global-nav-bar','[data-testid=now-playing-bar]']) {
       const [x,y,w,h] = metrics[selector];
