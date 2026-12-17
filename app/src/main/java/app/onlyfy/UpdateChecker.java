@@ -76,7 +76,7 @@ final class UpdateChecker {
             }).setNegativeButton("Later",null).show();
     }
 
-    private static String fetch() throws IOException {
+    private String fetch() throws IOException {
         URL url=new URL(FEED);
         for (int redirects=0;redirects<6;redirects++) {
             if (!"https".equalsIgnoreCase(url.getProtocol())) throw new IOException("Insecure update redirect");
