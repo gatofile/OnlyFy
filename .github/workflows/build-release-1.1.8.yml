@@ -1,12 +1,6 @@
 name: Build and publish OnlyFy 1.1.8
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "app/**"
-      - "scripts/update-metadata.py"
-      - ".github/workflows/build-release-1.1.8.yml"
   workflow_dispatch:
 
 permissions:
