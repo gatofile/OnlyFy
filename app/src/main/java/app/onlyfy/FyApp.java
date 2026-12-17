@@ -111,7 +111,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.3.0.8");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.3.1.1");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
@@ -128,7 +128,8 @@ public final class FyApp extends Application {
     private void register(String folder, WebExtension extension) {
         if (closing) return;
         extensions.put(folder, extension);
-        Log.i("OnlyFy", "Started extension: " + folder);
+        Log.i("OnlyFy", "Started extension: " + folder +
+                (extension.metaData == null ? "" : " " + extension.metaData.version));
         extension.setTabDelegate(new WebExtension.TabDelegate() {});
         startPageWhenProtected();
         completeInstall();

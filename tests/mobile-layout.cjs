@@ -44,20 +44,21 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 <a href="#mix" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none"></i>
 <div style="min-width:0"><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div>
 ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#mix'+i+'" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none;background:hsl('+i*43+',38%,37%)"></i><div style="min-width:0"><div data-encore-id="text">Playlist '+(i+1)+'</div><small data-encore-id="text">Playlist · Local account</small></div></a></div></div>').join('')}</div></div></div></nav></div>
-<div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px">Playlist</div></main></div></div></div></div>
+<div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px"><div class="h1AjDPMDbQn9UTUl6owY" style="background:linear-gradient(red,black)">Playlist</div></div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
 <div><div id="track" data-testid="now-playing-widget"><div id="art"></div><div style="min-width:0"><div data-testid="context-item-info-title">A track with a very long title that cannot fit on a single line</div><small>Artist name</small></div></div></div>
 <div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button>↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
-</div></aside></footer>
-<div id="expanded-panel-portal" style="grid-area:right-sidebar"><div></div></div>
+</div><div data-testid="connect-bar" style="min-height:18px"> </div></aside></footer>
+<div id="expanded-panel-portal" style="grid-area:right-sidebar"><section><h2>Now Playing</h2><ol><li>Related song</li></ol></section></div>
 <div id="native-rail" hidden><div style="width:286px"><h2>Queue</h2><ol>${Array.from({length:24},(_,i)=>`<li style="min-height:44px">Track ${i+1}</li>`).join('')}</ol></div></div>
 </div></div></div>`;
 async function test(browser) {
   const page = await browser.newPage({hasTouch:true, isMobile:true,viewport:{width:390,height:844}});
   page.setDefaultTimeout(2500);
-  await page.setContent(fixture);
+  await page.route('https://open.spotify.com/', route => route.fulfill({contentType:'text/html',body:fixture}));
+  await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
   await page.evaluate(()=>{
     window.prompt=(_,mode)=>{window.mode=mode};
@@ -93,7 +94,10 @@ async function test(browser) {
       window.queueMeasurements.push([innerWidth,size.width,size.height]);
       if(size.width<100 || size.height<80) return;
       setTimeout(()=>{
-        if(queue.getAttribute('aria-pressed')==='true') nativeRail.innerHTML=nativeContents;
+        if(queue.getAttribute('aria-pressed')!=='true') return;
+        if (innerWidth===360) {
+          nativeRail.innerHTML = '<div class="IZcjIS3GveeQ1JB2E7EF" style="width:24px"><aside id="Desktop_PanelContainer_Id" aria-label="Warteschlange">'+nativeContents.replace('<h2>Queue</h2>','<button role="tab">Warteschlange</button>')+'</aside></div>';
+        } else nativeRail.innerHTML=nativeContents;
       },180);
     });
     const lyrics=document.querySelector('[data-testid=lyrics-button]');
@@ -132,6 +136,18 @@ async function test(browser) {
   assert.equal(await page.locator('[data-testid=connect-device-button]').isVisible(),false);
   const libraryControl = page.locator('#onlyfy-library');
   await libraryControl.waitFor();
+  const connectBar = page.locator('[data-testid=connect-bar]');
+  assert.equal(await connectBar.isVisible(),false);
+  await connectBar.evaluate(el=>{el.firstChild.data='Playing on Living Room'});
+  await connectBar.waitFor();
+  await connectBar.evaluate(el=>{el.firstChild.data=' '});
+  await connectBar.waitFor({state:'hidden'});
+  const nativeConnect = page.locator('.EgAo7_ZXuNWqXBv5I4ag');
+  await connectBar.evaluate(el=>el.insertAdjacentHTML('afterend','<div class="EgAo7_ZXuNWqXBv5I4ag Pf4VQZyvjNQ0m3VwO1Qw" style="height:24px">Jam</div>'));
+  assert.equal(await nativeConnect.isVisible(),false);
+  await nativeConnect.evaluate(el=>el.innerHTML='<button class="Di786CSUVvZf8FY_rEXk">Playing on Living Room</button>');
+  await nativeConnect.waitFor();
+  await nativeConnect.evaluate(el=>el.remove());
   await page.locator('#bell').tap();
   assert.equal(await page.locator('[role=tooltip]').isVisible(),false);
   assert.equal(await page.locator('#bell').getAttribute('title'),null);
@@ -185,6 +201,7 @@ async function test(browser) {
     });
     const lyricsButton = page.locator('[data-testid=lyrics-button]');
     const queueButton = page.locator('[data-testid=control-button-queue]');
+    await queueButton.evaluate((el,w)=>el.setAttribute('aria-label',w===360?'Warteschlange':'Queue'),width);
     for (const [kind, button] of [['lyrics',lyricsButton],['queue',queueButton]]) {
       await button.tap();
       const panel = page.locator(`[data-onlyfy-player-pane="${kind}"]`);
@@ -257,6 +274,8 @@ async function test(browser) {
       await button.tap();
       await panel.waitFor({state:'detached'});
       assert.equal(await page.locator('#main-view').isVisible(),true);
+      if (kind === 'lyrics')
+        assert.equal(await page.locator('.h1AjDPMDbQn9UTUl6owY').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
     }
 
     await page.evaluate(()=>{
@@ -292,6 +311,23 @@ async function test(browser) {
     assert.equal(await page.locator('#main-view').isVisible(),true);
     if(process.env.SHOTS) await page.screenshot({path:'phone-screens/controls'+width+'.jpg',quality:80});
   }
+  await page.evaluate(()=>{
+    history.pushState({}, '', '/search/test');
+    const home = document.querySelector('[data-testid=home-button]');
+    home.parentElement.insertAdjacentHTML('beforeend','<input data-testid="search-input" placeholder="Search" value="test">');
+    home.addEventListener('click',()=>{
+      if (!window.searchPlayback) throw new Error('Search closed before playback was handled');
+      history.pushState({}, '', '/');
+      document.querySelector('[data-testid=search-input]').remove();
+    });
+    document.querySelector('main').innerHTML = '<div data-testid="tracklist-row"><button data-testid="play-button">Play track</button><button>More options</button></div>';
+    document.querySelector('[data-testid=play-button]').addEventListener('click',()=>{window.searchPlayback=true});
+  });
+  await page.locator('button').filter({hasText:'More options'}).tap();
+  assert.match(page.url(),/\/search\/test$/);
+  await page.locator('[data-testid=play-button]').tap();
+  await page.waitForURL('https://open.spotify.com/');
+  assert.equal(await page.locator('[data-testid=search-input]').count(),0);
   await page.locator('[data-testid=user-widget-link]').tap();
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button></div>'));
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
@@ -310,7 +346,7 @@ async function test(browser) {
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; single Home scroll owner; delayed cinema replacement; native Queue rail; stable Library shortcut; player hit targets; menu and desktop restoration');
+  console.log('PASS: 5 viewports; native Queue and Lyrics; device strip; search dismissal; stable navigation, player controls and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});

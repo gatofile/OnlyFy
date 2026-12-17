@@ -13,6 +13,10 @@
   const LIBRARY_BUTTON = "onlyfy-library";
   const NAV = '#global-nav-bar,[data-testid="global-nav-bar"]';
   const PLAYER = '[data-testid="now-playing-bar"]';
+  const SEARCH_INPUT = '[data-testid="search-input"]';
+  const SEARCH_TRACK = '#main-view [data-testid="tracklist-row"]';
+  const SEARCH_PLAY = '[data-testid="play-button"],[data-testid="play-track-button"],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i]';
+  const CONNECT_BAR = '[data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar';
   let libraryOpen = false;
   let previousLocation = "";
   let expansion = null;
@@ -202,30 +206,29 @@
       // A rail or portal alone does not identify a queue: both can exist
       // while empty, or contain Now Playing instead. Prefer the actual
       // native queue content, including content mounted outside the grid.
-      const railSelector = '[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id,#expanded-panel-portal,[data-onlyfy-player-pane="queue"]';
-      const rails = [...layout.children].filter(el => available(el) &&
-        (el.matches(railSelector) || getComputedStyle(el).gridColumnStart === "right-sidebar"));
+      const railSelector = '[data-testid="right-sidebar"],.Root__right-sidebar,#Desktop_PanelContainer_Id,#expanded-panel-portal';
       const surfaces = [...document.querySelectorAll(PLAYER_PANES.queue)].filter(available);
-      // The overlay changes computed grid-area to auto. Keep identifying
-      // the same native element across subsequent MutationObserver scans.
-      if (available(playerPane) && playerPane.getAttribute("data-onlyfy-player-pane") === "queue") surfaces.unshift(playerPane);
-      if (available(controlled)) surfaces.unshift(controlled);
+      if (available(controlled) && !controlled.matches(railSelector)) surfaces.unshift(controlled);
+      const label = button.getAttribute("aria-label")?.trim().toLowerCase();
+      const landmark = [...document.querySelectorAll('#Desktop_PanelContainer_Id[aria-label]')].find(el =>
+        available(el) && !el.closest('[inert]') && el.getAttribute("aria-label").trim().toLowerCase() === label);
+      if (landmark) surfaces.unshift(landmark);
       const heading = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')].find(el =>
         /^(queue|play queue|fila de reprodução|fila)$/i.test(el.textContent.trim()) &&
         !el.closest('[hidden],[aria-hidden="true"]'));
       if (heading) {
         const host = heading.closest(PLAYER_PANES.queue) || heading.closest(railSelector) ||
-          rails.find(el => el.contains(heading)) || heading.closest('aside,section,[role="dialog"]');
+          [...layout.children].find(el => el.contains(heading) &&
+            getComputedStyle(el).gridColumnStart === "right-sidebar") ||
+          heading.closest('aside,section,[role="dialog"]');
         if (host) surfaces.unshift(host);
       }
-      const hasRows = el => el.querySelector('[data-testid="tracklist-row"],[data-testid="queue-track"],[role="row"],[role="listitem"],li');
-      const populated = surfaces.find(hasRows) || rails.find(hasRows) ||
-        surfaces.find(el => /\S/.test(el.textContent));
-      // Empty generic portals are not the queue. Let the native rail mount
-      // at a usable size instead of pinning a blank placeholder over Home.
-      let host = populated || rails.find(el => el.textContent.trim());
-      if (!host) return null;
-      if (layout.contains(host)) {
+      const hasRows = el => [...el.querySelectorAll('[data-testid="tracklist-row"],[data-testid="queue-track"],[role="row"],[role="listitem"],li')]
+        .some(row => !row.closest('[hidden],[aria-hidden="true"]'));
+      const surface = surfaces.find(hasRows) || surfaces.find(el => el.textContent.trim());
+      if (!surface) return null;
+      let host = surface.closest("#expanded-panel-portal") || surface.closest(railSelector) || surface;
+      if (layout.contains(host) && !host.closest("#main-view")) {
         // Keep the entire native rail and its flex/scroll ancestors intact.
         // Never promote a list's inner node or flatten its measured wrappers.
         while (host.parentElement && host.parentElement !== layout) host = host.parentElement;
@@ -295,8 +298,8 @@
       other?.setAttribute("data-onlyfy-inactive-pane", "");
       inactivePane = other;
     }
-    document.documentElement.classList.toggle("onlyfy-player-pane-open", !!kind);
-    document.documentElement.classList.toggle("onlyfy-queue-open", kind === "queue");
+    document.documentElement.classList.toggle("onlyfy-player-pane-open", !!panel);
+    document.documentElement.classList.toggle("onlyfy-queue-open", kind === "queue" && !!panel);
     document.documentElement.classList.toggle("onlyfy-queue-preparing", !!enabled &&
       (kind === "queue" || performance.now() < queuePrepareUntil));
     if (kind === "queue" || (enabled && performance.now() < queuePrepareUntil)) {
@@ -496,6 +499,8 @@
       scanQueued = false;
       syncViewport();
       syncLibrary();
+      if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR))
+        bar.toggleAttribute("data-onlyfy-remote-playback", !!bar.textContent.trim());
       syncScrollOwner(syncPlayerPane());
       addToActiveMenu();
       fitMenus();
@@ -504,12 +509,21 @@
     });
   }
 
+  function closeSearchAfterPlayback() {
+    if (!enabled || !/^\/search(?:\/|$)/.test(location.pathname)) return;
+    setTimeout(() => {
+      if (!enabled || !/^\/search(?:\/|$)/.test(location.pathname)) return;
+      document.querySelector(SEARCH_INPUT)?.blur();
+      document.querySelector('[data-testid="home-button"]')?.click();
+    }, 0);
+  }
+
   function start() {
     loadSetting();
     scheduleScan();
     const observer = new MutationObserver(scheduleScan);
     observer.observe(document.documentElement, {
-      childList: true, subtree: true, attributes: true,
+      childList: true, subtree: true, characterData: true, attributes: true,
       attributeFilter: ["class", "style", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active"]
     });
     forceMaximumVolume();
@@ -519,6 +533,9 @@
     }, true);
     document.addEventListener("fullscreenchange", exitMobileFullscreen);
     window.addEventListener("resize", scheduleScan);
+    document.addEventListener("dblclick", event => {
+      if (event.target.closest(SEARCH_TRACK) && !event.target.closest('button,a')) closeSearchAfterPlayback();
+    }, true);
     document.addEventListener("click", event => {
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
       else if (!event.target.closest("#" + ITEM_ID)) accountMenu = false;
@@ -535,6 +552,7 @@
         for (const [kind, selector] of Object.entries(PLAYER_BUTTONS)) {
           if (!event.target.closest(selector)) continue;
           preferredPane = kind;
+          if (libraryOpen) showLibrary(false);
           if (kind === "queue") {
             if (!isPanelActive(event.target.closest(selector))) {
               queuePrepareUntil = performance.now() + 1800;
@@ -549,7 +567,6 @@
           } else {
             queuePrepareUntil = 0;
           }
-          if (libraryOpen) showLibrary(false);
           break;
         }
       }
@@ -563,6 +580,8 @@
            (event.target.closest(LIBRARY) && event.target.closest("a[href]")))) {
         showLibrary(false);
       }
+      const control = event.target.closest('button,[role="button"]');
+      if (control?.closest(SEARCH_PLAY)?.closest("#main-view")) closeSearchAfterPlayback();
       scheduleScan();
     }, true);
     window.addEventListener("popstate", () => showLibrary(false));
