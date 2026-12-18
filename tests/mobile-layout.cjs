@@ -404,6 +404,25 @@ async function test(browser) {
     };
     dropdown.querySelector('[data-testid=more-button]').addEventListener('click',()=>window.openTrackMenu('Suggested song'));
   });
+  // Native queue context navigation should dismiss the queue, while Add to queue stays open.
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend','<div role="menu" id="queue-nav-menu"><button role="menuitem">Add to queue</button><button role="menuitem">Go to artist</button></div>');
+    document.querySelector('#queue-nav-menu button').onclick=()=>{document.querySelector('#queue-nav-menu').remove()};
+  });
+  await page.getByRole('menuitem',{name:'Add to queue'}).tap();
+  assert.equal(await page.locator('[data-onlyfy-player-pane=queue]').isVisible(),true);
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend','<div role="menu" id="queue-nav-menu"><button role="menuitem">Go to artist</button></div>');
+    document.querySelector('#queue-nav-menu button').onclick=()=>{
+      history.pushState({},'', '/artist/example');
+      document.querySelector('#queue-nav-menu').remove();
+    };
+  });
+  await page.getByRole('menuitem',{name:'Go to artist'}).tap();
+  await page.locator('[data-onlyfy-player-pane=queue]').waitFor({state:'hidden'});
+  assert.match(page.url(), /artist\/example$/);
+  await page.locator('[data-testid=control-button-queue]').tap();
+  await page.locator('[data-onlyfy-player-pane=queue]').waitFor();
   const search = page.locator('[data-testid=search-input]');
   await search.tap();
   await page.locator('[data-onlyfy-player-pane=queue]').waitFor({state:'hidden'});

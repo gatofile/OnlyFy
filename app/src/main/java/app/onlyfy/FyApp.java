@@ -77,10 +77,12 @@ public final class FyApp extends Application {
             }
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
-                playing = false; if (playback != null) playback.stop();
+                playing = false;
+                ui.removeCallbacks(transitionEnd); ui.postDelayed(transitionEnd, 15_000L);
                 PlaybackService.ended();
+                PlaybackService.refresh();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
-                session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+                // Keep priority through an album/track transition.
             }
             @Override public void onMetadata(GeckoSession s, org.mozilla.geckoview.MediaSession m, org.mozilla.geckoview.MediaSession.Metadata data) {
                 String nextTitle = data.title == null ? "Spotify" : data.title;
@@ -128,7 +130,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.2");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.3");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {

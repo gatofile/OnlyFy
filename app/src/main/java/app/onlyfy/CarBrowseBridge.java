@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 /** Requests go only to the built-in extension in the signed-in Spotify top-level page. */
 final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtension.PortDelegate {
     static final String PREFIX = "onlyfy:item:";
+    static final String SECTION = "onlyfy:section:";
     static final String PLAY = "onlyfy:play:";
     static final Map<String,String> SECTIONS = new LinkedHashMap<>();
     static {
@@ -73,16 +74,22 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } catch (Exception e) { callback.accept(null); }
     }
     @Override public void onConnect(WebExtension.Port incoming) {
-        Uri uri=Uri.parse(incoming.sender.url);
+        Uri uri=Uri.parse(incoming.sender.url == null ? "" : incoming.sender.url);
         if (incoming.sender.session != app.session || !incoming.sender.isTopLevel() ||
                 !"https".equals(uri.getScheme()) || !"open.spotify.com".equals(uri.getHost())) {
             incoming.disconnect(); return;
         }
         port=incoming; port.setDelegate(this); flush();
+        CarMediaService.invalidate();
     }
     private void flush() {
         if (port == null) return;
-        for (Pending p:pending.values()) if (!p.sent) { p.sent=true; port.postMessage(p.message); }
+        // A port can disappear while Gecko changes documents; leave requests
+        // unsent if posting fails instead of losing them until timeout.
+        for (Pending p:new ArrayList<>(pending.values())) if (!p.sent) {
+            try { port.postMessage(p.message); p.sent=true; }
+            catch (RuntimeException error) { break; }
+        }
     }
     @Override public void onPortMessage(Object msg, WebExtension.Port from) {
         if (from != port || !(msg instanceof JSONObject)) return;

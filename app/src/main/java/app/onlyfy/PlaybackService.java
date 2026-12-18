@@ -71,6 +71,7 @@ public final class PlaybackService extends Service {
                 if (CarMediaService.CURRENT.equals(mediaId) && canResume()) update(false); else unavailable();
             }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
+                if (mediaId == null) return;
                 if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
                 else {
                     String prefix=mediaId.startsWith(CarBrowseBridge.PLAY) ? CarBrowseBridge.PLAY : CarBrowseBridge.PREFIX;
@@ -81,8 +82,8 @@ public final class PlaybackService extends Service {
             @Override public void onPlayFromSearch(String query, Bundle extras) {
                 // Voice resume and exact current-song requests, not a fictional catalog.
                 String wanted = query == null ? "" : query.trim();
-                if (wanted.isEmpty() || wanted.equalsIgnoreCase(app.title) ||
-                        wanted.equalsIgnoreCase(app.title + " " + app.artist)) requestResume();
+                if (wanted.isEmpty() || (canResume() && (wanted.equalsIgnoreCase(app.title) ||
+                        wanted.equalsIgnoreCase(app.title + " " + app.artist)))) requestResume();
                 else app.carBrowse.request("search",wanted.substring(0,Math.min(wanted.length(),200)),PlaybackService.this::carResult);
             }
             @Override public void onPause() { app.cancelFocusResume(); if (canResume()) app.media.pause(); }
@@ -243,12 +244,15 @@ public final class PlaybackService extends Service {
 
     @Override public void onTaskRemoved(Intent rootIntent) { app.closeApp(); stopSelf(); }
     @Override public void onDestroy() {
-        current = null;
+        boolean ownsNotification = current == this;
+        if (ownsNotification) current = null;
         ui.removeCallbacksAndMessages(null);
         session.setActive(false); session.release();
-        stopForeground(STOP_FOREGROUND_REMOVE);
-        getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);
-        if (app.playing && !app.closing && app.media != null) app.media.pause();
+        if (ownsNotification) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);
+        }
+        // A delayed destruction of an old service must not pause a newly started track.
         super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent) { return browserBinder; }

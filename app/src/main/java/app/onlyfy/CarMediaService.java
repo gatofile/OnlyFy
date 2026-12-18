@@ -77,10 +77,10 @@ public final class CarMediaService extends MediaBrowserService {
                 if (app.artwork != null) current.setIconBitmap(app.artwork);
                 items.add(new MediaBrowser.MediaItem(current.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
             }
-            CarBrowseBridge.SECTIONS.forEach((id,title) -> items.add(CarBrowseBridge.item("onlyfy:section:"+id,title,"",false)));
+            CarBrowseBridge.SECTIONS.forEach((id,title) -> items.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+id,title,"",false)));
             result.sendResult(items); return;
         }
-        String target = parentId.startsWith("onlyfy:section:") ? parentId.substring(15) :
+        String target = parentId.startsWith(CarBrowseBridge.SECTION) ? parentId.substring(CarBrowseBridge.SECTION.length()) :
             parentId.startsWith(CarBrowseBridge.PREFIX) ? parentId.substring(CarBrowseBridge.PREFIX.length()) : "";
         if (!CarBrowseBridge.SECTIONS.containsKey(target) && !CarBrowseBridge.path(target)) {
             result.sendResult(Collections.emptyList()); return;

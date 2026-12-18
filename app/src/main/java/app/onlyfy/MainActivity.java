@@ -311,6 +311,34 @@ public final class MainActivity extends Activity {
         intent.setAction(Intent.ACTION_MAIN);
     }
 
+    private android.graphics.drawable.GradientDrawable settingsShape(int color, int stroke, int radius) {
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(color); shape.setCornerRadius(dp(radius));
+        if (stroke != Color.TRANSPARENT) shape.setStroke(dp(1), stroke);
+        return shape;
+    }
+    private void styleSettingsButton(Button button, boolean primary) {
+        button.setAllCaps(false); button.setTextColor(Color.WHITE);
+        button.setMinHeight(dp(48)); button.setMinimumHeight(dp(48));
+        button.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x33ffffff),
+            settingsShape(primary ? 0xff007eae : 0xff20242b, primary ? Color.TRANSPARENT : 0xff363e49, 14), null));
+    }
+    private void styleSettingsSwitch(Switch toggle) {
+        toggle.setTextColor(Color.WHITE);
+        toggle.setTextSize(16);
+        toggle.setPadding(dp(12), dp(6), dp(12), dp(6));
+        toggle.setBackground(settingsShape(0xff20242b, 0xff363e49, 14));
+        toggle.setThumbTintList(new android.content.res.ColorStateList(
+            new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+            new int[]{0xff00aff0, 0xffb0b7c0}));
+    }
+    private void addSettingsRow(LinearLayout content, View row) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
+        lp.bottomMargin = dp(10);
+        content.addView(row, lp);
+    }
+
     /** Native settings sheet, shared with the web account menu via its prompt bridge. */
     AlertDialog showOnlyFySettings(boolean mobile, java.util.function.Consumer<Boolean> applied) {
         if (onlyFySettingsDialog != null && onlyFySettingsDialog.isShowing()) {
@@ -319,41 +347,51 @@ public final class MainActivity extends Activity {
         }
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20),dp(8),dp(20),dp(12));
+        content.setPadding(dp(20),dp(20),dp(20),dp(8));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.loading_logo);
+        logo.setContentDescription("OnlyFy");
+        LinearLayout.LayoutParams icon = new LinearLayout.LayoutParams(dp(48),dp(48));
+        icon.bottomMargin = dp(12);
+        content.addView(logo,icon);
+        TextView heading = new TextView(this);
+        heading.setText("OnlyFy settings"); heading.setTextColor(Color.WHITE);
+        heading.setTextSize(23); heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        addSettingsRow(content,heading);
         Switch layout = new Switch(this);
         layout.setText("Mobile layout");
         layout.setTag("onlyfy-layout");
         layout.setChecked(mobile);
         layout.setMinHeight(dp(56));
-        content.addView(layout, new LinearLayout.LayoutParams(-1,-2));
+        styleSettingsSwitch(layout); addSettingsRow(content,layout);
         Switch automatic = new Switch(this);
         automatic.setText("Automatic updates");
         automatic.setTag("onlyfy-automatic");
         automatic.setChecked(updates.automaticUpdatesEnabled());
         automatic.setMinHeight(dp(56));
         automatic.setOnCheckedChangeListener((button, checked) -> updates.setAutomaticUpdates(checked));
-        content.addView(automatic, new LinearLayout.LayoutParams(-1,-2));
+        styleSettingsSwitch(automatic); addSettingsRow(content,automatic);
         Button check = new Button(this);
         check.setText("Check for updates");
         check.setAllCaps(false);
         check.setTag("onlyfy-check");
         check.setMinHeight(dp(48));
-        content.addView(check,new LinearLayout.LayoutParams(-1,-2));
+        styleSettingsButton(check,false); addSettingsRow(content,check);
         Button links = new Button(this);
         links.setText("Configure links");
         links.setAllCaps(false);
         links.setTag("onlyfy-links");
         links.setMinHeight(dp(48));
-        content.addView(links,new LinearLayout.LayoutParams(-1,-2));
+        styleSettingsButton(links,false); addSettingsRow(content,links);
         TextView version = new TextView(this);
-        version.setText("Version 1.4.0.02");
+        version.setText("Version 1.4.0.03");
         version.setTag("onlyfy-version");
-        version.setPadding(dp(4),dp(16),dp(4),dp(4));
+        version.setPadding(dp(4),dp(6),dp(4),dp(4));
+        version.setTextColor(0xffaeb9c4);
         content.addView(version,new LinearLayout.LayoutParams(-1,-2));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("OnlyFy settings")
-            .setView(scroll).setPositiveButton("Done",null)
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(scroll).setPositiveButton("Done",null)
             .setNeutralButton("More settings",(d,w) -> ui.post(this::settings)).create();
         dialog.setOnDismissListener(d -> {
             onlyFySettingsDialog=null;
@@ -363,12 +401,26 @@ public final class MainActivity extends Activity {
         links.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::openLinkSettings); });
         onlyFySettingsDialog=dialog;
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(settingsShape(0xff181b21,0xff323943,24));
+            dialog.getWindow().setDimAmount(.64f);
+            int width = Math.min(getResources().getDisplayMetrics().widthPixels-dp(32), dp(400));
+            dialog.getWindow().setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+        styleSettingsButton(dialog.getButton(DialogInterface.BUTTON_POSITIVE), true);
+        styleSettingsButton(dialog.getButton(DialogInterface.BUTTON_NEUTRAL), false);
         return dialog;
     }
 
     private void settings() {
-        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates", "Open Spotify links", "Android Auto", "Free up space"};
-        new AlertDialog.Builder(this).setTitle("OnlyFy").setItems(entries, (d, which) -> {
+        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates", "Open Spotify links", "Android Auto", "Free up space", "Reload player"};
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20),dp(12),dp(20),dp(8));
+        ScrollView scroll = new ScrollView(this); scroll.addView(content);
+        AlertDialog menu = new AlertDialog.Builder(this).setTitle("More settings")
+            .setView(scroll).setPositiveButton("Done",null).create();
+        java.util.function.IntConsumer action = which -> {
             if (which < 2 && !app.ready) {
                 Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
                 return;
@@ -387,13 +439,29 @@ public final class MainActivity extends Activity {
             if (which == 7) updates.preferences();
             if (which == 8) openLinkSettings();
             if (which == 10) StorageMaintenance.manual(app, this);
+            if (which == 11) new AlertDialog.Builder(this).setTitle("Reload player?")
+                .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
+                .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
+                .setNegativeButton("Cancel",null).show();
             if (which == 9) new AlertDialog.Builder(this).setTitle("Android Auto")
                 .setMessage("While parked, sign in and start music in OnlyFy. Connect your phone to Android Auto and choose OnlyFy as the media source. Browse your home, playlists, artists, albums and Liked Songs, or ask Android Auto to play a song by voice. Results depend on the signed-in web player and its available items.\n\nFor GitHub APK test installs, Android Auto may require developer mode and its Unknown sources option. Do not use the phone while driving.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.4.0.02")
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.4.0.03")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
-        }).show();
+        };
+        for (int i=0; i<entries.length; i++) {
+            final int index = i;
+            Button row = new Button(this); row.setText(entries[i]); styleSettingsButton(row,false);
+            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); row.setPadding(dp(14),0,dp(14),0);
+            row.setOnClickListener(v -> { menu.dismiss(); action.accept(index); });
+            addSettingsRow(content,row);
+        }
+        menu.show();
+        menu.getWindow().setBackgroundDrawable(settingsShape(0xff181b21,0xff323943,24));
+        menu.getWindow().setDimAmount(.64f);
+        menu.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(400)), WindowManager.LayoutParams.WRAP_CONTENT);
+        styleSettingsButton(menu.getButton(DialogInterface.BUTTON_POSITIVE), true);
     }
 
 
@@ -440,7 +508,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.4.0.02.
+        // One prompt per installation, including the first launch after upgrading to 1.4.0.03.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 

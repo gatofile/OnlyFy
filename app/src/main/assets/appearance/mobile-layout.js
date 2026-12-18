@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.4.0.02";
+  const APP_VERSION = "1.4.0.03";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -47,6 +47,7 @@
     queue: '#queue-panel,[data-testid="queue-panel"],[data-testid="queue-page"],[data-testid="queue-tracklist"],.main-queue-queue'
   };
   let preferredPane = "lyrics";
+  let paneRoute = location.pathname;
   let queuePrepareUntil = 0;
   let queueGridHost = null;
   let queuePath = [];
@@ -1005,6 +1006,14 @@
     requestAnimationFrame(() => {
       scanQueued = false;
       syncViewport();
+      const route = location.pathname;
+      if (route !== paneRoute) {
+        const previous = paneRoute;
+        paneRoute = route;
+        // A native SPA navigation may not emit popstate. Dismiss overlays
+        // after content navigation, not when merely changing a queue item.
+        if (enabled && route !== "/lyrics" && previous !== "/lyrics") dismissPlayerPanesForSearch();
+      }
       syncLibrary();
       syncSearch();
       syncOnboardingClutter();
@@ -1187,6 +1196,16 @@
           (event.target.closest('[data-testid="home-button"], [data-testid="search-input"], [data-testid="search-icon"]') ||
            (event.target.closest(LIBRARY) && event.target.closest("a[href]")))) {
         showLibrary(false);
+      }
+      const menuAction = event.target.closest('a,button,[role="menuitem"]');
+      if (enabled && menuAction?.closest(MENU_SELECTOR)) {
+        const label = (menuAction.getAttribute("aria-label") || menuAction.textContent || "").trim();
+        const href = menuAction.getAttribute("href") || "";
+        if (/^(?:go to (?:artist|album|song|playlist|radio)|(?:ir para|ir ao|ir à|ver) (?:o |a )?(?:artista|álbum|album|música|playlist|rádio))/i.test(label) ||
+            /^\/(?:artist|album|track|playlist)\//.test(href)) {
+          // Let Spotify process the action first; never interfere with menu events.
+          setTimeout(dismissPlayerPanesForSearch, 0);
+        }
       }
       const control = event.target.closest('button,[role="button"]');
       if (control?.matches('[data-testid="search-icon"]')) dismissPlayerPanesForSearch();
