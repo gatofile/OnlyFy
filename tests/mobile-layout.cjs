@@ -2,7 +2,7 @@
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
 const dir = 'app/src/main/assets/appearance/';
-const fixture = `<!doctype html><meta name="viewport" content="width=1000">
+const fixture = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=1000">
 <style>
 body{margin:0;color:white;background:#121212;font:15px system-ui}
 #main{min-width:800px} #shell{display:grid;grid-template-areas:"top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "now-playing-bar now-playing-bar now-playing-bar";grid-template-columns:280px 1fr 40px;height:100vh}
@@ -59,7 +59,7 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 async function test(browser) {
   const page = await browser.newPage({hasTouch:true, isMobile:true,viewport:{width:390,height:844}});
   page.setDefaultTimeout(2500);
-  await page.route('https://open.spotify.com/', route => route.fulfill({contentType:'text/html',body:fixture}));
+  await page.route('https://open.spotify.com/', route => route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
   await page.evaluate(()=>{
@@ -197,6 +197,7 @@ async function test(browser) {
         getComputedStyle(document.querySelector('#main-view')).overflowY];
     });
     assert.deepEqual(scrollInfo,[180,'auto','thin','visible','hidden']);
+    if(process.env.SHOTS && width===390) { await mainScroll.evaluate(el=>el.scrollTop=0); await page.screenshot({path:'phone-screens/home390.jpg',quality:80}); }
     assert.equal(await libraryControl.getAttribute('aria-label'),'Library');
     assert.equal(await libraryControl.locator('svg path').getAttribute('d'),await page.locator('#library-icon path').getAttribute('d'));
     const libraryBox = await libraryControl.boundingBox();
@@ -419,6 +420,10 @@ async function test(browser) {
   await page.locator('[data-testid=play-button]').tap();
   await page.waitForURL('https://open.spotify.com/');
   assert.equal(await page.locator('[data-testid=search-input]').count(),0);
+  const assertDockInViewport=async()=>{
+    const bounds=await page.locator('#global-nav-bar').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:innerWidth,scrollX:window.scrollX}));
+    assert.ok(bounds.left>=-1&&bounds.right>=bounds.width-1&&bounds.right<=bounds.width+1&&bounds.scrollX===0,JSON.stringify(bounds));
+  };
   // Reproduce the phone screenshot: a desktop submenu opens into a
   // 48px strip beside a parent menu inside a clipped, transformed portal.
   for (const width of [320,390,480]) {
@@ -453,6 +458,7 @@ async function test(browser) {
     await checkMenu('#track-menu');
     await page.locator('#share-entry').tap();
     await checkMenu('#child-menu');
+    await assertDockInViewport();
     if(process.env.SHOTS && width===390) await page.screenshot({path:'phone-screens/share390.jpg',quality:80});
     await page.locator('#child-menu').getByRole('menuitem',{name:'Copy song link'}).tap();
     assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link']);
@@ -513,6 +519,7 @@ async function test(browser) {
       }
     };
     await page.locator('#clear-queue').tap(); await checkDialog();
+    await assertDockInViewport();
     if(process.env.SHOTS) await page.screenshot({path:'phone-screens/confirm'+width+'.jpg',quality:85});
     await page.locator('#cancel-clear').scrollIntoViewIfNeeded();
     await page.locator('#cancel-clear').tap();
@@ -576,7 +583,7 @@ async function test(browser) {
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
+  console.log('PASS: 5 viewports; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
