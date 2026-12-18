@@ -81,7 +81,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.0.07".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.4.0.08".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -253,6 +253,13 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(getTargetContext().getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 0,
             "Cold car connection must not post a notification");
         check(carBrowser.getRoot().equals(CarMediaService.ROOT), "Unexpected media browser root");
+        check(carItems.get().size()==3, "Expected three stable browse tabs; the host renders Now Playing");
+        for (int i=0;i<3;i++) {
+            String id=new String[]{"home","library","search"}[i];
+            var tab=carItems.get().get(i);
+            check((CarBrowseBridge.SECTION+id).equals(tab.getMediaId()) && tab.getDescription().getIconBitmap()!=null,
+                "Missing or out-of-order car tab: "+id);
+        }
         if (carBrowseTest) return;
         // An explicit car browse starts a real browser without opening an activity.
         android.util.Log.i("OnlyFyCarTest","Start private viewport from cold car");
@@ -311,6 +318,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             android.media.browse.MediaBrowser.MediaItem tile=home.get().stream().filter(x->playlist.equals(x.getMediaId())).findFirst().get();
             check(tile.getDescription().getIconUri()!=null&&"content".equals(tile.getDescription().getIconUri().getScheme()),"Home artwork was not published as a local URI");
             check(tile.getDescription().getExtras().getInt(androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM)==androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM,"Home artwork card did not request grid style");
+            var library=subscribeCar(CarBrowseBridge.SECTION+"library");
+            await(()->hasCarItem(library.get(),playlist,"Car playlist",false) &&
+                hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/album/testalbum","Car album",false),"Mixed library never populated");
+            var discovery=subscribeCar(CarBrowseBridge.SECTION+"search");
+            await(()->hasCarItem(discovery.get(),CarBrowseBridge.PREFIX+"/genre/testgenre","Car genre",false),"Search discovery never populated");
             var playlists=subscribeCar(CarBrowseBridge.SECTION+"playlists");
             await(()->hasCarItem(playlists.get(),playlist,"Car playlist",false),"Playlists never populated");
             var artists=subscribeCar(CarBrowseBridge.SECTION+"artists");
@@ -325,6 +337,16 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->app.playing && carController.getMetadata()!=null && "Car song".equals(carController.getMetadata().getString(android.media.MediaMetadata.METADATA_KEY_TITLE)),
                 "Touch selection did not start audio through native content bridge");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
+            await(()->app.carBrowse.shuffleMode()==0 && app.carBrowse.repeatMode()==0,"Initial playback modes missing");
+            await(()->carController.getPlaybackState().getCustomActions().stream().anyMatch(a->PlaybackService.CAR_SHUFFLE.equals(a.getAction())), "Shuffle action missing");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
+            await(()->app.carBrowse.shuffleMode()==1,"Shuffle did not reach actual web control");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
+            await(()->app.carBrowse.repeatMode()==1,"Repeat all did not reach actual web control");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
+            await(()->app.carBrowse.repeatMode()==2,"Repeat one did not reach actual web control");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
+            await(()->app.carBrowse.repeatMode()==0,"Repeat off did not reach actual web control");
             carController.getTransportControls().pause();
             await(()->!app.playing,"Car pause did not reach selected track");
             carController.getTransportControls().stop();
@@ -345,9 +367,9 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
 
     private boolean carHasTitle(String title) {
-        java.util.List<android.media.browse.MediaBrowser.MediaItem> items = carItems.get();
-        return items != null && items.stream().anyMatch(item -> item.isPlayable() &&
-            CarMediaService.CURRENT.equals(item.getMediaId()) && title.contentEquals(item.getDescription().getTitle()));
+        android.media.MediaMetadata metadata=carController.getMetadata();
+        return metadata!=null && title.equals(metadata.getString(android.media.MediaMetadata.METADATA_KEY_TITLE));
+
     }
 
     @Override public void onStart() {
@@ -521,8 +543,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "Lock-screen metadata did not contain the video title");
             if (carMediaTest) {
                 check(carController.getSessionToken().equals(controller.getSessionToken()), "Car and phone must share one session token");
-                await(() -> carHasTitle("OnlyFy Test"), "Car browse item did not update to current song");
-                check("Test artist".contentEquals(carItems.get().get(0).getDescription().getSubtitle()), "Car browse artist missing");
+                await(() -> carHasTitle("OnlyFy Test"), "Native Now Playing metadata did not update to current song");
+                check("Test artist".equals(carController.getMetadata().getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)), "Car browse artist missing");
                 long required = android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT |
                     android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS | android.media.session.PlaybackState.ACTION_SEEK_TO;
                 await(() -> (carController.getPlaybackState().getActions() & required) == required, "Missing supported car controls");

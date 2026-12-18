@@ -15,7 +15,7 @@
       if (uri) return "/"+uri[1]+"/"+uri[2];
       const url = new URL(value,location.origin);
       const p=url.pathname.replace(/^\/intl-[a-z-]+(?=\/)/i,"");
-      if (url.origin === location.origin && /^\/(?:track|artist|album|playlist)\/[A-Za-z0-9]{1,64}$|^\/collection\/tracks$/.test(p)) return p;
+      if (url.origin === location.origin && /^\/(?:track|artist|album|playlist)\/[A-Za-z0-9]{1,64}$|^\/collection\/tracks$|^\/(?:genre|section)\/[A-Za-z0-9_-]{1,128}$/.test(p)) return p;
     } catch (_) {}
     return "";
   };
@@ -54,7 +54,7 @@
     const heading=section?.querySelector?.("h2,h3,[data-testid=section-title]");
     const kind=p.includes("/onlyfy-local/")?p.split("/")[2]:p.split("/")[1];
     const group=source.startsWith("/search/")?({track:"Songs",album:"Albums",artist:"Artists",playlist:"Playlists"}[kind]||"Music"):
-      source==="/"?label(heading):"";
+      (source==="/"||source==="/search")?label(heading):"";
     return {artwork,group};
   }
   function entries(root, kind, source="", filtered=false) {
@@ -136,10 +136,10 @@
     const active=el=>el.getAttribute("aria-pressed")==="true"||el.getAttribute("aria-selected")==="true";
     for(const element of root.querySelectorAll(filterSelector)) {
       if(active(element) && Object.entries(filters).some(([key,re])=>key!==target&&re.test(label(element)))) {
-        element.click(); await sleep(120); break;
+        element.click(); await sleep(120);
       }
     }
-    const findFilter=()=>[...(library()?.querySelectorAll(filterSelector)||[])].find(el=>filters[target].test(label(el)));
+    const findFilter=()=>filters[target]&&[...(library()?.querySelectorAll(filterSelector)||[])].find(el=>filters[target].test(label(el)));
     const filter=findFilter() || (!entries(library(),kind,target).length?await waitFor(findFilter,1000):null);
     if(filter&&!active(filter)) {filter.click();await sleep(120);}
     const filtered=!!filter;
@@ -152,7 +152,7 @@
     const matches=row=>row?.isConnected &&
       (label(row.querySelector(titleSelector)) || clean(row.querySelector("img")?.alt) || label(row))===saved.title;
     if(matches(saved.row)) return saved.row;
-    const librarySource=["playlists","artists","albums"].includes(saved.source);
+    const librarySource=["library","playlists","artists","albums"].includes(saved.source);
     if(librarySource) await libraryBrowse(saved.source);
     else if(saved.source && !saved.source.startsWith("/onlyfy-local/")) await navigate(saved.source);
     const root=librarySource?library():main();
@@ -171,8 +171,8 @@
     return null;
   }
   async function browse(target,progress=null,allowScroll=true) {
-    if(["playlists","artists","albums"].includes(target)) return libraryBrowse(target,progress,allowScroll);
-    let p=target==="home"?"/":target==="songs"?"/collection/tracks":path(target);
+    if(["library","playlists","artists","albums"].includes(target)) return libraryBrowse(target,progress,allowScroll);
+    let p=target==="home"?"/":target==="search"?"/search":target==="songs"?"/collection/tracks":path(target);
     if(target.startsWith("/onlyfy-local/") && !target.startsWith("/onlyfy-local/track/")) {
       const row=await getLocal(target);
       if(!row?.isConnected) return [];
@@ -183,15 +183,13 @@
     } else if(!p||!await navigate(p)) return [];
     await waitFor(()=>entries(main(),null,p).length||main()?.querySelector(actionPlay),5000);
     const decorate=items=>{
-      if(p!=="/" && !p.startsWith("/track/") && main()?.querySelector(actionPlay))
-        return [{path:p,title:"Play all",subtitle:"",playAll:true},...items.filter(x=>x.path!==p)];
+      if(/^\/(album|artist|playlist)\//.test(p) || p==="/collection/tracks") {
+        if(main()?.querySelector(actionPlay))
+          return [{path:p,title:"Play all",subtitle:"",playAll:true},...items.filter(x=>x.path!==p)];
+      }
       return items.filter(x=>x.path!==p||x.playAll);
     };
     const items=await collect(main(),null,p,false,progress?items=>progress(decorate(items)):null,allowScroll);
-    if(p==="/" && !items.length) {
-      const fallback=await collect(library(),null,"/",false,progress,allowScroll);
-      items.push(...fallback);
-    }
     return decorate(items);
   }
   function clickPlay(button) {
@@ -217,7 +215,7 @@
       return clickPlay(await waitFor(()=>row.querySelector(playSelector),2000));
     }
     const p=path(target);
-    if(!p) return false;
+    if(!p || /^\/(genre|section)\//.test(p)) return false;
     if(p.startsWith("/track/")) {
       if(clickPlay(trackButton(p))) return true;
       const link=main() && candidates(main()).find(a=>itemPath(a)===p);
@@ -264,6 +262,37 @@
   async function resume() {
     return clickPlay(await waitFor(()=>document.querySelector('[data-testid=control-button-playpause],[data-testid=play-pause-button]'),2500));
   }
+  // Read actual web-player toggle state; never invent or optimistically flip it.
+  function controlButton(name) {
+    const selector=name==="shuffle"?'[data-testid=control-button-shuffle],[data-testid=shuffle-button]':
+      '[data-testid=control-button-repeat],[data-testid=repeat-button]';
+    const button=document.querySelector(selector);
+    return button && !button.disabled && button.getAttribute("aria-disabled")!=="true"?button:null;
+  }
+  function controlMode(name) {
+    const button=controlButton(name);
+    if(!button)return -1;
+    const state=button.getAttribute("aria-checked")??button.getAttribute("aria-pressed");
+    const text=clean(button.getAttribute("aria-label")||button.getAttribute("title")).toLowerCase();
+    if(name==="repeat") {
+      if(button.querySelector('[data-testid=repeat-one], [data-testid=repeat-one-icon]') ||
+          /disable repeat|desativar repeti|turn off repeat/.test(text)) return 2;
+      if(/enable repeat one|ativar repeti.*uma|repeat one song/.test(text))return 1;
+    }
+    if(state==="true")return 1;
+    if(state==="false")return 0;
+    if(/^(enable|ativar|turn on)/.test(text))return 0;
+    if(/^(disable|desativar|turn off)/.test(text))return 1;
+    return -1;
+  }
+  const controls=()=>({shuffle:controlMode("shuffle"),repeat:controlMode("repeat")});
+  async function toggleControl(name) {
+    if(name!=="shuffle"&&name!=="repeat")return false;
+    const button=controlButton(name), before=controlMode(name);
+    if(!button||before<0)return false;
+    button.click();
+    return !!await waitFor(()=>controlMode(name)!==before && controlMode(name)>=0,1800);
+  }
   let serial=Promise.resolve(), port=null;
   const completed=new Map(), running=new Set();
   function respond(request,send) {
@@ -276,7 +305,7 @@
         const local=/^\/onlyfy-local\/(track|artist|album|playlist)\/[a-z0-9]+$/.exec(request.target);
         if(local && !localRows.has(request.target) && request.entry && typeof request.entry.source==="string") {
           const source=request.entry.source, title=clean(request.entry.title), subtitle=clean(request.entry.subtitle);
-          if(title && (["playlists","artists","albums","/"].includes(source)||path(source)||/^\/search\/[^/?#]{1,600}$/.test(source)) &&
+          if(title && (["library","playlists","artists","albums","/","/search"].includes(source)||path(source)||/^\/search\/[^/?#]{1,600}$/.test(source)) &&
               localId(local[1],title,subtitle,source)===request.target)
             localRows.set(request.target,{row:null,source,kind:local[1],title,subtitle});
         }
@@ -286,9 +315,11 @@
           else if(request.action==="searchBrowse") {result.items=await searchBrowse(request.target,request.allowScroll!==false);result.ok=true;result.source="/search/"+encodeURIComponent(clean(request.target));}
           else if(request.action==="search") result.ok=await search(request.target);
           else if(request.action==="resume") result.ok=await resume();
+          else if(request.action==="control") result.ok=await toggleControl(request.target);
         } catch(error) {
           if(error instanceof NavigationNeeded) result.redirect=error.target;
         }
+        result.controls=controls();
         running.delete(request.id);
         // Redirect responses are not cached: a new page must execute the
         // original command after navigation.
@@ -306,7 +337,7 @@
       if(port!==current) return;
       port=null;setTimeout(connect,1000);
     });
-    try {current.postMessage({ready:true});}catch(_){}
+    try {current.postMessage({ready:true});current.postMessage({type:"controls",controls:controls()});}catch(_){}
   }
   connect();
   // Warm the catalog using only the page the user is already viewing.
@@ -320,8 +351,9 @@
       }
       cleared=false;
       const r=route(),targets=[];
-      if(r==="/"||path(r))targets.push([r==="/"?"home":r,entries(main(),null,r)]);
+      if(r==="/"||r==="/search"||path(r))targets.push([r==="/"?"home":r==="/search"?"search":r,entries(main(),null,r)]);
       const lib=library();
+      if(lib && ![...lib.querySelectorAll("button,[role=tab],[role=button]")].some(el=> (el.getAttribute("aria-pressed")==="true"||el.getAttribute("aria-selected")==="true") && /^(playlists|artists|albums|listas de reprodução|artistas|álbuns)$/i.test(label(el))))targets.push(["library",entries(lib,null,"library")]);
       if(lib)for(const [target,kind] of [["playlists","playlist"],["artists","artist"],["albums","album"]])
         targets.push([target,entries(lib,kind,target)]);
       for(const [target,items] of targets)if(items.length){
@@ -347,7 +379,7 @@
     };
     const poll=async()=>{
       try {
-        const request=await rpc({type:"poll",route:route(),busy:running.size>0});
+        const request=await rpc({type:"poll",route:route(),busy:running.size>0,controls:controls()});
         if(request) respond(request,result=>rpc({...result,type:"result"}).catch(()=>{}));
       } catch(_) {}
       setTimeout(poll,port?2000:700);

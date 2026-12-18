@@ -40,6 +40,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             if (getSessionToken() == null && binder instanceof PlaybackService.LocalBinder) {
                 setSessionToken(MediaSessionCompat.Token.fromToken(((PlaybackService.LocalBinder) binder).token()));
+                PlaybackService.refresh();
             }
         }
         @Override public void onServiceDisconnected(ComponentName name) {}
@@ -88,19 +89,18 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     @Override public void onLoadChildren(String parentId, Result<List<MediaBrowserCompat.MediaItem>> result) {
         if (ROOT.equals(parentId)) {
+            // The host provides its own Now Playing screen and search affordance.
+            // Keep the browse tabs stable (playable root items are dropped by Auto).
             List<MediaBrowser.MediaItem> items = new java.util.ArrayList<>();
-            if (PlaybackService.canResume()) {
-                MediaDescription.Builder current = new MediaDescription.Builder().setMediaId(CURRENT).setTitle(app.title).setSubtitle(app.artist);
-                if (app.artwork != null) current.setIconBitmap(app.artwork);
-                items.add(new MediaBrowser.MediaItem(current.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
-            }
-            CarBrowseBridge.SECTIONS.forEach((id,title) -> items.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+id,title,"",false)));
+            items.add(tab("home", "Home", R.drawable.ic_car_home));
+            items.add(tab("library", "Library", R.drawable.ic_car_library));
+            items.add(tab("search", "Search", R.drawable.ic_car_search));
             result.sendResult(compat(items)); return;
         }
         String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
         String target = actual.startsWith(CarBrowseBridge.SECTION) ? actual.substring(CarBrowseBridge.SECTION.length()) :
             actual.startsWith(CarBrowseBridge.PREFIX) ? actual.substring(CarBrowseBridge.PREFIX.length()) : "";
-        if (!CarBrowseBridge.SECTIONS.containsKey(target) && !CarBrowseBridge.path(target)) {
+        if (!CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
             result.sendResult(null); return;
         }
         requested.add(actual);
@@ -112,6 +112,15 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         }
         if (newRetry || !fetched.containsKey(actual) || age>120_000L) fetch(actual,target);
         List<MediaBrowser.MediaItem> items=rows.get(actual);
+        if ("library".equals(target)) {
+            List<MediaBrowser.MediaItem> mixed = new java.util.ArrayList<>();
+            CarBrowseBridge.LIBRARY_FILTERS.forEach((id,title) ->
+                mixed.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+id,title,"",false)));
+            if (items!=null) mixed.addAll(items);
+            if (items==null || items.isEmpty()) mixed.add(CarBrowseBridge.item(RETRY+actual,
+                loading.contains(actual)?"Loading library…":"Refresh library","",false));
+            result.sendResult(compat(mixed)); return;
+        }
         if (items!=null && !items.isEmpty()) { result.sendResult(compat(items)); return; }
         // Return immediately: several Auto hosts stop waiting for a detached
         // result while a cold web browser is still starting. Refresh on arrival.
@@ -156,6 +165,19 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         result.sendResult(compat(new MediaBrowser.MediaItem(item.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE)));
     }
 
+    private MediaBrowser.MediaItem tab(String id,String title,int icon) {
+        android.graphics.drawable.Drawable drawable=getDrawable(icon);
+        android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(96,96,android.graphics.Bitmap.Config.ARGB_8888);
+        if(drawable!=null) {
+            drawable.setBounds(0,0,96,96);
+            drawable.draw(new android.graphics.Canvas(bitmap));
+        }
+        MediaDescription description=new MediaDescription.Builder()
+            .setMediaId(CarBrowseBridge.SECTION+id).setTitle(title).setIconBitmap(bitmap)
+            .setIconUri(android.net.Uri.parse("android.resource://"+getPackageName()+"/"+icon)).build();
+        return new MediaBrowser.MediaItem(description,MediaBrowser.MediaItem.FLAG_BROWSABLE);
+    }
+
     private static MediaBrowserCompat.MediaItem compat(MediaBrowser.MediaItem item){
         return item==null?null:new MediaBrowserCompat.MediaItem(MediaDescriptionCompat.fromMediaDescription(item.getDescription()),item.getFlags());
     }
@@ -177,8 +199,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     static void snapshot(String target,JSONObject data) {
         CarMediaService service=instance;
         if(service==null)return;
-        String parent=CarBrowseBridge.SECTIONS.containsKey(target)?CarBrowseBridge.SECTION+target:CarBrowseBridge.PREFIX+target;
-        if(service.loading.contains(parent)||service.rows.containsKey(parent))return;
+        String parent=CarBrowseBridge.isSection(target)?CarBrowseBridge.SECTION+target:CarBrowseBridge.PREFIX+target;
+        if(service.loading.contains(parent))return;
         if(!service.requested.contains(parent))return;
         service.rows.put(parent,CarBrowseBridge.items(data));
         service.notifyChildrenChanged(parent);
@@ -190,19 +212,18 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         for(String parent:new java.util.ArrayList<>(instance.requested))instance.notifyChildrenChanged(parent);
     }
     static boolean connected() { return instance != null; }
-    static void invalidate() {
-        if (instance != null) instance.notifyChildrenChanged(ROOT);
-    }
     static void refreshSections() {
         if (instance != null) {
             instance.notifyChildrenChanged(ROOT);
             CarBrowseBridge.SECTIONS.keySet().forEach(section ->
                 instance.notifyChildrenChanged(CarBrowseBridge.SECTION+section));
+            CarBrowseBridge.LIBRARY_FILTERS.keySet().forEach(section ->
+                instance.notifyChildrenChanged(CarBrowseBridge.SECTION+section));
         }
     }
 
     @Override public void onDestroy() {
-        if (instance == this) { instance = null; app.carDisconnected(); }
+        if (instance == this) { instance = null; app.carDisconnected(); PlaybackService.refresh(); }
         if (bound) unbindService(connection);
         super.onDestroy();
     }

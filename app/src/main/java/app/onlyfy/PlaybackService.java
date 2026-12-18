@@ -11,6 +11,8 @@ import org.mozilla.geckoview.MediaSession.Feature;
 /** One silent media notification and Android media session for active Spotify playback. */
 public final class PlaybackService extends Service {
     private static final int NOTIFICATION_ID = 1;
+    static final String CAR_SHUFFLE = "app.onlyfy.SHUFFLE";
+    static final String CAR_REPEAT = "app.onlyfy.REPEAT";
     private static final String CHANNEL = "media_playback";
     private static PlaybackService current;
     private FyApp app;
@@ -96,10 +98,20 @@ public final class PlaybackService extends Service {
             @Override public void onSeekTo(long milliseconds) {
                 if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
             }
+            @Override public void onCustomAction(String action, Bundle extras) {
+                if (!CarMediaService.connected() || !canResume()) return;
+                String control = CAR_SHUFFLE.equals(action) && app.carBrowse.shuffleMode()>=0 ? "shuffle" :
+                    CAR_REPEAT.equals(action) && app.carBrowse.repeatMode()>=0 ? "repeat" : null;
+                if (control != null) app.carBrowse.request("control",control,response -> update(false));
+            }
             @Override public void onSkipToNext() { if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
             @Override public void onSkipToPrevious() { if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
         });
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        Bundle reserved = new Bundle();
+        reserved.putBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_PREVIOUS",true);
+        reserved.putBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_NEXT",true);
+        session.setExtras(reserved);
         current = this;
         update(false);
     }
@@ -164,7 +176,6 @@ public final class PlaybackService extends Service {
             session.setActive(CarMediaService.connected());
             session.setMetadata(null);
             unavailable();
-            if (lastAvailable) CarMediaService.invalidate();
             lastAvailable = false;
             return;
         }
@@ -181,7 +192,6 @@ public final class PlaybackService extends Service {
             session.setMetadata(metadata.build());
             lastTitle = app.title; lastArtist = app.artist; lastDuration = durationMs(); lastArtwork = app.artwork;
         }
-        if (metadataChanged) CarMediaService.invalidate();
         lastAvailable = true;
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE |
             PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP |
@@ -190,8 +200,15 @@ public final class PlaybackService extends Service {
         if ((app.mediaFeatures & Feature.SEEK_TO) != 0) actions |= PlaybackState.ACTION_SEEK_TO;
         if ((app.mediaFeatures & Feature.NEXT_TRACK) != 0) actions |= PlaybackState.ACTION_SKIP_TO_NEXT;
         if ((app.mediaFeatures & Feature.PREVIOUS_TRACK) != 0) actions |= PlaybackState.ACTION_SKIP_TO_PREVIOUS;
-        session.setPlaybackState(new PlaybackState.Builder().setActions(actions)
-            .setState(app.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+        PlaybackState.Builder state = new PlaybackState.Builder().setActions(actions);
+        if (CarMediaService.connected()) {
+            int shuffle = app.carBrowse.shuffleMode(), repeat = app.carBrowse.repeatMode();
+            if (shuffle >= 0) state.addCustomAction(CAR_SHUFFLE,shuffle==0?"Shuffle off":"Shuffle on",
+                shuffle==0?R.drawable.ic_car_shuffle:R.drawable.ic_car_shuffle_on);
+            if (repeat >= 0) state.addCustomAction(CAR_REPEAT,repeat==0?"Repeat off":repeat==1?"Repeat all":"Repeat one",
+                repeat==0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
+        }
+        session.setPlaybackState(state.setState(app.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
                 Math.max(0, (long)(app.position*1000)), app.playing ? (float)app.playbackRate : 0f,
                 app.positionUpdatedAt).build());
         boolean changed = metadataChanged || !stateKnown || lastPlaying != app.playing;

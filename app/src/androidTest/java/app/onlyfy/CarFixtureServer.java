@@ -35,7 +35,10 @@ final class CarFixtureServer implements AutoCloseable {
         <body><div id="Desktop_LeftSidebar_Id">
         <button aria-pressed="false">Playlists</button><button aria-pressed="false">Artists</button><button aria-pressed="false">Albums</button>
         <a href="/playlist/testplaylist">Car playlist</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a>
-        </div><main id="main-view"></main><audio loop></audio>
+        </div><main id="main-view"></main>
+        <button data-testid="control-button-shuffle" aria-pressed="false">Shuffle</button>
+        <button data-testid="control-button-repeat" aria-label="Enable repeat">Repeat</button>
+        <audio loop></audio>
         <script>
         const main=document.querySelector('main'), audio=document.querySelector('audio');
         const samples=16000*12,wav=new ArrayBuffer(44+samples*2),dv=new DataView(wav);
@@ -51,9 +54,14 @@ final class CarFixtureServer implements AutoCloseable {
         navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
         function render(){
           if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://i.scdn.co/image/fixture-art">Car playlist</a></section>';
+          else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';
           else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div>';
           main.querySelectorAll('button').forEach(b=>b.onclick=()=>play('Car song'));
         }
+        const shuffle=document.querySelector('[data-testid=control-button-shuffle]'),repeat=document.querySelector('[data-testid=control-button-repeat]');
+        shuffle.onclick=()=>shuffle.setAttribute('aria-pressed',shuffle.getAttribute('aria-pressed')==='false'?'true':'false');
+        let repeatMode=0;
+        repeat.onclick=()=>{repeatMode=(repeatMode+1)%3;repeat.setAttribute('aria-label',['Enable repeat','Enable repeat one','Disable repeat'][repeatMode]);};
         render();document.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();history.pushState({},'',a.getAttribute('href'));render();}});
         document.querySelectorAll('#Desktop_LeftSidebar_Id button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
         </script></body></html>

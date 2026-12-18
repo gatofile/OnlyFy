@@ -18,12 +18,32 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     static final String SECTION = "onlyfy:section:";
     static final String PLAY = "onlyfy:play:";
     static final Map<String,String> SECTIONS = new LinkedHashMap<>();
+    static final Map<String,String> LIBRARY_FILTERS = new LinkedHashMap<>();
     static {
         SECTIONS.put("home", "Home");
-        SECTIONS.put("playlists", "Playlists");
-        SECTIONS.put("artists", "Artists");
-        SECTIONS.put("albums", "Albums");
-        SECTIONS.put("songs", "Liked Songs");
+        SECTIONS.put("library", "Library");
+        SECTIONS.put("search", "Search");
+        LIBRARY_FILTERS.put("playlists", "Playlists");
+        LIBRARY_FILTERS.put("artists", "Artists");
+        LIBRARY_FILTERS.put("albums", "Albums");
+        LIBRARY_FILTERS.put("songs", "Liked Songs");
+    }
+    static boolean isSection(String target) {
+        return SECTIONS.containsKey(target) || LIBRARY_FILTERS.containsKey(target);
+    }
+    // -1 means the corresponding web control is not available.
+    private int shuffleMode = -1, repeatMode = -1;
+    int shuffleMode() { return shuffleMode; }
+    int repeatMode() { return repeatMode; }
+    private void updateControls(JSONObject data) {
+        JSONObject controls = data.optJSONObject("controls");
+        if (controls == null) return;
+        int shuffle = controls.optInt("shuffle", -1), repeat = controls.optInt("repeat", -1);
+        if (shuffle < 0 || shuffle > 1) shuffle = -1;
+        if (repeat < 0 || repeat > 2) repeat = -1;
+        if (shuffle == shuffleMode && repeat == repeatMode) return;
+        shuffleMode = shuffle; repeatMode = repeat;
+        PlaybackService.refresh();
     }
     private final FyApp app;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -46,11 +66,11 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     CarBrowseBridge(FyApp app) { this.app=app; }
     static boolean path(String value) {
-        return value != null && value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/onlyfy-local/(?:track|artist|album|playlist)/[a-z0-9]{1,32}");
+        return value != null && value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/onlyfy-local/(?:track|artist|album|playlist)/[a-z0-9]{1,32}");
     }
     static boolean isTrack(String value) { return value.startsWith("/track/") || value.startsWith("/onlyfy-local/track/"); }
     static boolean realPath(String value) {
-        return value != null && (value.equals("/") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/search/[^/?#]{1,1800}"));
+        return value != null && (value.equals("/") || value.equals("/search") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/search/[^/?#]{1,1800}"));
     }
     boolean isReady() { return ready; }
     JSONObject cached(String target) { return browseCache.get(target); }
@@ -180,10 +200,12 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             return;
         }
         if("clear".equals(data.optString("type"))){browseCache.clear();CarMediaService.clearSnapshots();return;}
+        if("controls".equals(data.optString("type"))){updateControls(data);return;}
         if("snapshot".equals(data.optString("type"))){handleSnapshot(data);return;}
         handleResponse(data);
     }
     private void handleResponse(JSONObject data) {
+        updateControls(data);
         int id=data.optInt("id",-1);
         Pending p=pending.get(id);
         if (p==null) return;
@@ -206,12 +228,12 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     private void handleSnapshot(JSONObject data) {
         String target=data.optString("target");
-        if(!SECTIONS.containsKey(target) && !path(target))return;
+        if(!isSection(target) && !path(target))return;
         JSONArray incoming=data.optJSONArray("items");
         if(!data.optBoolean("ok")||incoming==null||incoming.length()==0)return;
         JSONObject previous=browseCache.get(target);
         JSONArray old=previous==null?null:previous.optJSONArray("items");
-        if(old!=null && old.length()>=incoming.length())return;
+        if(old!=null && (old.length()>incoming.length() || old.toString().equals(incoming.toString())))return;
         browseCache.put(target,data);
         if(browseCache.size()>35)browseCache.remove(browseCache.keySet().iterator().next());
         CarMediaService.snapshot(target,data);
@@ -236,6 +258,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if ("result".equals(data.optString("type"))) handleResponse(data);
         if ("snapshot".equals(data.optString("type"))) handleSnapshot(data);
         if (!"poll".equals(data.optString("type"))) return org.mozilla.geckoview.GeckoResult.fromValue(null);
+        updateControls(data);
         long now=android.os.SystemClock.elapsedRealtime();
         boolean fresh=now-lastPoll>5000;
         lastPoll=now;
@@ -261,7 +284,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         for (Map.Entry<Integer,Pending> entry:new ArrayList<>(pending.entrySet())) {
             Pending p=entry.getValue();
             if (!p.sent) continue;
-            if (p.reconnects++ < 1) p.sent=false;
+            if (!"control".equals(p.message.optString("action")) && p.reconnects++ < 1) p.sent=false;
             else { pending.remove(entry.getKey()); p.callback.accept(null); }
         }
         android.util.Log.i("OnlyFyCar","Content port disconnected");
