@@ -68,7 +68,12 @@ public final class PlaybackService extends Service {
             @Override public void onPlay() { requestResume(); }
             @Override public void onPrepare() { if (canResume()) update(false); else unavailable(); }
             @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) {
-                if (CarMediaService.CURRENT.equals(mediaId) && canResume()) update(false); else unavailable();
+                if (CarMediaService.CURRENT.equals(mediaId) && canResume()) update(false);
+                else if (mediaId != null && app.carBrowse.cachedItem(mediaId)!=null) {
+                    // Preparation is not playback: keep the session ready for the
+                    // subsequent onPlayFromMediaId without starting sound.
+                    session.setActive(true);
+                } else unavailable();
             }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 if (mediaId == null) return;
@@ -110,7 +115,12 @@ public final class PlaybackService extends Service {
     }
 
     private void requestResume() {
-        if (!canResume()) { unavailable(); return; }
+        if (!canResume()) {
+            if (CarMediaService.connected() && app.carRequested)
+                app.carBrowse.request("resume","home",this::carResult);
+            else unavailable();
+            return;
+        }
         if (app.playing) return;
         try { startForegroundService(new Intent(this, PlaybackService.class).setAction("play")); }
         catch (RuntimeException error) {
@@ -124,7 +134,7 @@ public final class PlaybackService extends Service {
             .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PREPARE |
                 PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PREPARE_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH)
             .setState(PlaybackState.STATE_ERROR, 0, 0f)
-            .setErrorMessage("Start music in OnlyFy on your phone while parked.").build());
+            .setErrorMessage("Choose music from Library or use voice search. Sign in on your phone only if needed.").build());
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
@@ -150,7 +160,9 @@ public final class PlaybackService extends Service {
         if (app.closing) return;
         final boolean available = canResume();
         if (!available) {
-            session.setActive(false);
+            // Keep the media session addressable by a connected car even
+            // before the web player has started its first song.
+            session.setActive(CarMediaService.connected());
             session.setMetadata(null);
             unavailable();
             if (lastAvailable) CarMediaService.invalidate();

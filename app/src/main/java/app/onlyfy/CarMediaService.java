@@ -86,12 +86,15 @@ public final class CarMediaService extends MediaBrowserService {
             result.sendResult(Collections.emptyList()); return;
         }
         result.detach();
-        app.carBrowse.request("browse",target,response -> result.sendResult(CarBrowseBridge.items(response)));
+        app.carBrowse.request("browse",target,response -> {
+            List<MediaBrowser.MediaItem> items=CarBrowseBridge.items(response);
+            result.sendResult(response==null ? CarBrowseBridge.items(app.carBrowse.cached(target)) : items);
+        });
     }
 
     @Override public void onLoadItem(String itemId, Result<MediaBrowser.MediaItem> result) {
         if (!CURRENT.equals(itemId) || !PlaybackService.canResume()) {
-            result.sendResult(null); return;
+            result.sendResult(app.carBrowse.cachedItem(itemId)); return;
         }
         MediaDescription.Builder item = new MediaDescription.Builder()
             .setMediaId(CURRENT).setTitle(app.title).setSubtitle(app.artist);
@@ -99,12 +102,20 @@ public final class CarMediaService extends MediaBrowserService {
         result.sendResult(new MediaBrowser.MediaItem(item.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
     }
 
+    static boolean connected() { return instance != null; }
     static void invalidate() {
         if (instance != null) instance.notifyChildrenChanged(ROOT);
     }
+    static void refreshSections() {
+        if (instance != null) {
+            instance.notifyChildrenChanged(ROOT);
+            CarBrowseBridge.SECTIONS.keySet().forEach(section ->
+                instance.notifyChildrenChanged(CarBrowseBridge.SECTION+section));
+        }
+    }
 
     @Override public void onDestroy() {
-        if (instance == this) instance = null;
+        if (instance == this) { instance = null; app.carDisconnected(); }
         if (bound) unbindService(connection);
         super.onDestroy();
     }

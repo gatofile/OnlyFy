@@ -32,7 +32,7 @@ final class UpdatePrompt extends Dialog {
         window.setDimAmount(.64f);
 
         View card = findViewById(R.id.update_card);
-        card.setBackground(shape(0xff181b21, 0xff323943, 24));
+        card.setBackground(OnlyFyDialog.shape(activity,OnlyFyDialog.CARD,OnlyFyDialog.BORDER,24));
         TextView versionLabel = findViewById(R.id.update_version);
         versionLabel.setText(activity.getString(R.string.update_version_label, version));
         versionLabel.setBackground(shape(0xff243443, Color.TRANSPARENT, 12));
@@ -46,8 +46,8 @@ final class UpdatePrompt extends Dialog {
         Button secondary = findViewById(R.id.update_secondary);
         progress = findViewById(R.id.update_progress);
         progressLabel = findViewById(R.id.update_progress_label);
-        primary.setBackground(buttonBackground(activity.getColor(R.color.brand_blue), Color.TRANSPARENT, 0x30000000));
-        secondary.setBackground(buttonBackground(0xff20242b, 0xff363e49, 0x25ffffff));
+        primary.setBackground(OnlyFyDialog.action(activity,true));
+        secondary.setBackground(OnlyFyDialog.action(activity,false));
         primary.setOnClickListener(view -> {
             dismiss();
             if (primaryAction != null) primaryAction.run();

@@ -1508,3 +1508,8 @@ html [data-onlyfy-onboarding-ring][data-onlyfy-onboarding-ring],
 html [data-onlyfy-onboarding-hidden][data-onlyfy-onboarding-hidden] {
   display: none !important;
 }
+
+/* OnlyFy: leave the phone player uncluttered; Android Auto does not use this button. */
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"] :is([data-testid="connect-device-button"],[data-testid="device-picker-button"],button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]) {
+  display: none !important;
+}

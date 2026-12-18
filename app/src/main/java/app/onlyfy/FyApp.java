@@ -18,6 +18,10 @@ public final class FyApp extends Application {
     GeckoSession session;
     org.mozilla.geckoview.MediaSession media;
     private PlaybackController playback;
+    private GeckoDisplay carDisplay;
+    private android.media.ImageReader carSurface;
+    boolean carRequested;
+    private final Handler carFrames = new Handler(Looper.getMainLooper());
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
     private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
@@ -121,6 +125,52 @@ public final class FyApp extends Application {
         installExtensions();
     }
 
+    /** Android Auto has no phone window. Give Gecko a real, drained rendering
+     * surface so responsive layouts and virtualized library rows can exist. */
+    void ensureCarDisplay() {
+        carRequested = true;
+        initialize();
+        MainActivity phone = activity.get();
+        if (phone != null && !phone.detachForCar()) {
+            session.setActive(true); return;
+        }
+        if (carDisplay == null) {
+            try {
+                carSurface = android.media.ImageReader.newInstance(1080, 900, android.graphics.PixelFormat.RGBA_8888, 3);
+                carSurface.setOnImageAvailableListener(reader -> {
+                    try (android.media.Image image = reader.acquireLatestImage()) { }
+                    catch (IllegalStateException ignored) { }
+                }, carFrames);
+                carDisplay = session.acquireDisplay();
+                carDisplay.surfaceChanged(new GeckoDisplay.SurfaceInfo.Builder(carSurface.getSurface())
+                    .size(1080,900).build());
+                Log.i("OnlyFyCar","Offscreen browser display attached");
+            } catch (RuntimeException error) {
+                Log.w("OnlyFyCar","Cannot attach car display",error);
+                releaseCarDisplay();
+            }
+        }
+        session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
+        session.setActive(true);
+    }
+
+    boolean hasCarDisplay() { return carDisplay != null; }
+
+    void releaseCarDisplay() {
+        if (carDisplay != null) {
+            try { carDisplay.surfaceDestroyed(); session.releaseDisplay(carDisplay); }
+            catch (RuntimeException error) { Log.w("OnlyFyCar","Car display release",error); }
+            carDisplay = null;
+        }
+        if (carSurface != null) { carSurface.close(); carSurface=null; }
+    }
+
+    void carDisconnected() {
+        carRequested=false;
+        releaseCarDisplay();
+        if (!playing && session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+    }
+
     void installExtensions() {
         if (loading) return;
         error = null; loading = true; pending = 2;
@@ -130,7 +180,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.3");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.4");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
@@ -226,6 +276,7 @@ public final class FyApp extends Application {
                 android.os.Process.killProcess(android.os.Process.myPid());
             }
         });
+        releaseCarDisplay();
         session.close();
         runtime.shutdown();
         ui.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 5_000L);

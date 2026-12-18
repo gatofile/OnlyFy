@@ -80,7 +80,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.0.03".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.4.0.04".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -98,6 +98,19 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-check").performClick());
         await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
+    }
+
+    private void checkSharedDialogs(MainActivity activity) {
+        android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
+        AtomicBoolean clicked = new AtomicBoolean();
+        runOnMainSync(() -> dialog[0] = new OnlyFyDialog.Builder(activity)
+            .setTitle("Playback settings").setMessage("A reusable OnlyFy dialog.")
+            .setPositiveButton("Continue",(d,w)->clicked.set(true)).setNegativeButton("Cancel",null).show());
+        waitForIdleSync();
+        check(dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).getBackground() instanceof android.graphics.drawable.RippleDrawable,
+            "Shared dialog is missing rounded card background");
+        runOnMainSync(() -> dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
+        check(clicked.get(), "Shared popup button failed");
     }
 
     private void checkUpdatePrompts(Activity activity) {
@@ -239,6 +252,10 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(getTargetContext().getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 0,
             "Cold car connection must not post a notification");
         check(carBrowser.getRoot().equals(CarMediaService.ROOT), "Unexpected media browser root");
+        // An explicit car browse starts a real browser without opening an activity.
+        runOnMainSync(app::ensureCarDisplay);
+        await(() -> app.runtime != null && app.hasCarDisplay() && app.activity.get() == null,
+            "Car-only browser has no offscreen viewport");
     }
 
     private static org.mozilla.geckoview.GeckoView findGeckoView(View view) {
@@ -283,12 +300,14 @@ public final class SmokeInstrumentation extends Instrumentation {
             if (updatePromptTest) {
                 checkLinkSetupPrompt(activity);
                 checkUpdatePrompts(activity);
+                checkSharedDialogs(activity);
                 checkOnlyFySettings(activity);
                 result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }
             FyApp app = (FyApp)activity.getApplication();
+            if (carMediaTest) await(() -> !app.hasCarDisplay(), "Phone must take over the car viewport");
             Bitmap launch = getUiAutomation().takeScreenshot();
             if (launch != null) {
                 int pixel = launch.getPixel(Math.max(1, launch.getWidth()/16), launch.getHeight()/2);
@@ -445,6 +464,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(movedBack.get(), "The activity could not move to the background");
             await(() -> activity.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE,
                 "The activity must be hidden before testing background audio");
+            if (carMediaTest) await(app::hasCarDisplay, "Background car lost its browser viewport");
             SystemClock.sleep(3_000L);
             AtomicBoolean stillPlaying = new AtomicBoolean();
             runOnMainSync(() -> stillPlaying.set(app.playing && !activity.isInPictureInPictureMode()));

@@ -1,0 +1,88 @@
+package app.onlyfy;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** Shared OnlyFy card treatment; preserves Android dialog focus, scrolling and actions. */
+final class OnlyFyDialog {
+    static final int CARD = 0xff181b21, BORDER = 0xff323943, SECONDARY = 0xff20242b,
+        SECONDARY_BORDER = 0xff363e49, BLUE = 0xff007eae, BODY = 0xffc7d0d9;
+    static int dp(Context context, int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+    static GradientDrawable shape(Context c, int color, int stroke, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(c,radius));
+        if (stroke != Color.TRANSPARENT) shape.setStroke(dp(c,1),stroke);
+        return shape;
+    }
+    static RippleDrawable action(Context c, boolean primary) {
+        return new RippleDrawable(ColorStateList.valueOf(0x33ffffff),
+            shape(c,primary ? BLUE : SECONDARY, primary ? Color.TRANSPARENT : SECONDARY_BORDER,14),null);
+    }
+    static void button(Button button, boolean primary) {
+        if (button == null) return;
+        Context c = button.getContext();
+        button.setAllCaps(false);
+        button.setTextColor(Color.WHITE);
+        button.setMinHeight(dp(c,48)); button.setMinimumHeight(dp(c,48));
+        button.setPadding(dp(c,12),dp(c,8),dp(c,12),dp(c,8));
+        button.setBackground(action(c,primary));
+    }
+    static void style(AlertDialog dialog) {
+        Window window = dialog.getWindow();
+        if (window == null) return;
+        Context c = dialog.getContext();
+        window.setBackgroundDrawable(shape(c,CARD,BORDER,24));
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        window.setDimAmount(.64f);
+        int width = Math.min(c.getResources().getDisplayMetrics().widthPixels-dp(c,32),dp(c,400));
+        window.setLayout(Math.max(width,dp(c,240)),WindowManager.LayoutParams.WRAP_CONTENT);
+        TextView message = dialog.findViewById(android.R.id.message);
+        if (message != null) { message.setTextColor(BODY); message.setTextSize(15); message.setLineSpacing(dp(c,3),1f); }
+        button(dialog.getButton(AlertDialog.BUTTON_POSITIVE),true);
+        button(dialog.getButton(AlertDialog.BUTTON_NEGATIVE),false);
+        button(dialog.getButton(AlertDialog.BUTTON_NEUTRAL),false);
+    }
+    static final class Builder extends AlertDialog.Builder {
+        private CharSequence heading;
+        Builder(Context context) { super(context,android.R.style.Theme_Material_Dialog_Alert); }
+        @Override public Builder setTitle(CharSequence title) { heading=title; return this; }
+        @Override public Builder setTitle(int title) { return setTitle(getContext().getText(title)); }
+        @Override public AlertDialog create() {
+            if (heading != null && heading.length()>0) {
+                Context c=getContext();
+                LinearLayout header = new LinearLayout(c);
+                header.setOrientation(LinearLayout.VERTICAL);
+                header.setGravity(Gravity.START);
+                header.setPadding(dp(c,24),dp(c,20),dp(c,24),dp(c,12));
+                ImageView icon = new ImageView(c); icon.setImageResource(R.drawable.loading_logo);
+                icon.setContentDescription("OnlyFy");
+                LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(c,42),dp(c,42));
+                size.bottomMargin=dp(c,12); header.addView(icon,size);
+                TextView text = new TextView(c);
+                text.setText(heading); text.setTextColor(Color.WHITE); text.setTextSize(22);
+                text.setTypeface(null,Typeface.BOLD);
+                header.addView(text,new LinearLayout.LayoutParams(-1,-2));
+                setCustomTitle(header);
+            }
+            AlertDialog dialog=super.create();
+            dialog.setOnShowListener(d->style(dialog));
+            return dialog;
+        }
+    }
+}

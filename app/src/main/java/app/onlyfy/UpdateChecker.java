@@ -61,7 +61,7 @@ final class UpdateChecker {
     }
     boolean hasStartedCheck() { return lastAttempt>=0; }
     void preferences() {
-        dialog=new AlertDialog.Builder(activity).setTitle("Automatic updates")
+        dialog=new OnlyFyDialog.Builder(activity).setTitle("Automatic updates")
             .setSingleChoiceItems(new String[]{"Off","On"},automaticUpdatesEnabled()?1:0,(d,index)->{
                 setAutomaticUpdates(index==1);
                 d.dismiss();
@@ -102,7 +102,7 @@ final class UpdateChecker {
                     if (manual) promptedCode=0;
                     if (foreground) offer(result,manual); else { pending=result; pendingManual=manual; }
                 } else if (manual && foreground) {
-                    new AlertDialog.Builder(activity).setTitle(error==null ? "You're up to date" : "Couldn't check for updates")
+                    new OnlyFyDialog.Builder(activity).setTitle(error==null ? "You're up to date" : "Couldn't check for updates")
                         .setMessage(error==null ? "You have the latest OnlyFy release." : "Check your connection and try again. Updates are available after the GitHub release is published.")
                         .setPositiveButton("OK",null).show();
                 }

@@ -20,6 +20,7 @@ public final class MainActivity extends Activity {
     private LinearLayout startup;
     private TextView startupStatus;
     private boolean fullscreen, showingOptions, mobileLayout;
+    private boolean phoneVisible, viewAttached;
     private LinearLayout miniPlayer;
     private TextView miniTitle, miniArtist, miniPlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -72,7 +73,9 @@ public final class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
         app.initialize();
+        app.releaseCarDisplay();
         view.setSession(app.session);
+        viewAttached=true;
         view.coverUntilFirstPaint(Color.rgb(15,15,15));
         app.session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override public void onLocationChange(GeckoSession s, String url, List<GeckoSession.PermissionDelegate.ContentPermission> permissions, Boolean hasGesture) {
@@ -99,7 +102,8 @@ public final class MainActivity extends Activity {
                 return null;
             }
             @Override public GeckoResult<String> onLoadError(GeckoSession s, String uri, WebRequestError error) {
-                runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                if (!phoneVisible) return null;
+                runOnUiThread(() -> new OnlyFyDialog.Builder(MainActivity.this)
                     .setTitle("Couldn't load Spotify")
                     .setMessage("Check your connection, then try again.")
                     .setPositiveButton("Retry", (d,w) -> app.session.reload())
@@ -112,7 +116,7 @@ public final class MainActivity extends Activity {
                 app.pagePainted = true; showStartupState();
             }
             @Override public void onPaintStatusReset(GeckoSession s) {
-                view.coverUntilFirstPaint(Color.rgb(15,15,15));
+                if (viewAttached) view.coverUntilFirstPaint(Color.rgb(15,15,15));
             }
             @Override public void onFullScreen(GeckoSession s, boolean enabled) {
                 // A video or a double tap must not rotate a phone or hide transport controls.
@@ -130,7 +134,7 @@ public final class MainActivity extends Activity {
                 }
             }
             @Override public void onCrash(GeckoSession s) {
-                new AlertDialog.Builder(MainActivity.this).setTitle("Playback stopped")
+                new OnlyFyDialog.Builder(MainActivity.this).setTitle("Playback stopped")
                     .setMessage("The browser engine stopped. Reopen OnlyFy to continue; your sign-in is saved.")
                     .setPositiveButton("Close", (d,w) -> { finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()); }).show();
             }
@@ -144,14 +148,14 @@ public final class MainActivity extends Activity {
         app.session.setPromptDelegate(new GeckoSession.PromptDelegate() {
             @Override public GeckoResult<PromptResponse> onAlertPrompt(GeckoSession s, AlertPrompt p) {
                 GeckoResult<PromptResponse> result = new GeckoResult<>();
-                new AlertDialog.Builder(MainActivity.this).setTitle(p.title).setMessage(p.message)
+                new OnlyFyDialog.Builder(MainActivity.this).setTitle(p.title).setMessage(p.message)
                     .setPositiveButton("OK", (d,w) -> result.complete(p.dismiss()))
                     .setOnCancelListener(d -> result.complete(p.dismiss())).show();
                 return result;
             }
             @Override public GeckoResult<PromptResponse> onButtonPrompt(GeckoSession s, ButtonPrompt p) {
                 GeckoResult<PromptResponse> result = new GeckoResult<>();
-                new AlertDialog.Builder(MainActivity.this).setTitle(p.title).setMessage(p.message)
+                new OnlyFyDialog.Builder(MainActivity.this).setTitle(p.title).setMessage(p.message)
                     .setPositiveButton("OK", (d,w) -> result.complete(p.confirm(ButtonPrompt.Type.POSITIVE)))
                     .setNegativeButton("Cancel", (d,w) -> result.complete(p.dismiss()))
                     .setOnCancelListener(d -> result.complete(p.dismiss())).show();
@@ -159,6 +163,9 @@ public final class MainActivity extends Activity {
             }
             @Override public GeckoResult<PromptResponse> onTextPrompt(GeckoSession s, TextPrompt p) {
                 GeckoResult<PromptResponse> result = new GeckoResult<>();
+                if (!phoneVisible && !"__ONLYFY_DISPLAY_MODE__".equals(p.message)) {
+                    result.complete(p.dismiss()); return result;
+                }
                 if ("__ONLYFY_SETTINGS__".equals(p.message)) {
                     showOnlyFySettings("mobile".equals(p.defaultValue),
                         enabled -> result.complete(p.confirm(enabled ? "mobile" : "desktop")));
@@ -182,7 +189,7 @@ public final class MainActivity extends Activity {
                     return result;
                 }
                 EditText text = new EditText(MainActivity.this); text.setText(p.defaultValue);
-                new AlertDialog.Builder(MainActivity.this).setTitle(p.title).setMessage(p.message).setView(text)
+                new OnlyFyDialog.Builder(MainActivity.this).setTitle(p.title).setMessage(p.message).setView(text)
                     .setPositiveButton("OK", (d,w) -> result.complete(p.confirm(text.getText().toString())))
                     .setNegativeButton("Cancel", (d,w) -> result.complete(p.dismiss()))
                     .setOnCancelListener(d -> result.complete(p.dismiss())).show();
@@ -194,7 +201,7 @@ public final class MainActivity extends Activity {
                 flatten(p.choices, choices);
                 String[] labels = new String[choices.size()];
                 for (int i=0;i<labels.length;i++) labels[i] = choices.get(i).label;
-                new AlertDialog.Builder(MainActivity.this).setTitle(p.title).setItems(labels, (d,w) -> {
+                new OnlyFyDialog.Builder(MainActivity.this).setTitle(p.title).setItems(labels, (d,w) -> {
                     if (choices.get(w).disabled) result.complete(p.dismiss());
                     else result.complete(p.confirm(choices.get(w)));
                 }).setOnCancelListener(d -> result.complete(p.dismiss())).show();
@@ -311,24 +318,14 @@ public final class MainActivity extends Activity {
         intent.setAction(Intent.ACTION_MAIN);
     }
 
-    private android.graphics.drawable.GradientDrawable settingsShape(int color, int stroke, int radius) {
-        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
-        shape.setColor(color); shape.setCornerRadius(dp(radius));
-        if (stroke != Color.TRANSPARENT) shape.setStroke(dp(1), stroke);
-        return shape;
-    }
     private void styleSettingsButton(Button button, boolean primary) {
-        button.setAllCaps(false); button.setTextColor(Color.WHITE);
-        button.setMinHeight(dp(48)); button.setMinimumHeight(dp(48));
-        button.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x33ffffff),
-            settingsShape(primary ? 0xff007eae : 0xff20242b, primary ? Color.TRANSPARENT : 0xff363e49, 14), null));
+        OnlyFyDialog.button(button,primary);
     }
     private void styleSettingsSwitch(Switch toggle) {
         toggle.setTextColor(Color.WHITE);
         toggle.setTextSize(16);
         toggle.setPadding(dp(12), dp(6), dp(12), dp(6));
-        toggle.setBackground(settingsShape(0xff20242b, 0xff363e49, 14));
+        toggle.setBackground(OnlyFyDialog.shape(this,OnlyFyDialog.SECONDARY,OnlyFyDialog.SECONDARY_BORDER,14));
         toggle.setThumbTintList(new android.content.res.ColorStateList(
             new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
             new int[]{0xff00aff0, 0xffb0b7c0}));
@@ -384,14 +381,14 @@ public final class MainActivity extends Activity {
         links.setMinHeight(dp(48));
         styleSettingsButton(links,false); addSettingsRow(content,links);
         TextView version = new TextView(this);
-        version.setText("Version 1.4.0.03");
+        version.setText("Version 1.4.0.04");
         version.setTag("onlyfy-version");
         version.setPadding(dp(4),dp(6),dp(4),dp(4));
         version.setTextColor(0xffaeb9c4);
         content.addView(version,new LinearLayout.LayoutParams(-1,-2));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
-        AlertDialog dialog = new AlertDialog.Builder(this).setView(scroll).setPositiveButton("Done",null)
+        AlertDialog dialog = new OnlyFyDialog.Builder(this).setView(scroll).setPositiveButton("Done",null)
             .setNeutralButton("More settings",(d,w) -> ui.post(this::settings)).create();
         dialog.setOnDismissListener(d -> {
             onlyFySettingsDialog=null;
@@ -401,14 +398,6 @@ public final class MainActivity extends Activity {
         links.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::openLinkSettings); });
         onlyFySettingsDialog=dialog;
         dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(settingsShape(0xff181b21,0xff323943,24));
-            dialog.getWindow().setDimAmount(.64f);
-            int width = Math.min(getResources().getDisplayMetrics().widthPixels-dp(32), dp(400));
-            dialog.getWindow().setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
-        }
-        styleSettingsButton(dialog.getButton(DialogInterface.BUTTON_POSITIVE), true);
-        styleSettingsButton(dialog.getButton(DialogInterface.BUTTON_NEUTRAL), false);
         return dialog;
     }
 
@@ -418,7 +407,7 @@ public final class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20),dp(12),dp(20),dp(8));
         ScrollView scroll = new ScrollView(this); scroll.addView(content);
-        AlertDialog menu = new AlertDialog.Builder(this).setTitle("More settings")
+        AlertDialog menu = new OnlyFyDialog.Builder(this).setTitle("More settings")
             .setView(scroll).setPositiveButton("Done",null).create();
         java.util.function.IntConsumer action = which -> {
             if (which < 2 && !app.ready) {
@@ -427,26 +416,26 @@ public final class MainActivity extends Activity {
             }
             if (which == 0) app.session.loadUri("https://open.spotify.com/");
             if (which == 1) showExtension("ublock");
-            if (which == 2) new AlertDialog.Builder(this).setTitle("Background playback")
+            if (which == 2) new OnlyFyDialog.Builder(this).setTitle("Background playback")
                 .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")
                 .setPositiveButton("App settings", (x,w) -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))))
                 .setNegativeButton("Close", null).show();
             if (which == 3) openSpotifyAppSettings();
-            if (which == 4) new AlertDialog.Builder(this).setTitle("Spotify audio quality")
+            if (which == 4) new OnlyFyDialog.Builder(this).setTitle("Spotify audio quality")
                 .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
                 .setPositiveButton("Close", null).show();
             if (which == 6) updates.check(true);
             if (which == 7) updates.preferences();
             if (which == 8) openLinkSettings();
             if (which == 10) StorageMaintenance.manual(app, this);
-            if (which == 11) new AlertDialog.Builder(this).setTitle("Reload player?")
+            if (which == 11) new OnlyFyDialog.Builder(this).setTitle("Reload player?")
                 .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
                 .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
                 .setNegativeButton("Cancel",null).show();
-            if (which == 9) new AlertDialog.Builder(this).setTitle("Android Auto")
-                .setMessage("While parked, sign in and start music in OnlyFy. Connect your phone to Android Auto and choose OnlyFy as the media source. Browse your home, playlists, artists, albums and Liked Songs, or ask Android Auto to play a song by voice. Results depend on the signed-in web player and its available items.\n\nFor GitHub APK test installs, Android Auto may require developer mode and its Unknown sources option. Do not use the phone while driving.")
+            if (which == 9) new OnlyFyDialog.Builder(this).setTitle("Android Auto")
+                .setMessage("Sign in to OnlyFy once while parked. Then choose OnlyFy in Android Auto and browse Home, Playlists, Artists, Albums and Liked Songs, or request music by voice. The browser starts without a phone window when needed. If your Spotify sign-in expires, sign in again while parked.\n\nFor GitHub APK test installs, Android Auto may require developer mode and its Unknown sources option. Do not use the phone while driving.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.4.0.03")
+            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.4.0.04")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         };
@@ -458,15 +447,12 @@ public final class MainActivity extends Activity {
             addSettingsRow(content,row);
         }
         menu.show();
-        menu.getWindow().setBackgroundDrawable(settingsShape(0xff181b21,0xff323943,24));
-        menu.getWindow().setDimAmount(.64f);
-        menu.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(400)), WindowManager.LayoutParams.WRAP_CONTENT);
-        styleSettingsButton(menu.getButton(DialogInterface.BUTTON_POSITIVE), true);
+
     }
 
 
     void showSpotifyConflictWarning() {
-        if (isFinishing() || isDestroyed()) return;
+        if (isFinishing() || isDestroyed() || !phoneVisible) return;
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean("spotify_conflict_notice_shown", false)) return;
         try {
@@ -475,7 +461,7 @@ public final class MainActivity extends Activity {
             return;
         }
         prefs.edit().putBoolean("spotify_conflict_notice_shown", true).apply();
-        new AlertDialog.Builder(this)
+        new OnlyFyDialog.Builder(this)
             .setTitle("Spotify app may interrupt playback")
             .setMessage("The official Spotify app is installed. If it is open in the background, it may compete with OnlyFy for audio playback. Android does not allow OnlyFy to force-stop another app automatically. If playback stops, open Spotify's App info and tap Force stop, then return to OnlyFy.")
             .setPositiveButton("Open Spotify app settings", (d, w) -> openSpotifyAppSettings())
@@ -508,13 +494,13 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.4.0.03.
+        // One prompt per installation, including the first launch after upgrading to 1.4.0.04.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
     private void openLinkSettings() {
         if (linkSetupDialog != null && linkSetupDialog.isShowing()) return;
-        linkSetupDialog = new AlertDialog.Builder(this).setTitle("Open Spotify links in OnlyFy")
+        linkSetupDialog = new OnlyFyDialog.Builder(this).setTitle("Open Spotify links in OnlyFy")
             .setMessage("Open shared songs, albums and playlists directly in OnlyFy instead of your browser.\n\nIn the next screen, turn on Open supported links and select the Spotify links. If the official Spotify app still opens them, disable its supported links first.")
             .setPositiveButton("Activate links", (d, w) -> launchLinkSettings())
             .setNegativeButton("Not now", null).create();
@@ -563,6 +549,23 @@ public final class MainActivity extends Activity {
         return super.onKeyLongPress(keyCode, event);
     }
 
+    /** Return false while the user is actively using the phone screen. */
+    boolean detachForCar() {
+        if (phoneVisible) return false;
+        if (viewAttached) { view.releaseSession(); viewAttached=false; }
+        return true;
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        phoneVisible=true;
+        if (!viewAttached) {
+            app.releaseCarDisplay();
+            view.setSession(app.session);
+            viewAttached=true;
+        }
+    }
+
     @Override protected void onResume() {
         super.onResume();
         root.post(this::maybePromptSpotifyLinks);
@@ -574,7 +577,9 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause() { updates.pause(); app.session.setFocused(false); super.onPause(); }
     @Override protected void onStop() {
-        if (!app.playing) app.session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+        phoneVisible=false;
+        if (app.carRequested && !app.closing) app.ensureCarDisplay();
+        else if (!app.playing) app.session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
         super.onStop();
     }
     @Override protected void onDestroy() {
@@ -582,12 +587,12 @@ public final class MainActivity extends Activity {
         updates.close();
         if (linkSetupDialog != null) linkSetupDialog.dismiss();
         ui.removeCallbacksAndMessages(null);
-        view.releaseSession();
+        if (viewAttached) { view.releaseSession(); viewAttached=false; }
         if (app.activity.get() == this) {
             app.activity.clear(); app.session.setNavigationDelegate(null); app.session.setContentDelegate(null); app.session.setProgressDelegate(null); app.session.setPromptDelegate(null);
 
         }
         super.onDestroy();
-        if (isFinishing() && !isChangingConfigurations()) app.closeApp();
+        if (isFinishing() && !isChangingConfigurations() && !app.carRequested) app.closeApp();
     }
 }

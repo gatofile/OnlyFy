@@ -151,7 +151,7 @@ async function test(browser) {
   });
   assert.equal(await page.locator('#onlyfy-navigation,#onlyfy-player-actions').count(),0);
   assert.equal(await page.locator('[data-testid=friend-activity-button]').isVisible(),false);
-  assert.equal(await page.locator('[data-testid=connect-device-button]').isVisible(),true);
+  assert.equal(await page.locator('[data-testid=connect-device-button]').isVisible(),false);
   const libraryControl = page.locator('#onlyfy-library');
   await libraryControl.waitFor();
   const connectBar = page.locator('[data-testid=connect-bar]');
