@@ -3,10 +3,12 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.6";
+  const APP_VERSION = "1.3.7";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
-  const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid="confirmation-dialog"],[data-testid="clear-queue-dialog"]';
+  const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
+  const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
+  const FLOAT_SELECTOR = MENU_SELECTOR + "," + INTERACTIVE_TIP;
   let enabled = false;
   let scanQueued = false;
   let searchDismissQueued = false;
@@ -88,7 +90,7 @@
   // Never reparent the React DOM or intercept the native menu action.
   const positionedMenus = new Map();
   function menuSurfaces() {
-    return [...document.querySelectorAll(MENU_SELECTOR)].filter(el =>
+    return [...document.querySelectorAll(FLOAT_SELECTOR)].filter(el =>
       el.matches('[role="menu"]') || !el.querySelector('[role="menu"]'));
   }
   function menuVisible(el) {
@@ -105,7 +107,7 @@
   }
   function fitMenus() {
     for (const [el, state] of positionedMenus) {
-      if (!enabled || !menuVisible(el) || !el.matches(MENU_SELECTOR)) clearMenu(el, state);
+      if (!enabled || !menuVisible(el) || !el.matches(FLOAT_SELECTOR) || el.closest('[data-onlyfy-queue-confirm]')) clearMenu(el, state);
     }
     if (!enabled) return;
     const viewport = window.visualViewport;
@@ -119,7 +121,7 @@
       if (el.style.getPropertyValue(property) !== pixels) el.style.setProperty(property, pixels);
     };
     for (const el of menuSurfaces()) {
-      if (!menuVisible(el)) continue;
+      if (!menuVisible(el) || el.closest('[data-onlyfy-queue-confirm]')) continue;
       let state = positionedMenus.get(el);
       if (!state) {
         const rect = el.getBoundingClientRect();
@@ -140,6 +142,84 @@
       set(el,"left",Math.min(Math.max(state.left,vx+8),vx+vw-width-8));
       const size = el.getBoundingClientRect();
       set(el,"top",Math.min(Math.max(state.top,vy+8),Math.max(vy+8,vy+vh-size.height-8)));
+    }
+  }
+
+  // Match a confirmation heading plus BOTH native actions, not the queue button.
+  // Some Spotify confirmations are anonymous portal cards with no dialog role.
+  const queueConfirmations = new Map();
+  const normalized = value => String(value || "").trim().replace(/\s+/g," ").toLowerCase();
+  const clearHeading = /^(clear queue|clear the queue|limpar (?:a )?(?:fila|lista de espera)|esvaziar (?:a )?fila|borrar (?:la )?cola|vaciar (?:la )?cola|vider (?:la )?file d.attente|warteschlange leeren)\s*[?？]$/i;
+  const cancelLabel = /^(cancel|cancelar|annuler|abbrechen|anuluj|annulla|not now)$/i;
+  const clearLabel = /^(clear|clear queue|clear queue permanently|limpar|limpar fila|limpar a fila|esvaziar|borrar|vaciar|vider|leeren|löschen)$/i;
+  const buttonSelector = 'button,[role="button"]';
+  function findQueueConfirmations() {
+    const found = new Map();
+    const headings = document.querySelectorAll('h1,h2,h3,h4,[role="heading"],[data-encore-id="type"],[data-encore-id="text"],p,span,div:not(:has(*)),#modal-root div,#generic-modal div');
+    for (const heading of headings) {
+      if (!clearHeading.test(normalized(heading.textContent)) || !visible(heading) ||
+          heading.closest('[hidden],[aria-hidden="true"]')) continue;
+      for (let panel = heading.parentElement, depth=0; panel && panel!==document.body && depth<8; panel=panel.parentElement,depth++) {
+        const buttons = [...panel.querySelectorAll(buttonSelector)].filter(visible);
+        const label = button => normalized(button.getAttribute("aria-label") || button.textContent);
+        const cancel = buttons.find(button => cancelLabel.test(label(button)));
+        const clear = buttons.find(button => clearLabel.test(label(button)));
+        if (!cancel || !clear || cancel===clear) continue;
+        if (buttons.length>8 || panel.matches('#main-view,[data-testid="now-playing-bar"]')) break;
+        let row=cancel.parentElement;
+        while (row && !row.contains(clear)) row=row.parentElement;
+        if (!row || !panel.contains(row)) break;
+        found.set(panel,{row,cancel,clear});
+        break;
+      }
+    }
+    return found;
+  }
+  function releaseQueueConfirmation(panel,state) {
+    if (state.ownedPopover) {
+      try { if (panel.matches(":popover-open")) panel.hidePopover(); } catch (_) {}
+      if (panel.getAttribute("popover")==="manual") panel.removeAttribute("popover");
+    }
+    panel.removeAttribute("data-onlyfy-queue-confirm");
+    state.row.removeAttribute("data-onlyfy-queue-actions");
+    panel.removeAttribute("data-onlyfy-direct-actions");
+    for (const key of ["width","height","left","top"]) panel.style.removeProperty("--of-confirm-"+key);
+    queueConfirmations.delete(panel);
+  }
+  function fitQueueConfirmations() {
+    const found = enabled ? findQueueConfirmations() : new Map();
+    for (const [panel,state] of queueConfirmations) {
+      if (!found.has(panel) || found.get(panel).row!==state.row) releaseQueueConfirmation(panel,state);
+    }
+    const viewport=window.visualViewport;
+    const vw=viewport?.width || document.documentElement.clientWidth;
+    const vh=viewport?.height || document.documentElement.clientHeight;
+    const vx=viewport?.offsetLeft || 0, vy=viewport?.offsetTop || 0;
+    for (const [panel,details] of found) {
+      let state=queueConfirmations.get(panel);
+      if (!state) {
+        state={...details,ownedPopover:false};
+        queueConfirmations.set(panel,state);
+        panel.setAttribute("data-onlyfy-queue-confirm","");
+        if (details.row===panel) panel.setAttribute("data-onlyfy-direct-actions","");
+        else details.row.setAttribute("data-onlyfy-queue-actions","");
+        // Keep native modal focus management; no reparenting or replacement of
+        // Spotify's actions. Escape desktop portal clipping when possible.
+        if (!panel.closest("dialog[open]") && !panel.hasAttribute("popover") && typeof panel.showPopover==="function") {
+          try {
+            panel.setAttribute("popover","manual"); panel.showPopover();
+            state.ownedPopover=true;
+          } catch (_) { panel.removeAttribute("popover"); }
+        }
+      }
+      for (const [key,value] of [
+        ["width",Math.max(1,Math.min(420,Math.floor(vw-24)))],
+        ["height",Math.max(1,Math.floor(vh-24))],
+        ["left",vx+vw/2],["top",vy+vh/2]
+      ]) {
+        const property="--of-confirm-"+key,pixels=Math.round(value)+"px";
+        if (panel.style.getPropertyValue(property)!==pixels) panel.style.setProperty(property,pixels);
+      }
     }
   }
 
@@ -180,6 +260,7 @@
     const active = new Set();
     if (enabled) for (const root of document.querySelectorAll(DIALOG_SELECTOR)) {
       if (!visible(root) || root.closest('[hidden],[aria-hidden="true"]')) continue;
+      if (root.closest("[data-onlyfy-queue-confirm]") || root.querySelector("[data-onlyfy-queue-confirm]")) continue;
       if (root.parentElement?.closest(DIALOG_SELECTOR)) continue;
       let panel = [...fittedDialogs].find(([,state]) => state.root === root)?.[0];
       if (!panel?.isConnected || !root.contains(panel) || !visible(panel))
@@ -672,6 +753,7 @@
         bar.toggleAttribute("data-onlyfy-remote-playback", !!bar.textContent.trim());
       syncScrollOwner(syncPlayerPane());
       addToActiveMenu();
+      fitQueueConfirmations();
       fitMenus();
       fitDialogs();
       restoreTitles();
@@ -743,7 +825,7 @@
       onTouch(event);
     }, true);
     document.addEventListener("fullscreenchange", exitMobileFullscreen);
-    document.addEventListener("transitionend", event => { if (event.target.closest?.(MENU_SELECTOR + "," + DIALOG_SELECTOR)) scheduleScan(); }, true);
+    document.addEventListener("transitionend", event => { if (event.target.closest?.(FLOAT_SELECTOR + "," + DIALOG_SELECTOR)) scheduleScan(); }, true);
     window.addEventListener("resize", scheduleScan);
     window.visualViewport?.addEventListener("resize", scheduleScan);
     window.visualViewport?.addEventListener("scroll", scheduleScan);

@@ -113,7 +113,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.3.6");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.3.7");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {

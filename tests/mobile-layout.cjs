@@ -453,6 +453,7 @@ async function test(browser) {
     await checkMenu('#track-menu');
     await page.locator('#share-entry').tap();
     await checkMenu('#child-menu');
+    if(process.env.SHOTS && width===390) await page.screenshot({path:'phone-screens/share390.jpg',quality:80});
     await page.locator('#child-menu').getByRole('menuitem',{name:'Copy song link'}).tap();
     assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link']);
     await page.locator('#playlist-entry').tap();
@@ -479,16 +480,16 @@ async function test(browser) {
   // Check real hit targets and that both native outcomes are preserved.
   for (const [width,height] of [[320,568],[360,780],[390,844],[480,900],[640,360]]) {
     await page.setViewportSize({width,height});
-    await page.evaluate(()=>{
+    await page.evaluate(({anonymous,localized})=>{
       document.body.insertAdjacentHTML('beforeend','<div id="confirm-fixture"><div id="playing-song">Now playing</div><div class="queued-song">Next 1</div><div class="queued-song">Next 2</div><button id="clear-queue">Clear queue</button></div>');
       const open=document.querySelector('#clear-queue');
       open.onclick=()=>{
-        document.body.insertAdjacentHTML('beforeend', `<div id="confirm-backdrop" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:#0009;z-index:99;display:flex;align-items:center;justify-content:center">
+        document.body.insertAdjacentHTML('beforeend', `<div id="confirm-backdrop" ${anonymous?'':'role="dialog" aria-modal="true"'} style="position:fixed;inset:0;background:#0009;z-index:99;display:flex;align-items:center;justify-content:center;${anonymous?'transform:translateX(0);overflow:hidden':''}">
           <section id="confirm-panel" style="width:520px;min-width:520px;background:white;color:black;border-radius:8px;padding:32px;transform:translateX(10px)">
-            <div style="width:500px;min-width:500px;padding:12px"><h2>Clear queue?</h2><p>You can't undo this.</p></div>
+            <div style="width:500px;min-width:500px;padding:12px">${anonymous?'<div style="font-size:24px;font-weight:bold">'+(localized?'Limpar fila?':'Clear queue?')+'</div>':'<h2>Clear queue?</h2>'}<p>You can't undo this.</p></div>
             <div id="confirm-actions" style="display:flex;justify-content:flex-end;gap:12px;width:500px;min-width:500px;padding:18px">
-              <div style="min-width:160px"><button id="cancel-clear" style="min-width:160px;padding:20px">Cancel</button></div>
-              <div style="min-width:180px"><button id="confirm-clear" style="min-width:180px;padding:20px;background:#d11">Clear queue permanently</button></div>
+              <div style="min-width:160px"><button id="cancel-clear" style="min-width:160px;padding:20px">${localized?'Cancelar':'Cancel'}</button></div>
+              <div style="min-width:180px"><button id="confirm-clear" style="min-width:180px;padding:20px;background:#d11"><span style="display:inline-block;min-width:180px">${localized?'Limpar':anonymous?'Clear':'Clear queue permanently'}</span></button></div>
             </div>
           </section></div>`);
         const close=()=>{document.querySelector('#confirm-backdrop').remove();open.focus()};
@@ -497,9 +498,9 @@ async function test(browser) {
       };
       // Place the queue control in the viewport, above the native dock.
       document.querySelector('#confirm-fixture').style.cssText='position:fixed;top:66px;left:8px;z-index:50;background:#222';
-    });
+    },{anonymous:width===390||width===480,localized:width===480});
     const checkDialog=async()=>{
-      await page.waitForFunction(()=>document.querySelector('#confirm-panel')?.hasAttribute('data-onlyfy-dialog-panel'));
+      await page.waitForFunction(()=>document.querySelector('#confirm-panel')?.hasAttribute('data-onlyfy-queue-confirm'));
       const measured=await page.locator('#confirm-panel').evaluate(panel=>{
         const r=panel.getBoundingClientRect();
         const actions=[...panel.querySelectorAll('button')].map(button=>{const b=button.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height,hit:button.contains(document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2))}});
@@ -512,6 +513,7 @@ async function test(browser) {
       }
     };
     await page.locator('#clear-queue').tap(); await checkDialog();
+    if(process.env.SHOTS) await page.screenshot({path:'phone-screens/confirm'+width+'.jpg',quality:85});
     await page.locator('#cancel-clear').scrollIntoViewIfNeeded();
     await page.locator('#cancel-clear').tap();
     assert.equal(await page.locator('.queued-song').count(),2);
@@ -526,6 +528,18 @@ async function test(browser) {
     await page.evaluate(()=>document.querySelector('#confirm-fixture').remove());
   }
   await page.setViewportSize({width:320,height:780});
+  // Spotify has interactive announcements inside tooltip-role Tippy popups.
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend','<div id="tip-root" data-tippy-root><div class="tippy-box encore-announcement-set" id="interactive-tip" role="tooltip" style="position:fixed;top:60px;left:200px;width:360px;background:#282828;color:white"><div data-testid="createPlaylist-hook" style="min-width:300px"><p>Create a playlist</p><button id="tip-dismiss">Not now</button></div></div></div><div id="passive-tip" role="tooltip">Passive tooltip</div>');
+    document.querySelector('#tip-dismiss').onclick=()=>{window.tipDismissed=true;document.querySelector('#tip-root').remove()};
+  });
+  await page.waitForFunction(()=>document.querySelector('#interactive-tip')?.hasAttribute('data-onlyfy-floating-menu'));
+  assert.ok(await page.locator('#interactive-tip').isVisible());
+  assert.ok(!(await page.locator('#passive-tip').isVisible()));
+  if(process.env.SHOTS) await page.screenshot({path:'phone-screens/announcement320.jpg',quality:85});
+  await page.locator('#tip-dismiss').tap();
+  assert.equal(await page.evaluate(()=>window.tipDismissed),true);
+  await page.evaluate(()=>document.querySelector('#passive-tip').remove());
   // Native HTML dialog keeps its modal semantics, form inputs and Escape.
   await page.evaluate(()=>{
     document.body.insertAdjacentHTML('beforeend','<dialog id="native-edit" style="width:480px;min-width:480px;padding:32px"><form method="dialog" style="min-width:420px"><h2>Edit playlist</h2><input aria-label="Playlist title" style="min-width:400px"><footer style="display:flex;min-width:420px"><button value="cancel">Cancel</button><button value="save">Save changes</button></footer></form></dialog>');
@@ -544,7 +558,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.6');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.7');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);

@@ -15,9 +15,10 @@ window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:asy
 </script>
 <script>/*ONLYFY_JS*/</script>
 <script>
+let anonymous=false;
 const $=id=>document.getElementById(id);
 $("open").onclick=()=>{
-  document.body.insertAdjacentHTML("beforeend",'<div id="backdrop" role="dialog" aria-modal="true"><section id="panel"><div id="copy"><h2>Clear queue?</h2><p>You cannot undo this.</p></div><div id="actions"><div><button id="cancel">Cancel</button></div><div><button id="confirm">Clear queue permanently</button></div></div></section></div>');
+  document.body.insertAdjacentHTML("beforeend",'<div id="backdrop" '+(anonymous?'style="transform:translateX(0);overflow:hidden"':'role="dialog" aria-modal="true"')+'><section id="panel"><div id="copy"><h2>Clear queue?</h2><p>You cannot undo this.</p></div><div id="actions"><div><button id="cancel">Cancel</button></div><div><button id="confirm">Clear queue permanently</button></div></div></section></div>');
   $("cancel").onclick=()=>$("backdrop").remove();
   $("confirm").onclick=()=>{$("queued").remove();$("backdrop").remove()};
 };
@@ -25,7 +26,7 @@ const wait=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await 
 const check=(condition,msg)=>{if(!condition)throw Error(msg)};
 async function openAndCheck(){
   $("open").click();
-  await wait(()=>$("panel")?.hasAttribute("data-onlyfy-dialog-panel"));
+  await wait(()=>$("panel")?.hasAttribute("data-onlyfy-queue-confirm"));
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const panel=$("panel"),r=panel.getBoundingClientRect(),width=visualViewport.width,height=visualViewport.height;
   check(width<550,"not a phone viewport "+width);
@@ -43,6 +44,9 @@ async function openAndCheck(){
     await wait(()=>document.documentElement.classList.contains("onlyfy-mobile-layout"));
     await openAndCheck();$("cancel").click();
     check($("queued")&&$("playing")&&!$("panel"),"Cancel changed queue");
+    anonymous=true;
+    await openAndCheck();$("cancel").click();
+    check($("queued")&&$("playing")&&!$("panel"),"Anonymous Cancel changed queue");
     await openAndCheck();$("confirm").click();
     check(!$("queued")&&$("playing")&&!$("panel"),"Clear outcome");
     document.title="OnlyFy dialog PASS";
