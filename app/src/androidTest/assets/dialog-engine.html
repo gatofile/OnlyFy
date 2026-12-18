@@ -18,7 +18,7 @@ window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:asy
 let anonymous=false;
 const $=id=>document.getElementById(id);
 $("open").onclick=()=>{
-  document.body.insertAdjacentHTML("beforeend",'<div id="backdrop" '+(anonymous?'style="transform:translateX(0);overflow:hidden"':'role="dialog" aria-modal="true"')+'><section id="panel"><div id="copy"><h2>Clear queue?</h2><p>You cannot undo this.</p></div><div id="actions"><div><button id="cancel">Cancel</button></div><div><button id="confirm">Clear queue permanently</button></div></div></section></div>');
+  document.body.insertAdjacentHTML("beforeend",'<div id="backdrop" '+(anonymous?'style="transform:translateX(0);overflow:hidden"':'role="dialog" aria-modal="true"')+'><section id="panel"><div id="copy"><h2>Clear queue?</h2><p>You cannot undo this.</p></div><div id="actions"><div><button id="cancel">Cancel</button></div><div style="height:92px;min-height:92px;padding:8px;transform:scale(1.05)"><div style="height:80px"><button id="confirm" style="height:76px;min-height:76px"><span style="display:block;min-height:64px;line-height:48px;transform:translateY(-8px)">Clear queue permanently</span></button></div></div></div></section></div>');
   $("cancel").onclick=()=>$("backdrop").remove();
   $("confirm").onclick=()=>{$("queued").remove();$("backdrop").remove()};
 };
@@ -32,6 +32,7 @@ async function openAndCheck(){
   check(width<550,"not a phone viewport "+width);
   check(r.left>=6&&r.right<=width-6&&r.top>=6&&r.bottom<=height-6,"panel bounds "+JSON.stringify(r));
   check(panel.scrollWidth<=panel.clientWidth+1,"horizontal overflow");
+  check(Math.abs($("cancel").getBoundingClientRect().height-$("confirm").getBoundingClientRect().height)<=1,"unequal action heights");
   for(const name of ["cancel","confirm"]){
     const button=$(name);button.scrollIntoView({block:"nearest"});
     const b=button.getBoundingClientRect();

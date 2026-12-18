@@ -170,22 +170,6 @@ public final class SmokeInstrumentation extends Instrumentation {
         check("OnlyFy dialog PASS".equals(result.get()), result.get());
     }
 
-    private void checkTrackShare(MainActivity activity) {
-        String link = "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT";
-        Intent chooser = MainActivity.trackShareChooser(link);
-        check(chooser != null && Intent.ACTION_CHOOSER.equals(chooser.getAction()), "Expected native chooser");
-        Intent send = chooser.getParcelableExtra(Intent.EXTRA_INTENT);
-        check(send != null && Intent.ACTION_SEND.equals(send.getAction()) && "text/plain".equals(send.getType()), "Expected text share");
-        check(link.equals(send.getStringExtra(Intent.EXTRA_TEXT)), "Incorrect song link");
-        check(MainActivity.trackShareChooser("https://example.com/track/4cOdK2wGLETKBW3PvgPWqT") == null, "External link accepted");
-        check(MainActivity.trackShareChooser("https://open.spotify.com/album/4cOdK2wGLETKBW3PvgPWqT") == null, "Album link accepted");
-        ActivityMonitor monitor = addMonitor(new android.content.IntentFilter(Intent.ACTION_CHOOSER), null, true);
-        runOnMainSync(() -> activity.startActivity(chooser));
-        waitForIdleSync();
-        check(monitor.getHits() == 1, "Share chooser was not launched");
-        removeMonitor(monitor);
-    }
-
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -194,8 +178,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             MainActivity activity = (MainActivity)startActivitySync(intent);
             if (dialogLayoutTest) {
                 checkDialogLayout(activity);
-                checkTrackShare(activity);
-                result.putString("stream", "PASS: GeckoView dialog layout and actions.\nPASS: Android song share chooser.\n");
+                result.putString("stream", "PASS: GeckoView dialog layout and actions.\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }

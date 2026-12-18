@@ -3,10 +3,8 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.8";
+  const APP_VERSION = "1.3.9";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
-  const SHARE_PROMPT = "__ONLYFY_SHARE_TRACK__";
-  const SHARE_ID = "onlyfy-share-track";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
@@ -186,6 +184,7 @@
     state.cancel.removeAttribute("data-onlyfy-clear-cancel");
     state.clear.removeAttribute("data-onlyfy-clear-confirm");
     state.row.removeAttribute("data-onlyfy-queue-actions");
+    for (const wrapper of state.wrappers || []) wrapper.removeAttribute("data-onlyfy-action-branch");
     panel.removeAttribute("data-onlyfy-direct-actions");
     panel.removeAttribute("data-onlyfy-long-actions");
     for (const key of ["width","height","left","top"]) panel.style.removeProperty("--of-confirm-"+key);
@@ -203,7 +202,10 @@
     for (const [panel,details] of found) {
       let state=queueConfirmations.get(panel);
       if (!state) {
-        state={...details,ownedPopover:false};
+        state={...details,ownedPopover:false,wrappers:new Set()};
+        for (const action of [details.cancel,details.clear]) for(let el=action.parentElement;el && el!==details.row;el=el.parentElement) {
+          state.wrappers.add(el); el.setAttribute("data-onlyfy-action-branch","");
+        }
         queueConfirmations.set(panel,state);
         panel.setAttribute("data-onlyfy-queue-confirm","");
         details.cancel.setAttribute("data-onlyfy-clear-cancel","");
@@ -564,85 +566,120 @@
     return playerPane;
   }
 
-  let shareHost=null, shareQueueBranch=null;
-  function canonicalTrackLink(value) {
-    if (!value) return null;
-    const uri=String(value).trim();
-    const spotify=uri.match(/^spotify:(track|episode):([A-Za-z0-9]{22})$/);
-    if (spotify) return "https://open.spotify.com/"+spotify[1]+"/"+spotify[2];
-    try {
-      const url=new URL(uri, "https://open.spotify.com/");
-      if (url.origin!=="https://open.spotify.com" || url.username || url.password) return null;
-      const match=url.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?(track|episode)\/([A-Za-z0-9]{22})\/?$/);
-      return match ? "https://open.spotify.com/"+match[1]+"/"+match[2] : null;
-    } catch (_) { return null; }
+  // Keep the original three-dot buttons accessible in every song list,
+  // including buttons concealed by hidden desktop hover wrappers.
+  const SONG_ROW='[data-testid="tracklist-row"],[data-testid="queue-track"],[data-testid="queue-track-row"],[data-testid="track-row"],.main-trackList-trackListRow,[data-testid="search-track-row"]';
+  const SONG_LINK='a[href*="/track/"],a[href^="spotify:track:"],a[href*="/episode/"],[data-uri^="spotify:track:"],[data-track-uri^="spotify:track:"]';
+  const MORE_BUTTON='button[data-testid="more-button"],button[data-testid="context-menu-button"],[data-testid="context-menu-button"] button,button[aria-label^="More options" i],button[aria-label^="Mais opções" i],button[aria-label^="Weitere Optionen" i],button[aria-haspopup="menu"],[role="button"][data-testid="more-button"]';
+  const songRows=new Set(), songMenuNodes=new Set();
+  function findNativeSongMenu(row) {
+    const valid=el=>!el.hasAttribute("data-onlyfy-song-fallback") && !el.closest('[role="menu"],[role="dialog"]');
+    const buttons=[...row.querySelectorAll(MORE_BUTTON)].filter(valid);
+    return buttons.find(el=>el.matches('[data-testid="more-button"],[data-testid="context-menu-button"],[data-testid="context-menu-button"] button')) || buttons[0] || null;
   }
-  function currentTrackLink(player) {
-    const widget=player?.querySelector('[data-testid="now-playing-widget"]');
-    if (!widget) return null;
-    const title=widget.querySelector('[data-testid="context-item-info-title"],[data-testid="context-item-link"]');
-    const preferred=[title,title?.closest('a[href]'),title?.querySelector('a[href]')].filter(Boolean);
-    const candidates=[...preferred,widget,...widget.querySelectorAll('a[href],[data-uri],[data-track-uri],[data-spotify-uri]')];
-    for (const node of candidates) for (const attr of ["href","data-uri","data-track-uri","data-spotify-uri"]) {
-      const link=canonicalTrackLink(node.getAttribute(attr));
-      if(link) return link;
-    }
-    return null;
+  function showSongContext(row,button,event) {
+    event.preventDefault(); event.stopPropagation();
+    const existing=findNativeSongMenu(row);
+    if(existing) { existing.click(); return; }
+    const rect=button.getBoundingClientRect();
+    const point={bubbles:true,cancelable:true,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2};
+    // Hover-mounted buttons are still Spotify's real React actions.
+    try { row.dispatchEvent(new PointerEvent("pointerover",{...point,pointerType:"mouse"})); } catch(_) {}
+    row.dispatchEvent(new MouseEvent("mouseover",point));
+    requestAnimationFrame(()=>{
+      if(!row.isConnected) return;
+      const native=findNativeSongMenu(row);
+      if(native) { native.click(); return; }
+      // A song row without a hover action can expose its original right-click menu.
+      const target=row.querySelector(SONG_LINK) || row;
+      target.dispatchEvent(new MouseEvent("contextmenu",{...point,button:2,buttons:2}));
+      setTimeout(()=>{
+        if(!row.isConnected || activeMenu()) return;
+        // Don't invent menu actions or share a guessed song.
+        const native=findNativeSongMenu(row);
+        if(native) native.click();
+      },180);
+    });
   }
-  function shareCurrentTrack() {
-    const player=document.querySelector(PLAYER);
-    const link=currentTrackLink(player);
-    if (link) {
-      try { window.prompt(SHARE_PROMPT,link); } catch (_) {}
-      return;
-    }
-    // Some tracks expose their sharing actions only through the native menu.
-    const widget=player?.querySelector('[data-testid="now-playing-widget"]');
-    const more=widget?.querySelector('button[data-testid="more-button"],button[aria-haspopup="menu"]');
-    if (more) { more.click(); return; }
-    try { window.prompt(SHARE_PROMPT,""); } catch (_) {}
-  }
-  function syncShareButton() {
-    const player=enabled && document.querySelector(PLAYER);
-    const queue=player?.querySelector?.(PLAYER_BUTTONS.queue);
-    const lyrics=player?.querySelector?.(PLAYER_BUTTONS.lyrics);
-    let branch=queue, host=queue?.parentElement;
-    // Keep lyrics and queue in the original React tree. Find the utility
-    // group containing both, never the main player or track info.
-    if (queue && lyrics) {
-      for(let node=queue.parentElement;node && node!==player;node=node.parentElement) {
-        if(node.contains(lyrics)) { host=node; break; }
+  function syncSongMenus() {
+    const nextRows=new Set(), nextNodes=new Set();
+    if(enabled) {
+      for(const row of document.querySelectorAll(SONG_ROW)) if(!row.querySelector('[role="columnheader"]') && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
+      // Queue builds sometimes omit both track links and semantic row IDs.
+      // Restrict artwork-based discovery to the active queue and a single
+      // row-sized ancestor containing a visible text label.
+      const queue=document.querySelector('[data-onlyfy-player-pane="queue"]');
+      if(queue) for(const artwork of queue.querySelectorAll("img")) {
+        let row=artwork.closest(SONG_ROW+",[role=row],[role=listitem],li");
+        if(!row) for(let el=artwork.parentElement,depth=0;el&&el!==queue&&depth<7;el=el.parentElement,depth++) {
+          const box=el.getBoundingClientRect();
+          if(box.width>=queue.clientWidth*.65 && box.height>=40 && box.height<=180 && el.textContent.trim() && el.querySelectorAll("img").length===1) { row=el;break; }
+        }
+        if(row && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
       }
-      while(branch?.parentElement && branch.parentElement!==host) branch=branch.parentElement;
+      // Search suggestions, home song cards and alternative queue markup.
+      for(const link of document.querySelectorAll(SONG_LINK)) {
+        if(link.closest(PLAYER+', [role="menu"],[role="dialog"],[hidden],[aria-hidden="true"]')) continue;
+        let row=link.closest(SONG_ROW+', [role="row"],[role="listitem"],li,[data-encore-id="card"]');
+        if(!row && link.closest('[data-onlyfy-player-pane="queue"]')) {
+          for(let el=link.parentElement,depth=0;el && depth<5 && !el.hasAttribute("data-onlyfy-player-pane");el=el.parentElement,depth++) {
+            if(el.querySelector('img') && el.querySelectorAll(SONG_LINK).length<=2) { row=el; break; }
+          }
+        }
+        if(row && !row.querySelector('[role="columnheader"]')) nextRows.add(row);
+      }
     }
-    if (!queue || !host || host===player || !branch || host.querySelector('[data-testid="player-controls"]')) {
-      host=null; branch=null;
+    for(const row of songRows) if(!nextRows.has(row)) {
+      row.removeAttribute("data-onlyfy-song-row"); row.removeAttribute("data-onlyfy-song-card"); row.removeAttribute("data-onlyfy-song-relative");
+      row.querySelector(':scope > [data-onlyfy-song-fallback]')?.remove();
     }
-    if(shareHost!==host || shareQueueBranch!==branch) {
-      shareHost?.removeAttribute("data-onlyfy-share-group");
-      shareQueueBranch?.removeAttribute("data-onlyfy-share-queue");
-      shareHost=host; shareQueueBranch=branch;
+    for(const row of nextRows) {
+      const native=findNativeSongMenu(row);
+      let fallback=row.querySelector(':scope > [data-onlyfy-song-fallback]');
+      if(native) {
+        fallback?.remove(); row.removeAttribute("data-onlyfy-song-row"); row.removeAttribute("data-onlyfy-song-card"); row.removeAttribute("data-onlyfy-song-relative");
+        native.setAttribute("data-onlyfy-song-menu",""); nextNodes.add(native);
+        for(let el=native.parentElement;el && el!==row;el=el.parentElement) {
+          el.setAttribute("data-onlyfy-song-menu-path",""); nextNodes.add(el);
+          if(getComputedStyle(el).display==="none") el.setAttribute("data-onlyfy-song-menu-unhide","");
+        }
+      } else {
+        row.setAttribute("data-onlyfy-song-row","");
+        if(getComputedStyle(row).position==="static") row.setAttribute("data-onlyfy-song-relative","");
+        if(row.matches('[data-encore-id="card"]')) row.setAttribute("data-onlyfy-song-card","");
+        if(!fallback) {
+          fallback=document.createElement("button"); fallback.type="button";
+          fallback.setAttribute("data-onlyfy-song-fallback","");
+          fallback.setAttribute("aria-label","More song options");
+          fallback.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+          fallback.addEventListener("pointerdown",e=>e.stopPropagation());
+          fallback.addEventListener("click",e=>showSongContext(row,fallback,e)); row.appendChild(fallback);
+        }
+      }
     }
-    let button=document.getElementById(SHARE_ID);
-    if(!host) { button?.remove(); return; }
-    if(!button || button.parentElement!==host) {
-      button?.remove();
-      button=document.createElement("button");
-      button.id=SHARE_ID; button.type="button";
-      button.setAttribute("aria-label","Share currently playing song");
-      button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>';
-      button.addEventListener("click",event=>{event.stopPropagation();shareCurrentTrack();});
-      host.appendChild(button);
-    }
-    if(!host.hasAttribute("data-onlyfy-share-group")) host.setAttribute("data-onlyfy-share-group","");
-    if(!branch.hasAttribute("data-onlyfy-share-queue")) branch.setAttribute("data-onlyfy-share-queue","");
+    for(const el of songMenuNodes) if(!nextNodes.has(el)) for(const attr of ["data-onlyfy-song-menu","data-onlyfy-song-menu-path","data-onlyfy-song-menu-unhide"]) el.removeAttribute(attr);
+    songRows.clear(); nextRows.forEach(row=>songRows.add(row));
+    songMenuNodes.clear(); nextNodes.forEach(el=>songMenuNodes.add(el));
   }
-  let queueHeader=null;
+
+  let queueHeader=null, queueHeaderPath=[];
   function syncQueueHeader(panel) {
     const queue=panel?.getAttribute("data-onlyfy-player-pane")==="queue"?panel:null;
-    const heading=queue && [...queue.querySelectorAll('h1,h2,h3,header,[role="heading"]')].find(el=>
+    const heading=queue && [...queue.querySelectorAll('h1,h2,h3,header,[role="heading"],[data-encore-id="type"],span,div:not(:has(*))')].find(el=>
       /^(queue|play queue|fila|fila de reprodução|warteschlange)$/i.test(el.textContent.trim()) && visible(el));
-    const header=heading && (heading.closest('header') || heading.parentElement?.querySelector('button') && heading.parentElement || heading);
+    let header=heading && (heading.closest("header") || heading.parentElement?.querySelector("button") && heading.parentElement || heading);
+    // Spotify sometimes puts the visible heading and close action inside a
+    // separate sticky/absolute wrapper. Keep that wrapper in normal flow.
+    if(header && queue?.contains(header)) for(let el=header.parentElement;el && el!==queue;el=el.parentElement) {
+      if(el.querySelector("[data-testid=tracklist-row],[data-testid=queue-track],[role=row],[role=listitem],li,ol")) break;
+      if(el.querySelector("button") && !/now playing|next in queue|next from/i.test(el.textContent)) header=el;
+      else break;
+    }
+    const path=[];
+    if(header && queue?.contains(header)) for(let el=heading;el&&el!==header;el=el.parentElement) if(el.hasAttribute("data-onlyfy-queue-header-inner") || /^(absolute|fixed|sticky)$/.test(getComputedStyle(el).position)) path.push(el);
+    for(const el of queueHeaderPath) if(!path.includes(el)) el.removeAttribute("data-onlyfy-queue-header-inner");
+    for(const el of path) el.setAttribute("data-onlyfy-queue-header-inner","");
+    queueHeaderPath=path;
     if (header!==queueHeader) {
       queueHeader?.removeAttribute("data-onlyfy-queue-header");
       queueHeader=header || null;
@@ -845,7 +882,7 @@
       syncSearch();
       if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR))
         bar.toggleAttribute("data-onlyfy-remote-playback", !!bar.textContent.trim());
-      syncShareButton();
+      syncSongMenus();
       const pane=syncPlayerPane();
       syncQueueHeader(pane);
       syncScrollOwner(pane);

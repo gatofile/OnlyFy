@@ -54,7 +54,7 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div><div data-testid="connect-bar" style="min-height:18px"> </div></aside></footer>
 <div id="expanded-panel-portal" style="grid-area:right-sidebar"><section><h2>Now Playing</h2><ol><li>Related song</li></ol></section></div>
-<div id="native-rail" hidden><div style="width:286px"><h2>Queue</h2><ol>${Array.from({length:24},(_,i)=>`<li style="min-height:44px">Track ${i+1}</li>`).join('')}</ol></div></div>
+<div id="native-rail" hidden><div style="width:286px"><h2>Queue</h2><ol>${Array.from({length:24},(_,i)=>`<li data-testid="queue-track" style="min-height:44px;display:flex;align-items:center;justify-content:space-between"><span>Track ${i+1}</span>${i%2===0?'<div style="opacity:0;visibility:hidden;display:none" data-testid="context-menu-button"><button data-testid="more-button" aria-label="More options" style="opacity:0">⋯</button></div>':''}</li>`).join('')}</ol></div></div>
 </div></div></div>`;
 async function test(browser) {
   const page = await browser.newPage({hasTouch:true, isMobile:true,viewport:{width:390,height:844}});
@@ -63,7 +63,7 @@ async function test(browser) {
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
   await page.evaluate(()=>{
-    window.shareRequests=[]; window.prompt=(message,mode)=>{if(message==="__ONLYFY_SHARE_TRACK__")window.shareRequests.push(mode);else window.mode=mode};
+    window.prompt=(_,mode)=>{window.mode=mode};
     window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
@@ -186,12 +186,7 @@ async function test(browser) {
         if(selector.includes('button')) assert.ok(w>=44 && h>=44);
       }
     }
-    const shareButton=page.locator('#onlyfy-share-track');
-    const queueLocation=await page.locator('[data-testid=control-button-queue]').boundingBox();
-    const shareLocation=await shareButton.boundingBox();
-    assert.ok(shareLocation.y>=queueLocation.y+queueLocation.height-1 && Math.abs(shareLocation.x-queueLocation.x)<=2,JSON.stringify({shareLocation,queueLocation}));
-    await shareButton.tap();
-    assert.equal(await page.evaluate(()=>window.shareRequests.at(-1)),'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');
+    assert.equal(await page.locator("#onlyfy-share-track").count(),0);
     // Home has a single vertical scroll owner. Navigation and play controls
     // must not move when the page itself scrolls.
     const mainScroll=page.locator('#home-scroll');
@@ -245,13 +240,11 @@ async function test(browser) {
         const panelId = width===320?'native-rail':'Desktop_PanelContainer_Id';
         assert.equal(await panel.getAttribute('id'),panelId);
         assert.ok(await page.evaluate(()=>window.queueMeasurements.every(([w,r,h])=>r>=w-1&&h>80)), 'Native rail must be measurable before list mount');
-        await page.locator('#onlyfy-share-track').tap();
-        assert.equal(await page.evaluate(()=>window.shareRequests.at(-1)),'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');
         const header=panel.locator('[data-onlyfy-queue-header]');
         await header.waitFor();
         assert.equal(await header.evaluate(el=>getComputedStyle(el).position),'relative');
         const firstTrack = panel.locator('li').first();
-        assert.equal(await firstTrack.textContent(),'Track 1');
+        assert.ok((await firstTrack.textContent()).includes('Track 1'));
         try {
           await firstTrack.waitFor({state:'visible', timeout:4000});
           await page.waitForFunction(w=>{
@@ -259,6 +252,17 @@ async function test(browser) {
             return pane && pane.clientWidth===w && pane.firstElementChild?.clientWidth===w;
           },width,{timeout:4000});
           await firstTrack.scrollIntoViewIfNeeded();
+          const dots=firstTrack.locator('[data-onlyfy-song-menu]');
+          await dots.waitFor();
+          assert.ok(await dots.evaluate(el=>{let b=el.getBoundingClientRect();return b.width>=44&&b.height>=44&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}));
+          await dots.evaluate(el=>el.addEventListener("click",()=>window.queueNativeOpened=true,{once:true}));
+          await dots.tap(); assert.equal(await page.evaluate(()=>window.queueNativeOpened),true);
+          const fallback=panel.locator('li').nth(1).locator('[data-onlyfy-song-fallback]');
+          await fallback.waitFor();
+          await fallback.evaluate(el=>el.closest('li').addEventListener('contextmenu',e=>{e.preventDefault();window.queueContextOpened=true;},{once:true}));
+          await fallback.tap();
+          await page.waitForFunction(()=>window.queueContextOpened===true);
+          await page.evaluate(()=>window.queueContextOpened=false);
           // Overlay styling changes the native grid position. Repeated
           // observer scans must retain the real rail, not the empty portal.
           for (let scan=0;scan<3;scan++) {
@@ -435,12 +439,31 @@ async function test(browser) {
     const bounds=await page.locator('#global-nav-bar').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:innerWidth,scrollX:window.scrollX}));
     assert.ok(bounds.left>=-1&&bounds.right>=bounds.width-1&&bounds.right<=bounds.width+1&&bounds.scrollX===0,JSON.stringify(bounds));
   };
-  await page.evaluate(()=>document.querySelector('[data-testid=context-item-link]').setAttribute('href','/episode/7m4dWtTAd7OhgM8eyfhYfS'));
-  await page.locator('#onlyfy-share-track').tap();
-  assert.equal(await page.evaluate(()=>window.shareRequests.at(-1)),'https://open.spotify.com/episode/7m4dWtTAd7OhgM8eyfhYfS');
-  await page.evaluate(()=>document.querySelector('[data-testid=context-item-link]').setAttribute('href','https://example.com/track/4cOdK2wGLETKBW3PvgPWqT'));
-  await page.locator('#onlyfy-share-track').tap();
-  assert.equal(await page.evaluate(()=>window.shareRequests.at(-1)),'');
+  // Persistent options on album/playlist song rows, a home song card and a
+  // row whose menu is mounted only after pointer hover.
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{
+    document.querySelector('main').innerHTML='<div id="song-menu-fixture"><div data-testid="tracklist-row" id="album-track" style="min-height:54px"><div role="gridcell">1</div><div role="gridcell"><a href="/track/4cOdK2wGLETKBW3PvgPWqT">Album song</a></div><div role="gridcell"><div style="display:none;opacity:0" data-testid="context-menu-button"><button data-testid="more-button" style="opacity:0">⋯</button></div></div></div><div role="listitem" id="playlist-track" style="min-height:54px;display:flex;align-items:center"><a href="/track/7m4dWtTAd7OhgM8eyfhYfS">Playlist song</a></div><div data-encore-id="card" id="song-card" style="height:100px;background:#282828"><a href="/track/4cOdK2wGLETKBW3PvgPWqT">Home song card</a></div></div>';
+    window.songActions=[];
+    document.querySelector('#album-track button').onclick=()=>window.songActions.push("album");
+    document.querySelector('#playlist-track').addEventListener('mouseover',()=>{
+      if(document.querySelector('#playlist-track [data-testid=more-button]'))return;
+      const button=document.createElement('button');button.dataset.testid='more-button';button.textContent='⋯';button.onclick=()=>window.songActions.push("playlist");document.querySelector('#playlist-track').appendChild(button);
+    });
+    document.querySelector('#song-card').addEventListener('contextmenu',e=>{e.preventDefault();window.songActions.push("card")});
+  });
+  const albumDots=page.locator('#album-track [data-onlyfy-song-menu]');
+  const playlistDots=page.locator('#playlist-track [data-onlyfy-song-fallback]');
+  const cardDots=page.locator('#song-card [data-onlyfy-song-fallback]');
+  await albumDots.waitFor(); await playlistDots.waitFor(); await cardDots.waitFor();
+  if(process.env.SHOTS) await page.screenshot({path:'phone-screens/song-menus390.jpg',quality:85});
+  await albumDots.tap();
+  await playlistDots.tap();
+  await page.waitForFunction(()=>window.songActions.includes("playlist"));
+  await cardDots.tap();
+  await page.waitForFunction(()=>window.songActions.includes("card"));
+  assert.deepEqual(await page.evaluate(()=>window.songActions),["album","playlist","card"]);
+  await page.evaluate(()=>document.querySelector('#song-menu-fixture').remove());
   // Reproduce the phone screenshot: a desktop submenu opens into a
   // 48px strip beside a parent menu inside a clipped, transformed portal.
   for (const width of [320,390,480]) {
@@ -512,7 +535,7 @@ async function test(browser) {
             <div style="width:500px;min-width:500px;padding:12px">${anonymous?'<div style="font-size:24px;font-weight:bold">'+(localized?'Limpar fila?':'Clear queue?')+'</div>':'<h2>Clear queue?</h2>'}<p>You can't undo this.</p></div>
             <div id="confirm-actions" style="display:flex;justify-content:flex-end;gap:12px;width:500px;min-width:500px;padding:18px">
               <div style="min-width:160px"><button id="cancel-clear" style="min-width:160px;padding:20px">${localized?'Cancelar':'Cancel'}</button></div>
-              <div style="min-width:180px"><button id="confirm-clear" style="min-width:180px;padding:20px;background:#d11"><span style="display:inline-block;min-width:180px">${localized?'Limpar':anonymous?'Clear':'Clear queue permanently'}</span></button></div>
+              <div style="min-width:180px;min-height:84px;transform:scale(1.05);padding:10px"><div style="height:80px;padding:12px"><button id="confirm-clear" style="min-width:180px;height:76px;min-height:76px;padding:20px;background:#d11"><span style="display:inline-block;min-width:180px;min-height:64px;height:64px;line-height:48px;transform:translateY(-8px)">${localized?'Limpar':anonymous?'Clear':'Clear queue permanently'}</span></button></div></div>
             </div>
           </section></div>`);
         document.querySelector('#confirm-clear').focus();
@@ -535,7 +558,9 @@ async function test(browser) {
       assert.equal(measured.bg,'rgb(38, 38, 38)');
       assert.equal(measured.clearBg,'rgb(219, 22, 54)');
       assert.equal(measured.ring,'none');
+      assert.ok(Math.abs(measured.actions[0].height-measured.actions[1].height)<=1,JSON.stringify(measured));
       if(width<=380) assert.ok(measured.actions[1].top>=measured.actions[0].bottom-1,JSON.stringify(measured));
+      else assert.ok(Math.abs(measured.actions[0].top-measured.actions[1].top)<=1,JSON.stringify(measured));
       for(const b of measured.actions) {
         assert.ok(b.left>=7&&b.right<=width-7&&b.height>=44&&b.width>=44,JSON.stringify(b));
       }
@@ -587,7 +612,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.8');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.9');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -606,7 +631,7 @@ async function test(browser) {
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; dedicated track share; dark queue dialog and native focus; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
+  console.log('PASS: 5 viewports; persistent song menus; equal-height queue actions; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});

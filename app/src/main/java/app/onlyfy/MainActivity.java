@@ -169,16 +169,6 @@ public final class MainActivity extends Activity {
             }
             @Override public GeckoResult<PromptResponse> onTextPrompt(GeckoSession s, TextPrompt p) {
                 GeckoResult<PromptResponse> result = new GeckoResult<>();
-                if ("__ONLYFY_SHARE_TRACK__".equals(p.message)) {
-                    Intent chooser = trackShareChooser(p.defaultValue);
-                    result.complete(p.dismiss());
-                    if (chooser != null) ui.post(() -> {
-                        try { startActivity(chooser); }
-                        catch (ActivityNotFoundException ex) { Toast.makeText(MainActivity.this, "No sharing app available", Toast.LENGTH_SHORT).show(); }
-                    });
-                    else ui.post(() -> Toast.makeText(MainActivity.this, "No shareable song link is available yet", Toast.LENGTH_SHORT).show());
-                    return result;
-                }
                 if ("__ONLYFY_DISPLAY_MODE__".equals(p.message)) {
                     // Always request Spotify's desktop website. The toggle changes only
                     // the CSS viewport so the desktop UI can reflow for a phone screen.
@@ -219,14 +209,6 @@ public final class MainActivity extends Activity {
         showStartupState();
         handleIntent(getIntent());
 
-    }
-
-    // Only canonical Spotify media links can leave the app through this bridge.
-    static Intent trackShareChooser(String link) {
-        if (link == null || !link.matches("https://open\\.spotify\\.com/(track|episode)/[A-Za-z0-9]{22}")) return null;
-        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain");
-        send.putExtra(Intent.EXTRA_TEXT, link);
-        return Intent.createChooser(send, "Share song");
     }
 
     private void createMiniPlayer() {
@@ -354,7 +336,7 @@ public final class MainActivity extends Activity {
             if (which == 6) updates.check(true);
             if (which == 7) updates.preferences();
             if (which == 8) openLinkSettings();
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.8")
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.9")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened. You can enable automatic downloads on unmetered networks in Automatic updates. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
@@ -404,7 +386,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.3.8.
+        // One prompt per installation, including the first launch after upgrading to 1.3.9.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
