@@ -3,7 +3,7 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.9";
+  const APP_VERSION = "1.3.8.01";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
@@ -569,6 +569,7 @@
   // Keep the original three-dot buttons accessible in every song list,
   // including buttons concealed by hidden desktop hover wrappers.
   const SONG_ROW='[data-testid="tracklist-row"],[data-testid="queue-track"],[data-testid="queue-track-row"],[data-testid="track-row"],.main-trackList-trackListRow,[data-testid="search-track-row"]';
+  const SONG_CARD='[data-encore-id="card"],[data-testid="card"],.main-card-card';
   const SONG_LINK='a[href*="/track/"],a[href^="spotify:track:"],a[href*="/episode/"],[data-uri^="spotify:track:"],[data-track-uri^="spotify:track:"]';
   const MORE_BUTTON='button[data-testid="more-button"],button[data-testid="context-menu-button"],[data-testid="context-menu-button"] button,button[aria-label^="More options" i],button[aria-label^="Mais opções" i],button[aria-label^="Weitere Optionen" i],button[aria-haspopup="menu"],[role="button"][data-testid="more-button"]';
   const songRows=new Set(), songMenuNodes=new Set();
@@ -603,12 +604,12 @@
   }
   function syncSongMenus() {
     const nextRows=new Set(), nextNodes=new Set();
-    if(enabled) {
+    { // Permanent options are independent of the mobile layout preference.
       for(const row of document.querySelectorAll(SONG_ROW)) if(!row.querySelector('[role="columnheader"]') && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
       // Queue builds sometimes omit both track links and semantic row IDs.
       // Restrict artwork-based discovery to the active queue and a single
       // row-sized ancestor containing a visible text label.
-      const queue=document.querySelector('[data-onlyfy-player-pane="queue"]');
+      const queue=document.querySelector('[data-onlyfy-player-pane="queue"]') || [...document.querySelectorAll(PLAYER_PANES.queue)].find(visible);
       if(queue) for(const artwork of queue.querySelectorAll("img")) {
         let row=artwork.closest(SONG_ROW+",[role=row],[role=listitem],li");
         if(!row) for(let el=artwork.parentElement,depth=0;el&&el!==queue&&depth<7;el=el.parentElement,depth++) {
@@ -617,17 +618,24 @@
         }
         if(row && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
       }
+      // Search rows without track links can still expose native track actions.
+      for(const row of document.querySelectorAll('#main-view [role="row"],#search-dropdown [role="option"],#search-dropdown [role="listitem"]')) {
+        if(row.querySelector(SEARCH_PLAY) && findNativeSongMenu(row) && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
+      }
       // Search suggestions, home song cards and alternative queue markup.
       for(const link of document.querySelectorAll(SONG_LINK)) {
         if(link.closest(PLAYER+', [role="menu"],[role="dialog"],[hidden],[aria-hidden="true"]')) continue;
-        let row=link.closest(SONG_ROW+', [role="row"],[role="listitem"],li,[data-encore-id="card"]');
-        if(!row && link.closest('[data-onlyfy-player-pane="queue"]')) {
-          for(let el=link.parentElement,depth=0;el && depth<5 && !el.hasAttribute("data-onlyfy-player-pane");el=el.parentElement,depth++) {
+        let row=link.closest(SONG_ROW+', [role="row"],[role="listitem"],li,'+SONG_CARD);
+        if(!row && queue?.contains(link)) {
+          for(let el=link.parentElement,depth=0;el && depth<5 && el!==queue && !el.hasAttribute("data-onlyfy-player-pane");el=el.parentElement,depth++) {
             if(el.querySelector('img') && el.querySelectorAll(SONG_LINK).length<=2) { row=el; break; }
           }
         }
         if(row && !row.querySelector('[role="columnheader"]')) nextRows.add(row);
       }
+    }
+    for(const row of nextRows) {
+      for(let el=row.parentElement;el;el=el.parentElement) if(nextRows.has(el)) { nextRows.delete(row); break; }
     }
     for(const row of songRows) if(!nextRows.has(row)) {
       row.removeAttribute("data-onlyfy-song-row"); row.removeAttribute("data-onlyfy-song-card"); row.removeAttribute("data-onlyfy-song-relative");
@@ -636,17 +644,17 @@
     for(const row of nextRows) {
       const native=findNativeSongMenu(row);
       let fallback=row.querySelector(':scope > [data-onlyfy-song-fallback]');
-      if(native) {
-        fallback?.remove(); row.removeAttribute("data-onlyfy-song-row"); row.removeAttribute("data-onlyfy-song-card"); row.removeAttribute("data-onlyfy-song-relative");
+      if(native && !fallback) { row.removeAttribute("data-onlyfy-song-row"); row.removeAttribute("data-onlyfy-song-card"); row.removeAttribute("data-onlyfy-song-relative");
         native.setAttribute("data-onlyfy-song-menu",""); nextNodes.add(native);
         for(let el=native.parentElement;el && el!==row;el=el.parentElement) {
           el.setAttribute("data-onlyfy-song-menu-path",""); nextNodes.add(el);
           if(getComputedStyle(el).display==="none") el.setAttribute("data-onlyfy-song-menu-unhide","");
         }
       } else {
+        if(native) { native.setAttribute("data-onlyfy-song-proxied",""); nextNodes.add(native); }
         row.setAttribute("data-onlyfy-song-row","");
         if(getComputedStyle(row).position==="static") row.setAttribute("data-onlyfy-song-relative","");
-        if(row.matches('[data-encore-id="card"]')) row.setAttribute("data-onlyfy-song-card","");
+        if(row.matches(SONG_CARD)) row.setAttribute("data-onlyfy-song-card","");
         if(!fallback) {
           fallback=document.createElement("button"); fallback.type="button";
           fallback.setAttribute("data-onlyfy-song-fallback","");
@@ -657,7 +665,7 @@
         }
       }
     }
-    for(const el of songMenuNodes) if(!nextNodes.has(el)) for(const attr of ["data-onlyfy-song-menu","data-onlyfy-song-menu-path","data-onlyfy-song-menu-unhide"]) el.removeAttribute(attr);
+    for(const el of songMenuNodes) if(!nextNodes.has(el)) for(const attr of ["data-onlyfy-song-menu","data-onlyfy-song-menu-path","data-onlyfy-song-menu-unhide","data-onlyfy-song-proxied"]) el.removeAttribute(attr);
     songRows.clear(); nextRows.forEach(row=>songRows.add(row));
     songMenuNodes.clear(); nextNodes.forEach(el=>songMenuNodes.add(el));
   }
@@ -882,8 +890,8 @@
       syncSearch();
       if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR))
         bar.toggleAttribute("data-onlyfy-remote-playback", !!bar.textContent.trim());
-      syncSongMenus();
       const pane=syncPlayerPane();
+      syncSongMenus();
       syncQueueHeader(pane);
       syncScrollOwner(pane);
       addToActiveMenu();

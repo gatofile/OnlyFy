@@ -612,7 +612,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.9');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.8.01');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -631,7 +631,23 @@ async function test(browser) {
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; persistent song menus; equal-height queue actions; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
+  // Desktop mode must keep song menus visible without hovering a row.
+  await page.setViewportSize({width:1280,height:800});
+  await page.evaluate(()=>{
+    document.querySelector('[role=menu]')?.remove();
+    document.querySelector('main').innerHTML='<div data-testid="tracklist-row" id="desktop-track" style="display:flex;justify-content:space-between"><span>Desktop song</span><div style="opacity:0;visibility:hidden;display:none"><button data-testid="more-button" style="opacity:0">⋯</button></div></div><div role="listitem" id="desktop-menu-fallback" style="min-height:54px"><a href="/track/4cOdK2wGLETKBW3PvgPWqT">Desktop fallback song</a></div>';
+    window.desktopMenuActions=[];
+    document.querySelector('#desktop-track button').onclick=()=>window.desktopMenuActions.push('native');
+    document.querySelector('#desktop-menu-fallback').oncontextmenu=e=>{e.preventDefault();window.desktopMenuActions.push('fallback')};
+  });
+  const desktopNative=page.locator('#desktop-track [data-onlyfy-song-menu]');
+  const desktopFallback=page.locator('#desktop-menu-fallback [data-onlyfy-song-fallback]');
+  await desktopNative.waitFor(); await desktopFallback.waitFor();
+  assert.equal(await desktopNative.evaluate(el=>getComputedStyle(el).opacity),'1');
+  await desktopNative.click(); await desktopFallback.click();
+  await page.waitForFunction(()=>window.desktopMenuActions.length===2);
+  assert.deepEqual(await page.evaluate(()=>window.desktopMenuActions),['native','fallback']);
+  console.log('PASS: desktop persistent menus; 5 viewports; persistent song menus; equal-height queue actions; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
