@@ -136,7 +136,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     @Override public void onConnect(WebExtension.Port incoming) {
         if (!trusted(incoming.sender)) {
-            incoming.disconnect(); return;
+            android.util.Log.w("OnlyFyCar","Rejected content connection"); incoming.disconnect(); return;
         }
         if (port!=null && port!=incoming) {
             for (Pending p:pending.values()) p.sent=false;
@@ -188,8 +188,20 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     // A one-shot content message also works if a persistent native port is
     // lost while Android freezes or resumes the browser process.
     @Override public org.mozilla.geckoview.GeckoResult<Object> onMessage(String nativeApp, Object message, WebExtension.MessageSender sender) {
-        if (!trusted(sender) || !(message instanceof JSONObject)) return org.mozilla.geckoview.GeckoResult.fromValue(null);
+        if (!(message instanceof JSONObject)) return org.mozilla.geckoview.GeckoResult.fromValue(null);
         JSONObject data=(JSONObject)message;
+        // The separate extension-level delegate is only reachable by the
+        // installed built-in appearance extension. Its background page checks
+        // top-level origin before forwarding a content message.
+        boolean background="onlyfy-car-bg".equals(nativeApp) && sender.session==null;
+        if (background) {
+            Uri origin=Uri.parse(data.optString("source"));
+            if (!(("https".equals(origin.getScheme()) && "open.spotify.com".equals(origin.getHost())) || app.isCarFixture(origin)))
+                return org.mozilla.geckoview.GeckoResult.fromValue(null);
+        } else if(!trusted(sender)) {
+            android.util.Log.w("OnlyFyCar","Rejected direct content message");
+            return org.mozilla.geckoview.GeckoResult.fromValue(null);
+        }
         if ("result".equals(data.optString("type"))) handleResponse(data);
         if (!"poll".equals(data.optString("type"))) return org.mozilla.geckoview.GeckoResult.fromValue(null);
         long now=android.os.SystemClock.elapsedRealtime();

@@ -46,7 +46,7 @@ public final class FyApp extends Application {
         if (runtime != null) return;
         runtime = GeckoRuntime.create(this, new GeckoRuntimeSettings.Builder()
             .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_DARK)
-            .webManifest(false).remoteDebuggingEnabled(false).consoleOutput(false).build());
+            .webManifest(false).remoteDebuggingEnabled(false).consoleOutput((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0).build());
         runtime.warmUp();
         GeckoWebExecutor network = new GeckoWebExecutor(runtime);
         network.speculativeConnect("https://open.spotify.com/");
@@ -149,6 +149,16 @@ public final class FyApp extends Application {
         }
         session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
         session.setActive(true);
+        session.setFocused(true);
+        if (phone==null) session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
+            @Override public void onPageStart(GeckoSession session,String url) {
+                Log.i("OnlyFyCar","Car page start host="+android.net.Uri.parse(url).getHost());
+            }
+            @Override public void onPageStop(GeckoSession session,boolean success) {
+                Log.i("OnlyFyCar","Car page loaded="+success);
+                session.setActive(true);
+            }
+        });
     }
 
     boolean hasCarDisplay() { return carDisplay != null; }
@@ -195,7 +205,10 @@ public final class FyApp extends Application {
         extensions.put(folder, extension);
         Log.i("OnlyFy", "Started extension: " + folder +
                 (extension.metaData == null ? "" : " " + extension.metaData.version));
-        if ("appearance".equals(folder)) session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy-car");
+        if ("appearance".equals(folder)) {
+            session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy-car");
+            extension.setMessageDelegate(carBrowse,"onlyfy-car-bg");
+        }
         extension.setTabDelegate(new WebExtension.TabDelegate() {});
         startPageWhenProtected();
         completeInstall();
@@ -224,6 +237,7 @@ public final class FyApp extends Application {
         if (carFixtureOrigin!=null && isCarFixture(android.net.Uri.parse(carFixtureOrigin)) &&
             target.startsWith("https://open.spotify.com/"))
             target=carFixtureOrigin+target.substring("https://open.spotify.com".length());
+        if(carRequested) Log.i("OnlyFyCar","Navigation requested host="+android.net.Uri.parse(target).getHost());
         session.loadUri(target);
         lastSpotifyNavigation = target;
     }

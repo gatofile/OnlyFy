@@ -279,11 +279,17 @@
   connect();
   // Native port messaging is fast; one-shot messaging is a separate recovery
   // path for web processes whose port has been disconnected or suspended.
-  if(typeof browser.runtime.sendNativeMessage==="function") {
+  if(typeof browser.runtime.sendMessage==="function" || typeof browser.runtime.sendNativeMessage==="function") {
+    const rpc=async data=>{
+      try {
+        if(typeof browser.runtime.sendMessage==="function")return await browser.runtime.sendMessage({onlyfyCar:true,data});
+      }catch(_){}
+      return browser.runtime.sendNativeMessage("onlyfy-car",data);
+    };
     const poll=async()=>{
       try {
-        const request=await browser.runtime.sendNativeMessage("onlyfy-car",{type:"poll",route:route(),busy:running.size>0});
-        if(request) respond(request,result=>browser.runtime.sendNativeMessage("onlyfy-car",{...result,type:"result"}).catch(()=>{}));
+        const request=await rpc({type:"poll",route:route(),busy:running.size>0});
+        if(request) respond(request,result=>rpc({...result,type:"result"}).catch(()=>{}));
       } catch(_) {}
       setTimeout(poll,port?2000:700);
     };

@@ -16,6 +16,7 @@ final class CarFixtureServer implements AutoCloseable {
                     BufferedReader in=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8));
                     String request=in.readLine();
                     if(request==null) continue;
+                    android.util.Log.i("OnlyFyCarTest","Fixture received HTTP request");
                     String line;
                     while((line=in.readLine())!=null&&!line.isEmpty()) {}
                     byte[] content=HTML.getBytes(StandardCharsets.UTF_8);
