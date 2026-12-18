@@ -187,6 +187,7 @@
     state.clear.removeAttribute("data-onlyfy-clear-confirm");
     state.row.removeAttribute("data-onlyfy-queue-actions");
     panel.removeAttribute("data-onlyfy-direct-actions");
+    panel.removeAttribute("data-onlyfy-long-actions");
     for (const key of ["width","height","left","top"]) panel.style.removeProperty("--of-confirm-"+key);
     queueConfirmations.delete(panel);
   }
@@ -207,6 +208,7 @@
         panel.setAttribute("data-onlyfy-queue-confirm","");
         details.cancel.setAttribute("data-onlyfy-clear-cancel","");
         details.clear.setAttribute("data-onlyfy-clear-confirm","");
+        panel.toggleAttribute("data-onlyfy-long-actions", Math.max(normalized(details.cancel.textContent).length,normalized(details.clear.textContent).length)>15);
         if (details.row===panel) panel.setAttribute("data-onlyfy-direct-actions","");
         else details.row.setAttribute("data-onlyfy-queue-actions","");
         // Keep native modal focus management; no reparenting or replacement of

@@ -535,6 +535,7 @@ async function test(browser) {
       assert.equal(measured.bg,'rgb(38, 38, 38)');
       assert.equal(measured.clearBg,'rgb(219, 22, 54)');
       assert.equal(measured.ring,'none');
+      if(width<=380) assert.ok(measured.actions[1].top>=measured.actions[0].bottom-1,JSON.stringify(measured));
       for(const b of measured.actions) {
         assert.ok(b.left>=7&&b.right<=width-7&&b.height>=44&&b.width>=44,JSON.stringify(b));
       }
