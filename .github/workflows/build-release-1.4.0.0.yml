@@ -153,7 +153,7 @@ jobs:
             grep -F 'Activity: app.onlyfi/app.onlyfy.MainActivity' link-launch.txt
             adb shell am force-stop app.onlyfi
             adb shell am instrument -w -e carMedia true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-media.txt
-            grep -F 'PASS: Android Auto media browser cold start, shared session, live metadata, next/previous/seek, background pause/resume, stop and cleanup.' car-media.txt
+            grep -F 'PASS: Android Auto media browser cold start, shared session, live metadata, next/previous/seek, background pause/resume, stop and cleanup.' car-media.txt || { adb logcat -d -s OnlyFy:V GeckoConsole:V GeckoView:V; exit 1; }
   publish:
     needs: upgrade
     if: github.ref == 'refs/heads/main'

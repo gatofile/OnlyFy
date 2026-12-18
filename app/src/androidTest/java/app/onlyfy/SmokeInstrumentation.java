@@ -273,9 +273,51 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "navigator.mediaSession.setActionHandler('pause',()=>document.querySelector('video').pause());" +
                 "document.querySelector('video').play();</script>" +
                 "<button style='position:fixed;inset:0;font-size:40px' onclick=\"document.querySelector('video').play();this.remove()\">Play test clip</button></body></html>";
+            // The car test is audio-only. Generate a small PCM WAV in the
+            // page instead of relying on the emulator's VP8/Opus video decoder.
+            if (carMediaTest) html = """
+                <!doctype html><meta name="viewport" content="width=device-width">
+                <title>Car fixture loading</title>
+                <body style="margin:0;background:#121212;color:white">
+                <audio id="audio" loop></audio>
+                <button id="start" style="position:fixed;inset:0;width:100%;height:100%;font-size:28px">Play test audio</button>
+                <script>
+                const audio=document.getElementById('audio');
+                const samples=16000*30, wav=new ArrayBuffer(44+samples*2), dv=new DataView(wav);
+                function ascii(offset,str){for(let i=0;i<str.length;i++)dv.setUint8(offset+i,str.charCodeAt(i));}
+                ascii(0,'RIFF');dv.setUint32(4,36+samples*2,true);ascii(8,'WAVE');ascii(12,'fmt ');
+                dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+                dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);
+                dv.setUint16(34,16,true);ascii(36,'data');dv.setUint32(40,samples*2,true);
+                for(let i=0;i<samples;i++)dv.setInt16(44+i*2,Math.round(1000*Math.sin(2*Math.PI*440*i/16000)),true);
+                audio.src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
+                function metadata(title){navigator.mediaSession.metadata=new MediaMetadata({title,artist:'Test artist'});}
+                metadata('OnlyFy Test');
+                navigator.mediaSession.setActionHandler('play',()=>audio.play());
+                navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
+                navigator.mediaSession.setActionHandler('nexttrack',()=>metadata('OnlyFy Next'));
+                navigator.mediaSession.setActionHandler('previoustrack',()=>metadata('OnlyFy Test'));
+                navigator.mediaSession.setActionHandler('seekto',e=>{audio.currentTime=e.seekTime;metadata('OnlyFy Seek');});
+                audio.addEventListener('loadedmetadata',()=>{navigator.mediaSession.setPositionState({duration:audio.duration,position:0,playbackRate:1});document.title='Car fixture ready';});
+                audio.addEventListener('playing',()=>{navigator.mediaSession.playbackState='playing';document.title='Car fixture playing';});
+                audio.addEventListener('pause',()=>{navigator.mediaSession.playbackState='paused';});
+                audio.addEventListener('error',()=>{document.title='Car fixture error '+(audio.error&&audio.error.message);});
+                document.getElementById('start').onclick=()=>{document.title='Car fixture clicked';audio.play().catch(e=>{document.title='Car fixture error '+e;});};
+                </script></body>
+                """;
             String uri = "data:text/html;base64," + Base64.encodeToString(html.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP);
             AtomicBoolean loaded = new AtomicBoolean();
+            java.util.concurrent.atomic.AtomicReference<String> fixtureTitle = new java.util.concurrent.atomic.AtomicReference<>("");
             runOnMainSync(() -> {
+                if (carMediaTest) {
+                    if (activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing()) activity.linkSetupDialog.dismiss();
+                    app.session.setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate() {
+                        @Override public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String title) { fixtureTitle.set(title == null ? "" : title); }
+                        @Override public void onFirstContentfulPaint(org.mozilla.geckoview.GeckoSession s) {
+                            app.pagePainted = true; activity.showStartupState();
+                        }
+                    });
+                }
                 app.session.setProgressDelegate(new org.mozilla.geckoview.GeckoSession.ProgressDelegate() {
                     @Override public void onPageStop(org.mozilla.geckoview.GeckoSession session, boolean success) { loaded.set(true); }
                 });
@@ -283,15 +325,23 @@ public final class SmokeInstrumentation extends Instrumentation {
                 app.session.loadUri(uri);
             });
             await(loaded::get, "Local media test page did not load");
+            if (carMediaTest) {
+                try { await(() -> fixtureTitle.get().startsWith("Car fixture ready") && app.pagePainted,
+                    "Local audio fixture did not become ready"); }
+                catch (AssertionError e) { throw new AssertionError(e.getMessage() + ": page title=" + fixtureTitle.get()); }
+            }
             SystemClock.sleep(1_000L);
             android.graphics.Point screen = new android.graphics.Point();
             activity.getWindowManager().getDefaultDisplay().getRealSize(screen);
             long tap = SystemClock.uptimeMillis();
             android.view.MotionEvent down = android.view.MotionEvent.obtain(tap, tap, android.view.MotionEvent.ACTION_DOWN, screen.x/2f, screen.y/2f, 0);
             android.view.MotionEvent up = android.view.MotionEvent.obtain(tap, tap+80, android.view.MotionEvent.ACTION_UP, screen.x/2f, screen.y/2f, 0);
+            down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
             getUiAutomation().injectInputEvent(down, true); getUiAutomation().injectInputEvent(up, true);
             down.recycle(); up.recycle();
-            await(() -> app.playing, "Local video did not play after a user tap");
+            try { await(() -> app.playing, "Local media did not play after a user tap"); }
+            catch (AssertionError e) { throw new AssertionError(e.getMessage() + ": page title=" + fixtureTitle.get()); }
             await(() -> PlaybackService.sessionToken() != null, "Android media session was not created");
             android.media.session.MediaController controller = new android.media.session.MediaController(activity, PlaybackService.sessionToken());
             await(() -> controller.getPlaybackState() != null && controller.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PLAYING,
