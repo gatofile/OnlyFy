@@ -1483,3 +1483,28 @@ html [data-onlyfy-onboarding-gradient]::before,
 html [data-onlyfy-onboarding-gradient]::after {
   background-image: none !important;
 }
+
+/* Account education sometimes decorates several anonymous avatar wrappers.
+   Keep the actual picture/initial and native button, but neutralize rings
+   drawn with borders, shadows, outlines and anonymous pseudo-elements. */
+html [data-onlyfy-profile-frame] {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html [data-onlyfy-profile-frame]:not(:focus-visible) {
+  outline: none !important;
+}
+html [data-onlyfy-profile-frame]:is(button,a,[role="button"]):focus-visible {
+  outline: 2px solid currentColor !important;
+  outline-offset: 2px !important;
+}
+html [data-onlyfy-profile-before]::before,
+html [data-onlyfy-profile-after]::after {
+  content: none !important;
+  display: none !important;
+}
+/* Competing native layout rules must not restore a hidden ring or popup. */
+html [data-onlyfy-onboarding-ring][data-onlyfy-onboarding-ring],
+html [data-onlyfy-onboarding-hidden][data-onlyfy-onboarding-hidden] {
+  display: none !important;
+}

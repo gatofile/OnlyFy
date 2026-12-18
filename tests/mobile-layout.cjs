@@ -623,7 +623,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.9');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.9.01');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -799,6 +799,42 @@ async function testOnboardingClutter(browser) {
     await page.locator('#security').evaluate(e=>e.remove());
     await page.locator('#avatar').click(); await page.locator('#music').click();
     assert.deepEqual(await page.evaluate(()=>window.actions),['profile','play']);
+    // The production widget may render unlabelled SVG arcs outside the
+    // button, CSS rings on multiple ancestors and an unlabelled portal tip.
+    await page.evaluate(()=>{
+      const old=document.querySelector('#avatar');
+      const outer=document.createElement('div');
+      outer.id='profile-shell';
+      outer.innerHTML='<div id="anonymous-frame" style="border:3px solid #1ed760;box-shadow:0 0 0 3px #1ed760;outline:2px solid #1ed760"><div id="nested-frame"><button id="real-profile" data-testid="user-widget-link" aria-label="Profile" aria-describedby="portal-tip"><span id="avatar-core" data-testid="user-widget-avatar">T</span><svg id="plain-arc" viewBox="0 0 48 48" style="width:48px;height:48px;position:absolute"><path d="M24 2A22 22 0 0 1 46 24L42 24A18 18 0 0 0 24 6Z" fill="#1ed760"/></svg></button><span id="extra-ring" style="position:absolute;width:44px;height:44px;border:3px solid lime"></span></div><svg id="outer-arc" viewBox="0 0 48 48"><title>Progress</title><path d="M24 0L48 24L24 48Z" fill="lime"/></svg></div>';
+      old.replaceWith(outer);
+      const style=document.createElement('style');style.textContent='#nested-frame::after{content:"";position:absolute;inset:0;border:4px solid lime;border-radius:50%}#profile-shell::before{content:"";position:absolute;width:48px;height:48px;background:conic-gradient(lime 60%,#222 0)}#real-profile{position:relative;background:#282828}#avatar-core{background:#ff713d;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;color:#000}#outer-arc{width:44px;height:44px;position:absolute}';
+      document.head.append(style);
+      const bell=document.createElement('button');bell.id='notifications';bell.textContent='Bell';outer.before(bell);
+      bell.onclick=()=>window.actions.push('bell');
+      const popup=document.createElement('div');popup.id='portal-tip';popup.setAttribute('role','tooltip');popup.textContent='Getting started — show more tips';document.body.append(popup);
+      const btn=document.querySelector('#real-profile');btn.onclick=()=>{window.actions.push('new-profile');};
+    });
+    for (const id of ['plain-arc','extra-ring','outer-arc','portal-tip']) await page.locator('#'+id).waitFor({state:'hidden'});
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#anonymous-frame')).boxShadow==='none' &&
+      getComputedStyle(document.querySelector('#anonymous-frame')).borderTopColor==='rgba(0, 0, 0, 0)' &&
+      getComputedStyle(document.querySelector('#nested-frame'),'::after').content==='none' &&
+      getComputedStyle(document.querySelector('#profile-shell'),'::before').content==='none');
+    assert.ok(await page.locator('#avatar-core').isVisible());
+    assert.equal(await page.locator('#avatar-core').textContent(),'T');
+    assert.equal(await page.locator('#avatar-core').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 113, 61)');
+    await page.locator('#real-profile').click();await page.locator('#notifications').click();
+    assert.deepEqual(await page.evaluate(()=>window.actions),['profile','play','new-profile','bell']);
+    // A real photo replaces the placeholder initial after the account loads.
+    await page.evaluate(()=>{
+      const core=document.querySelector('#avatar-core');
+      const photo=document.createElement('img');photo.id='real-photo';photo.setAttribute('alt','Profile photo');photo.src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';photo.style.cssText='width:30px;height:30px;border-radius:50%';core.replaceChildren(photo);
+      const lateRing=document.createElement('svg');lateRing.id='late-arc';lateRing.style.cssText='width:44px;height:44px';lateRing.innerHTML='<path fill="lime" d="M0 0h44v4H0z"/>';document.querySelector('#nested-frame').append(lateRing);
+    });
+    await page.locator('#late-arc').waitFor({state:'hidden'});
+    assert.ok(await page.locator('#real-photo').isVisible());
+    await page.keyboard.press('Tab');
+    await page.locator('#real-profile').focus();
+    assert.equal(await page.locator('#real-profile').evaluate(e=>getComputedStyle(e).outlineStyle),'solid');
     // New account tips may arrive late, change language or be remounted.
     await page.evaluate(()=>{const tips=document.querySelector('#tips');const late=tips.cloneNode(true);late.id='late-education';late.removeAttribute('data-onlyfy-onboarding-hidden');late.querySelector('h2').textContent='Primeiros passos';late.querySelector('h3').textContent='Experimenta o miniplayer';tips.replaceWith(late);});
     await page.locator('#late-education').waitFor({state:'hidden'});
@@ -806,7 +842,7 @@ async function testOnboardingClutter(browser) {
     if(process.env.SHOTS&&mobile) await page.screenshot({path:'phone-screens/onboarding390.jpg',quality:85});
     await page.close();
   }
-  console.log('PASS: new-account education shelf, coachmark, avatar ring, late Portuguese tips, regular music, profile and security controls on mobile and desktop.');
+  console.log('PASS: new-account education, nested anonymous profile rings, SVG arcs, borders, shadows, pseudo-elements, portal tips, avatar initial and late photo, notification and profile controls on mobile and desktop.');
 }
 
 (async()=>{
