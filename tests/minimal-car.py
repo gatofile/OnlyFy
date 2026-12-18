@@ -35,3 +35,8 @@ assert 'new MediaPlaybackTemplate.Builder()' in template
 assert template.count('.addEndHeaderAction(') == 2
 assert 'ScreenManager' not in template and 'ListTemplate' not in template
 print('PASS: dedicated Now Playing template with two icon actions and shared session')
+
+gradle = Path('app/build.gradle').read_text()
+assert "implementation 'androidx.car.app:app:1.8.0'" in gradle
+assert "implementation 'androidx.car.app:app-projected:1.8.0'" in gradle
+print('PASS: core and projected Car App Library dependencies explicitly declared')

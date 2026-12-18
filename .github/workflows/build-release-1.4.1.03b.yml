@@ -51,12 +51,13 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
-      - name: Build offline native car player integration fixture (debug only)
+      - name: Compile core Car App Library and build integration fixture (debug only)
         run: |
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;35.0.0"
+          ./gradlew --no-daemon :app:dependencyInsight --configuration debugCompileClasspath --dependency androidx.car.app:app
           ./gradlew --no-daemon -PcarFixture :app:assembleDebug :app:assembleDebugAndroidTest
           unzip -p app/build/outputs/apk/debug/app-debug.apk assets/appearance/manifest.json | grep -F 'http://127.0.0.1/*'
           sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
