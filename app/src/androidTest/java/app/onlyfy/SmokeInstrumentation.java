@@ -81,7 +81,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.0.08".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.4.1".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");

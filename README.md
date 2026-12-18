@@ -76,3 +76,21 @@ The application source is licensed under the [GNU GPL v3](LICENSE). See [Third-p
 ## About
 
 OnlyFy is an independent app, unaffiliated with Spotify.
+
+## Experimental 1.4.1 direct browser projection
+
+This prerelease asks the car host to launch the existing `MainActivity` as a
+parked browser, using the ordinary `CAR_LAUNCHER` and `APP_BROWSER` intent
+categories. The actual GeckoView and signed-in Spotify session are reused.
+There is no screen capture, alternate web player, game classification, or
+override of driver-distraction restrictions.
+
+Google officially supports only games as projected parked activities on
+Android Auto; web browsers are supported as parked apps on Android Automotive
+OS. Therefore Android Auto may omit or reject the experimental browser entry.
+Test only while parked. The existing native media integration remains available.
+
+Install the signed prerelease manually. It does not replace the stable
+automatic-update feed. Android normally prevents installing older version
+codes over a newer app, so reverting to 1.4.0.08 may require uninstalling
+the test build (which can remove local sign-in and settings).
