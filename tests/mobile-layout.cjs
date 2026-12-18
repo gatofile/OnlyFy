@@ -623,7 +623,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.8.03');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.9');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -770,8 +770,47 @@ async function testArtistLayout(browser) {
   console.log('PASS: artist hero, single action bar, stacked overview, full song rows, discography and native song controls at five phone widths; desktop styling unchanged.');
 }
 
+async function testOnboardingClutter(browser) {
+  const onboardingFixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  <style>body{margin:0;background:#121212;color:white;font:16px system-ui}#global-nav-bar{display:flex;justify-content:space-between}
+  button{height:44px;background:#282828;color:white;border:0;border-radius:26px;padding:8px}#avatar{width:44px;position:relative;background-image:conic-gradient(#1ed760 0 70%,#333 70%)}
+  #avatar svg{position:absolute;inset:0;width:44px;height:44px}#main-view{padding:16px}section{margin:0 0 20px}#tips{height:340px;background:#18742c}#recommendations{min-height:180px;background:#242424}</style>
+  <nav id="global-nav-bar"><button data-testid="home-button">Home</button><button id="avatar" data-testid="user-widget-link" aria-label="Profile"><span data-testid="user-widget-avatar">T</span><svg id="ring" aria-hidden="true"><circle cx="22" cy="22" r="20" stroke="#1ed760" stroke-dasharray="80 40" fill="none"/></svg></button></nav>
+  <main id="main-view"><div data-testid="home-page"><section id="tips" data-testid="component-shelf"><h2>Getting started</h2><h3>Try the Miniplayer</h3><button>Try it</button><button>Show more tips</button></section>
+  <section id="recommendations" data-testid="component-shelf"><h2>New music</h2><a href="/playlist/123">Getting started</a><button id="music">Play</button></section>
+  <section id="music-shelf" data-testid="component-shelf"><h2><a href="/playlist/123">Getting started</a></h2><a href="/track/123">A song</a></section></div></main>
+  <div id="coachmark" role="tooltip" data-testid="onboarding-coachmark"><button>Show more tips</button></div>
+  <div id="security" role="dialog" aria-label="Account security"><p>Review your account security</p><button>Continue</button></div>`;
+  for (const mobile of [true,false]) {
+    const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile});
+    await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:onboardingFixture}));
+    await page.goto('https://open.spotify.com/');
+    await page.evaluate(m=>{window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:m})}}};window.prompt=()=>null;window.actions=[];document.querySelector('#avatar').onclick=()=>window.actions.push('profile');document.querySelector('#music').onclick=()=>window.actions.push('play');},mobile);
+    await page.addStyleTag({path:dir+'dark.css'});
+    await page.addScriptTag({path:dir+'mobile-layout.js'});
+    await page.locator('#tips').waitFor({state:'hidden'});
+    await page.locator('#ring').waitFor({state:'hidden'});
+    await page.locator('#coachmark').waitFor({state:'hidden'});
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#avatar')).backgroundImage==='none');
+    assert.equal(await page.locator('#tips').evaluate(e=>e.getBoundingClientRect().height),0);
+    assert.ok(await page.locator('#recommendations').isVisible());
+    assert.ok(await page.locator('#music-shelf').isVisible());
+    assert.ok(await page.locator('#security').isVisible());
+    await page.locator('#security').evaluate(e=>e.remove());
+    await page.locator('#avatar').click(); await page.locator('#music').click();
+    assert.deepEqual(await page.evaluate(()=>window.actions),['profile','play']);
+    // New account tips may arrive late, change language or be remounted.
+    await page.evaluate(()=>{const tips=document.querySelector('#tips');const late=tips.cloneNode(true);late.id='late-education';late.removeAttribute('data-onlyfy-onboarding-hidden');late.querySelector('h2').textContent='Primeiros passos';late.querySelector('h3').textContent='Experimenta o miniplayer';tips.replaceWith(late);});
+    await page.locator('#late-education').waitFor({state:'hidden'});
+    assert.ok(await page.locator('#recommendations').isVisible());
+    if(process.env.SHOTS&&mobile) await page.screenshot({path:'phone-screens/onboarding390.jpg',quality:85});
+    await page.close();
+  }
+  console.log('PASS: new-account education shelf, coachmark, avatar ring, late Portuguese tips, regular music, profile and security controls on mobile and desktop.');
+}
+
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testArtistLayout(browser); await testSearchVisibility(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testSearchVisibility(browser); await test(browser); } finally { await browser.close(); }
 })();

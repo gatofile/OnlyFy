@@ -3,7 +3,7 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.8.03";
+  const APP_VERSION = "1.3.9";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
@@ -880,6 +880,80 @@
     syncToggle();
   }
 
+  // New-account education is a presentation-only concern. Leave native
+  // account state, playback, recommendations and security dialogs untouched.
+  const EDUCATION = [
+    '[data-testid*="onboarding" i]', '[data-testid*="getting-started" i]',
+    '[data-testid*="product-tour" i]', '[data-testid*="feature-tour" i]',
+    '[data-testid*="coachmark" i]', '[data-testid*="education-shelf" i]',
+    '[data-testid*="educational-banner" i]', '[data-testid*="new-user-tips" i]'
+  ].join(",");
+  const PROFILE = '[data-testid="user-widget-link"],[data-testid="user-widget-avatar"]';
+  const EDUCATION_HEADING = /^(getting started(?: with spotify)?|get started(?: with spotify)?|primeiros passos|introdução|começar(?: a utilizar o spotify)?|como começar|dicas para começar|primeros pasos|para empezar|bien démarrer|erste schritte)$/i;
+  const TIP_COPY = /(?:try (?:it|the miniplayer)|show more tips|learn how|more tips|experimenta|experimentar|mais dicas|ver dicas|mini.?player|tutorial)/i;
+  function syncOnboardingClutter() {
+    const hidden = new Set();
+    const ring = new Set();
+    const gradient = new Set();
+    const home = document.querySelector('[data-testid="home-page"]') ||
+      (location.pathname === "/" ? document.querySelector('#main-view') : null);
+    for (const el of document.querySelectorAll(EDUCATION)) {
+      // An onboarding marker on the actual profile control must not hide it.
+      if (el.matches(PROFILE) || el.querySelector(PROFILE)) continue;
+      if (el.closest(PROFILE)) { ring.add(el); continue; }
+      if (home?.contains(el)) {
+        const shelf = el.closest('[data-testid="component-shelf"]');
+        hidden.add(shelf || el);
+      } else if (el.matches('[role="tooltip"],[role="dialog"],[role="alertdialog"],[data-testid*="coachmark" i]') ||
+          !el.closest('#main-view')) {
+        // Hide the native education popup, not arbitrary interactive menus.
+        const popup = el.closest('[role="tooltip"],[role="dialog"],[role="alertdialog"]');
+        hidden.add(popup && !popup.querySelector(PROFILE) ? popup : el);
+      }
+    }
+    if (home) for (const heading of home.querySelectorAll('h1,h2,h3,h4,[role="heading"]')) {
+      const title = heading.textContent.replace(/\s+/g," ").trim();
+      if (!EDUCATION_HEADING.test(title)) continue;
+      // Preserve actual playlist/album links and content carrying this title.
+      const mediaLink = 'a[href*="/playlist/"],a[href*="/album/"],a[href*="/track/"],a[href*="/artist/"]';
+      if (heading.closest(mediaLink) || heading.querySelector(mediaLink)) continue;
+      const shelf = heading.closest('[data-testid="component-shelf"],section,[role="region"]');
+      if (!shelf || shelf === home || shelf.querySelector('[data-testid="tracklist-row"]')) continue;
+      if (TIP_COPY.test(shelf.textContent) || !shelf.querySelector('a[href*="/playlist/"],a[href*="/album/"],a[href*="/track/"],a[href*="/artist/"]')) hidden.add(shelf);
+    }
+    // A profile completion ring may be an SVG, a progress element, or a
+    // conic-gradient around the avatar. Do not remove the avatar or its hit area.
+    for (const profile of document.querySelectorAll(PROFILE)) {
+      const outer = profile.parentElement;
+      const scopes = [profile, ...(outer && !outer.matches('#global-nav-bar,[data-testid="global-nav-bar"]') &&
+        outer.querySelectorAll('button,a[href]').length <= 1 ? [outer] : [])];
+      for (const scope of scopes) {
+        for (const el of scope.querySelectorAll('[role="progressbar"],[data-testid*="progress-ring" i],[data-testid*="profile-progress" i],svg:has(circle[stroke-dasharray]),svg:has(circle[stroke-dashoffset]),svg:has(path[stroke-dasharray])')) {
+          if (!el.matches(PROFILE) && !el.querySelector(PROFILE)) ring.add(el);
+        }
+        for (const el of [scope,...scope.querySelectorAll('span,div')]) {
+          if (el.matches('button,a[href]') && el !== profile) continue;
+          if (el.hasAttribute("data-onlyfy-onboarding-gradient")) { gradient.add(el); continue; }
+          for (const pseudo of [null,"::before","::after"]) {
+            if (getComputedStyle(el,pseudo).backgroundImage.includes("conic-gradient")) {
+              // Pseudo-elements may draw the ring without changing the avatar.
+              gradient.add(el);
+              break;
+            }
+          }
+        }
+      }
+    }
+    for (const [attribute, targets] of [
+      ["data-onlyfy-onboarding-hidden",hidden],
+      ["data-onlyfy-onboarding-ring",ring],
+      ["data-onlyfy-onboarding-gradient",gradient]
+    ]) {
+      document.querySelectorAll("["+attribute+"]").forEach(el => {if (!targets.has(el)) el.removeAttribute(attribute);});
+      targets.forEach(el => el.setAttribute(attribute,""));
+    }
+  }
+
   function scheduleScan() {
     if (scanQueued) return;
     scanQueued = true;
@@ -888,6 +962,7 @@
       syncViewport();
       syncLibrary();
       syncSearch();
+      syncOnboardingClutter();
       if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR))
         bar.toggleAttribute("data-onlyfy-remote-playback", !!bar.textContent.trim());
       const pane=syncPlayerPane();
@@ -975,7 +1050,7 @@
     const observer = new MutationObserver(scheduleScan);
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active"]
+      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset"]
     });
     forceMaximumVolume();
     document.addEventListener("pointerdown", event => {

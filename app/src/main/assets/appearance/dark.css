@@ -1471,3 +1471,15 @@ html.onlyfy-mobile-layout #main-view [data-testid="artist-page"] [data-testid="g
   min-width: 0 !important;
   max-width: 100% !important;
 }
+
+/* OnlyFy: remove account-education surfaces in both display modes.
+   Hide the complete shelf so its heading, arrows and reserved space disappear. */
+html [data-onlyfy-onboarding-hidden],
+html [data-onlyfy-onboarding-ring] {
+  display: none !important;
+}
+html [data-onlyfy-onboarding-gradient],
+html [data-onlyfy-onboarding-gradient]::before,
+html [data-onlyfy-onboarding-gradient]::after {
+  background-image: none !important;
+}

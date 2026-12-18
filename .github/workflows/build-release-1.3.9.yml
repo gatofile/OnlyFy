@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Test persistent song menus and equal action heights
+      - name: Test new-account cleanup, artist overview, search and mobile layout regressions
         run: |
           npm install --no-save --no-package-lock playwright-core
           SHOTS=1 CHROME="$(command -v google-chrome)" node tests/mobile-layout.cjs
@@ -108,9 +108,9 @@ jobs:
           name: signed-release
       - name: Fetch and verify the previous signed APK
         run: |
-          curl --retry 3 -fLsS https://github.com/gatofile/OnlyFy/releases/download/v1.3.8/OnlyFy-1.3.8.apk -o previous.apk
-          curl --retry 3 -fLsS https://github.com/gatofile/OnlyFy/releases/download/v1.3.8/update.json -o previous.json
-          test "$(jq -r .versionName previous.json)" = "1.3.8"
+          curl --retry 3 -fLsS https://github.com/gatofile/OnlyFy/releases/download/v1.3.8.03/OnlyFy-1.3.8.03.apk -o previous.apk
+          curl --retry 3 -fLsS https://github.com/gatofile/OnlyFy/releases/download/v1.3.8.03/update.json -o previous.json
+          test "$(jq -r .versionName previous.json)" = "1.3.8.03"
           echo "$(jq -r .sha256 previous.json)  previous.apk" | sha256sum -c -
           sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
       - name: Upgrade the existing app on Android 15
@@ -124,7 +124,7 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: |
             adb install previous.apk
-            adb shell dumpsys package app.onlyfi | grep -F 'versionName=1.3.8'
+            adb shell dumpsys package app.onlyfi | grep -F 'versionName=1.3.8.03'
             adb logcat -c
             adb shell am start -W -n app.onlyfi/app.onlyfy.MainActivity
             for attempt in $(seq 15); do adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance' && break; sleep 2; done
@@ -133,8 +133,8 @@ jobs:
             adb shell dumpsys package app.onlyfi | grep -F 'versionName=1.3.9'
             adb logcat -c
             adb shell am start -W -n app.onlyfi/app.onlyfy.MainActivity
-            for attempt in $(seq 15); do adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.3.9' && break; sleep 2; done
-            adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.3.9'
+            for attempt in $(seq 15); do adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.3.9.4' && break; sleep 2; done
+            adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.3.9.4'
             adb shell pidof app.onlyfi
             adb install update-ui-test.apk
             adb shell am instrument -w -e updatePrompt true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee update-ui.txt
@@ -169,7 +169,7 @@ jobs:
           echo "$(jq -r .sha256 update.json)  OnlyFy-1.3.9.apk" | sha256sum -c -
           gh release create v1.3.9 OnlyFy-1.3.9.apk update.json --target "$GITHUB_SHA" --latest \
             --title "OnlyFy 1.3.9" \
-            --notes "Equal-height queue confirmation buttons; persistent native song menus across mobile lists; compact player without the dedicated share button. Includes phone layout and Android upgrade regression coverage."
+            --notes "Removes new-account Getting started shelves, onboarding tips and profile progress decoration in mobile and desktop layouts. Music recommendations, profile access and playback remain available. Includes layout and Android upgrade regression checks."
       - name: Verify the public update feed
         run: |
           for attempt in {1..8}; do
