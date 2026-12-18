@@ -90,7 +90,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.1.02b".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.5.00".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -116,7 +116,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 [{"tag_name":"v1.4.1.02b","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded","browser_download_url":"https://untrusted.invalid/update.json"}]},
                  {"tag_name":"v1.4.1","draft":false,"prerelease":true,"assets":[{"name":"OnlyFy.apk","state":"uploaded"}]},
                  {"tag_name":"v1.5.0","draft":true,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded"}]},
-                 {"tag_name":"v1.4.0.08","draft":false,"prerelease":false,"assets":[{"name":"update.json","state":"uploaded"}]},
+                 {"tag_name":"v1.5.00","draft":false,"prerelease":false,"assets":[{"name":"update.json","state":"uploaded"}]},
                  {"tag_name":"v../evil","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded"}]}]
                 """;
             check(BetaReleaseIndex.tags(sample).equals(java.util.Collections.singletonList("v1.4.1.02b")),
@@ -554,6 +554,16 @@ public final class SmokeInstrumentation extends Instrumentation {
             AtomicBoolean movedBack = new AtomicBoolean();
             runOnMainSync(() -> movedBack.set(activity.moveTaskToBack(true)));
             check(movedBack.get(), "The activity could not move to the background");
+            // Some emulator launchers do not hide the decor on moveTaskToBack alone.
+            SystemClock.sleep(500L);
+            AtomicBoolean stillVisible = new AtomicBoolean();
+            runOnMainSync(() -> stillVisible.set(activity.getWindow().getDecorView().getWindowVisibility() == android.view.View.VISIBLE));
+            if (stillVisible.get()) {
+                android.os.ParcelFileDescriptor home = getUiAutomation().executeShellCommand("input keyevent KEYCODE_HOME");
+                try (java.io.InputStream completion = new android.os.ParcelFileDescriptor.AutoCloseInputStream(home)) {
+                    while (completion.read() != -1) {}
+                } catch (java.io.IOException e) { throw new AssertionError(e); }
+            }
             await(() -> activity.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE,
                 "The activity must be hidden before testing background audio");
             if (carMediaTest) {

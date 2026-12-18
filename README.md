@@ -122,3 +122,13 @@ when idle as a cold-Play fallback for hosts that support it. Shuffle and Loop
 Repeat cycles off, all and one. The host chooses the actual placement, order,
 overflow menu and first screen. No new browse tabs or browser projection.
 Beta opt-in only.
+
+
+## Stable 1.5.00 — native Android Auto
+
+Promotes the working 1.4.1.02b implementation without the 1.4.1.03b
+experimental template. The phone playback and native car player are unchanged
+apart from release version metadata. The newer app and extension versions allow
+an in-place update from both previous stable and beta builds. Stable updates
+are available even with Beta updates disabled. Android Auto still determines
+which controls appear and whether it initially displays the browse surface.

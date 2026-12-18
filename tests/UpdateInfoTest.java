@@ -55,6 +55,13 @@ public final class UpdateInfoTest {
         UpdateInfo modesBeta=validate(54,55,"1.4.1.02b",URL.replace(VERSION,"1.4.1.02b"),PKG).asPrerelease();
         if(UpdateInfo.newest(carBeta,modesBeta,true)!=modesBeta || UpdateInfo.newest(stable,modesBeta,false)!=stable)
             throw new AssertionError("Latest beta must remain opt-in");
+        UpdateInfo templateBeta=validate(55,56,"1.4.1.03b",URL.replace(VERSION,"1.4.1.03b"),PKG).asPrerelease();
+        UpdateInfo stableCar=validate(56,57,"1.5.00",URL.replace(VERSION,"1.5.00"),PKG);
+        if (stableCar==null || UpdateInfo.newest(stableCar,templateBeta,true)!=stableCar ||
+            UpdateInfo.newest(stableCar,templateBeta,false)!=stableCar ||
+            validate(57,56,"1.4.1.03b",URL.replace(VERSION,"1.4.1.03b"),PKG)!=null ||
+            validate(55,57,"1.5.00",URL.replace(VERSION,"1.5.00"),PKG)==null)
+            throw new AssertionError("Stable rollback must upgrade both betas and never downgrade");
         reject(54,betaName,URL.replace(VERSION,"1.4.1c"),PKG);
         reject(54,"1.4.1b/../../evil",URL,PKG);
         for (String invalid:new String[]{null, "", "a".repeat(63), "g".repeat(64)}) {

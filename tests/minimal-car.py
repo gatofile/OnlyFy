@@ -9,10 +9,13 @@ car = next(x for x in app.findall('service') if x.get(ns+'name') == '.CarMediaSe
 assert car.get(ns+'exported') == 'true'
 assert any(x.get(ns+'name') == 'android.media.browse.MediaBrowserService' for x in car.findall('.//action'))
 assert not any(x.get(ns+'name') == 'android.intent.category.CAR_LAUNCHER' for x in manifest.findall('.//category'))
-assert ET.parse('app/src/main/res/xml/automotive_app_desc.xml').find('uses').get('name') == 'media'
+assert [x.get('name') for x in ET.parse('app/src/main/res/xml/automotive_app_desc.xml').findall('uses')] == ['media']
+assert 'androidx.car.app.CarAppService' not in ET.tostring(manifest, encoding='unicode')
+assert not Path('app/src/main/java/app/onlyfy/CarPlaybackTemplateService.java').exists()
+assert 'androidx.car.app:app' not in Path('app/build.gradle').read_text()
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.4.1.3'
+    assert ext['version'] == '1.5.0'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, no browser launcher or old catalog script')
