@@ -3,8 +3,9 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.5";
+  const APP_VERSION = "1.3.6";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
+  const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid="confirmation-dialog"],[data-testid="clear-queue-dialog"]';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
   let enabled = false;
   let scanQueued = false;
@@ -140,6 +141,101 @@
       const size = el.getBoundingClientRect();
       set(el,"top",Math.min(Math.max(state.top,vy+8),Math.max(vy+8,vy+vh-size.height-8)));
     }
+  }
+
+  // React modals often put role=dialog on a full-screen overlay and impose
+  // a desktop min-width on several descendants (including the action footer).
+  // Keep the focus trap/backdrop intact and fit the actual content surface.
+  const fittedDialogs = new Map();
+  function dialogPanel(root, vw, vh) {
+    const backdrop = el => {
+      const r = el.getBoundingClientRect();
+      return r.width >= vw * .95 && r.height >= vh * .95;
+    };
+    if (root.tagName === "DIALOG" || !backdrop(root)) return root;
+    // Find the first real surface inside the backdrop, not its decorative overlay.
+    for (const el of root.querySelectorAll('div,section,article,form')) {
+      if (visible(el) && !backdrop(el) && el.querySelector('button,[role="button"],input,textarea,select')) {
+        return el;
+      }
+    }
+    return root;
+  }
+  function restoreDialog(panel, state) {
+    panel.removeAttribute("data-onlyfy-dialog-panel");
+    panel.removeAttribute("data-onlyfy-dialog-padding");
+    for (const key of ["width","height","x","y","base-x","base-y"])
+      panel.style.removeProperty("--of-dialog-" + key);
+    for (const row of state.rows) {
+      row.removeAttribute("data-onlyfy-dialog-actions");
+      row.removeAttribute("data-onlyfy-dialog-grid");
+    }
+    fittedDialogs.delete(panel);
+  }
+  function fitDialogs() {
+    const viewport = window.visualViewport;
+    const vw = viewport?.width || document.documentElement.clientWidth;
+    const vh = viewport?.height || document.documentElement.clientHeight;
+    const vx = viewport?.offsetLeft || 0, vy = viewport?.offsetTop || 0;
+    const active = new Set();
+    if (enabled) for (const root of document.querySelectorAll(DIALOG_SELECTOR)) {
+      if (!visible(root) || root.closest('[hidden],[aria-hidden="true"]')) continue;
+      if (root.parentElement?.closest(DIALOG_SELECTOR)) continue;
+      let panel = [...fittedDialogs].find(([,state]) => state.root === root)?.[0];
+      if (!panel?.isConnected || !root.contains(panel) || !visible(panel))
+        panel = dialogPanel(root, vw, vh);
+      if (!panel) continue;
+      active.add(panel);
+      let state = fittedDialogs.get(panel);
+      const put = (key, value) => {
+        const name = "--of-dialog-" + key;
+        if (panel.style.getPropertyValue(name) !== value) panel.style.setProperty(name,value);
+      };
+      if (!state) {
+        const style = getComputedStyle(panel);
+        // Keep a native CSS translate (or transform, which is untouched).
+        const base = !style.translate || style.translate === "none" ? [] : style.translate.split(/\s+/);
+        put("base-x",base[0] || "0px");
+        put("base-y",base[1] || "0px");
+        if (parseFloat(style.paddingLeft) > 24 || parseFloat(style.paddingRight) > 24)
+          panel.setAttribute("data-onlyfy-dialog-padding","");
+        state = {root, rows:new Set()};
+        fittedDialogs.set(panel,state);
+        panel.setAttribute("data-onlyfy-dialog-panel","");
+      }
+      put("width",Math.max(1,Math.floor(vw-16))+"px");
+      put("height",Math.max(1,Math.floor(vh-16))+"px");
+      const rows = new Set();
+      for (const row of panel.querySelectorAll("div,footer,section,form")) {
+        const style = getComputedStyle(row);
+        if (!/flex|grid/.test(style.display) || style.flexDirection === "column" || style.flexDirection === "column-reverse") continue;
+        // Only wrap groups of sibling action controls, never general lists/grids.
+        const actions = [...row.children].filter(child =>
+          child.matches('button,[role="button"]') ||
+          (child.querySelectorAll('button,[role="button"]').length === 1 && !child.querySelector('input,textarea,select')));
+        if (actions.length < 2 || actions.length !== row.children.length) continue;
+        rows.add(row);
+        if (!state.rows.has(row)) {
+          row.setAttribute("data-onlyfy-dialog-actions","");
+          row.toggleAttribute("data-onlyfy-dialog-grid",style.display.includes("grid"));
+        }
+      }
+      for (const row of state.rows) if (!rows.has(row)) {
+        row.removeAttribute("data-onlyfy-dialog-actions");
+        row.removeAttribute("data-onlyfy-dialog-grid");
+      }
+      state.rows=rows;
+      const rect=panel.getBoundingClientRect();
+      for (const [axis,start,end,offset,size] of [
+        ["x",rect.left,rect.right,vx,vw],["y",rect.top,rect.bottom,vy,vh]
+      ]) {
+        const old=parseFloat(panel.style.getPropertyValue("--of-dialog-"+axis))||0;
+        const shift=Math.round(Math.max(offset+8-start+old,Math.min(0,size+offset-8-end+old)));
+        put(axis,shift+"px");
+      }
+    }
+    for (const [panel,state] of fittedDialogs)
+      if (!active.has(panel)) restoreDialog(panel,state);
   }
 
   function showLibrary(open) {
@@ -577,6 +673,7 @@
       syncScrollOwner(syncPlayerPane());
       addToActiveMenu();
       fitMenus();
+      fitDialogs();
       restoreTitles();
       forceMaximumVolume();
     });
@@ -646,7 +743,7 @@
       onTouch(event);
     }, true);
     document.addEventListener("fullscreenchange", exitMobileFullscreen);
-    document.addEventListener("transitionend", event => { if (event.target.closest?.(MENU_SELECTOR)) scheduleScan(); }, true);
+    document.addEventListener("transitionend", event => { if (event.target.closest?.(MENU_SELECTOR + "," + DIALOG_SELECTOR)) scheduleScan(); }, true);
     window.addEventListener("resize", scheduleScan);
     window.visualViewport?.addEventListener("resize", scheduleScan);
     window.visualViewport?.addEventListener("scroll", scheduleScan);

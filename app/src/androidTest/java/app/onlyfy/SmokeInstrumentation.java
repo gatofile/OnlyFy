@@ -15,12 +15,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         updatePromptTest = arguments != null && "true".equals(arguments.getString("updatePrompt"));
         spotifyLinkTest = arguments != null && "true".equals(arguments.getString("spotifyLinks"));
+        dialogLayoutTest = arguments != null && "true".equals(arguments.getString("dialogLayout"));
         start();
     }
 
@@ -135,12 +136,52 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(episode.equals(app.lastSpotifyNavigation), "An invalid explicit intent must not navigate");
     }
 
+    private static String asset(android.content.Context context, String path) throws java.io.IOException {
+        try (java.io.InputStream stream = context.getAssets().open(path)) {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[4096]; int n;
+            while ((n = stream.read(buffer)) != -1) bytes.write(buffer, 0, n);
+            return new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    private void checkDialogLayout(MainActivity activity) throws java.io.IOException {
+        FyApp app = (FyApp)activity.getApplication();
+        await(() -> app.ready && app.navigationStarted, "Gecko did not initialize for dialog layout test");
+        String html = asset(getContext(), "dialog-engine.html")
+            .replace("/*ONLYFY_CSS*/", asset(getTargetContext(), "appearance/dark.css"))
+            .replace("/*ONLYFY_JS*/", asset(getTargetContext(), "appearance/mobile-layout.js"));
+        String uri = "data:text/html;base64," + Base64.encodeToString(html.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP);
+        java.util.concurrent.atomic.AtomicReference<String> result = new java.util.concurrent.atomic.AtomicReference<>("");
+        runOnMainSync(() -> {
+            app.session.setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate() {
+                @Override public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String title) {
+                    if (title != null && title.startsWith("OnlyFy dialog ")) result.set(title);
+                }
+                @Override public void onFirstContentfulPaint(org.mozilla.geckoview.GeckoSession s) {
+                    app.pagePainted = true; activity.showStartupState();
+                }
+            });
+            app.session.setNavigationDelegate(null);
+            app.session.getSettings().setViewportMode(org.mozilla.geckoview.GeckoSessionSettings.VIEWPORT_MODE_MOBILE);
+            app.session.loadUri(uri);
+        });
+        await(() -> !result.get().isEmpty(), "Gecko dialog test did not report a result");
+        check("OnlyFy dialog PASS".equals(result.get()), result.get());
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (spotifyLinkTest) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=onlyfy-test"));
             MainActivity activity = (MainActivity)startActivitySync(intent);
+            if (dialogLayoutTest) {
+                checkDialogLayout(activity);
+                result.putString("stream", "PASS: GeckoView dialog layout and actions.\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if (spotifyLinkTest) {
                 checkSpotifyLinks(activity);
                 result.putString("stream", "PASS: Spotify links on cold and warm starts.\n");

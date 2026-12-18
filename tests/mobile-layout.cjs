@@ -469,16 +469,82 @@ async function test(browser) {
     document.querySelector('#save-playlist').onclick=()=>{window.savedPlaylist=document.querySelector('#playlist-name').value;document.querySelector('#playlist-modal').remove()};
   });
   const modal=page.locator('#playlist-modal');
+  await page.waitForFunction(()=>document.querySelector('#playlist-modal')?.hasAttribute('data-onlyfy-dialog-panel'));
   assert.ok(await modal.evaluate(el=>el.getBoundingClientRect().right<=innerWidth-7 && el.scrollWidth<=el.clientWidth+1));
   await page.locator('#playlist-name').fill('My playlist');
   await page.locator('#save-playlist').tap();
   assert.equal(await page.evaluate(()=>window.savedPlaylist),'My playlist');
+  // A desktop confirmation has a full-screen role=dialog backdrop, a
+  // separately sized panel, and fixed-width nested content / action footer.
+  // Check real hit targets and that both native outcomes are preserved.
+  for (const [width,height] of [[320,568],[360,780],[390,844],[480,900],[640,360]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>{
+      document.body.insertAdjacentHTML('beforeend','<div id="confirm-fixture"><div id="playing-song">Now playing</div><div class="queued-song">Next 1</div><div class="queued-song">Next 2</div><button id="clear-queue">Clear queue</button></div>');
+      const open=document.querySelector('#clear-queue');
+      open.onclick=()=>{
+        document.body.insertAdjacentHTML('beforeend', `<div id="confirm-backdrop" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:#0009;z-index:99;display:flex;align-items:center;justify-content:center">
+          <section id="confirm-panel" style="width:520px;min-width:520px;background:white;color:black;border-radius:8px;padding:32px;transform:translateX(10px)">
+            <div style="width:500px;min-width:500px;padding:12px"><h2>Clear queue?</h2><p>You can't undo this.</p></div>
+            <div id="confirm-actions" style="display:flex;justify-content:flex-end;gap:12px;width:500px;min-width:500px;padding:18px">
+              <div style="min-width:160px"><button id="cancel-clear" style="min-width:160px;padding:20px">Cancel</button></div>
+              <div style="min-width:180px"><button id="confirm-clear" style="min-width:180px;padding:20px;background:#d11">Clear queue permanently</button></div>
+            </div>
+          </section></div>`);
+        const close=()=>{document.querySelector('#confirm-backdrop').remove();open.focus()};
+        document.querySelector('#cancel-clear').onclick=close;
+        document.querySelector('#confirm-clear').onclick=()=>{document.querySelectorAll('.queued-song').forEach(el=>el.remove());close()};
+      };
+      // Place the queue control in the viewport, above the native dock.
+      document.querySelector('#confirm-fixture').style.cssText='position:fixed;top:66px;left:8px;z-index:50;background:#222';
+    });
+    const checkDialog=async()=>{
+      await page.waitForFunction(()=>document.querySelector('#confirm-panel')?.hasAttribute('data-onlyfy-dialog-panel'));
+      const measured=await page.locator('#confirm-panel').evaluate(panel=>{
+        const r=panel.getBoundingClientRect();
+        const actions=[...panel.querySelectorAll('button')].map(button=>{const b=button.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height,hit:button.contains(document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2))}});
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,overflow:panel.scrollWidth-panel.clientWidth,actions};
+      });
+      assert.ok(measured.left>=7&&measured.right<=width-7&&measured.top>=7&&measured.bottom<=height-7,JSON.stringify(measured));
+      assert.ok(measured.overflow<=1,JSON.stringify(measured));
+      for(const b of measured.actions) {
+        assert.ok(b.left>=7&&b.right<=width-7&&b.height>=44&&b.width>=44,JSON.stringify(b));
+      }
+    };
+    await page.locator('#clear-queue').tap(); await checkDialog();
+    await page.locator('#cancel-clear').scrollIntoViewIfNeeded();
+    await page.locator('#cancel-clear').tap();
+    assert.equal(await page.locator('.queued-song').count(),2);
+    assert.equal(await page.locator('#playing-song').count(),1);
+    assert.equal(await page.locator('#confirm-panel').count(),0);
+    await page.locator('#clear-queue').tap(); await checkDialog();
+    await page.locator('#confirm-clear').scrollIntoViewIfNeeded();
+    await page.locator('#confirm-clear').tap();
+    assert.equal(await page.locator('.queued-song').count(),0);
+    assert.equal(await page.locator('#playing-song').count(),1);
+    assert.equal(await page.locator('#confirm-panel').count(),0);
+    await page.evaluate(()=>document.querySelector('#confirm-fixture').remove());
+  }
+  await page.setViewportSize({width:320,height:780});
+  // Native HTML dialog keeps its modal semantics, form inputs and Escape.
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend','<dialog id="native-edit" style="width:480px;min-width:480px;padding:32px"><form method="dialog" style="min-width:420px"><h2>Edit playlist</h2><input aria-label="Playlist title" style="min-width:400px"><footer style="display:flex;min-width:420px"><button value="cancel">Cancel</button><button value="save">Save changes</button></footer></form></dialog>');
+    document.querySelector('#native-edit').showModal();
+  });
+  const edit=page.locator('#native-edit');
+  await page.waitForFunction(()=>document.querySelector('#native-edit')?.hasAttribute('data-onlyfy-dialog-panel'));
+  assert.ok(await edit.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=7&&r.right<=innerWidth-7&&el.scrollWidth<=el.clientWidth+1}));
+  await page.getByRole('textbox',{name:'Playlist title'}).fill('Edited');
+  await page.keyboard.press('Escape');
+  await edit.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>!document.querySelector('#native-edit').hasAttribute('data-onlyfy-dialog-panel'));
+  await page.evaluate(()=>document.querySelector('#native-edit').remove());
   await page.locator('[data-testid=user-widget-link]').tap();
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button></div>'));
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.5');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.6');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -496,7 +562,7 @@ async function test(browser) {
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; native Queue and Lyrics; search menus, nested Share / playlist flyouts, queue actions and dismissal; device strip and desktop restoration');
+  console.log('PASS: 5 viewports; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});

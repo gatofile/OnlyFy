@@ -1,0 +1,51 @@
+<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device dialog fixture</title><style>
+body{margin:0;color:white;background:#121212;font:16px sans-serif}
+#backdrop{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}
+#panel{width:560px;min-width:560px;background:#fff;color:#111;padding:32px;border-radius:8px;transform:translateX(10px)}
+#copy{width:500px;min-width:500px;padding:12px}
+#actions{display:flex;justify-content:flex-end;width:500px;min-width:500px;padding:18px;gap:12px}
+#actions>div{min-width:180px}#actions button{min-width:180px;padding:20px;font:inherit}
+</style><style>/*ONLYFY_CSS*/</style>
+<body><p id="playing">Now playing</p><p id="queued">Queued song</p>
+<button id="open">Clear queue</button>
+<script>
+window.prompt=()=>null;
+window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async()=>{}}}};
+</script>
+<script>/*ONLYFY_JS*/</script>
+<script>
+const $=id=>document.getElementById(id);
+$("open").onclick=()=>{
+  document.body.insertAdjacentHTML("beforeend",'<div id="backdrop" role="dialog" aria-modal="true"><section id="panel"><div id="copy"><h2>Clear queue?</h2><p>You cannot undo this.</p></div><div id="actions"><div><button id="cancel">Cancel</button></div><div><button id="confirm">Clear queue permanently</button></div></div></section></div>');
+  $("cancel").onclick=()=>$("backdrop").remove();
+  $("confirm").onclick=()=>{$("queued").remove();$("backdrop").remove()};
+};
+const wait=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50))}throw Error("timeout")};
+const check=(condition,msg)=>{if(!condition)throw Error(msg)};
+async function openAndCheck(){
+  $("open").click();
+  await wait(()=>$("panel")?.hasAttribute("data-onlyfy-dialog-panel"));
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const panel=$("panel"),r=panel.getBoundingClientRect(),width=visualViewport.width,height=visualViewport.height;
+  check(width<550,"not a phone viewport "+width);
+  check(r.left>=6&&r.right<=width-6&&r.top>=6&&r.bottom<=height-6,"panel bounds "+JSON.stringify(r));
+  check(panel.scrollWidth<=panel.clientWidth+1,"horizontal overflow");
+  for(const name of ["cancel","confirm"]){
+    const button=$(name);button.scrollIntoView({block:"nearest"});
+    const b=button.getBoundingClientRect();
+    check(b.left>=6&&b.right<=width-6&&b.height>=44,"button bounds "+name);
+    check(button.contains(document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)),"button not hit-testable "+name);
+  }
+}
+(async()=>{
+  try{
+    await wait(()=>document.documentElement.classList.contains("onlyfy-mobile-layout"));
+    await openAndCheck();$("cancel").click();
+    check($("queued")&&$("playing")&&!$("panel"),"Cancel changed queue");
+    await openAndCheck();$("confirm").click();
+    check(!$("queued")&&$("playing")&&!$("panel"),"Clear outcome");
+    document.title="OnlyFy dialog PASS";
+  }catch(error){document.title="OnlyFy dialog FAIL: "+error.message}
+})();
+</script></body>
