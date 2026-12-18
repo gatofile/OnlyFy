@@ -575,7 +575,7 @@ async function test(browser) {
   }));
   await toggle.tap();
   await page.waitForFunction(()=>window.mode==="desktop");
-  assert.deepEqual(await page.evaluate(()=>[window.setting,window.mode,document.querySelector('meta').content,document.documentElement.className]),[false,'desktop','width=1000','']);
+  assert.deepEqual(await page.evaluate(()=>[window.setting,window.mode,document.querySelector('meta[name=viewport]').content,document.documentElement.className]),[false,'desktop','width=1000','']);
   await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-floating-menu]'));
   assert.equal(await page.locator('[data-onlyfy-floating-menu]').count(),0);
   assert.equal(await page.locator('[popover=manual]').count(),0);

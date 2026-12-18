@@ -23,7 +23,7 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright-core
           SHOTS=1 CHROME="$(command -v google-chrome)" node tests/mobile-layout.cjs
-      - name: Capture review images
+      - name: Capture phone review images
         run: |
           python3 - <<'PY'
           import base64, pathlib
