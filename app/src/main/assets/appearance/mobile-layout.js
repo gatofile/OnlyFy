@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.4.0.06";
+  const APP_VERSION = "1.4.0.07";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -11,6 +11,26 @@
   const FLOAT_SELECTOR = MENU_SELECTOR + "," + INTERACTIVE_TIP + ",[data-testid=connect-device-picker],[data-testid=device-picker-popover],[data-testid=device-picker]";
   let enabled = false;
   let scanQueued = false;
+  let scanTimer = null;
+  let lastScan = -Infinity;
+  // Passive React updates can arrive every animation frame. Coalesce them
+  // without delaying explicit taps, navigation, mode switches or resizing.
+  const PASSIVE_SCAN_INTERVAL = 120;
+  const PLAYBACK_TICK = '[data-testid="playback-progressbar"],[data-testid="playback-position"],[data-testid="playback-duration"],[data-testid="progress-bar"],[data-testid="playback-progress-bar"],.playback-bar__progress-time,.playback-bar__progress-time-elapsed,.playback-bar__progress-time-remaining';
+  function playbackTick(record) {
+    const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+    // Ignore visual changes inside the playing-time/progress controls only.
+    // Track metadata, playback buttons, menus, lyrics and queue structure
+    // must continue to be observed.
+    const tick = target?.closest(PLAYBACK_TICK);
+    if (!tick || !tick.closest(PLAYER)) return false;
+    if (record.type === "attributes") return ["class","style","aria-label","title"].includes(record.attributeName);
+    if (record.type === "characterData") return true;
+    return [...record.addedNodes,...record.removedNodes].every(node => node.nodeType === 3);
+  }
+  function mark(el, attr) {
+    if (!el.hasAttribute(attr)) el.setAttribute(attr, "");
+  }
   let searchDismissQueued = false;
   let accountMenu = false;
   const ACCOUNT = '[data-testid="user-widget-link"],[data-testid="user-widget-avatar"],[data-testid="user-widget-dropdown"],[data-testid="unauth-user-widget-link"],#global-nav-bar [aria-haspopup="menu"]';
@@ -612,11 +632,12 @@
       // Restrict artwork-based discovery to the active queue and a single
       // row-sized ancestor containing a visible text label.
       const queue=document.querySelector('[data-onlyfy-player-pane="queue"]') || [...document.querySelectorAll(PLAYER_PANES.queue)].find(visible);
+      const queueWidth = queue?.clientWidth || 0;
       if(queue) for(const artwork of queue.querySelectorAll("img")) {
         let row=artwork.closest(SONG_ROW+",[role=row],[role=listitem],li");
         if(!row) for(let el=artwork.parentElement,depth=0;el&&el!==queue&&depth<7;el=el.parentElement,depth++) {
           const box=el.getBoundingClientRect();
-          if(box.width>=queue.clientWidth*.65 && box.height>=40 && box.height<=180 && el.textContent.trim() && el.querySelectorAll("img").length===1) { row=el;break; }
+          if(box.width>=queueWidth*.65 && box.height>=40 && box.height<=180 && el.textContent.trim() && el.querySelectorAll("img").length===1) { row=el;break; }
         }
         if(row && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
       }
@@ -643,20 +664,34 @@
       row.removeAttribute("data-onlyfy-song-row"); row.removeAttribute("data-onlyfy-song-card"); row.removeAttribute("data-onlyfy-song-relative");
       row.querySelector(':scope > [data-onlyfy-song-fallback]')?.remove();
     }
+    // Read all geometry/style before marking rows. Interleaving writes
+    // with getComputedStyle on every track forced repeated synchronous layout.
+    const plans = [];
     for(const row of nextRows) {
       const native=findNativeSongMenu(row);
-      let fallback=row.querySelector(':scope > [data-onlyfy-song-fallback]');
-      if(native && !fallback) { row.removeAttribute("data-onlyfy-song-row"); row.removeAttribute("data-onlyfy-song-card"); row.removeAttribute("data-onlyfy-song-relative");
-        native.setAttribute("data-onlyfy-song-menu",""); nextNodes.add(native);
-        for(let el=native.parentElement;el && el!==row;el=el.parentElement) {
-          el.setAttribute("data-onlyfy-song-menu-path",""); nextNodes.add(el);
-          if(getComputedStyle(el).display==="none") el.setAttribute("data-onlyfy-song-menu-unhide","");
+      const fallback=row.querySelector(':scope > [data-onlyfy-song-fallback]');
+      const wrappers=[];
+      if(native && !fallback) {
+        for(let el=native.parentElement;el && el!==row;el=el.parentElement)
+          wrappers.push([el,el.hasAttribute("data-onlyfy-song-menu-unhide") || getComputedStyle(el).display==="none"]);
+      }
+      plans.push({row,native,fallback,wrappers,
+        relative:(!native || fallback) && (row.hasAttribute("data-onlyfy-song-relative") || getComputedStyle(row).position==="static")});
+    }
+    for(const {row,native,wrappers,relative,...plan} of plans) {
+      let {fallback}=plan;
+      if(native && !fallback) {
+        row.removeAttribute("data-onlyfy-song-row"); row.removeAttribute("data-onlyfy-song-card"); row.removeAttribute("data-onlyfy-song-relative");
+        mark(native,"data-onlyfy-song-menu"); nextNodes.add(native);
+        for(const [el,unhide] of wrappers) {
+          mark(el,"data-onlyfy-song-menu-path"); nextNodes.add(el);
+          if(unhide) mark(el,"data-onlyfy-song-menu-unhide");
         }
       } else {
-        if(native) { native.setAttribute("data-onlyfy-song-proxied",""); nextNodes.add(native); }
-        row.setAttribute("data-onlyfy-song-row","");
-        if(getComputedStyle(row).position==="static") row.setAttribute("data-onlyfy-song-relative","");
-        if(row.matches(SONG_CARD)) row.setAttribute("data-onlyfy-song-card","");
+        if(native) { mark(native,"data-onlyfy-song-proxied"); nextNodes.add(native); }
+        mark(row,"data-onlyfy-song-row");
+        if(relative) mark(row,"data-onlyfy-song-relative");
+        if(row.matches(SONG_CARD)) mark(row,"data-onlyfy-song-card");
         if(!fallback) {
           fallback=document.createElement("button"); fallback.type="button";
           fallback.setAttribute("data-onlyfy-song-fallback","");
@@ -688,7 +723,7 @@
     const path=[];
     if(header && queue?.contains(header)) for(let el=heading;el&&el!==header;el=el.parentElement) if(el.hasAttribute("data-onlyfy-queue-header-inner") || /^(absolute|fixed|sticky)$/.test(getComputedStyle(el).position)) path.push(el);
     for(const el of queueHeaderPath) if(!path.includes(el)) el.removeAttribute("data-onlyfy-queue-header-inner");
-    for(const el of path) el.setAttribute("data-onlyfy-queue-header-inner","");
+    for(const el of path) mark(el,"data-onlyfy-queue-header-inner");
     queueHeaderPath=path;
     if (header!==queueHeader) {
       queueHeader?.removeAttribute("data-onlyfy-queue-header");
@@ -697,7 +732,8 @@
     }
   }
 
-  function syncScrollOwner(panel) {
+  let lastScrollPane = null;
+  function syncScrollOwner(panel, remeasure) {
     const pane = enabled && (libraryOpen ? document.querySelector(LIBRARY) :
       panel || document.querySelector("#main-view"));
     let owner = null;
@@ -708,6 +744,7 @@
       const scrollable = el => el && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2 &&
         /^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY) && visible(el);
       if (scrollable(native)) owner = native;
+      else if (!remeasure && pane === lastScrollPane && pane.contains(scrollOwner) && scrollable(scrollOwner)) owner = scrollOwner;
       else {
         const candidates = [pane,...pane.querySelectorAll('div,main,section,nav,[role="grid"]')]
           .filter(scrollable);
@@ -718,6 +755,7 @@
           ? el : best, null);
       }
     }
+    lastScrollPane = pane;
     if (scrollOwner !== owner) {
       scrollOwner?.removeAttribute("data-onlyfy-scroll-owner");
       owner?.setAttribute("data-onlyfy-scroll-owner", "");
@@ -1000,11 +1038,20 @@
     }
   }
 
-  function scheduleScan() {
+  function scheduleScan(passive = false) {
+    if (passive === true && !scanQueued && performance.now() - lastScan < PASSIVE_SCAN_INTERVAL) {
+      if (scanTimer === null) scanTimer = setTimeout(() => {
+        scanTimer = null;
+        scheduleScan(true);
+      }, Math.max(1, PASSIVE_SCAN_INTERVAL - (performance.now() - lastScan)));
+      return;
+    }
+    if (scanTimer !== null) { clearTimeout(scanTimer); scanTimer = null; }
     if (scanQueued) return;
     scanQueued = true;
     requestAnimationFrame(() => {
       scanQueued = false;
+      lastScan = performance.now();
       syncViewport();
       const route = location.pathname;
       if (route !== paneRoute) {
@@ -1028,7 +1075,7 @@
       const pane=syncPlayerPane();
       syncSongMenus();
       syncQueueHeader(pane);
-      syncScrollOwner(pane);
+      syncScrollOwner(pane, passive !== true);
       addToActiveMenu();
       fitQueueConfirmations();
       fitMenus();
@@ -1107,7 +1154,10 @@
     loadSetting();
     syncSearchVisibility();
     scheduleScan();
-    const observer = new MutationObserver(scheduleScan);
+    const observer = new MutationObserver(records => {
+      if (location.pathname !== paneRoute || records.some(record => !playbackTick(record)))
+        scheduleScan(true);
+    });
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
       attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset", "aria-describedby", "aria-controls", "src"]
