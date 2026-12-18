@@ -14,6 +14,10 @@
     <application android:name=".FyApp" android:label="OnlyFy" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false"
         android:supportsRtl="true" android:hardwareAccelerated="true">
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <service android:name=".CarMediaService" android:exported="true">
+            <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+        </service>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:resizeableActivity="true" android:supportsPictureInPicture="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
@@ -21,16 +25,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- Experimental parked projection: request the actual MainActivity,
-                 honestly declare the browser category, and let the car host decide
-                 eligibility and enforce parked-only operation. No game category,
-                 custom display injection, or activity mirroring. -->
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.CAR_LAUNCHER" />
-                <category android:name="android.intent.category.APP_BROWSER" />
             </intent-filter>
             <!-- Spotify owns these domains, so Android 12+ requires user approval in Open by default. -->
             <intent-filter android:autoVerify="true">

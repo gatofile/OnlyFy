@@ -50,8 +50,13 @@ final class CarFixtureServer implements AutoCloseable {
         for(let i=0;i<samples;i++)dv.setInt16(44+i*2,Math.round(1000*Math.sin(i*440*2*Math.PI/16000)),true);
         audio.src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
         function play(title){navigator.mediaSession.metadata=new MediaMetadata({title,artist:'Car artist'});audio.play();}
+        audio.addEventListener('playing',()=>{navigator.mediaSession.playbackState='playing';navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
+        audio.addEventListener('pause',()=>{navigator.mediaSession.playbackState='paused';});
         navigator.mediaSession.setActionHandler('play',()=>audio.play());
         navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
+        navigator.mediaSession.setActionHandler('nexttrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'Car next',artist:'Car artist'});});
+        navigator.mediaSession.setActionHandler('previoustrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'Car song',artist:'Car artist'});});
+        navigator.mediaSession.setActionHandler('seekto',e=>{audio.currentTime=e.seekTime;navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
         function render(){
           if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://i.scdn.co/image/fixture-art">Car playlist</a></section>';
           else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';

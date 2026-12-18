@@ -49,6 +49,9 @@ public final class UpdateInfoTest {
             UpdateInfo.newest(beta,stable,true)!=beta) throw new AssertionError("Beta selection failed");
         if (validate(53,53,betaName,URL.replace(VERSION,betaName),PKG)!=null)
             throw new AssertionError("Installed beta prompted again");
+        UpdateInfo carBeta=validate(53,54,"1.4.1.01b",URL.replace(VERSION,"1.4.1.01b"),PKG).asPrerelease();
+        if(UpdateInfo.newest(stable,carBeta,true)!=carBeta || UpdateInfo.newest(stable,carBeta,false)!=stable)
+            throw new AssertionError("New car beta is not opt-in");
         reject(54,betaName,URL.replace(VERSION,"1.4.1c"),PKG);
         reject(54,"1.4.1b/../../evil",URL,PKG);
         for (String invalid:new String[]{null, "", "a".repeat(63), "g".repeat(64)}) {

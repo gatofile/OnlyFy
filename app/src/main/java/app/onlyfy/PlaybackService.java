@@ -11,8 +11,6 @@ import org.mozilla.geckoview.MediaSession.Feature;
 /** One silent media notification and Android media session for active Spotify playback. */
 public final class PlaybackService extends Service {
     private static final int NOTIFICATION_ID = 1;
-    static final String CAR_SHUFFLE = "app.onlyfy.SHUFFLE";
-    static final String CAR_REPEAT = "app.onlyfy.REPEAT";
     private static final String CHANNEL = "media_playback";
     private static PlaybackService current;
     private FyApp app;
@@ -21,12 +19,15 @@ public final class PlaybackService extends Service {
     private String lastTitle, lastArtist;
     private long lastDuration = -1;
     private android.graphics.Bitmap lastArtwork;
-    private boolean waitingForNext;
+    private boolean waitingForNext, starting;
+    private final Runnable resumeFallback = () -> { if (!app.playing && CarMediaService.connected()) startFromCar(); };
+    private final Runnable startTimeout = () -> { if (starting && !app.playing) { starting=false; update(false); } };
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable endSession = () -> { if (!app.playing) finishPlayback(); waitingForNext = false; };
 
     static void playing(FyApp app) {
         if (current != null) {
+            current.starting = false; current.ui.removeCallbacks(current.resumeFallback); current.ui.removeCallbacks(current.startTimeout);
             current.waitingForNext = false; current.ui.removeCallbacks(current.endSession);
             current.stopped = false;
             if (current.started) { current.update(true); return; }
@@ -49,6 +50,11 @@ public final class PlaybackService extends Service {
     static boolean canResume() {
         return current != null && !current.stopped && !current.app.closing && current.app.media != null;
     }
+    static boolean hasTrack() {
+        return canResume() && (current.app.playing || current.app.duration > 0 ||
+            (current.app.title != null && !current.app.title.isEmpty() && !"Spotify".equals(current.app.title)));
+    }
+    static void carDisconnected() { if (current != null) { current.cancelCarStart(); current.update(false); } }
     final class LocalBinder extends Binder {
         MediaSession.Token token() { return session.getSessionToken(); }
     }
@@ -68,41 +74,19 @@ public final class PlaybackService extends Service {
         session.setSessionActivity(openApp());
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { requestResume(); }
-            @Override public void onPrepare() { if (canResume()) update(false); else unavailable(); }
-            @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) {
-                if (CarMediaService.CURRENT.equals(mediaId) && canResume()) update(false);
-                else if (mediaId != null && app.carBrowse.cachedItem(mediaId)!=null) {
-                    // Preparation is not playback: keep the session ready for the
-                    // subsequent onPlayFromMediaId without starting sound.
-                    session.setActive(true);
-                } else unavailable();
-            }
+            @Override public void onPrepare() { update(false); }
+            @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) { update(false); }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
-                if (mediaId == null) return;
                 if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
-                else {
-                    String prefix=mediaId.startsWith(CarBrowseBridge.PLAY) ? CarBrowseBridge.PLAY : CarBrowseBridge.PREFIX;
-                    if (mediaId.startsWith(prefix) && CarBrowseBridge.path(mediaId.substring(prefix.length())))
-                        app.carBrowse.request("play",mediaId.substring(prefix.length()),PlaybackService.this::carResult);
-                }
             }
             @Override public void onPlayFromSearch(String query, Bundle extras) {
-                // Voice resume and exact current-song requests, not a fictional catalog.
                 String wanted = query == null ? "" : query.trim();
-                if (wanted.isEmpty() || (canResume() && (wanted.equalsIgnoreCase(app.title) ||
-                        wanted.equalsIgnoreCase(app.title + " " + app.artist)))) requestResume();
-                else app.carBrowse.request("search",wanted.substring(0,Math.min(wanted.length(),200)),PlaybackService.this::carResult);
+                if (wanted.isEmpty() || (hasTrack() && wanted.equalsIgnoreCase(app.title))) requestResume();
             }
-            @Override public void onPause() { app.cancelFocusResume(); if (canResume()) app.media.pause(); }
+            @Override public void onPause() { cancelCarStart(); app.cancelFocusResume(); if (app.media != null) app.media.pause(); update(false); }
             @Override public void onStop() { stopPlayback(); }
             @Override public void onSeekTo(long milliseconds) {
                 if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
-            }
-            @Override public void onCustomAction(String action, Bundle extras) {
-                if (!CarMediaService.connected() || !canResume()) return;
-                String control = CAR_SHUFFLE.equals(action) && app.carBrowse.shuffleMode()>=0 ? "shuffle" :
-                    CAR_REPEAT.equals(action) && app.carBrowse.repeatMode()>=0 ? "repeat" : null;
-                if (control != null) app.carBrowse.request("control",control,response -> update(false));
             }
             @Override public void onSkipToNext() { if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
             @Override public void onSkipToPrevious() { if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
@@ -116,36 +100,48 @@ public final class PlaybackService extends Service {
         update(false);
     }
 
-    private void carResult(org.json.JSONObject response) {
-        if (response == null || !response.optBoolean("ok")) {
-            if (!app.playing) unavailable();
-        }
-    }
-
     private boolean supports(long feature) {
         return canResume() && (app.mediaFeatures & feature) != 0;
     }
 
+    private void cancelCarStart() {
+        starting=false; ui.removeCallbacks(resumeFallback); ui.removeCallbacks(startTimeout);
+        app.carBrowse.cancel();
+    }
+    private void startFromCar() {
+        if (starting || app.closing || app.playing) return;
+        starting=true; update(false);
+        app.carBrowse.resume(response -> {
+            if (!starting) return;
+            if (response == null || !response.optBoolean("ok")) { starting=false; update(false); }
+            else ui.postDelayed(startTimeout, 8_000L);
+        });
+    }
     private void requestResume() {
-        if (!canResume()) {
-            if (CarMediaService.connected() && app.carRequested)
-                app.carBrowse.request("resume","home",this::carResult);
-            else unavailable();
-            return;
-        }
-        if (app.playing) return;
-        try { startForegroundService(new Intent(this, PlaybackService.class).setAction("play")); }
-        catch (RuntimeException error) {
+        if (starting || app.playing) return;
+        if (CarMediaService.connected() && !hasTrack()) { startFromCar(); return; }
+        if (!canResume()) { unavailable(); return; }
+        try {
+            startForegroundService(new Intent(this, PlaybackService.class).setAction("play"));
+            if (CarMediaService.connected()) { ui.removeCallbacks(resumeFallback); ui.postDelayed(resumeFallback, 5_000L); }
+        } catch (RuntimeException error) {
             android.util.Log.w("OnlyFy", "Media resume service start restricted", error);
-            unavailable();
+            if (CarMediaService.connected()) startFromCar(); else unavailable();
         }
     }
 
     private void unavailable() {
+        boolean car=CarMediaService.connected();
+        if(car) session.setMetadata(new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_MEDIA_ID,CarMediaService.CURRENT)
+            .putString(MediaMetadata.METADATA_KEY_TITLE,"OnlyFy")
+            .putString(MediaMetadata.METADATA_KEY_ARTIST,"Press Play to start music").build());
+        else session.setMetadata(null);
         session.setPlaybackState(new PlaybackState.Builder()
-            .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PREPARE |
-                PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PREPARE_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH)
-            .setState(PlaybackState.STATE_NONE, 0, 0f).build());
+            .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE |
+                PlaybackState.ACTION_STOP | PlaybackState.ACTION_PREPARE | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID |
+                PlaybackState.ACTION_PREPARE_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH)
+            .setState(car ? (starting ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED) : PlaybackState.STATE_NONE, 0, 0f).build());
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
@@ -169,13 +165,13 @@ public final class PlaybackService extends Service {
     @android.annotation.SuppressLint({"MissingPermission", "NotificationPermission"})
     private void update(boolean acquireFocus) {
         if (app.closing) return;
-        final boolean available = canResume();
+        final boolean available = canResume() && (!CarMediaService.connected() || hasTrack());
         if (!available) {
             // Keep the media session addressable by a connected car even
             // before the web player has started its first song.
             session.setActive(CarMediaService.connected());
-            session.setMetadata(null);
             unavailable();
+            if(lastAvailable) CarMediaService.invalidate();
             lastAvailable = false;
             return;
         }
@@ -191,6 +187,7 @@ public final class PlaybackService extends Service {
             if (app.artwork != null) metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, app.artwork);
             session.setMetadata(metadata.build());
             lastTitle = app.title; lastArtist = app.artist; lastDuration = durationMs(); lastArtwork = app.artwork;
+            CarMediaService.invalidate();
         }
         lastAvailable = true;
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE |
@@ -201,14 +198,7 @@ public final class PlaybackService extends Service {
         if ((app.mediaFeatures & Feature.NEXT_TRACK) != 0) actions |= PlaybackState.ACTION_SKIP_TO_NEXT;
         if ((app.mediaFeatures & Feature.PREVIOUS_TRACK) != 0) actions |= PlaybackState.ACTION_SKIP_TO_PREVIOUS;
         PlaybackState.Builder state = new PlaybackState.Builder().setActions(actions);
-        if (CarMediaService.connected()) {
-            int shuffle = app.carBrowse.shuffleMode(), repeat = app.carBrowse.repeatMode();
-            if (shuffle >= 0) state.addCustomAction(CAR_SHUFFLE,shuffle==0?"Shuffle off":"Shuffle on",
-                shuffle==0?R.drawable.ic_car_shuffle:R.drawable.ic_car_shuffle_on);
-            if (repeat >= 0) state.addCustomAction(CAR_REPEAT,repeat==0?"Repeat off":repeat==1?"Repeat all":"Repeat one",
-                repeat==0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
-        }
-        session.setPlaybackState(state.setState(app.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+        session.setPlaybackState(state.setState(app.playing ? PlaybackState.STATE_PLAYING : starting ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED,
                 Math.max(0, (long)(app.position*1000)), app.playing ? (float)app.playbackRate : 0f,
                 app.positionUpdatedAt).build());
         boolean changed = metadataChanged || !stateKnown || lastPlaying != app.playing;
@@ -258,6 +248,7 @@ public final class PlaybackService extends Service {
     }
 
     private void finishPlayback() {
+        cancelCarStart();
         waitingForNext = false;
         stopped = true;
         started = false;
@@ -274,6 +265,7 @@ public final class PlaybackService extends Service {
     @Override public void onDestroy() {
         boolean ownsNotification = current == this;
         if (ownsNotification) current = null;
+        if (ownsNotification) cancelCarStart();
         ui.removeCallbacksAndMessages(null);
         session.setActive(false); session.release();
         if (ownsNotification) {

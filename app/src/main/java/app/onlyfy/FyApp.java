@@ -186,7 +186,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.1.1");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.1.2");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
@@ -205,6 +205,10 @@ public final class FyApp extends Application {
         extensions.put(folder, extension);
         Log.i("OnlyFy", "Started extension: " + folder +
                 (extension.metaData == null ? "" : " " + extension.metaData.version));
+        if ("appearance".equals(folder)) {
+            session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy_car");
+            extension.setMessageDelegate(carBrowse,"onlyfy_car_bg");
+        }
         extension.setTabDelegate(new WebExtension.TabDelegate() {});
         startPageWhenProtected();
         completeInstall();

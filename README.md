@@ -100,3 +100,15 @@ the test build (which can remove local sign-in and settings).
 This prerelease removes the native Android Auto media-browser declaration and the background web-to-car catalog bridge. The genuine parked browser launcher is the only requested car entry. If Android Auto rejects it, OnlyFy will not appear in the car launcher at all. The phone player and Android media notification remain supported. Test only while parked.
 
 Beta updates is an opt-in setting (off by default); when on, checks compare the newest eligible prerelease metadata with the stable update feed by Android versionCode. Turning it off leaves stable checks only, and the automatic updates setting independently controls checks on app open. The 1.4.1b test build is a prerelease, never the default stable feed.
+
+## Experimental 1.4.1.01b — reset to native media player
+
+This beta restores the Android Auto media service. It has only one Player entry
+and the car's native Now Playing display, with real artwork, title, artist,
+play/pause, next/previous and seek when supported by Spotify. No projected
+browser, Home, Library, Search or catalog synchronization. Connecting the car
+does not start music. Pressing Play resumes an existing track or opens the
+signed-in web player privately and selects an actual song/album/playlist.
+Cold starts still depend on Spotify loading and a valid signed-in account.
+Only the Android Auto host controls the final layout. Use Beta updates in
+OnlyFy settings to receive this prerelease; the stable feed is unchanged.
