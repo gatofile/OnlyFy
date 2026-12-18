@@ -743,16 +743,16 @@ html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) :i
     button[aria-label*="Listening Activity" i],button[aria-label*="Atividade dos amigos" i],button[aria-label="Friends" i]) {
   display: none !important;
 }
-html.onlyfy-mobile-layout [data-testid="now-playing-bar"] :is([data-testid="connect-device-button"],
-    [data-testid="device-picker-button"],[data-testid="volume-bar-toggle-mute-button"],
-    button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]) {
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"] [data-testid="volume-bar-toggle-mute-button"] {
   display: none !important;
 }
+html.onlyfy-mobile-layout [data-onlyfy-remote-playback] { cursor: pointer; touch-action: manipulation; }
+html.onlyfy-mobile-layout [data-onlyfy-remote-playback]:focus-visible { outline: 2px solid currentColor; }
 html.onlyfy-mobile-layout :is([data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar):not([data-onlyfy-remote-playback]) {
   display: none !important;
 }
 /* The current desktop player's status strip can also mount for a Jam. */
-html.onlyfy-mobile-layout .EgAo7_ZXuNWqXBv5I4ag:not(.Pf4VQZyvjNQ0m3VwO1Qw:has(.Di786CSUVvZf8FY_rEXk)) {
+html.onlyfy-mobile-layout .EgAo7_ZXuNWqXBv5I4ag:not([data-onlyfy-remote-playback]):not(.Pf4VQZyvjNQ0m3VwO1Qw:has(.Di786CSUVvZf8FY_rEXk)) {
   display: none !important;
 }
 html.onlyfy-mobile-layout [data-testid="now-playing-bar"] :is([data-testid="lyrics-button"],[data-testid="control-button-lyrics"],

@@ -196,7 +196,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             carBrowser.connect();
         });
         await(connected::get, "Android Auto media browser failed to connect at cold start");
-        await(() -> carItems.get() != null && carItems.get().isEmpty(), "Idle media browser must have no fake tracks");
+        await(() -> carItems.get() != null && carItems.get().size() == CarBrowseBridge.SECTIONS.size() && carItems.get().stream().allMatch(item -> item.isBrowsable()), "Idle media browser must have no fake tracks");
         await(() -> carController.getPlaybackState() != null &&
             carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_ERROR,
             "Idle media session should report how to start music safely");
@@ -223,9 +223,8 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     private boolean carHasTitle(String title) {
         java.util.List<android.media.browse.MediaBrowser.MediaItem> items = carItems.get();
-        return items != null && items.size() == 1 && items.get(0).isPlayable() &&
-            CarMediaService.CURRENT.equals(items.get(0).getMediaId()) &&
-            title.contentEquals(items.get(0).getDescription().getTitle());
+        return items != null && items.stream().anyMatch(item -> item.isPlayable() &&
+            CarMediaService.CURRENT.equals(item.getMediaId()) && title.contentEquals(item.getDescription().getTitle()));
     }
 
     @Override public void onStart() {
@@ -428,7 +427,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> app.playing, "Returning interrupted playback");
             (carMediaTest ? carController : controller).getTransportControls().stop();
             if (carMediaTest) {
-                await(() -> carItems.get() != null && carItems.get().isEmpty(), "Stopped car media browser still exposes stale song");
+                await(() -> carItems.get() != null && carItems.get().size() == CarBrowseBridge.SECTIONS.size() && carItems.get().stream().allMatch(item -> item.isBrowsable()), "Stopped car media browser still exposes stale song");
                 await(() -> carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_ERROR,
                     "Car stop failed to clear current playback");
                 runOnMainSync(() -> carBrowser.disconnect());

@@ -11,8 +11,9 @@ android {
         applicationId 'app.onlyfi'
         minSdk 26
         targetSdk 35
-        versionCode 43
-        versionName '1.4.0.0'
+        versionCode 44
+        versionName '1.4.0.01'
+        if (project.findProperty('onlyfyAbi') == 'arm64-v8a') { ndk { abiFilters 'arm64-v8a' } }
         testInstrumentationRunner 'app.onlyfy.SmokeInstrumentation'
     }
     signingConfigs {
@@ -27,7 +28,7 @@ android {
     }
     buildTypes { release { minifyEnabled false } }
     testBuildType 'release'
-    packaging { jniLibs { useLegacyPackaging = true } }
+    packaging { jniLibs { useLegacyPackaging = project.findProperty("onlyfyAbi") != "arm64-v8a" } }
     // WebExtensions require _locales and other files excluded by Android's default asset pattern.
     androidResources { ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

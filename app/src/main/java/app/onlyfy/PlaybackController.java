@@ -11,7 +11,7 @@ final class PlaybackController {
     private final AudioFocusRequest focus;
     private final PowerManager.WakeLock wakeLock;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private boolean focusHeld, resumeOnFocus;
+    private boolean focusHeld, focusRequested, resumeOnFocus;
     private final Runnable renew = new Runnable() {
         @Override public void run() {
             if (app.playing && !app.closing) {
@@ -22,7 +22,7 @@ final class PlaybackController {
     };
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            resumeOnFocus = false;
+            cancelResume();
             if (app.media != null) app.media.pause();
         }
     };
@@ -40,14 +40,15 @@ final class PlaybackController {
                 if (app.media == null || app.closing) return;
                 if (change == AudioManager.AUDIOFOCUS_GAIN) {
                     focusHeld = true;
-                    if (resumeOnFocus) { resumeOnFocus = false; app.media.play(); }
+                    if (resumeOnFocus) { resumeOnFocus = false; if (!app.playing) app.media.play(); }
                 } else {
                     focusHeld = false;
                     if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
                         // Do not turn a temporary duck request into a hard stop.
-                        resumeOnFocus = true;
+                        // Android handles ducking; there is no paused track to resume.
                     } else {
                         resumeOnFocus = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && app.playing;
+                        if (change == AudioManager.AUDIOFOCUS_LOSS) focusRequested = false;
                         app.media.pause();
                     }
                 }
@@ -58,9 +59,10 @@ final class PlaybackController {
     }
 
     void play() {
-        if (!focusHeld) {
+        if (!focusRequested) {
             int result = audio.requestAudioFocus(focus);
             focusHeld = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            focusRequested = result != AudioManager.AUDIOFOCUS_REQUEST_FAILED;
             resumeOnFocus = result == AudioManager.AUDIOFOCUS_REQUEST_DELAYED;
             if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
                 // GeckoView has already started the user-requested media. A denied or
@@ -77,11 +79,11 @@ final class PlaybackController {
     void pause() {
         ui.removeCallbacks(renew);
         if (wakeLock.isHeld()) wakeLock.release();
-        if (focusHeld) audio.abandonAudioFocusRequest(focus);
-        focusHeld = false;
+        if (!resumeOnFocus && focusRequested) { audio.abandonAudioFocusRequest(focus); focusRequested = false; focusHeld = false; }
     }
 
-    void stop() { resumeOnFocus = false; pause(); }
+    void cancelResume() { resumeOnFocus = false; }
+    void stop() { cancelResume(); pause(); }
 
     void dispose() { stop(); app.unregisterReceiver(noisy); }
 }

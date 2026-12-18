@@ -70,15 +70,23 @@ public final class CarMediaService extends MediaBrowserService {
     }
 
     @Override public void onLoadChildren(String parentId, Result<List<MediaBrowser.MediaItem>> result) {
-        if (!ROOT.equals(parentId) || !PlaybackService.canResume()) {
-            result.sendResult(Collections.emptyList());
-            return;
+        if (ROOT.equals(parentId)) {
+            List<MediaBrowser.MediaItem> items = new java.util.ArrayList<>();
+            if (PlaybackService.canResume()) {
+                MediaDescription.Builder current = new MediaDescription.Builder().setMediaId(CURRENT).setTitle(app.title).setSubtitle(app.artist);
+                if (app.artwork != null) current.setIconBitmap(app.artwork);
+                items.add(new MediaBrowser.MediaItem(current.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
+            }
+            CarBrowseBridge.SECTIONS.forEach((id,title) -> items.add(CarBrowseBridge.item("onlyfy:section:"+id,title,"",false)));
+            result.sendResult(items); return;
         }
-        MediaDescription.Builder item = new MediaDescription.Builder()
-            .setMediaId(CURRENT).setTitle(app.title).setSubtitle(app.artist);
-        if (app.artwork != null) item.setIconBitmap(app.artwork);
-        result.sendResult(Collections.singletonList(new MediaBrowser.MediaItem(
-            item.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE)));
+        String target = parentId.startsWith("onlyfy:section:") ? parentId.substring(15) :
+            parentId.startsWith(CarBrowseBridge.PREFIX) ? parentId.substring(CarBrowseBridge.PREFIX.length()) : "";
+        if (!CarBrowseBridge.SECTIONS.containsKey(target) && !CarBrowseBridge.path(target)) {
+            result.sendResult(Collections.emptyList()); return;
+        }
+        result.detach();
+        app.carBrowse.request("browse",target,response -> result.sendResult(CarBrowseBridge.items(response)));
     }
 
     @Override public void onLoadItem(String itemId, Result<MediaBrowser.MediaItem> result) {

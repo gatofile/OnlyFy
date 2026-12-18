@@ -41,7 +41,7 @@ public final class PlaybackService extends Service {
         if (current == null) return;
         current.waitingForNext = true;
         current.ui.removeCallbacks(current.endSession);
-        current.ui.postDelayed(current.endSession, 2_000L);
+        current.ui.postDelayed(current.endSession, 15_000L);
     }
     static MediaSession.Token sessionToken() { return current == null ? null : current.session.getSessionToken(); }
     static boolean canResume() {
@@ -72,15 +72,20 @@ public final class PlaybackService extends Service {
             }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
+                else {
+                    String prefix=mediaId.startsWith(CarBrowseBridge.PLAY) ? CarBrowseBridge.PLAY : CarBrowseBridge.PREFIX;
+                    if (mediaId.startsWith(prefix) && CarBrowseBridge.path(mediaId.substring(prefix.length())))
+                        app.carBrowse.request("play",mediaId.substring(prefix.length()),PlaybackService.this::carResult);
+                }
             }
             @Override public void onPlayFromSearch(String query, Bundle extras) {
                 // Voice resume and exact current-song requests, not a fictional catalog.
                 String wanted = query == null ? "" : query.trim();
                 if (wanted.isEmpty() || wanted.equalsIgnoreCase(app.title) ||
                         wanted.equalsIgnoreCase(app.title + " " + app.artist)) requestResume();
-                else if (!canResume()) unavailable();
+                else app.carBrowse.request("search",wanted.substring(0,Math.min(wanted.length(),200)),PlaybackService.this::carResult);
             }
-            @Override public void onPause() { if (canResume()) app.media.pause(); }
+            @Override public void onPause() { app.cancelFocusResume(); if (canResume()) app.media.pause(); }
             @Override public void onStop() { stopPlayback(); }
             @Override public void onSeekTo(long milliseconds) {
                 if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
@@ -91,6 +96,12 @@ public final class PlaybackService extends Service {
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         current = this;
         update(false);
+    }
+
+    private void carResult(org.json.JSONObject response) {
+        if (response == null || !response.optBoolean("ok")) {
+            if (!app.playing) unavailable();
+        }
     }
 
     private boolean supports(long feature) {
@@ -110,7 +121,7 @@ public final class PlaybackService extends Service {
     private void unavailable() {
         session.setPlaybackState(new PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PREPARE |
-                PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PREPARE_FROM_MEDIA_ID)
+                PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PREPARE_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH)
             .setState(PlaybackState.STATE_ERROR, 0, 0f)
             .setErrorMessage("Start music in OnlyFy on your phone while parked.").build());
     }
@@ -125,7 +136,7 @@ public final class PlaybackService extends Service {
         String action = intent == null ? null : intent.getAction();
         if ("stop".equals(action)) { stopPlayback(); return START_NOT_STICKY; }
         if ("play".equals(action)) app.media.play();
-        else if ("pause".equals(action)) app.media.pause();
+        else if ("pause".equals(action)) { app.cancelFocusResume(); app.media.pause(); }
         else if ("next".equals(action)) app.media.nextTrack();
         else if ("previous".equals(action)) app.media.previousTrack();
         update(app.playing && !"pause".equals(action));
@@ -211,6 +222,7 @@ public final class PlaybackService extends Service {
         return builder.build();
     }
     private void stopPlayback() {
+        app.cancelFocusResume();
         if (app.media != null) app.media.pause();
         app.playing = false;
         finishPlayback();

@@ -140,17 +140,6 @@ public final class MainActivity extends Activity {
                 if (!success || showingOptions) { app.pagePainted = true; showStartupState(); }
             }
         });
-        app.session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {
-            @Override public GeckoResult<Integer> onContentPermissionRequest(GeckoSession s, ContentPermission p) {
-                boolean autoplay = p.permission == PERMISSION_AUTOPLAY_AUDIBLE || p.permission == PERMISSION_AUTOPLAY_INAUDIBLE;
-                boolean spotify = p.uri != null && "https".equalsIgnoreCase(Uri.parse(p.uri).getScheme())
-                    && ("open.spotify.com".equalsIgnoreCase(Uri.parse(p.uri).getHost())
-                        || "accounts.spotify.com".equalsIgnoreCase(Uri.parse(p.uri).getHost()));
-                boolean playerAccess = spotify && (p.permission == PERMISSION_MEDIA_KEY_SYSTEM_ACCESS
-                    || p.permission == PERMISSION_PERSISTENT_STORAGE);
-                return GeckoResult.fromValue(autoplay || playerAccess ? ContentPermission.VALUE_ALLOW : ContentPermission.VALUE_DENY);
-            }
-        });
         app.session.setPromptDelegate(new GeckoSession.PromptDelegate() {
             @Override public GeckoResult<PromptResponse> onAlertPrompt(GeckoSession s, AlertPrompt p) {
                 GeckoResult<PromptResponse> result = new GeckoResult<>();
@@ -317,7 +306,7 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates", "Open Spotify links", "Android Auto"};
+        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates", "Open Spotify links", "Android Auto", "Free up space"};
         new AlertDialog.Builder(this).setTitle("OnlyFy").setItems(entries, (d, which) -> {
             if (which < 2 && !app.ready) {
                 Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
@@ -336,10 +325,11 @@ public final class MainActivity extends Activity {
             if (which == 6) updates.check(true);
             if (which == 7) updates.preferences();
             if (which == 8) openLinkSettings();
+            if (which == 10) StorageMaintenance.manual(app, this);
             if (which == 9) new AlertDialog.Builder(this).setTitle("Android Auto")
-                .setMessage("While parked, sign in and start music in OnlyFy. Connect your phone to Android Auto and choose OnlyFy as the media source. Control the current song, pause/resume, skip and seek when supported by the web player. Your full library and search remain on the phone.\n\nFor GitHub APK test installs, Android Auto may require developer mode and its Unknown sources option. Do not use the phone while driving.")
+                .setMessage("While parked, sign in and start music in OnlyFy. Connect your phone to Android Auto and choose OnlyFy as the media source. Browse your home, playlists, artists, albums and Liked Songs, or ask Android Auto to play a song by voice. Results depend on the signed-in web player and its available items.\n\nFor GitHub APK test installs, Android Auto may require developer mode and its Unknown sources option. Do not use the phone while driving.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.4.0.0")
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.4.0.01")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened. You can enable automatic downloads on unmetered networks in Automatic updates. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
@@ -389,7 +379,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.4.0.0.
+        // One prompt per installation, including the first launch after upgrading to 1.4.0.01.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
@@ -465,7 +455,7 @@ public final class MainActivity extends Activity {
         view.releaseSession();
         if (app.activity.get() == this) {
             app.activity.clear(); app.session.setNavigationDelegate(null); app.session.setContentDelegate(null); app.session.setProgressDelegate(null); app.session.setPromptDelegate(null);
-            app.session.setPermissionDelegate(null);
+
         }
         super.onDestroy();
         if (isFinishing() && !isChangingConfigurations()) app.closeApp();

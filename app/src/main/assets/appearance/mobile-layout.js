@@ -3,12 +3,12 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.4.0.0";
+  const APP_VERSION = "1.4.0.01";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
-  const FLOAT_SELECTOR = MENU_SELECTOR + "," + INTERACTIVE_TIP;
+  const FLOAT_SELECTOR = MENU_SELECTOR + "," + INTERACTIVE_TIP + ",[data-testid=connect-device-picker],[data-testid=device-picker-popover],[data-testid=device-picker]";
   let enabled = false;
   let scanQueued = false;
   let searchDismissQueued = false;
@@ -25,7 +25,8 @@
   const SEARCH_DROPDOWN = '#search-dropdown,[data-testid="search-dropdown"]';
   const SEARCH_TRACK = '#main-view [data-testid="tracklist-row"]';
   const SEARCH_PLAY = '[data-testid="play-button"],[data-testid="play-track-button"],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i]';
-  const CONNECT_BAR = '[data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar';
+  const CONNECT_BAR = '[data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar,.EgAo7_ZXuNWqXBv5I4ag';
+  const CONNECT_BUTTON = '[data-testid=connect-device-button],[data-testid=device-picker-button],button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]';
   let libraryOpen = false;
   let previousLocation = "";
   let expansion = null;
@@ -1030,8 +1031,14 @@
       syncLibrary();
       syncSearch();
       syncOnboardingClutter();
-      if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR))
-        bar.toggleAttribute("data-onlyfy-remote-playback", !!bar.textContent.trim());
+      if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR)) {
+        const remote = !!bar.textContent.trim() && (!bar.matches(".EgAo7_ZXuNWqXBv5I4ag") || !!bar.querySelector(".Di786CSUVvZf8FY_rEXk") || /playing on|a tocar em|a reproduzir em/i.test(bar.textContent));
+        bar.toggleAttribute("data-onlyfy-remote-playback", remote);
+        if (remote && !bar.matches("button,a,[role=button]") && !bar.querySelector("button,a,[role=button]")) {
+          bar.setAttribute("role","button"); bar.tabIndex = 0;
+          bar.dataset.onlyfyConnectProxy = "";
+        }
+      }
       const pane=syncPlayerPane();
       syncSongMenus();
       syncQueueHeader(pane);
@@ -1124,6 +1131,16 @@
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
       onTouch(event);
     }, true);
+    function openDevices(event) {
+      if (!enabled) return;
+      const bar = event.target.closest?.("[data-onlyfy-connect-proxy]");
+      if (!bar || !bar.hasAttribute("data-onlyfy-remote-playback")) return;
+      if (event.type === "keydown" && !["Enter"," "].includes(event.key)) return;
+      const control = document.querySelector(PLAYER + " " + CONNECT_BUTTON.split(",").join("," + PLAYER + " "));
+      if (control && !bar.contains(control)) { event.preventDefault(); control.click(); }
+    }
+    document.addEventListener("click", openDevices);
+    document.addEventListener("keydown", openDevices);
     document.addEventListener("fullscreenchange", exitMobileFullscreen);
     document.addEventListener("transitionend", event => { if (event.target.closest?.(FLOAT_SELECTOR + "," + DIALOG_SELECTOR)) scheduleScan(); }, true);
     window.addEventListener("resize", scheduleScan);

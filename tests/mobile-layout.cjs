@@ -148,13 +148,16 @@ async function test(browser) {
   });
   assert.equal(await page.locator('#onlyfy-navigation,#onlyfy-player-actions').count(),0);
   assert.equal(await page.locator('[data-testid=friend-activity-button]').isVisible(),false);
-  assert.equal(await page.locator('[data-testid=connect-device-button]').isVisible(),false);
+  assert.equal(await page.locator('[data-testid=connect-device-button]').isVisible(),true);
   const libraryControl = page.locator('#onlyfy-library');
   await libraryControl.waitFor();
   const connectBar = page.locator('[data-testid=connect-bar]');
   assert.equal(await connectBar.isVisible(),false);
   await connectBar.evaluate(el=>{el.firstChild.data='Playing on Living Room'});
   await connectBar.waitFor();
+  await page.locator('[data-testid=connect-device-button]').evaluate(el=>el.addEventListener('click',()=>{document.body.dataset.devicePickerOpened='yes';}));
+  await connectBar.tap();
+  assert.equal(await page.locator('body').getAttribute('data-device-picker-opened'),'yes');
   await connectBar.evaluate(el=>{el.firstChild.data=' '});
   await connectBar.waitFor({state:'hidden'});
   const nativeConnect = page.locator('.EgAo7_ZXuNWqXBv5I4ag');
@@ -623,7 +626,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.4.0.0');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.4.0.01');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);

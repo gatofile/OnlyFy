@@ -18,6 +18,8 @@ public final class FyApp extends Application {
     GeckoSession session;
     org.mozilla.geckoview.MediaSession media;
     private PlaybackController playback;
+    final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
+    private final Runnable transitionEnd = () -> { if (!playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
     String title = "Spotify", artist = "", error;
     double position, duration, playbackRate = 1;
@@ -50,14 +52,15 @@ public final class FyApp extends Application {
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; PlaybackService.refresh(); }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
+                if (media != m) return;
                 playing = false; media = null; mediaFeatures = 0; artworkGeneration++;
-                if (playback != null) playback.stop();
+                ui.removeCallbacks(transitionEnd); ui.postDelayed(transitionEnd, 15_000L);
                 PlaybackService.refresh(); PlaybackService.ended();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
-                session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onPlay(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (closing) return;
+                ui.removeCallbacks(transitionEnd);
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 PlaybackService.playing(FyApp.this);
                 session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
@@ -65,6 +68,7 @@ public final class FyApp extends Application {
                 if (current != null) { ui.post(current::updateMiniPlayer); ui.post(current::showSpotifyConflictWarning); }
             }
             @Override public void onPause(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
+                if (media != m) return;
                 position = currentPosition(); positionUpdatedAt = SystemClock.elapsedRealtime();
                 playing = false; if (playback != null) playback.pause();
                 PlaybackService.refresh();
@@ -72,6 +76,7 @@ public final class FyApp extends Application {
                 session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
+                if (media != m) return;
                 playing = false; if (playback != null) playback.stop();
                 PlaybackService.ended();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
@@ -100,6 +105,15 @@ public final class FyApp extends Application {
                 mediaFeatures = features; PlaybackService.refresh();
             }
         });
+        session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {
+            @Override public GeckoResult<Integer> onContentPermissionRequest(GeckoSession s, ContentPermission p) {
+                android.net.Uri uri = android.net.Uri.parse(p.uri == null ? "" : p.uri);
+                boolean spotify = "https".equals(uri.getScheme()) && ("open.spotify.com".equals(uri.getHost()) || "accounts.spotify.com".equals(uri.getHost()));
+                boolean allowed = p.permission == PERMISSION_AUTOPLAY_AUDIBLE || p.permission == PERMISSION_AUTOPLAY_INAUDIBLE || (spotify && (p.permission == PERMISSION_MEDIA_KEY_SYSTEM_ACCESS || p.permission == PERMISSION_PERSISTENT_STORAGE));
+                return GeckoResult.fromValue(allowed ? ContentPermission.VALUE_ALLOW : ContentPermission.VALUE_DENY);
+            }
+        });
+        StorageMaintenance.start(this);
         session.open(runtime);
         session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
         installExtensions();
@@ -114,7 +128,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.0");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.1");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
@@ -133,6 +147,7 @@ public final class FyApp extends Application {
         extensions.put(folder, extension);
         Log.i("OnlyFy", "Started extension: " + folder +
                 (extension.metaData == null ? "" : " " + extension.metaData.version));
+        if ("appearance".equals(folder)) session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy-car");
         extension.setTabDelegate(new WebExtension.TabDelegate() {});
         startPageWhenProtected();
         completeInstall();
@@ -183,6 +198,7 @@ public final class FyApp extends Application {
         MainActivity a = activity.get(); if (a != null) a.showStartupState();
     }
 
+    void cancelFocusResume() { if (playback != null) playback.cancelResume(); }
     void holdPlaybackFocus() {
         if (closing || !playing) return;
         if (playback == null) playback = new PlaybackController(this);
