@@ -3,7 +3,7 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.8.02";
+  const APP_VERSION = "1.3.8.03";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';

@@ -623,7 +623,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.8.02');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.8.03');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -710,8 +710,68 @@ async function testSearchVisibility(browser) {
   console.log('PASS: empty, whitespace, typed, cleared, remounted and routed search; mobile and desktop; recent searches hidden without deleting history.');
 }
 
+
+async function testArtistLayout(browser) {
+  // Reproduce the actual artist overview structure with deliberately rigid
+  // desktop grid spans, virtual row height, hidden controls and a sticky bar.
+  const artistFixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  <style>body{margin:0;background:#121212;color:white;font:16px system-ui}#main-view{position:relative;height:100vh;overflow:auto}
+  #artist-hero{height:74px;background:linear-gradient(130deg,#28384a,#111);position:relative}
+  #hero-text{position:absolute;top:0;height:30px;width:100%;display:flex;flex-direction:column}
+  #hero-text>span{position:absolute;top:25px;height:20px}#hero-text h1{font-size:80px;margin:0}
+  .contentSpacing{padding-inline:16px}button{background:#242424;color:white;border:0;border-radius:20px;min-height:44px;min-width:36px}
+  #topbar{position:absolute;inset:0 0 auto;z-index:10;background:#222;height:64px}
+  #artist-actions{display:flex;align-items:center;gap:14px;height:56px}#overview{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+  #popular{grid-area:span 3/span 2;min-width:0}#pick{grid-column:span 2;min-width:0}
+  .track{display:grid;grid-template-columns:16px minmax(180px,4fr) minmax(120px,2fr) minmax(120px,1fr);height:56px;gap:8px;align-items:center}
+  .track>[role=gridcell]{display:flex;align-items:center;min-width:0;height:54px}.title-cell{gap:12px}
+  .track img{width:40px;height:40px;flex:none;border-radius:4px;background:#675a7a}.native-title{display:grid;grid-template-areas:'title title title' 'badges prefix subtitle';grid-template-columns:auto auto minmax(0,1fr);min-width:180px;white-space:nowrap}
+  .track-title{grid-area:title;overflow:hidden;text-overflow:ellipsis;color:white;text-decoration:none}.badge{grid-area:badges}.subtitle{grid-area:subtitle;overflow:hidden;text-overflow:ellipsis}
+  .actions{gap:8px}.save{position:absolute;left:40%;opacity:0}.more{opacity:0;visibility:hidden}
+  #pick-body{display:flex;gap:12px;min-width:0}#pick-body img{background:#68546d}
+  #discs{display:grid;grid-template-columns:repeat(4,minmax(180px,1fr))}.disc{grid-column:span 2;min-width:180px;height:120px;background:#282828}
+  </style><div id="main-view"><header id="topbar" data-testid="topbar"><button>Play again</button> Duplicate artist name</header>
+  <section data-testid="artist-page"><div><div id="artist-hero" data-testid="entity-header"><div class="contentSpacing"><div></div><div id="hero-text"><span id="verified">Verified artist</span><span><span data-testid="entityTitle"><h1 id="artist-title">Example Artist With A Long Name</h1></span></span><span id="listeners">29,000,000 monthly listeners</span></div></div></div>
+  <div data-testid="action-bar" class="contentSpacing"><div id="artist-actions" data-testid="action-bar-row"><button data-testid="play-button">Play</button><button>Shuffle</button><button id="follow">Follow</button><button data-testid="more-button">···</button></div></div>
+  <div class="contentSpacing"><div id="overview" data-testid="grid-container"><div id="popular"><h2>Popular</h2><div data-testid="track-list" role="grid" style="--row-height:56px">
+  ${Array.from({length:5},(_,i)=>`<div role="row"><div data-testid="tracklist-row" class="track" role="presentation"><div role="gridcell"><div><button aria-label="Play song ${i}">▶</button></div></div><div role="gridcell" class="title-cell"><img alt=""><div class="native-title"><a class="track-title" data-testid="internal-track-link" href="/track/1234567890123456789012">Song title number ${i+1} with extra words</a><span class="badge">E</span><span class="subtitle">Example Artist</span></div></div><div role="gridcell">22,000,000</div><div role="gridcell" class="actions"><button aria-label="Save song ${i}" class="save">+</button><div>3:00</div><button class="more" data-testid="more-button" aria-label="More song ${i}">···</button></div></div></div>`).join('')}
+  </div><button id="see-more">See more</button></div><div id="pick"><div><h2>Artist pick</h2><div id="pick-body"><div data-testid="artist-pick-image-container"><img width="88" height="88" alt=""></div><div><div>Posted by Example Artist</div><a href="/album/123">Artist's new release</a><div>Single</div></div></div></div></div></div>
+  <section data-testid="component-shelf"><h2>Discography</h2><div id="discs" data-testid="grid-container">${Array.from({length:4},()=>'<div class="disc" data-encore-id="card">Album</div>').join('')}</div></section></div></div></section></div>`;
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:artistFixture}));
+  await page.goto('https://open.spotify.com/artist/example');
+  await page.evaluate(()=>{window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true})}}};window.prompt=()=>null;window.artistActions=[];document.querySelector('#follow').onclick=()=>window.artistActions.push('follow');document.querySelector('#see-more').onclick=()=>window.artistActions.push('see-more');document.querySelector('.save').onclick=()=>window.artistActions.push('save');document.querySelector('.more').onclick=()=>window.artistActions.push('menu');document.querySelector('.track button').onclick=()=>window.artistActions.push('play');});
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout'));
+  for(const [width,height] of [[320,680],[360,780],[390,844],[430,932],[480,900]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(w=>innerWidth===w,width);
+    const g=await page.evaluate(()=>{
+      const r=sel=>{const b=document.querySelector(sel).getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom}};
+      return {hero:r('#artist-hero'),verified:r('#verified'),title:r('#artist-title'),listeners:r('#listeners'),bar:r('#artist-actions'),popular:r('#popular'),pick:r('#pick'),row:r('.track'),art:r('.track img'),song:r('.track-title'),save:r('.save'),more:r('.more'),discs:r('#discs'),topbar:getComputedStyle(document.querySelector('#topbar')).display,scroll:document.querySelector('#main-view').scrollWidth,client:document.querySelector('#main-view').clientWidth,tracks:[...document.querySelectorAll('.track')].map(e=>[e.getBoundingClientRect().height,e.scrollWidth,e.clientWidth])};
+    });
+    assert.equal(g.topbar,'none','Artist sticky title/play must not overlap hero');
+    assert.ok(g.verified.bottom<=g.title.y+1&&g.title.bottom<=g.listeners.y+1&&g.listeners.bottom<=g.hero.bottom+1,JSON.stringify(g));
+    assert.ok(g.bar.y>=g.hero.bottom-1&&g.popular.y>=g.bar.bottom-1,JSON.stringify(g));
+    assert.ok(g.popular.w>=width-50&&g.pick.y>=g.popular.bottom&&g.pick.w>=width-50,JSON.stringify(g));
+    assert.ok(g.song.w>=90&&g.art.right<=g.song.x+1&&g.song.right<=g.save.x+1&&g.save.right<=g.more.x+1&&g.more.right<=g.row.right+1,JSON.stringify(g));
+    assert.ok(g.tracks.every(([h,sw,cw])=>h===56&&sw<=cw+1),JSON.stringify(g));
+    assert.ok(g.scroll<=g.client+1&&g.discs.right<=width+1,JSON.stringify(g));
+    if(process.env.SHOTS&&width===390) await page.screenshot({path:'phone-screens/artist390.jpg',quality:85});
+  }
+  await page.locator('#follow').tap(); await page.locator('.track button').first().tap(); await page.locator('.save').first().tap(); await page.locator('.more').first().tap();await page.locator('#see-more').tap();
+  assert.deepEqual(await page.evaluate(()=>window.artistActions),['follow','play','save','menu','see-more']);
+  // Desktop rules are unchanged when mobile layout is off.
+  await page.evaluate(()=>document.documentElement.classList.remove('onlyfy-mobile-layout'));
+  assert.equal(await page.locator('#topbar').evaluate(el=>getComputedStyle(el).display),'block');
+  assert.equal(await page.locator('#overview').evaluate(el=>getComputedStyle(el).display),'grid');
+  await page.close();
+  console.log('PASS: artist hero, single action bar, stacked overview, full song rows, discography and native song controls at five phone widths; desktop styling unchanged.');
+}
+
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSearchVisibility(browser); await test(browser); } finally { await browser.close(); }
+  try { await testArtistLayout(browser); await testSearchVisibility(browser); await test(browser); } finally { await browser.close(); }
 })();

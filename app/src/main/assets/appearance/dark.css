@@ -1222,3 +1222,252 @@ html :is(#search-dropdown,[data-testid="search-dropdown"]) :is([data-testid*="re
 html[data-onlyfy-search-route] :is(#main-view,.Root__main-view) :is([data-testid*="recent-search" i],[aria-label="Recent searches" i],[aria-label="Pesquisas recentes" i]) {
   display:none !important;
 }
+
+/* Artist overview: preserve the native artist data/actions while giving the
+   phone layout its own flow. Desktop layouts and other entity pages are untouched. */
+html.onlyfy-mobile-layout #main-view:has([data-testid="artist-page"]) [data-testid="topbar"] {
+  /* The global navigation and action bar already provide these controls.
+     The desktop floating artist title/play button overlaps the hero on phones. */
+  display: none !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="entity-header"] {
+  position: relative !important;
+  display: flex !important;
+  align-items: stretch !important;
+  height: auto !important;
+  min-height: clamp(180px,53vw,270px) !important;
+  padding: 18px 0 !important;
+  box-sizing: border-box !important;
+  isolation: isolate;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="entity-header"] .contentSpacing {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: flex-end !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding-inline: var(--of-pad) !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="entity-header"] .contentSpacing > :has(h1) {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: flex-end !important;
+  flex: 0 0 auto !important;
+  gap: 6px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="entity-header"] .contentSpacing > :has(h1) > * {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  flex-shrink: 0 !important;
+  height: auto !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="entityTitle"] {
+  display: block !important;
+  width: 100% !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="entity-header"] h1 {
+  position: static !important;
+  font-size: clamp(30px,8.5vw,46px) !important;
+  line-height: 1.1 !important;
+  margin: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  text-wrap: initial !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="action-bar"] {
+  padding: 12px var(--of-pad) !important;
+  min-width: 0 !important;
+  height: auto !important;
+  box-sizing: border-box !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="action-bar-row"] {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  min-height: 44px !important;
+  height: auto !important;
+  width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="action-bar-row"] button {
+  min-height: 44px !important;
+  flex-shrink: 0 !important;
+}
+/* Overview grid has desktop children spanning multiple named columns. A
+   one-column grid without resetting spans would create implicit columns. */
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="grid-container"]:has([data-testid="track-list"]) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 24px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="grid-container"]:has([data-testid="track-list"]) > * {
+  grid-area: auto !important;
+  --column-count: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  flex: 0 0 auto !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="track-list"] {
+  --first-min-width: 0px !important;
+  --var1-min-width: 0px !important;
+  --last-min-width: 0px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+/* Keep the virtual list's native row height. Make the title column elastic
+   and reserve real non-overlapping space for play, save and more. */
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"]:has(> [role="gridcell"]:nth-child(3)) {
+  grid-template-columns: 36px minmax(0,1fr) minmax(44px,auto) !important;
+  gap: 4px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  align-items: center !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"]:has(> [role="gridcell"]:nth-child(3)) > [role="gridcell"]:first-child {
+  width: 36px !important;
+  min-width: 0 !important;
+  max-width: 36px !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"] > [role="gridcell"]:first-child:not(:nth-last-child(2)) button {
+  width: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"] > [role="gridcell"]:has(a[href*="/track/"],[data-testid="internal-track-link"]) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"] > [role="gridcell"]:has(a[href*="/track/"],[data-testid="internal-track-link"]) > img {
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  height: 40px !important;
+  object-fit: cover !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"] > [role="gridcell"] > :not(img):has(a[href*="/track/"],[data-testid="internal-track-link"]) {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  grid-template-columns: max-content max-content minmax(0,1fr) !important;
+  overflow: hidden !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"] :is([data-testid="internal-track-link"],a[href*="/track/"]) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"] > [role="gridcell"]:last-child {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  flex-shrink: 0 !important;
+  gap: 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  position: relative !important;
+  overflow: visible !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"] > [role="gridcell"]:last-child > button:not([data-testid="more-button"]):not([data-onlyfy-song-menu]) {
+  position: static !important;
+  transform: none !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  flex: 0 0 36px !important;
+  padding: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="tracklist-row"] > [role="gridcell"]:last-child [data-onlyfy-song-menu] {
+  position: static !important;
+  transform: none !important;
+  flex: 0 0 44px !important;
+  width: 44px !important;
+  min-width: 44px !important;
+}
+/* Keep the artist pick and discography visible below Popular, and let album
+   cards wrap vertically rather than retaining desktop-sized columns. */
+html.onlyfy-mobile-layout [data-testid="artist-page"] :has(> [data-testid="artist-pick-image-container"]) {
+  display: flex !important;
+  align-items: flex-start !important;
+  width: 100% !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="artist-pick-image-container"] {
+  flex: 0 0 88px !important;
+  width: 88px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="artist-pick-image-container"] img {
+  width: 88px !important;
+  height: 88px !important;
+  object-fit: cover !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="artist-pick-image-container"] + * {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="component-shelf"] {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="component-shelf"] [data-testid="grid-container"]:not(:has([data-testid="track-list"])) {
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  grid-auto-flow: row !important;
+  grid-auto-columns: minmax(0,1fr) !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="component-shelf"] [data-testid="grid-container"]:not(:has([data-testid="track-list"])) > * {
+  grid-area: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-testid="artist-page"] [data-testid="grid-container"]:has([data-testid="track-list"]) > * > :has([data-testid="artist-pick-image-container"]) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
