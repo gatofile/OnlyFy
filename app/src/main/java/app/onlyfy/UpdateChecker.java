@@ -22,6 +22,10 @@ import javax.net.ssl.HttpsURLConnection;
 final class UpdateChecker {
     private static final String REPO = "OnlyFy";
     private final String FEED;
+    private static final String BETA_INDEX="https://api.github.com/repos/gatofile/OnlyFy/releases?per_page=30";
+    private static final String BETA_PREF="betaUpdates";
+    private int channelGeneration;
+    private UpdateInfo dialogRelease, downloadingRelease;
     private final Activity activity;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -45,11 +49,11 @@ final class UpdateChecker {
             waitingForPermission=false;
             if (activity.getPackageManager().canRequestPackageInstalls()) install();
             else Toast.makeText(activity,"Installation cancelled. Check for updates to try again.",Toast.LENGTH_LONG).show();
-        } else if (ready!=null && promptedCode!=ready.versionCode && (!readyAutomatic || automaticUpdatesEnabled())) {
+        } else if (allowed(ready) && promptedCode!=ready.versionCode && (!readyAutomatic || automaticUpdatesEnabled())) {
             readyDialog();
         } else if (pending!=null) {
             UpdateInfo release=pending; boolean manual=pendingManual; pending=null;
-            if (manual || automaticUpdatesEnabled()) offer(release,manual);
+            if (allowed(release) && (manual || automaticUpdatesEnabled())) offer(release,manual);
         } else if (automaticUpdatesEnabled()) check(false);
     }
 
@@ -58,6 +62,26 @@ final class UpdateChecker {
         preferences.edit().putBoolean("autoDownload",enabled).apply();
         if (!enabled && pending!=null && !pendingManual) pending=null;
         if (enabled) { lastAttempt=-1; promptedCode=0; }
+    }
+    boolean betaUpdatesEnabled() { return preferences.getBoolean(BETA_PREF,false); }
+    private boolean allowed(UpdateInfo release) { return release!=null && (!release.prerelease || betaUpdatesEnabled()); }
+    void setBetaUpdates(boolean enabled) {
+        if (enabled==betaUpdatesEnabled()) return;
+        preferences.edit().putBoolean(BETA_PREF,enabled).apply();
+        channelGeneration++; lastAttempt=-1; promptedCode=0;
+        // Don't let an old, previously downloaded stable prompt suppress
+        // a fresh check when the user changes channels.
+        if (enabled) { ready=null; pending=null; waitingForPermission=false; }
+        if (!enabled) {
+            if (pending!=null && pending.prerelease) pending=null;
+            if (ready!=null && ready.prerelease) { ready=null; waitingForPermission=false; }
+            if (downloadingRelease!=null && downloadingRelease.prerelease) {
+                downloadId++;
+                if (download!=null) download.cancel(true);
+                download=null; downloadingRelease=null;
+            }
+            if (dialogRelease!=null && dialogRelease.prerelease && dialog!=null) dialog.dismiss();
+        }
     }
     boolean hasStartedCheck() { return lastAttempt>=0; }
     void preferences() {
@@ -73,7 +97,7 @@ final class UpdateChecker {
     void check(boolean manual) {
         long now=SystemClock.elapsedRealtime();
         if (closed || (!manual && !automaticUpdatesEnabled())) return;
-        if (manual && ready!=null && apk(ready).isFile()) { readyAutomatic=false; readyDialog(); return; }
+        if (manual && allowed(ready) && apk(ready).isFile()) { readyAutomatic=false; readyDialog(); return; }
         if (download!=null) {
             if (manual) Toast.makeText(activity,"An update is downloading.",Toast.LENGTH_SHORT).show();
             return;
@@ -81,29 +105,39 @@ final class UpdateChecker {
         if (running && manual) Toast.makeText(activity,"Already checking for updates…",Toast.LENGTH_SHORT).show();
         if (running || (!manual && lastAttempt>=0 && now-lastAttempt<5*60_000L)) return;
         running=true; lastAttempt=now;
+        final boolean includeBeta=betaUpdatesEnabled();
+        final int generation=channelGeneration;
         if (manual) Toast.makeText(activity,"Checking for updates…",Toast.LENGTH_SHORT).show();
         network.execute(() -> {
             UpdateInfo release=null; Exception failure=null;
             try {
-                JSONObject json=new JSONObject(fetch());
-                android.content.pm.PackageInfo installed=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);
+                PackageInfo installed=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);
                 long code=Build.VERSION.SDK_INT>=28 ? installed.getLongVersionCode() : installed.versionCode;
-                Object rawCode=json.get("versionCode");
-                if (!(rawCode instanceof Number) || !rawCode.toString().matches("[0-9]+")) throw new IOException("Invalid version code");
-                release=UpdateInfo.validate(json.getString("packageName"),REPO,activity.getPackageName(),code,
-                    json.getLong("versionCode"),json.getString("versionName"),json.getString("apkUrl"),json.getString("sha256"));
-                if (release==null) clearOldFiles(null);
+                try { release=readFeed(FEED,code,null,false); }
+                catch (Exception error) { failure=error; }
+                if (includeBeta) {
+                    try {
+                        for (String tag:BetaReleaseIndex.tags(fetch(BETA_INDEX,1024*1024))) {
+                            try {
+                                UpdateInfo beta=readFeed("https://github.com/gatofile/"+REPO+"/releases/download/"+tag+"/update.json",code,tag.substring(1),true);
+                                release=UpdateInfo.newest(release,beta,true);
+                            } catch (Exception error) { failure=error; }
+                        }
+                    } catch (Exception error) { failure=error; }
+                }
+                if (release!=null) failure=null;
+                else if (failure==null) clearOldFiles(null);
             } catch (Exception error) { failure=error; }
             UpdateInfo result=release; Exception error=failure;
             ui.post(() -> {
                 running=false;
-                if (closed || activity.isFinishing() || activity.isDestroyed() || (!manual && !automaticUpdatesEnabled())) return;
-                if (result!=null) {
+                if (closed || generation!=channelGeneration || activity.isFinishing() || activity.isDestroyed() || (!manual && !automaticUpdatesEnabled())) return;
+                if (allowed(result)) {
                     if (manual) promptedCode=0;
                     if (foreground) offer(result,manual); else { pending=result; pendingManual=manual; }
                 } else if (manual && foreground) {
                     new OnlyFyDialog.Builder(activity).setTitle(error==null ? "You're up to date" : "Couldn't check for updates")
-                        .setMessage(error==null ? "You have the latest OnlyFy release." : "Check your connection and try again. Updates are available after the GitHub release is published.")
+                        .setMessage(error==null ? (includeBeta ? "You have the latest eligible OnlyFy release or beta." : "You have the latest stable OnlyFy release.") : "Check your connection and try again. Updates are available after the GitHub release is published.")
                         .setPositiveButton("OK",null).show();
                 }
             });
@@ -119,7 +153,7 @@ final class UpdateChecker {
     }
 
     private void offer(UpdateInfo release, boolean manual) {
-        if ((!manual && !automaticUpdatesEnabled()) || release.versionCode==promptedCode || (dialog!=null && dialog.isShowing())) return;
+        if (!allowed(release) || (!manual && !automaticUpdatesEnabled()) || release.versionCode==promptedCode || (dialog!=null && dialog.isShowing())) return;
         promptedCode=release.versionCode;
         ConnectivityManager network=activity.getSystemService(ConnectivityManager.class);
         if (!manual && automaticUpdatesEnabled() &&
@@ -131,19 +165,21 @@ final class UpdateChecker {
     }
 
     private UpdatePrompt showPrompt(UpdatePrompt.Stage stage, UpdateInfo release, Runnable primary, Runnable cancel) {
-        UpdatePrompt prompt = new UpdatePrompt(activity, stage, release.versionName, primary, cancel);
+        UpdatePrompt prompt = new UpdatePrompt(activity, stage, release.versionName + (release.prerelease ? " (beta)" : ""), primary, cancel);
         dialog = prompt;
+        dialogRelease=release;
         prompt.show();
         return prompt;
     }
 
     private void download(UpdateInfo release, boolean automatic) {
-        if (download!=null || closed) return;
+        if (!allowed(release) || download!=null || closed) return;
+        downloadingRelease=release;
         final int request=++downloadId;
         UpdatePrompt progress = automatic ? null : showPrompt(UpdatePrompt.Stage.DOWNLOADING, release, null, () -> {
             downloadId++;
             if (download!=null) download.cancel(true);
-            download=null;
+            download=null; downloadingRelease=null;
         });
         download=network.submit(()->{
             File destination=apk(release);
@@ -157,6 +193,7 @@ final class UpdateChecker {
                     HttpsURLConnection connection=open(release.apkUrl,false);
                     try (InputStream input=connection.getInputStream(); OutputStream out=new FileOutputStream(tmp)) {
                         UpdateDownload.copy(input,out,connection.getContentLengthLong(),release.sha256,percent->{
+                            if (!allowed(release)) throw new CancellationException();
                             if (automatic && (!automaticUpdatesEnabled() || activity.getSystemService(ConnectivityManager.class).isActiveNetworkMetered()))
                                 throw new CancellationException();
                             if (progress!=null) ui.post(() -> {
@@ -189,14 +226,14 @@ final class UpdateChecker {
             if (Thread.currentThread().isInterrupted()) return;
             ui.post(()->{
                 if (closed || download==null || request!=downloadId) return;
-                download=null;
+                download=null; downloadingRelease=null;
                 if (progress!=null) progress.dismiss();
-                if (verified) {
+                if (verified && allowed(release)) {
                     ready=release; readyAutomatic=automatic;
                     if (foreground && (!automatic || automaticUpdatesEnabled())) readyDialog(); else promptedCode=0;
                 } else {
                     promptedCode=0;
-                    if (foreground && !automatic) {
+                    if (foreground && !automatic && allowed(release)) {
                         showPrompt(UpdatePrompt.Stage.FAILED, release, () -> download(release,false), null);
                     }
                 }
@@ -205,12 +242,13 @@ final class UpdateChecker {
     }
 
     private void readyDialog() {
+        if (!allowed(ready)) return;
         promptedCode=ready.versionCode;
         showPrompt(UpdatePrompt.Stage.READY, ready, this::install, null);
     }
 
     private void install() {
-        if (ready==null || !apk(ready).isFile()) { ready=null; check(true); return; }
+        if (!allowed(ready) || !apk(ready).isFile()) { ready=null; check(true); return; }
         try {
             if (!activity.getPackageManager().canRequestPackageInstalls()) {
                 waitingForPermission=true;
@@ -228,12 +266,23 @@ final class UpdateChecker {
         }
     }
 
-    private String fetch() throws IOException {
-        HttpsURLConnection connection=open(FEED,true);
+    private UpdateInfo readFeed(String address,long installed,String expectedName,boolean beta) throws Exception {
+        JSONObject json=new JSONObject(fetch(address,16384));
+        Object rawCode=json.get("versionCode");
+        if (!(rawCode instanceof Number) || !rawCode.toString().matches("[0-9]+")) throw new IOException("Invalid version code");
+        String name=json.getString("versionName");
+        if (expectedName!=null && !expectedName.equals(name)) throw new IOException("Unexpected prerelease version");
+        UpdateInfo info=UpdateInfo.validate(json.getString("packageName"),REPO,activity.getPackageName(),installed,
+            json.getLong("versionCode"),name,json.getString("apkUrl"),json.getString("sha256"));
+        return info!=null && beta ? info.asPrerelease() : info;
+    }
+
+    private String fetch(String address,int limit) throws IOException {
+        HttpsURLConnection connection=open(address,true);
         try (InputStream input=connection.getInputStream(); ByteArrayOutputStream bytes=new ByteArrayOutputStream()) {
             byte[] buffer=new byte[2048];
             for (int count; (count=input.read(buffer))!=-1;) {
-                if (bytes.size()+count>16384) throw new IOException("Update feed too large");
+                if (bytes.size()+count>limit) throw new IOException("Update feed too large");
                 bytes.write(buffer,0,count);
             }
             return bytes.toString(StandardCharsets.UTF_8.name());

@@ -17,8 +17,8 @@ parser.add_argument("--version-name", default=None)
 parser.add_argument("--feed-name", default=None)
 args = parser.parse_args()
 
-if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?", args.tag):
-    parser.error("Use a stable release tag such as v1.1.8 or v1.3.0.1.")
+if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:b[0-9]*)?", args.tag):
+    parser.error("Use a release tag such as v1.1.8, v1.3.0.1 or v1.4.1b.")
 
 badging = subprocess.check_output(
     [args.aapt2, "dump", "badging", str(args.apk)], text=True

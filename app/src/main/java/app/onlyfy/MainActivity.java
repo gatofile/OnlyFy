@@ -368,6 +368,13 @@ public final class MainActivity extends Activity {
         automatic.setMinHeight(dp(56));
         automatic.setOnCheckedChangeListener((button, checked) -> updates.setAutomaticUpdates(checked));
         styleSettingsSwitch(automatic); addSettingsRow(content,automatic);
+        Switch betas = new Switch(this);
+        betas.setText("Beta updates");
+        betas.setTag("onlyfy-beta-updates");
+        betas.setChecked(updates.betaUpdatesEnabled());
+        betas.setMinHeight(dp(56));
+        betas.setOnCheckedChangeListener((button, checked) -> updates.setBetaUpdates(checked));
+        styleSettingsSwitch(betas); addSettingsRow(content,betas);
         Button check = new Button(this);
         check.setText("Check for updates");
         check.setAllCaps(false);
@@ -381,7 +388,7 @@ public final class MainActivity extends Activity {
         links.setMinHeight(dp(48));
         styleSettingsButton(links,false); addSettingsRow(content,links);
         TextView version = new TextView(this);
-        version.setText("Version 1.4.1");
+        version.setText("Version 1.4.1b");
         version.setTag("onlyfy-version");
         version.setPadding(dp(4),dp(6),dp(4),dp(4));
         version.setTextColor(0xffaeb9c4);
@@ -433,10 +440,10 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
                 .setNegativeButton("Cancel",null).show();
             if (which == 9) new OnlyFyDialog.Builder(this).setTitle("Android Auto")
-                .setMessage("Experimental 1.4.1: requests the same full OnlyFy browser activity on a parked car display. Android Auto may reject direct browser projection because it does not officially support the browser category. If it does not appear, use the normal OnlyFy media entry. Sign in on the phone first. The car host decides whether direct projection is allowed. The browser starts without a phone window when needed. If your Spotify sign-in expires, sign in again while parked.\n\nFor GitHub APK test installs, Android Auto may require developer mode and its Unknown sources option. Do not use the phone while driving.")
+                .setMessage("Experimental 1.4.1b: browser-only parked projection test. The native Android Auto media entry has been removed. OnlyFy may disappear entirely from Android Auto if the host rejects browser projection. The phone player remains available. Sign in on the phone first and test only while parked. No driving restrictions are bypassed.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.4.1")
-                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.4.1b")
+                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         };
         for (int i=0; i<entries.length; i++) {
@@ -494,7 +501,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.4.1.
+        // One prompt per installation, including the first launch after upgrading to 1.4.1b.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 

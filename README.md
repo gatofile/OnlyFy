@@ -94,3 +94,9 @@ Install the signed prerelease manually. It does not replace the stable
 automatic-update feed. Android normally prevents installing older version
 codes over a newer app, so reverting to 1.4.0.08 may require uninstalling
 the test build (which can remove local sign-in and settings).
+
+## Experimental 1.4.1b — browser only
+
+This prerelease removes the native Android Auto media-browser declaration and the background web-to-car catalog bridge. The genuine parked browser launcher is the only requested car entry. If Android Auto rejects it, OnlyFy will not appear in the car launcher at all. The phone player and Android media notification remain supported. Test only while parked.
+
+Beta updates is an opt-in setting (off by default); when on, checks compare the newest eligible prerelease metadata with the stable update feed by Android versionCode. Turning it off leaves stable checks only, and the automatic updates setting independently controls checks on app open. The 1.4.1b test build is a prerelease, never the default stable feed.

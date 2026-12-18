@@ -39,6 +39,18 @@ public final class UpdateInfoTest {
         String current="1.3.0.4";
         if(validate(17,18,current,URL.replace(VERSION,current),PKG)==null)
             throw new AssertionError("1.3.0.3 update was ignored");
+        String betaName="1.4.1b";
+        UpdateInfo beta=validate(51,53,betaName,URL.replace(VERSION,betaName),PKG).asPrerelease();
+        UpdateInfo stable=validate(51,52,"1.4.1",URL.replace(VERSION,"1.4.1"),PKG);
+        if (!beta.prerelease || stable.prerelease ||
+            UpdateInfo.newest(stable,beta,true)!=beta ||
+            UpdateInfo.newest(stable,beta,false)!=stable ||
+            UpdateInfo.newest(null,beta,false)!=null ||
+            UpdateInfo.newest(beta,stable,true)!=beta) throw new AssertionError("Beta selection failed");
+        if (validate(53,53,betaName,URL.replace(VERSION,betaName),PKG)!=null)
+            throw new AssertionError("Installed beta prompted again");
+        reject(54,betaName,URL.replace(VERSION,"1.4.1c"),PKG);
+        reject(54,"1.4.1b/../../evil",URL,PKG);
         for (String invalid:new String[]{null, "", "a".repeat(63), "g".repeat(64)}) {
             cases++;
             try { UpdateInfo.validate(PKG,REPO,PKG,1,2,VERSION,URL,invalid); throw new AssertionError(); }

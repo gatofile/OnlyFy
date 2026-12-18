@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
@@ -23,6 +23,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         spotifyLinkTest = arguments != null && "true".equals(arguments.getString("spotifyLinks"));
         dialogLayoutTest = arguments != null && "true".equals(arguments.getString("dialogLayout"));
         carMediaTest = arguments != null && "true".equals(arguments.getString("carMedia"));
+        phoneMediaTest = arguments != null && "true".equals(arguments.getString("phoneMedia"));
         carBrowseTest = arguments != null && "true".equals(arguments.getString("carBrowse"));
         start();
     }
@@ -79,9 +80,17 @@ public final class SmokeInstrumentation extends Instrumentation {
         View content = dialog[0].getWindow().getDecorView();
         android.widget.Switch mobile = content.findViewWithTag("onlyfy-layout");
         android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
+        android.widget.Switch betas = content.findViewWithTag("onlyfy-beta-updates");
+        check(betas!=null && !betas.isChecked() && !activity.updates.betaUpdatesEnabled(),"Beta updates should default off");
+        runOnMainSync(()->betas.setChecked(true));
+        check(activity.updates.betaUpdatesEnabled(),"Beta opt-in was not persisted");
+        check(!activity.updates.hasStartedCheck(),"Beta opt-in started a check despite automatic updates being off");
+        checkBetaIndex();
+        runOnMainSync(()->betas.setChecked(false));
+        check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.1".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.4.1b".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -99,6 +108,20 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-check").performClick());
         await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
+    }
+
+    private void checkBetaIndex() {
+        try {
+            String sample = """
+                [{"tag_name":"v1.4.1b","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded","browser_download_url":"https://untrusted.invalid/update.json"}]},
+                 {"tag_name":"v1.4.1","draft":false,"prerelease":true,"assets":[{"name":"OnlyFy.apk","state":"uploaded"}]},
+                 {"tag_name":"v1.5.0","draft":true,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded"}]},
+                 {"tag_name":"v1.4.0.08","draft":false,"prerelease":false,"assets":[{"name":"update.json","state":"uploaded"}]},
+                 {"tag_name":"v../evil","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded"}]}]
+                """;
+            check(BetaReleaseIndex.tags(sample).equals(java.util.Collections.singletonList("v1.4.1b")),
+                "Prerelease index failed to filter stable, draft, missing metadata and invalid tag");
+        } catch (org.json.JSONException e) { throw new AssertionError(e); }
     }
 
     private void checkSharedDialogs(MainActivity activity) {
@@ -384,7 +407,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (spotifyLinkTest) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=onlyfy-test"));
             if (updatePromptTest) getTargetContext().getSharedPreferences("onlyfy",android.content.Context.MODE_PRIVATE)
-                .edit().putBoolean("autoDownload",false).commit();
+                .edit().putBoolean("autoDownload",false).remove("betaUpdates").commit();
             MainActivity activity = (MainActivity)startActivitySync(intent);
             if (dialogLayoutTest) {
                 checkDialogLayout(activity);
@@ -444,7 +467,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "<button style='position:fixed;inset:0;font-size:40px' onclick=\"document.querySelector('video').play();this.remove()\">Play test clip</button></body></html>";
             // The car test is audio-only. Generate a small PCM WAV in the
             // page instead of relying on the emulator's VP8/Opus video decoder.
-            if (carMediaTest) html = """
+            if (carMediaTest || phoneMediaTest) html = """
                 <!doctype html><meta name="viewport" content="width=device-width">
                 <title>Car fixture loading</title>
                 <body style="margin:0;background:#121212;color:white">
@@ -485,7 +508,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             AtomicBoolean loaded = new AtomicBoolean();
             java.util.concurrent.atomic.AtomicReference<String> fixtureTitle = new java.util.concurrent.atomic.AtomicReference<>("");
             runOnMainSync(() -> {
-                if (carMediaTest) {
+                if (carMediaTest || phoneMediaTest) {
                     if (activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing()) activity.linkSetupDialog.dismiss();
                     app.session.setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate() {
                         @Override public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String title) { fixtureTitle.set(title == null ? "" : title); }
@@ -501,14 +524,14 @@ public final class SmokeInstrumentation extends Instrumentation {
                 app.session.loadUri(uri);
             });
             await(loaded::get, "Local media test page did not load");
-            if (carMediaTest) {
+            if (carMediaTest || phoneMediaTest) {
                 try { await(() -> (fixtureTitle.get().startsWith("Car fixture ready") ||
                     fixtureTitle.get().startsWith("Car fixture playing") ||
                     fixtureTitle.get().startsWith("Car fixture autoplay")) && app.pagePainted,
                     "Local audio fixture did not become ready"); }
                 catch (AssertionError e) { throw new AssertionError(e.getMessage() + ": page title=" + fixtureTitle.get()); }
             }
-            SystemClock.sleep(carMediaTest ? 3_000L : 1_000L);
+            SystemClock.sleep(carMediaTest || phoneMediaTest ? 3_000L : 1_000L);
             if (!app.playing) {
             android.graphics.Point screen = new android.graphics.Point();
             activity.getWindowManager().getDefaultDisplay().getRealSize(screen);
@@ -519,7 +542,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
             getUiAutomation().injectInputEvent(down, true); getUiAutomation().injectInputEvent(up, true);
             down.recycle(); up.recycle();
-            if (carMediaTest) {
+            if (carMediaTest || phoneMediaTest) {
                 SystemClock.sleep(1_000L);
                 runOnMainSync(() -> {
                     if (app.playing) return;
@@ -599,7 +622,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "Stopping playback must remove the media notification");
             result.putString("stream", carMediaTest
                 ? "PASS: Android Auto media browser cold start, shared session, live metadata, next/previous/seek, background pause/resume, stop and cleanup.\n"
-                : "PASS: dark launch, extensions, silent media notification, video title, background playback, Android player pause/resume, no PiP and notification cleanup.\n");
+                : "PASS: phone browser playback, Android player pause/resume, background playback and notification cleanup.\n");
             activity.runOnUiThread(() -> new android.os.Handler(android.os.Looper.getMainLooper())
                 .postDelayed(activity::finishAndRemoveTask, 2_000L));
             finish(Activity.RESULT_OK, result);

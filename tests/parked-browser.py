@@ -18,5 +18,14 @@ assert {c.get(ns+'name') for c in filters[0].findall('category')} >= {
     'android.intent.category.CAR_LAUNCHER','android.intent.category.APP_BROWSER'}
 assert filters[0].find('action').get(ns+'name')=='android.intent.action.MAIN'
 assert app.get(ns+'appCategory')!='game'
-assert any(s.get(ns+'name')=='.CarMediaService' for s in app.findall('service'))
-print('PASS: parked browser launcher reuses MainActivity; native media service retained, no game classification')
+assert not any(s.get(ns+'name')=='.CarMediaService' for s in app.findall('service'))
+assert not any(m.get(ns+'name')=='com.google.android.gms.car.application' for m in app.findall('meta-data'))
+assert not any(a.get(ns+'name')=='android.media.browse.MediaBrowserService' for a in app.findall('service/intent-filter/action'))
+assert any(s.get(ns+'name')=='.PlaybackService' for s in app.findall('service'))
+import json
+for file in ['app/src/main/assets/appearance/manifest.json','app/src/debug/assets/appearance/manifest.json']:
+    extension=json.loads(Path(file).read_text())
+    assert all('car-browser.js' not in script['js'] for script in extension['content_scripts'])
+    assert 'background' not in extension
+
+print('PASS: parked browser launcher reuses MainActivity; native car media discovery and background bridge removed; phone playback retained')
