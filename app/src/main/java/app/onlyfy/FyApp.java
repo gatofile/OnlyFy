@@ -18,10 +18,8 @@ public final class FyApp extends Application {
     GeckoSession session;
     org.mozilla.geckoview.MediaSession media;
     private PlaybackController playback;
-    private GeckoDisplay carDisplay;
-    private android.media.ImageReader carSurface;
+    private CarBrowserDisplay carDisplay;
     boolean carRequested;
-    private final Handler carFrames = new Handler(Looper.getMainLooper());
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
     private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
@@ -125,8 +123,8 @@ public final class FyApp extends Application {
         installExtensions();
     }
 
-    /** Android Auto has no phone window. Give Gecko a real, drained rendering
-     * surface so responsive layouts and virtualized library rows can exist. */
+    /** Android Auto has no phone window. Use an ordinary GeckoView on a
+     * private virtual Android display, not a raw Gecko compositor surface. */
     void ensureCarDisplay() {
         carRequested = true;
         initialize();
@@ -136,18 +134,10 @@ public final class FyApp extends Application {
         }
         if (carDisplay == null) {
             try {
-                carSurface = android.media.ImageReader.newInstance(1080, 900, android.graphics.PixelFormat.RGBA_8888, 3);
-                carSurface.setOnImageAvailableListener(reader -> {
-                    try (android.media.Image image = reader.acquireLatestImage()) { }
-                    catch (IllegalStateException ignored) { }
-                }, carFrames);
-                carDisplay = session.acquireDisplay();
-                carDisplay.surfaceChanged(new GeckoDisplay.SurfaceInfo.Builder(carSurface.getSurface())
-                    .size(1080,900).build());
-                Log.i("OnlyFyCar","Offscreen browser display attached");
+                carDisplay = new CarBrowserDisplay(this,session);
+                Log.i("OnlyFyCar","Private browser display attached");
             } catch (RuntimeException error) {
-                Log.w("OnlyFyCar","Cannot attach car display",error);
-                releaseCarDisplay();
+                Log.e("OnlyFyCar","Cannot attach car display",error);
             }
         }
         session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
@@ -157,12 +147,11 @@ public final class FyApp extends Application {
     boolean hasCarDisplay() { return carDisplay != null; }
 
     void releaseCarDisplay() {
-        if (carDisplay != null) {
-            try { carDisplay.surfaceDestroyed(); session.releaseDisplay(carDisplay); }
-            catch (RuntimeException error) { Log.w("OnlyFyCar","Car display release",error); }
-            carDisplay = null;
+        CarBrowserDisplay old=carDisplay; carDisplay=null;
+        if (old!=null) {
+            Log.i("OnlyFyCar","Releasing private browser display");
+            old.close();
         }
-        if (carSurface != null) { carSurface.close(); carSurface=null; }
     }
 
     void carDisconnected() {

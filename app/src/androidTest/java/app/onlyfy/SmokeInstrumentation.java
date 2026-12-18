@@ -253,9 +253,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             "Cold car connection must not post a notification");
         check(carBrowser.getRoot().equals(CarMediaService.ROOT), "Unexpected media browser root");
         // An explicit car browse starts a real browser without opening an activity.
+        android.util.Log.i("OnlyFyCarTest","Start private viewport from cold car");
         runOnMainSync(app::ensureCarDisplay);
         await(() -> app.runtime != null && app.hasCarDisplay() && app.activity.get() == null,
             "Car-only browser has no offscreen viewport");
+        android.util.Log.i("OnlyFyCarTest","Cold car viewport ready");
     }
 
     private static org.mozilla.geckoview.GeckoView findGeckoView(View view) {
@@ -307,7 +309,10 @@ public final class SmokeInstrumentation extends Instrumentation {
                 return;
             }
             FyApp app = (FyApp)activity.getApplication();
-            if (carMediaTest) await(() -> !app.hasCarDisplay(), "Phone must take over the car viewport");
+            if (carMediaTest) {
+                await(() -> !app.hasCarDisplay(), "Phone must take over the car viewport");
+                android.util.Log.i("OnlyFyCarTest","Phone took over private viewport");
+            }
             Bitmap launch = getUiAutomation().takeScreenshot();
             if (launch != null) {
                 int pixel = launch.getPixel(Math.max(1, launch.getWidth()/16), launch.getHeight()/2);
@@ -464,7 +469,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(movedBack.get(), "The activity could not move to the background");
             await(() -> activity.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE,
                 "The activity must be hidden before testing background audio");
-            if (carMediaTest) await(app::hasCarDisplay, "Background car lost its browser viewport");
+            if (carMediaTest) {
+                await(app::hasCarDisplay, "Background car lost its browser viewport");
+                android.util.Log.i("OnlyFyCarTest","Background private viewport ready");
+            }
             SystemClock.sleep(3_000L);
             AtomicBoolean stillPlaying = new AtomicBoolean();
             runOnMainSync(() -> stillPlaying.set(app.playing && !activity.isInPictureInPictureMode()));
