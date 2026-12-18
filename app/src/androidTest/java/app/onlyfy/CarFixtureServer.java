@@ -50,7 +50,7 @@ final class CarFixtureServer implements AutoCloseable {
         navigator.mediaSession.setActionHandler('play',()=>audio.play());
         navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
         function render(){
-          if(location.pathname==='/')main.innerHTML='<a href="/playlist/testplaylist">Car playlist</a>';
+          if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://i.scdn.co/image/fixture-art">Car playlist</a></section>';
           else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div>';
           main.querySelectorAll('button').forEach(b=>b.onclick=()=>play('Car song'));
         }

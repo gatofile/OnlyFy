@@ -381,7 +381,7 @@ public final class MainActivity extends Activity {
         links.setMinHeight(dp(48));
         styleSettingsButton(links,false); addSettingsRow(content,links);
         TextView version = new TextView(this);
-        version.setText("Version 1.4.0.05");
+        version.setText("Version 1.4.0.06");
         version.setTag("onlyfy-version");
         version.setPadding(dp(4),dp(6),dp(4),dp(4));
         version.setTextColor(0xffaeb9c4);
@@ -435,7 +435,7 @@ public final class MainActivity extends Activity {
             if (which == 9) new OnlyFyDialog.Builder(this).setTitle("Android Auto")
                 .setMessage("Sign in to OnlyFy once while parked. Then choose OnlyFy in Android Auto and browse Home, Playlists, Artists, Albums and Liked Songs, or request music by voice. The browser starts without a phone window when needed. If your Spotify sign-in expires, sign in again while parked.\n\nFor GitHub APK test installs, Android Auto may require developer mode and its Unknown sources option. Do not use the phone while driving.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.4.0.05")
+            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.4.0.06")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         };
@@ -494,7 +494,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.4.0.05.
+        // One prompt per installation, including the first launch after upgrading to 1.4.0.06.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 

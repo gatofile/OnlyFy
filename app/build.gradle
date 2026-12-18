@@ -11,8 +11,8 @@ android {
         applicationId 'app.onlyfi'
         minSdk 26
         targetSdk 35
-        versionCode 48
-        versionName '1.4.0.05'
+        versionCode 49
+        versionName '1.4.0.06'
         if (project.findProperty('onlyfyAbi') == 'arm64-v8a') { ndk { abiFilters 'arm64-v8a' } }
         testInstrumentationRunner 'app.onlyfy.SmokeInstrumentation'
     }
@@ -36,5 +36,6 @@ android {
 dependencies {
     implementation 'org.mozilla.geckoview:geckoview:160.0.20261104181552'
     implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.media:media:1.7.0'
     implementation 'androidx.annotation:annotation-experimental:1.6.0'
 }

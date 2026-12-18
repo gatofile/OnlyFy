@@ -43,6 +43,20 @@
     if (/\b(?:artist|artista)\b/i.test(value)) return "artist";
     return fallback;
   }
+  function visual(row,link,p,source) {
+    const img=row?.querySelector?.("img") || link?.querySelector?.("img");
+    let artwork="";
+    try {
+      const url=new URL(img?.currentSrc||img?.getAttribute?.("src")||"",location.origin);
+      if(url.protocol==="https:"&&/^(i|mosaic)\.scdn\.co$|^(image-cdn-ak|image-cdn-fa|wrapped-images)\.spotifycdn\.com$/.test(url.hostname))artwork=url.href;
+    } catch(_) {}
+    const section=(row||link)?.closest?.("section,[data-testid=home-shelf]");
+    const heading=section?.querySelector?.("h2,h3,[data-testid=section-title]");
+    const kind=p.includes("/onlyfy-local/")?p.split("/")[2]:p.split("/")[1];
+    const group=source.startsWith("/search/")?({track:"Songs",album:"Albums",artist:"Artists",playlist:"Playlists"}[kind]||"Music"):
+      source==="/"?label(heading):"";
+    return {artwork,group};
+  }
   function entries(root, kind, source="", filtered=false) {
     if (!root) return [];
     const out = new Map(), represented=new Set();
@@ -53,7 +67,7 @@
       const title=label(a.querySelector(titleSelector)) || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector("img")?.alt);
       if (!title || out.has(p)) continue;
       const subtitle=clean(p.startsWith("/track/")?[...(row?.querySelectorAll('a[href*="/artist/"]')||[])].map(x=>x.textContent).join(", "):"");
-      out.set(p,{path:p,title,subtitle});
+      out.set(p,{path:p,title,subtitle,...visual(row,a,p,source)});
       if(row && (!row.matches?.(trackRows) || p.startsWith("/track/"))) represented.add(row);
     }
     // Spotify's virtualized library and search may use divs/rows, not links.
@@ -68,13 +82,13 @@
       const id=localId(realKind,title,subtitle,source);
       localRows.set(id,{row,source,kind:realKind,title,subtitle});
       if(localRows.size>500) localRows.delete(localRows.keys().next().value);
-      out.set(id,{path:id,title,subtitle,source});
+      out.set(id,{path:id,title,subtitle,source,...visual(row,null,id,source)});
     }
     return [...out.values()].slice(0,100);
   }
   async function waitFor(fn,max=6500) {
     const until=Date.now()+max;
-    do {const value=fn(); if(value) return value; await sleep(180);}while(Date.now()<until);
+    do {const value=fn(); if(value) return value; await sleep(100);}while(Date.now()<until);
     return null;
   }
   class NavigationNeeded extends Error { constructor(target){super(target);this.target=target;} }
@@ -90,16 +104,19 @@
     if(route()===target && main()) return true;
     throw new NavigationNeeded(target);
   }
-  async function collect(root,kind,source,filtered=false) {
+  async function collect(root,kind,source,filtered=false,progress=null,allowScroll=true) {
     if(!root) return [];
     const out=new Map();
+    for(const entry of entries(root,kind,source,filtered))out.set(entry.path,entry);
+    if(!allowScroll)return [...out.values()].slice(0,100);
     const scroll=[root,...root.querySelectorAll("div")].filter(el=>el.clientHeight>70 && el.scrollHeight>el.clientHeight+20 && /auto|scroll/.test(getComputedStyle(el).overflowY))
       .sort((a,b)=>(b.scrollHeight-b.clientHeight)-(a.scrollHeight-a.clientHeight))[0];
     const old=scroll?.scrollTop;
     try {
+      if(scroll && out.size && progress)progress([...out.values()].slice(0,100));
       if(scroll) scroll.scrollTop=0;
       for(let i=0;i<8;i++) {
-        if(scroll) await sleep(220);
+        if(scroll) await sleep(125);
         for(const entry of entries(root,kind,source,filtered)) out.set(entry.path,entry);
         if(!scroll || out.size>=100 || scroll.scrollTop+scroll.clientHeight>=scroll.scrollHeight-4) break;
         scroll.scrollTop+=Math.max(100,scroll.clientHeight-50);
@@ -107,7 +124,7 @@
     } finally {if(scroll) scroll.scrollTop=old;}
     return [...out.values()].slice(0,100);
   }
-  async function libraryBrowse(target) {
+  async function libraryBrowse(target,progress=null,allowScroll=true) {
     if(!await waitFor(library)) return [];
     const root=library(), shortcut=document.querySelector("#onlyfy-library");
     const toggle=root.querySelector?.('[data-testid=collapse-library-button],[data-testid=expand-library-button],button[aria-label*="Expand Your Library" i]');
@@ -119,14 +136,15 @@
     const active=el=>el.getAttribute("aria-pressed")==="true"||el.getAttribute("aria-selected")==="true";
     for(const element of root.querySelectorAll(filterSelector)) {
       if(active(element) && Object.entries(filters).some(([key,re])=>key!==target&&re.test(label(element)))) {
-        element.click(); await sleep(250); break;
+        element.click(); await sleep(120); break;
       }
     }
-    const filter=await waitFor(()=>[...(library()?.querySelectorAll(filterSelector)||[])].find(el=>filters[target].test(label(el))),2500);
-    if(filter&&!active(filter)) {filter.click();await sleep(350);}
+    const findFilter=()=>[...(library()?.querySelectorAll(filterSelector)||[])].find(el=>filters[target].test(label(el)));
+    const filter=findFilter() || (!entries(library(),kind,target).length?await waitFor(findFilter,1000):null);
+    if(filter&&!active(filter)) {filter.click();await sleep(120);}
     const filtered=!!filter;
     await waitFor(()=>entries(library(),kind,target,filtered).length,6500);
-    return collect(library(),kind,target,filtered);
+    return collect(library(),kind,target,filtered,progress,allowScroll);
   }
   async function getLocal(id) {
     const saved=localRows.get(id);
@@ -152,8 +170,8 @@
     }
     return null;
   }
-  async function browse(target) {
-    if(["playlists","artists","albums"].includes(target)) return libraryBrowse(target);
+  async function browse(target,progress=null,allowScroll=true) {
+    if(["playlists","artists","albums"].includes(target)) return libraryBrowse(target,progress,allowScroll);
     let p=target==="home"?"/":target==="songs"?"/collection/tracks":path(target);
     if(target.startsWith("/onlyfy-local/") && !target.startsWith("/onlyfy-local/track/")) {
       const row=await getLocal(target);
@@ -164,14 +182,17 @@
       p=path(route());
     } else if(!p||!await navigate(p)) return [];
     await waitFor(()=>entries(main(),null,p).length||main()?.querySelector(actionPlay),5000);
-    const items=await collect(main(),null,p);
+    const decorate=items=>{
+      if(p!=="/" && !p.startsWith("/track/") && main()?.querySelector(actionPlay))
+        return [{path:p,title:"Play all",subtitle:"",playAll:true},...items.filter(x=>x.path!==p)];
+      return items.filter(x=>x.path!==p||x.playAll);
+    };
+    const items=await collect(main(),null,p,false,progress?items=>progress(decorate(items)):null,allowScroll);
     if(p==="/" && !items.length) {
-      const fallback=await collect(library(),null,"/");
+      const fallback=await collect(library(),null,"/",false,progress,allowScroll);
       items.push(...fallback);
     }
-    if(p!=="/" && !p.startsWith("/track/") && main()?.querySelector(actionPlay))
-      items.unshift({path:p,title:"Play all",subtitle:"",playAll:true});
-    return items.filter(x=>x.path!==p||x.playAll);
+    return decorate(items);
   }
   function clickPlay(button) {
     if(!button||button.disabled) return false;
@@ -208,6 +229,16 @@
     }
     if(!await navigate(p)) return false;
     return clickPlay(await waitFor(()=>main()?.querySelector(actionPlay)||(p.startsWith("/track/")&&trackButton(p)),5000));
+  }
+  async function searchBrowse(query,allowScroll=true) {
+    const wanted=clean(query);
+    if(!wanted)return [];
+    const target="/search/"+encodeURIComponent(wanted);
+    if(!await navigate(target))return [];
+    await waitFor(()=>entries(main(),null,target).length,5500);
+    const results=await collect(main(),null,target,false,null,allowScroll);
+    const ranks={Songs:0,Albums:1,Artists:2,Playlists:3};
+    return results.sort((a,b)=>(ranks[a.group]??4)-(ranks[b.group]??4));
   }
   async function search(query) {
     const wanted=clean(query);
@@ -250,8 +281,9 @@
             localRows.set(request.target,{row:null,source,kind:local[1],title,subtitle});
         }
         try {
-          if(request.action==="browse") {result.items=await browse(request.target);result.ok=result.items.length>0 || !!document.querySelector('[data-testid="empty-state"],[data-testid="empty-library"],[data-testid="empty-playlist"]');}
+          if(request.action==="browse") {result.items=await browse(request.target,items=>{if(items.length)send({id:request.id,ok:true,partial:true,items});},request.allowScroll!==false);result.ok=result.items.length>0 || !!document.querySelector('[data-testid="empty-state"],[data-testid="empty-library"],[data-testid="empty-playlist"]');}
           else if(request.action==="play") result.ok=await play(request.target);
+          else if(request.action==="searchBrowse") {result.items=await searchBrowse(request.target,request.allowScroll!==false);result.ok=true;result.source="/search/"+encodeURIComponent(clean(request.target));}
           else if(request.action==="search") result.ok=await search(request.target);
           else if(request.action==="resume") result.ok=await resume();
         } catch(error) {
@@ -277,6 +309,33 @@
     try {current.postMessage({ready:true});}catch(_){}
   }
   connect();
+  // Warm the catalog using only the page the user is already viewing.
+  // Never scroll, navigate or open the library on the phone for prefetching.
+  if(typeof MutationObserver!=="undefined"&&document.addEventListener){
+    let timer,lastSnapshot=new Map(),cleared=false;
+    const snapshot=()=>{
+      if(!port||running.size)return;
+      if(document.querySelector('[data-testid=unauth-user-widget-link]')){
+        if(!cleared){cleared=true;lastSnapshot.clear();port.postMessage({type:"clear"});}return;
+      }
+      cleared=false;
+      const r=route(),targets=[];
+      if(r==="/"||path(r))targets.push([r==="/"?"home":r,entries(main(),null,r)]);
+      const lib=library();
+      if(lib)for(const [target,kind] of [["playlists","playlist"],["artists","artist"],["albums","album"]])
+        targets.push([target,entries(lib,kind,target)]);
+      for(const [target,items] of targets)if(items.length){
+        const signature=JSON.stringify(items.map(x=>[x.path,x.title,x.artwork]));
+        if(lastSnapshot.get(target)===signature)continue;
+        lastSnapshot.set(target,signature);
+        if(lastSnapshot.size>35)lastSnapshot.delete(lastSnapshot.keys().next().value);
+        try{port.postMessage({type:"snapshot",target,ok:true,items});}catch(_){}
+      }
+    };
+    const schedule=()=>{if(timer)return;timer=setTimeout(()=>{timer=null;snapshot();},800);};
+    const observe=()=>{if(document.body){new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();}};
+    if(document.body)observe();else document.addEventListener("DOMContentLoaded",observe,{once:true});
+  }
   // Native port messaging is fast; one-shot messaging is a separate recovery
   // path for web processes whose port has been disconnected or suspended.
   if(typeof browser.runtime.sendMessage==="function" || typeof browser.runtime.sendNativeMessage==="function") {

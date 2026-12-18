@@ -2,6 +2,8 @@ package app.onlyfy;
 
 import android.net.Uri;
 import android.os.Handler;
+import android.os.Bundle;
+import androidx.media.utils.MediaConstants;
 import android.os.Looper;
 import android.media.MediaDescription;
 import android.media.browse.MediaBrowser;
@@ -48,7 +50,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     static boolean isTrack(String value) { return value.startsWith("/track/") || value.startsWith("/onlyfy-local/track/"); }
     static boolean realPath(String value) {
-        return value != null && (value.equals("/") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/search/[^/?#]{1,600}"));
+        return value != null && (value.equals("/") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/search/[^/?#]{1,1800}"));
     }
     boolean isReady() { return ready; }
     JSONObject cached(String target) { return browseCache.get(target); }
@@ -59,8 +61,20 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         return null;
     }
     static MediaBrowser.MediaItem item(String id, String title, String subtitle, boolean playable) {
-        return new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(id).setTitle(title)
-            .setSubtitle(subtitle).build(), playable ? MediaBrowser.MediaItem.FLAG_PLAYABLE : MediaBrowser.MediaItem.FLAG_BROWSABLE);
+        return styledItem(id,title,subtitle,playable,"","");
+    }
+    private static MediaBrowser.MediaItem styledItem(String id,String title,String subtitle,boolean playable,String artwork,String group){
+        MediaDescription.Builder b=new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle);
+        Uri image=CarArtworkProvider.register(artwork);
+        if(image!=null)b.setIconUri(image);
+        Bundle extras=new Bundle();
+        if(group!=null && !group.isEmpty())extras.putString(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,group.substring(0,Math.min(120,group.length())));
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
+            !playable && image!=null?MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM:MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_BROWSABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_PLAYABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        b.setExtras(extras);
+        return new MediaBrowser.MediaItem(b.build(),playable?MediaBrowser.MediaItem.FLAG_PLAYABLE:MediaBrowser.MediaItem.FLAG_BROWSABLE);
     }
     static List<MediaBrowser.MediaItem> items(JSONObject response) {
         List<MediaBrowser.MediaItem> result = new ArrayList<>();
@@ -76,8 +90,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             boolean playAll=row.optBoolean("playAll") && !isTrack(href);
             String id=(playAll ? PLAY : PREFIX)+href;
             if (!seen.add(id)) continue;
-            result.add(item(id, title.substring(0,Math.min(title.length(),200)),
-                subtitle.substring(0,Math.min(subtitle.length(),200)), playAll || isTrack(href)));
+            result.add(styledItem(id, title.substring(0,Math.min(title.length(),200)),
+                subtitle.substring(0,Math.min(subtitle.length(),200)), playAll || isTrack(href),row.optString("artwork"),row.optString("group")));
         }
         return result;
     }
@@ -119,8 +133,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                     p.callback.accept("browse".equals(action)?cached(target):null);
                     waitingForPage=false; flush();
                 }
-            }, 60_000L);
+            }, "searchBrowse".equals(action)?24_000L:40_000L);
             app.ensureCarDisplay();
+            message.put("allowScroll",app.hasCarDisplay());
             flush();
         } catch (Exception e) {
             pending.remove(id);
@@ -164,6 +179,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             CarMediaService.bridgeReady();
             return;
         }
+        if("clear".equals(data.optString("type"))){browseCache.clear();CarMediaService.clearSnapshots();return;}
+        if("snapshot".equals(data.optString("type"))){handleSnapshot(data);return;}
         handleResponse(data);
     }
     private void handleResponse(JSONObject data) {
@@ -176,14 +193,28 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             app.openSpotifyLink("https://open.spotify.com"+redirect);
             return;
         }
-        pending.remove(id);
-        if ("browse".equals(p.message.optString("action")) && data.optBoolean("ok")) {
+        boolean partial=data.optBoolean("partial");
+        if(!partial)pending.remove(id);
+        String action=p.message.optString("action");
+        if (("browse".equals(action)||"searchBrowse".equals(action)) && data.optBoolean("ok")) {
             // Never retain an old result after the page explicitly reports an empty library.
-            browseCache.put(p.message.optString("target"),data);
+            browseCache.put("searchBrowse".equals(action)?data.optString("source","/search/"+p.message.optString("target")):p.message.optString("target"),data);
             if (browseCache.size()>35) browseCache.remove(browseCache.keySet().iterator().next());
         }
         p.callback.accept(data);
-        flush();
+        if(!partial)flush();
+    }
+    private void handleSnapshot(JSONObject data) {
+        String target=data.optString("target");
+        if(!SECTIONS.containsKey(target) && !path(target))return;
+        JSONArray incoming=data.optJSONArray("items");
+        if(!data.optBoolean("ok")||incoming==null||incoming.length()==0)return;
+        JSONObject previous=browseCache.get(target);
+        JSONArray old=previous==null?null:previous.optJSONArray("items");
+        if(old!=null && old.length()>=incoming.length())return;
+        browseCache.put(target,data);
+        if(browseCache.size()>35)browseCache.remove(browseCache.keySet().iterator().next());
+        CarMediaService.snapshot(target,data);
     }
     // A one-shot content message also works if a persistent native port is
     // lost while Android freezes or resumes the browser process.
@@ -203,6 +234,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             return org.mozilla.geckoview.GeckoResult.fromValue(null);
         }
         if ("result".equals(data.optString("type"))) handleResponse(data);
+        if ("snapshot".equals(data.optString("type"))) handleSnapshot(data);
         if (!"poll".equals(data.optString("type"))) return org.mozilla.geckoview.GeckoResult.fromValue(null);
         long now=android.os.SystemClock.elapsedRealtime();
         boolean fresh=now-lastPoll>5000;

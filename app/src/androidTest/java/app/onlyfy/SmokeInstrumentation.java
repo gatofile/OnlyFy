@@ -81,7 +81,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.0.05".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.4.0.06".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -273,6 +273,32 @@ public final class SmokeInstrumentation extends Instrumentation {
         return items!=null && items.stream().anyMatch(item->id.equals(item.getMediaId()) && title.contentEquals(item.getDescription().getTitle()) &&
             (playable?item.isPlayable():item.isBrowsable()));
     }
+    private void checkKeyboardSearch(FyApp app,String track) {
+        java.util.concurrent.atomic.AtomicReference<android.support.v4.media.MediaBrowserCompat> browser=new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicBoolean connected=new AtomicBoolean(),support=new AtomicBoolean();
+        java.util.concurrent.atomic.AtomicReference<java.util.List<android.support.v4.media.MediaBrowserCompat.MediaItem>> found=new java.util.concurrent.atomic.AtomicReference<>();
+        runOnMainSync(()->{
+            android.support.v4.media.MediaBrowserCompat client=new android.support.v4.media.MediaBrowserCompat(getTargetContext(),
+                new android.content.ComponentName(getTargetContext(),CarMediaService.class), new android.support.v4.media.MediaBrowserCompat.ConnectionCallback(){
+                    @Override public void onConnected(){
+                        Bundle extras=browser.get().getExtras();
+                        support.set(extras!=null&&extras.getBoolean(androidx.media.utils.MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED));
+                        connected.set(true);
+                    }
+                },null);
+            browser.set(client);client.connect();
+        });
+        await(connected::get,"Compat media browser failed to connect");
+        check(support.get(),"Native search support was not advertised");
+        runOnMainSync(()->browser.get().search("Car song",null,new android.support.v4.media.MediaBrowserCompat.SearchCallback(){
+            @Override public void onSearchResult(String query,Bundle extras,java.util.List<android.support.v4.media.MediaBrowserCompat.MediaItem> items){found.set(items);}
+            @Override public void onError(String query,Bundle extras){found.set(java.util.Collections.emptyList());}
+        }));
+        await(()->found.get()!=null,"Keyboard search did not return");
+        check(found.get().stream().anyMatch(x->track.equals(x.getMediaId())&&x.isPlayable()),"Keyboard search did not find the real fixture track");
+        check(!app.playing&&app.activity.get()==null,"Search started music or opened phone instead of showing results");
+        runOnMainSync(()->browser.get().disconnect());
+    }
     private void checkCarBrowse() throws Exception {
         FyApp app=(FyApp)getTargetContext().getApplicationContext();
         try(CarFixtureServer server=new CarFixtureServer()) {
@@ -282,6 +308,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             String track=CarBrowseBridge.PREFIX+"/track/testtrack";
             var home=subscribeCar(CarBrowseBridge.SECTION+"home");
             await(()->hasCarItem(home.get(),playlist,"Car playlist",false),"Home never populated through native content bridge");
+            android.media.browse.MediaBrowser.MediaItem tile=home.get().stream().filter(x->playlist.equals(x.getMediaId())).findFirst().get();
+            check(tile.getDescription().getIconUri()!=null&&"content".equals(tile.getDescription().getIconUri().getScheme()),"Home artwork was not published as a local URI");
+            check(tile.getDescription().getExtras().getInt(androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM)==androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM,"Home artwork card did not request grid style");
             var playlists=subscribeCar(CarBrowseBridge.SECTION+"playlists");
             await(()->hasCarItem(playlists.get(),playlist,"Car playlist",false),"Playlists never populated");
             var artists=subscribeCar(CarBrowseBridge.SECTION+"artists");
@@ -290,6 +319,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->hasCarItem(albums.get(),CarBrowseBridge.PREFIX+"/album/testalbum","Car album",false),"Albums never populated");
             var songs=subscribeCar(playlist);
             await(()->hasCarItem(songs.get(),track,"Car song",true),"Playlist track never reached Android Auto");
+            checkKeyboardSearch(app,track);
             check(!app.playing && app.activity.get()==null && app.hasCarDisplay(),"Music started or phone opened before touch selection");
             carController.getTransportControls().playFromMediaId(track,null);
             await(()->app.playing && carController.getMetadata()!=null && "Car song".equals(carController.getMetadata().getString(android.media.MediaMetadata.METADATA_KEY_TITLE)),
@@ -325,7 +355,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         try {
             if (carBrowseTest) {
                 checkCarBrowse();
-                result.putString("stream","PASS: cold Android Auto library tabs, playlist browsing and touch track playback without a phone Activity.\n");
+                result.putString("stream","PASS: cold Android Auto artwork grids, keyboard search results, playlist browsing and touch track playback without a phone Activity.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (carMediaTest) connectCarBeforeActivity();

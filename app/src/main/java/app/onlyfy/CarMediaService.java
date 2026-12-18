@@ -13,13 +13,18 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Process;
-import android.service.media.MediaBrowserService;
+import androidx.media.MediaBrowserServiceCompat;
+import android.support.v4.media.MediaBrowserCompat;
+import android.support.v4.media.MediaDescriptionCompat;
+import android.support.v4.media.session.MediaSessionCompat;
+import androidx.media.utils.MediaConstants;
 
 import java.util.Collections;
 import java.util.List;
+import org.json.JSONObject;
 
 /** Android Auto's native discovery/browse endpoint. Never launches a phone Activity. */
-public final class CarMediaService extends MediaBrowserService {
+public final class CarMediaService extends MediaBrowserServiceCompat {
     static final String ROOT = "onlyfy:root";
     static final String CURRENT = "onlyfy:current";
     private static CarMediaService instance;
@@ -34,7 +39,7 @@ public final class CarMediaService extends MediaBrowserService {
     private final ServiceConnection connection = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             if (getSessionToken() == null && binder instanceof PlaybackService.LocalBinder) {
-                setSessionToken(((PlaybackService.LocalBinder) binder).token());
+                setSessionToken(MediaSessionCompat.Token.fromToken(((PlaybackService.LocalBinder) binder).token()));
             }
         }
         @Override public void onServiceDisconnected(ComponentName name) {}
@@ -50,19 +55,25 @@ public final class CarMediaService extends MediaBrowserService {
     }
 
     @Override public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
-        return trustedCaller(clientPackageName, clientUid) ? new BrowserRoot(ROOT, null) : null;
+        if(!trustedCaller(this,clientPackageName,clientUid))return null;
+        Bundle hints=new Bundle();
+        hints.putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED",true);
+        hints.putBoolean(MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED,true);
+        hints.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_BROWSABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
+        hints.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_PLAYABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        return new BrowserRoot(ROOT,hints);
     }
 
-    boolean trustedCaller(String name, int uid) {
+    static boolean trustedCaller(Context context,String name, int uid) {
         if (name == null) return false;
-        PackageManager pm = getPackageManager();
+        PackageManager pm = context.getPackageManager();
         try {
             ApplicationInfo info = pm.getApplicationInfo(name, 0);
             if (info.uid != uid) return false;
             if (uid == Process.myUid() || uid == Process.SYSTEM_UID) return true;
             if ((info.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) return true;
             if (Build.VERSION.SDK_INT >= 28) {
-                MediaSessionManager manager = getSystemService(MediaSessionManager.class);
+                MediaSessionManager manager = context.getSystemService(MediaSessionManager.class);
                 if (manager != null && manager.isTrustedForMediaControl(
                         new MediaSessionManager.RemoteUserInfo(name, -1, uid))) return true;
             }
@@ -75,7 +86,7 @@ public final class CarMediaService extends MediaBrowserService {
         }
     }
 
-    @Override public void onLoadChildren(String parentId, Result<List<MediaBrowser.MediaItem>> result) {
+    @Override public void onLoadChildren(String parentId, Result<List<MediaBrowserCompat.MediaItem>> result) {
         if (ROOT.equals(parentId)) {
             List<MediaBrowser.MediaItem> items = new java.util.ArrayList<>();
             if (PlaybackService.canResume()) {
@@ -84,7 +95,7 @@ public final class CarMediaService extends MediaBrowserService {
                 items.add(new MediaBrowser.MediaItem(current.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
             }
             CarBrowseBridge.SECTIONS.forEach((id,title) -> items.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+id,title,"",false)));
-            result.sendResult(items); return;
+            result.sendResult(compat(items)); return;
         }
         String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
         String target = actual.startsWith(CarBrowseBridge.SECTION) ? actual.substring(CarBrowseBridge.SECTION.length()) :
@@ -95,26 +106,31 @@ public final class CarMediaService extends MediaBrowserService {
         requested.add(actual);
         boolean newRetry=parentId.startsWith(RETRY) && requested.add(parentId);
         long age=android.os.SystemClock.elapsedRealtime()-fetched.getOrDefault(actual,-60_000L);
-        if (newRetry || age>30_000L) fetch(actual,target);
+        if(!rows.containsKey(actual)) {
+            JSONObject cached=app.carBrowse.cached(target);
+            if(cached!=null)rows.put(actual,CarBrowseBridge.items(cached));
+        }
+        if (newRetry || !fetched.containsKey(actual) || age>120_000L) fetch(actual,target);
         List<MediaBrowser.MediaItem> items=rows.get(actual);
-        if (items!=null && !items.isEmpty()) { result.sendResult(items); return; }
+        if (items!=null && !items.isEmpty()) { result.sendResult(compat(items)); return; }
         // Return immediately: several Auto hosts stop waiting for a detached
         // result while a cold web browser is still starting. Refresh on arrival.
         String title=loading.contains(actual)?"Loading music…":failed.contains(actual)?"Tap to retry":"No music found — refresh";
-        result.sendResult(Collections.singletonList(CarBrowseBridge.item(RETRY+actual,title,
-            loading.contains(actual)?"Library is opening":failed.contains(actual)?"Check connection or sign in once on phone":"",false)));
+        result.sendResult(compat(Collections.singletonList(CarBrowseBridge.item(RETRY+actual,title,
+            loading.contains(actual)?"Library is opening":failed.contains(actual)?"Check connection or sign in once on phone":"",false))));
     }
 
     private void fetch(String parent,String target) {
         if (!loading.add(parent)) return;
         fetched.put(parent,android.os.SystemClock.elapsedRealtime());
         app.carBrowse.request("browse",target,response -> {
-            loading.remove(parent);
+            boolean partial=response!=null && response.optBoolean("partial");
+            if(!partial)loading.remove(parent);
             if (instance!=this) return;
             boolean ok=response!=null && response.optBoolean("ok");
             if (ok) { rows.put(parent,CarBrowseBridge.items(response)); failed.remove(parent); }
             else failed.add(parent);
-            fetched.put(parent,android.os.SystemClock.elapsedRealtime());
+            if(!partial)fetched.put(parent,android.os.SystemClock.elapsedRealtime());
             notifyChildrenChanged(parent);
             if (requested.contains(RETRY+parent)) notifyChildrenChanged(RETRY+parent);
         });
@@ -130,16 +146,49 @@ public final class CarMediaService extends MediaBrowserService {
         }
     }
 
-    @Override public void onLoadItem(String itemId, Result<MediaBrowser.MediaItem> result) {
+    @Override public void onLoadItem(String itemId, Result<MediaBrowserCompat.MediaItem> result) {
         if (!CURRENT.equals(itemId) || !PlaybackService.canResume()) {
-            result.sendResult(app.carBrowse.cachedItem(itemId)); return;
+            result.sendResult(compat(app.carBrowse.cachedItem(itemId))); return;
         }
         MediaDescription.Builder item = new MediaDescription.Builder()
             .setMediaId(CURRENT).setTitle(app.title).setSubtitle(app.artist);
         if (app.artwork != null) item.setIconBitmap(app.artwork);
-        result.sendResult(new MediaBrowser.MediaItem(item.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
+        result.sendResult(compat(new MediaBrowser.MediaItem(item.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE)));
     }
 
+    private static MediaBrowserCompat.MediaItem compat(MediaBrowser.MediaItem item){
+        return item==null?null:new MediaBrowserCompat.MediaItem(MediaDescriptionCompat.fromMediaDescription(item.getDescription()),item.getFlags());
+    }
+    private static List<MediaBrowserCompat.MediaItem> compat(List<MediaBrowser.MediaItem> items){
+        List<MediaBrowserCompat.MediaItem> out=new java.util.ArrayList<>();
+        for(MediaBrowser.MediaItem item:items)out.add(compat(item));
+        return out;
+    }
+    @Override public void onSearch(String query,Bundle extras,Result<List<MediaBrowserCompat.MediaItem>> result){
+        String wanted=query==null?"":query.trim();
+        if(wanted.isEmpty()){result.sendResult(Collections.emptyList());return;}
+        wanted=wanted.substring(0,Math.min(160,wanted.length()));
+        result.detach();
+        app.carBrowse.request("searchBrowse",wanted,response->{
+            if(response!=null && response.optBoolean("partial"))return;
+            result.sendResult(compat(CarBrowseBridge.items(response)));
+        });
+    }
+    static void snapshot(String target,JSONObject data) {
+        CarMediaService service=instance;
+        if(service==null)return;
+        String parent=CarBrowseBridge.SECTIONS.containsKey(target)?CarBrowseBridge.SECTION+target:CarBrowseBridge.PREFIX+target;
+        if(service.loading.contains(parent)||service.rows.containsKey(parent))return;
+        if(!service.requested.contains(parent))return;
+        service.rows.put(parent,CarBrowseBridge.items(data));
+        service.notifyChildrenChanged(parent);
+    }
+
+    static void clearSnapshots() {
+        if(instance==null)return;
+        instance.rows.clear();instance.fetched.clear();
+        for(String parent:new java.util.ArrayList<>(instance.requested))instance.notifyChildrenChanged(parent);
+    }
     static boolean connected() { return instance != null; }
     static void invalidate() {
         if (instance != null) instance.notifyChildrenChanged(ROOT);

@@ -29,6 +29,8 @@ r=await req('browse','/playlist/p1');assert.equal(r.items[0].playAll,true);asser
 r=await req('play','/track/xyz');assert.equal(r.ok,true);assert.equal(plays,1);
 r=await req('browse','/playlist/p1');const rendered=r.items.find(x=>x.title==='Rendered track');assert.ok(rendered.path.startsWith('/onlyfy-local/track/'));
 r=await req('play',rendered.path);assert.equal(r.ok,true);assert.equal(plays,2);
+r=await req('searchBrowse','Test song');assert.equal(r.redirect,'/search/Test%20song');
+location.pathname='/search/Test%20song';r=await req('searchBrowse','Test song');assert.equal(r.ok,true);assert.ok(r.items.some(x=>x.title==='Test song'&&x.group==='Songs'));assert.equal(plays,2);
 r=await req('browse','songs');assert.equal(r.redirect,'/collection/tracks');
 r=await req('play','/track/notlinked');assert.equal(r.redirect,'/track/notlinked');
 r=await req('play','https://elsewhere.test/track/evil');assert.equal(r.ok,false);assert.equal(plays,2);
