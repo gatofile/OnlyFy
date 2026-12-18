@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Test artist page, search and mobile layout regressions
+      - name: Test full-width artist overview, search and mobile layout regressions
         run: |
           npm install --no-save --no-package-lock playwright-core
           SHOTS=1 CHROME="$(command -v google-chrome)" node tests/mobile-layout.cjs
