@@ -419,12 +419,66 @@ async function test(browser) {
   await page.locator('[data-testid=play-button]').tap();
   await page.waitForURL('https://open.spotify.com/');
   assert.equal(await page.locator('[data-testid=search-input]').count(),0);
+  // Reproduce the phone screenshot: a desktop submenu opens into a
+  // 48px strip beside a parent menu inside a clipped, transformed portal.
+  for (const width of [320,390,480]) {
+    await page.setViewportSize({width,height:780});
+    await page.evaluate(()=>{
+      document.body.insertAdjacentHTML('beforeend', `<div id="menu-fixture" style="position:fixed;inset:0;transform:translateX(0);overflow:hidden;pointer-events:none">
+        <div role="menu" id="track-menu" style="left:160px;top:380px;width:280px;pointer-events:auto">
+         <button role="menuitem" id="playlist-entry">Add to playlist</button>
+         <button role="menuitem" id="share-entry" aria-haspopup="menu" aria-expanded="false">Share</button>
+         <button role="menuitem">Go to artist</button>
+        </div></div>`);
+      window.nativeMenuActions=[];
+      const mount = (entry, name, nested) => {
+        entry.setAttribute('aria-expanded','true');
+        const host = nested ? entry.parentElement : document.querySelector('#menu-fixture');
+        host.insertAdjacentHTML('beforeend', `<div id="child-menu" role="menu" style="position:absolute;left:-42px;top:90px;width:48px;max-width:48px;pointer-events:auto"><button role="menuitem" style="min-width:210px">Copy song link</button><button role="menuitem">Share to friends</button>${name==='playlist'?Array.from({length:20},(_,i)=>'<button role="menuitem">Playlist '+(i+1)+'</button>').join(''):''}</div>`);
+        document.querySelector('#child-menu').querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
+          window.nativeMenuActions.push(button.textContent);document.querySelector('#child-menu').remove();entry.setAttribute('aria-expanded','false');
+        }));
+      };
+      document.querySelector('#share-entry').onclick=e=>mount(e.currentTarget,'share',true);
+      document.querySelector('#playlist-entry').onclick=e=>mount(e.currentTarget,'playlist',false);
+    });
+    const checkMenu=async selector=>{
+      const menu=page.locator(selector);
+      await page.waitForFunction(sel=>document.querySelector(sel)?.hasAttribute('data-onlyfy-floating-menu'),selector);
+      const geometry=await menu.evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}});
+      assert.ok(geometry.width>=Math.min(width-20,280),JSON.stringify(geometry));
+      assert.ok(geometry.left>=7&&geometry.right<=width-7&&geometry.top>=7&&geometry.bottom<=781,JSON.stringify(geometry));
+      assert.ok(geometry.scrollWidth<=geometry.clientWidth+1,JSON.stringify(geometry));
+    };
+    await checkMenu('#track-menu');
+    await page.locator('#share-entry').tap();
+    await checkMenu('#child-menu');
+    await page.locator('#child-menu').getByRole('menuitem',{name:'Copy song link'}).tap();
+    assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link']);
+    await page.locator('#playlist-entry').tap();
+    await checkMenu('#child-menu');
+    const last=page.locator('#child-menu').getByRole('menuitem',{name:'Playlist 20',exact:true});
+    await last.scrollIntoViewIfNeeded();
+    await last.tap();
+    assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link','Playlist 20']);
+    await page.evaluate(()=>document.querySelector('#menu-fixture').remove());
+  }
+  await page.setViewportSize({width:320,height:780});
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend','<div id="playlist-modal" role="dialog" aria-modal="true" style="position:fixed;top:80px;left:8px;min-width:500px;width:500px;z-index:99;background:#222;padding:12px"><label for="playlist-name">Name</label><input id="playlist-name" style="min-width:400px"><button id="save-playlist">Save</button></div>');
+    document.querySelector('#save-playlist').onclick=()=>{window.savedPlaylist=document.querySelector('#playlist-name').value;document.querySelector('#playlist-modal').remove()};
+  });
+  const modal=page.locator('#playlist-modal');
+  assert.ok(await modal.evaluate(el=>el.getBoundingClientRect().right<=innerWidth-7 && el.scrollWidth<=el.clientWidth+1));
+  await page.locator('#playlist-name').fill('My playlist');
+  await page.locator('#save-playlist').tap();
+  assert.equal(await page.evaluate(()=>window.savedPlaylist),'My playlist');
   await page.locator('[data-testid=user-widget-link]').tap();
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button></div>'));
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.4');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.5');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -435,11 +489,14 @@ async function test(browser) {
   await toggle.tap();
   await page.waitForFunction(()=>window.mode==="desktop");
   assert.deepEqual(await page.evaluate(()=>[window.setting,window.mode,document.querySelector('meta').content,document.documentElement.className]),[false,'desktop','width=1000','']);
+  await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-floating-menu]'));
+  assert.equal(await page.locator('[data-onlyfy-floating-menu]').count(),0);
+  assert.equal(await page.locator('[popover=manual]').count(),0);
   assert.equal(await page.locator('#onlyfy-library').count(),0);
   assert.equal(await page.locator('#bell').getAttribute('title'),'Notifications');
   assert.equal(await page.locator('#bell').getAttribute('aria-label'),null);
   assert.ok(await page.locator('[data-testid=fullscreen-mode-button]').isVisible());
-  console.log('PASS: 5 viewports; native Queue and Lyrics; search menus, queue actions and dismissal; device strip and desktop restoration');
+  console.log('PASS: 5 viewports; native Queue and Lyrics; search menus, nested Share / playlist flyouts, queue actions and dismissal; device strip and desktop restoration');
 }
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});

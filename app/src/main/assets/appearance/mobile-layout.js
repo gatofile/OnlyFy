@@ -3,9 +3,9 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.4";
+  const APP_VERSION = "1.3.5";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
-  const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"]';
+  const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
   let enabled = false;
   let scanQueued = false;
   let searchDismissQueued = false;
@@ -82,33 +82,63 @@
       document.exitFullscreen().catch(() => {});
   }
 
-  // Floating menus may be anchored to either edge or positioned by a
-  // translated ancestor. Correct only the residual offset after CSS sizing.
-  const positionedMenus = new Set();
+  // Preserve native menu elements and listeners. The manual popover top layer
+  // escapes clipped/translated library, player and portal ancestors on phones.
+  // Never reparent the React DOM or intercept the native menu action.
+  const positionedMenus = new Map();
+  function menuSurfaces() {
+    return [...document.querySelectorAll(MENU_SELECTOR)].filter(el =>
+      el.matches('[role="menu"]') || !el.querySelector('[role="menu"]'));
+  }
+  function menuVisible(el) {
+    return visible(el) && !el.closest('[hidden],[aria-hidden="true"]');
+  }
+  function clearMenu(el, state) {
+    if (state.ownedPopover) {
+      try { if (el.matches(":popover-open")) el.hidePopover(); } catch (_) {}
+      if (el.getAttribute("popover") === "manual") el.removeAttribute("popover");
+    }
+    el.removeAttribute("data-onlyfy-floating-menu");
+    for (const key of ["left","top","width","height"]) el.style.removeProperty("--of-menu-" + key);
+    positionedMenus.delete(el);
+  }
   function fitMenus() {
-    for (const el of positionedMenus) {
-      if (enabled && el.isConnected && visible(el)) continue;
-      el.style.removeProperty("--of-menu-x");
-      el.style.removeProperty("--of-menu-y");
-      positionedMenus.delete(el);
+    for (const [el, state] of positionedMenus) {
+      if (!enabled || !menuVisible(el) || !el.matches(MENU_SELECTOR)) clearMenu(el, state);
     }
     if (!enabled) return;
-    const width = document.documentElement.clientWidth;
-    const height = document.documentElement.clientHeight;
-    for (const el of document.querySelectorAll(MENU_SELECTOR)) {
-      if (el.parentElement?.closest(MENU_SELECTOR) || !visible(el)) continue;
-      const rect = el.getBoundingClientRect();
-      for (const [axis, start, end, size] of [
-        ["x", rect.left, rect.right, width], ["y", rect.top, rect.bottom, height]
-      ]) {
-        const key = "--of-menu-" + axis;
-        const old = parseFloat(el.style.getPropertyValue(key)) || 0;
-        const shift = Math.round(Math.max(8 - start + old, Math.min(0, size - 8 - end + old)));
-        if (shift !== old) {
-          el.style.setProperty(key, shift + "px");
-          positionedMenus.add(el);
+    const viewport = window.visualViewport;
+    const vw = viewport?.width || document.documentElement.clientWidth;
+    const vh = viewport?.height || document.documentElement.clientHeight;
+    const vx = viewport?.offsetLeft || 0, vy = viewport?.offsetTop || 0;
+    const width = Math.max(1, Math.min(340, Math.floor(vw - 16)));
+    const height = Math.max(1, Math.floor(vh - 16));
+    const set = (el, key, value) => {
+      const property = "--of-menu-" + key, pixels = Math.round(value) + "px";
+      if (el.style.getPropertyValue(property) !== pixels) el.style.setProperty(property, pixels);
+    };
+    for (const el of menuSurfaces()) {
+      if (!menuVisible(el)) continue;
+      let state = positionedMenus.get(el);
+      if (!state) {
+        const rect = el.getBoundingClientRect();
+        state = {left:rect.left, top:rect.top, ownedPopover:false};
+        positionedMenus.set(el, state);
+        el.setAttribute("data-onlyfy-floating-menu", "");
+        // Existing native popovers must remain under Spotify's control.
+        if (!el.hasAttribute("popover") && typeof el.showPopover === "function") {
+          try {
+            el.setAttribute("popover","manual");
+            el.showPopover();
+            state.ownedPopover = true;
+          } catch (_) { el.removeAttribute("popover"); }
         }
       }
+      set(el,"width",width);
+      set(el,"height",height);
+      set(el,"left",Math.min(Math.max(state.left,vx+8),vx+vw-width-8));
+      const size = el.getBoundingClientRect();
+      set(el,"top",Math.min(Math.max(state.top,vy+8),Math.max(vy+8,vy+vh-size.height-8)));
     }
   }
 
@@ -608,7 +638,7 @@
     const observer = new MutationObserver(scheduleScan);
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ["class", "style", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active"]
+      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active"]
     });
     forceMaximumVolume();
     document.addEventListener("pointerdown", event => {
@@ -616,6 +646,7 @@
       onTouch(event);
     }, true);
     document.addEventListener("fullscreenchange", exitMobileFullscreen);
+    document.addEventListener("transitionend", event => { if (event.target.closest?.(MENU_SELECTOR)) scheduleScan(); }, true);
     window.addEventListener("resize", scheduleScan);
     window.visualViewport?.addEventListener("resize", scheduleScan);
     window.visualViewport?.addEventListener("scroll", scheduleScan);
