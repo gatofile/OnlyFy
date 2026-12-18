@@ -15,23 +15,25 @@ public final class PlaybackService extends Service {
     private static PlaybackService current;
     private FyApp app;
     private MediaSession session;
-    private boolean foreground, stateKnown, lastPlaying;
+    private boolean foreground, started, stopped, stateKnown, lastPlaying, lastAvailable;
     private String lastTitle, lastArtist;
     private long lastDuration = -1;
     private android.graphics.Bitmap lastArtwork;
     private boolean waitingForNext;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final Runnable endSession = () -> { if (!app.playing) stopSelf(); waitingForNext = false; };
+    private final Runnable endSession = () -> { if (!app.playing) finishPlayback(); waitingForNext = false; };
 
     static void playing(FyApp app) {
         if (current != null) {
             current.waitingForNext = false; current.ui.removeCallbacks(current.endSession);
-            current.update(true); return;
+            current.stopped = false;
+            if (current.started) { current.update(true); return; }
         }
         try { app.startForegroundService(new Intent(app, PlaybackService.class)); }
         catch (RuntimeException error) {
             android.util.Log.w("OnlyFy", "Playback service start restricted", error);
             app.holdPlaybackFocus();
+            if (current != null) current.update(false);
         }
     }
     static void refresh() { if (current != null) current.update(false); }
@@ -42,6 +44,13 @@ public final class PlaybackService extends Service {
         current.ui.postDelayed(current.endSession, 2_000L);
     }
     static MediaSession.Token sessionToken() { return current == null ? null : current.session.getSessionToken(); }
+    static boolean canResume() {
+        return current != null && !current.stopped && !current.app.closing && current.app.media != null;
+    }
+    final class LocalBinder extends Binder {
+        MediaSession.Token token() { return session.getSessionToken(); }
+    }
+    private final LocalBinder browserBinder = new LocalBinder();
 
     @Override public void onCreate() {
         super.onCreate();
@@ -56,29 +65,63 @@ public final class PlaybackService extends Service {
             .setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build());
         session.setSessionActivity(openApp());
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { command("play"); }
-            @Override public void onPause() { if (app.media != null) app.media.pause(); }
+            @Override public void onPlay() { requestResume(); }
+            @Override public void onPrepare() { if (canResume()) update(false); else unavailable(); }
+            @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) {
+                if (CarMediaService.CURRENT.equals(mediaId) && canResume()) update(false); else unavailable();
+            }
+            @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
+                if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
+            }
+            @Override public void onPlayFromSearch(String query, Bundle extras) {
+                // Voice resume and exact current-song requests, not a fictional catalog.
+                String wanted = query == null ? "" : query.trim();
+                if (wanted.isEmpty() || wanted.equalsIgnoreCase(app.title) ||
+                        wanted.equalsIgnoreCase(app.title + " " + app.artist)) requestResume();
+                else if (!canResume()) unavailable();
+            }
+            @Override public void onPause() { if (canResume()) app.media.pause(); }
             @Override public void onStop() { stopPlayback(); }
             @Override public void onSeekTo(long milliseconds) {
-                if (app.media != null) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
+                if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
             }
-            @Override public void onSkipToNext() { if (app.media != null) app.media.nextTrack(); }
-            @Override public void onSkipToPrevious() { if (app.media != null) app.media.previousTrack(); }
+            @Override public void onSkipToNext() { if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
+            @Override public void onSkipToPrevious() { if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
         });
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
-        session.setActive(true);
         current = this;
+        update(false);
     }
 
-    private void command(String action) {
-        startForegroundService(new Intent(this, PlaybackService.class).setAction(action));
+    private boolean supports(long feature) {
+        return canResume() && (app.mediaFeatures & feature) != 0;
+    }
+
+    private void requestResume() {
+        if (!canResume()) { unavailable(); return; }
+        if (app.playing) return;
+        try { startForegroundService(new Intent(this, PlaybackService.class).setAction("play")); }
+        catch (RuntimeException error) {
+            android.util.Log.w("OnlyFy", "Media resume service start restricted", error);
+            unavailable();
+        }
+    }
+
+    private void unavailable() {
+        session.setPlaybackState(new PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PREPARE |
+                PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PREPARE_FROM_MEDIA_ID)
+            .setState(PlaybackState.STATE_ERROR, 0, 0f)
+            .setErrorMessage("Start music in OnlyFy on your phone while parked.").build());
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         // Publish immediately; foreground status must precede audio focus and background resume.
         startForeground(NOTIFICATION_ID, notification());
         foreground = true;
-        if (app.closing || app.media == null) { stopSelf(); return START_NOT_STICKY; }
+        started = true;
+        if (app.closing || app.media == null) { finishPlayback(); return START_NOT_STICKY; }
+        stopped = false;
         String action = intent == null ? null : intent.getAction();
         if ("stop".equals(action)) { stopPlayback(); return START_NOT_STICKY; }
         if ("play".equals(action)) app.media.play();
@@ -93,10 +136,21 @@ public final class PlaybackService extends Service {
     @android.annotation.SuppressLint({"MissingPermission", "NotificationPermission"})
     private void update(boolean acquireFocus) {
         if (app.closing) return;
-        boolean metadataChanged = !java.util.Objects.equals(lastTitle, app.title) ||
+        final boolean available = canResume();
+        if (!available) {
+            session.setActive(false);
+            session.setMetadata(null);
+            unavailable();
+            if (lastAvailable) CarMediaService.invalidate();
+            lastAvailable = false;
+            return;
+        }
+        if (!session.isActive()) session.setActive(true);
+        boolean metadataChanged = !lastAvailable || !java.util.Objects.equals(lastTitle, app.title) ||
             !java.util.Objects.equals(lastArtist, app.artist) || lastDuration != durationMs() || lastArtwork != app.artwork;
         if (metadataChanged) {
             MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, CarMediaService.CURRENT)
                 .putString(MediaMetadata.METADATA_KEY_TITLE, app.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, app.artist)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs());
@@ -104,8 +158,12 @@ public final class PlaybackService extends Service {
             session.setMetadata(metadata.build());
             lastTitle = app.title; lastArtist = app.artist; lastDuration = durationMs(); lastArtwork = app.artwork;
         }
+        if (metadataChanged) CarMediaService.invalidate();
+        lastAvailable = true;
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE |
-            PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP;
+            PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP |
+            PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PREPARE |
+            PlaybackState.ACTION_PREPARE_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH;
         if ((app.mediaFeatures & Feature.SEEK_TO) != 0) actions |= PlaybackState.ACTION_SEEK_TO;
         if ((app.mediaFeatures & Feature.NEXT_TRACK) != 0) actions |= PlaybackState.ACTION_SKIP_TO_NEXT;
         if ((app.mediaFeatures & Feature.PREVIOUS_TRACK) != 0) actions |= PlaybackState.ACTION_SKIP_TO_PREVIOUS;
@@ -114,6 +172,9 @@ public final class PlaybackService extends Service {
                 Math.max(0, (long)(app.position*1000)), app.playing ? (float)app.playbackRate : 0f,
                 app.positionUpdatedAt).build());
         boolean changed = metadataChanged || !stateKnown || lastPlaying != app.playing;
+        // A browser connection without playback must not post a notification
+        // or promote the bound-only private service to foreground.
+        if (!started) return;
         if (app.playing || waitingForNext) {
             if (!foreground || changed) startForeground(NOTIFICATION_ID, notification());
             foreground = true;
@@ -152,8 +213,22 @@ public final class PlaybackService extends Service {
     private void stopPlayback() {
         if (app.media != null) app.media.pause();
         app.playing = false;
-        stopSelf();
+        finishPlayback();
     }
+
+    private void finishPlayback() {
+        waitingForNext = false;
+        stopped = true;
+        started = false;
+        stateKnown = false;
+        ui.removeCallbacks(endSession);
+        if (foreground) stopForeground(STOP_FOREGROUND_REMOVE);
+        foreground = false;
+        getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);
+        update(false);
+        stopSelf(); // A car browser can keep the session bound, but not foreground.
+    }
+
     @Override public void onTaskRemoved(Intent rootIntent) { app.closeApp(); stopSelf(); }
     @Override public void onDestroy() {
         current = null;
@@ -164,5 +239,5 @@ public final class PlaybackService extends Service {
         if (app.playing && !app.closing && app.media != null) app.media.pause();
         super.onDestroy();
     }
-    @Override public IBinder onBind(Intent intent) { return null; }
+    @Override public IBinder onBind(Intent intent) { return browserBinder; }
 }

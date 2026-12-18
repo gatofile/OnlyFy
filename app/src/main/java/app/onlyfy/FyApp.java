@@ -48,10 +48,11 @@ public final class FyApp extends Application {
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
             .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
-            @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; }
+            @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; PlaybackService.refresh(); }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
-                playing = false; media = null; if (playback != null) playback.stop();
-                PlaybackService.ended();
+                playing = false; media = null; mediaFeatures = 0; artworkGeneration++;
+                if (playback != null) playback.stop();
+                PlaybackService.refresh(); PlaybackService.ended();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
             }
@@ -113,7 +114,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.3.9.5");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.0");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {

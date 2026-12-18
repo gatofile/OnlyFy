@@ -15,13 +15,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         updatePromptTest = arguments != null && "true".equals(arguments.getString("updatePrompt"));
         spotifyLinkTest = arguments != null && "true".equals(arguments.getString("spotifyLinks"));
         dialogLayoutTest = arguments != null && "true".equals(arguments.getString("dialogLayout"));
+        carMediaTest = arguments != null && "true".equals(arguments.getString("carMedia"));
         start();
     }
 
@@ -170,9 +171,55 @@ public final class SmokeInstrumentation extends Instrumentation {
         check("OnlyFy dialog PASS".equals(result.get()), result.get());
     }
 
+    private final java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>>
+        carItems = new java.util.concurrent.atomic.AtomicReference<>();
+    private android.media.browse.MediaBrowser carBrowser;
+    private android.media.session.MediaController carController;
+
+    private void connectCarBeforeActivity() {
+        FyApp app = (FyApp)getTargetContext().getApplicationContext();
+        AtomicBoolean connected = new AtomicBoolean();
+        runOnMainSync(() -> {
+            carBrowser = new android.media.browse.MediaBrowser(getTargetContext(),
+                new android.content.ComponentName(getTargetContext(), CarMediaService.class),
+                new android.media.browse.MediaBrowser.ConnectionCallback() {
+                    @Override public void onConnected() {
+                        carController = new android.media.session.MediaController(getTargetContext(), carBrowser.getSessionToken());
+                        carBrowser.subscribe(carBrowser.getRoot(), new android.media.browse.MediaBrowser.SubscriptionCallback() {
+                            @Override public void onChildrenLoaded(String parentId, java.util.List<android.media.browse.MediaBrowser.MediaItem> children) {
+                                carItems.set(children);
+                            }
+                        });
+                        connected.set(true);
+                    }
+                }, null);
+            carBrowser.connect();
+        });
+        await(connected::get, "Android Auto media browser failed to connect at cold start");
+        await(() -> carItems.get() != null && carItems.get().isEmpty(), "Idle media browser must have no fake tracks");
+        await(() -> carController.getPlaybackState() != null &&
+            carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_ERROR,
+            "Idle media session should report how to start music safely");
+        carController.getTransportControls().play();
+        waitForIdleSync();
+        check(app.runtime == null && app.activity.get() == null && !app.playing,
+            "Cold car connection or play must not launch phone UI or start audio");
+        check(getTargetContext().getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 0,
+            "Cold car connection must not post a notification");
+        check(carBrowser.getRoot().equals(CarMediaService.ROOT), "Unexpected media browser root");
+    }
+
+    private boolean carHasTitle(String title) {
+        java.util.List<android.media.browse.MediaBrowser.MediaItem> items = carItems.get();
+        return items != null && items.size() == 1 && items.get(0).isPlayable() &&
+            CarMediaService.CURRENT.equals(items.get(0).getMediaId()) &&
+            title.contentEquals(items.get(0).getDescription().getTitle());
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
+            if (carMediaTest) connectCarBeforeActivity();
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (spotifyLinkTest) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=onlyfy-test"));
             MainActivity activity = (MainActivity)startActivitySync(intent);
@@ -218,7 +265,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             String html = "<html style='background:#0f0f0f'><body style='margin:0;background:#0f0f0f'>" +
                 "<video style='width:100%' autoplay loop playsinline controls src='data:video/webm;base64," +
                 Base64.encodeToString(clip, Base64.NO_WRAP) + "'></video><script>" +
-                "navigator.mediaSession.metadata=new MediaMetadata({title:'OnlyFy Test'});" +
+                "navigator.mediaSession.metadata=new MediaMetadata({title:'OnlyFy Test',artist:'Test artist'});" +
+                "navigator.mediaSession.setActionHandler('nexttrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'OnlyFy Next',artist:'Test artist'});});" +
+                "navigator.mediaSession.setActionHandler('previoustrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'OnlyFy Test',artist:'Test artist'});});" +
+                "navigator.mediaSession.setActionHandler('seekto',e=>{document.querySelector('video').currentTime=e.seekTime;navigator.mediaSession.metadata=new MediaMetadata({title:'OnlyFy Seek',artist:'Test artist'});});" +
                 "navigator.mediaSession.setActionHandler('play',()=>document.querySelector('video').play());" +
                 "navigator.mediaSession.setActionHandler('pause',()=>document.querySelector('video').pause());" +
                 "document.querySelector('video').play();</script>" +
@@ -248,6 +298,20 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "Android player did not report playing");
             await(() -> controller.getMetadata() != null && "OnlyFy Test".equals(controller.getMetadata().getString(android.media.MediaMetadata.METADATA_KEY_TITLE)),
                 "Lock-screen metadata did not contain the video title");
+            if (carMediaTest) {
+                check(carController.getSessionToken().equals(controller.getSessionToken()), "Car and phone must share one session token");
+                await(() -> carHasTitle("OnlyFy Test"), "Car browse item did not update to current song");
+                check("Test artist".contentEquals(carItems.get().get(0).getDescription().getSubtitle()), "Car browse artist missing");
+                long required = android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT |
+                    android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS | android.media.session.PlaybackState.ACTION_SEEK_TO;
+                await(() -> (carController.getPlaybackState().getActions() & required) == required, "Missing supported car controls");
+                carController.getTransportControls().skipToNext();
+                await(() -> carHasTitle("OnlyFy Next"), "Car next did not reach Gecko media session");
+                carController.getTransportControls().seekTo(0);
+                await(() -> carHasTitle("OnlyFy Seek"), "Car seek did not reach Gecko media session");
+                carController.getTransportControls().skipToPrevious();
+                await(() -> carHasTitle("OnlyFy Test"), "Car previous did not reach Gecko media session");
+            }
             check(activity.getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 1,
                 "Playback must expose exactly one media notification");
             android.app.Notification posted = activity.getSystemService(android.app.NotificationManager.class).getActiveNotifications()[0].getNotification();
@@ -265,21 +329,30 @@ public final class SmokeInstrumentation extends Instrumentation {
             AtomicBoolean stillPlaying = new AtomicBoolean();
             runOnMainSync(() -> stillPlaying.set(app.playing && !activity.isInPictureInPictureMode()));
             check(stillPlaying.get(), "Audio must continue in the background without PiP");
-            controller.getTransportControls().pause();
+            (carMediaTest ? carController : controller).getTransportControls().pause();
             await(() -> !app.playing, "Lock-screen pause did not pause the browser video");
             await(() -> controller.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED,
                 "Android player did not report paused");
-            controller.getTransportControls().play();
+            if (carMediaTest) carController.getTransportControls().playFromMediaId(CarMediaService.CURRENT, null);
+            else controller.getTransportControls().play();
             await(() -> app.playing, "Lock-screen play did not resume the browser video in the background");
             await(() -> controller.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PLAYING,
                 "Android player did not report resumed playback");
             runOnMainSync(() -> activity.startActivity(intent));
             await(() -> app.playing, "Returning interrupted playback");
-            controller.getTransportControls().stop();
+            (carMediaTest ? carController : controller).getTransportControls().stop();
+            if (carMediaTest) {
+                await(() -> carItems.get() != null && carItems.get().isEmpty(), "Stopped car media browser still exposes stale song");
+                await(() -> carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_ERROR,
+                    "Car stop failed to clear current playback");
+                runOnMainSync(() -> carBrowser.disconnect());
+            }
             await(() -> PlaybackService.sessionToken() == null, "Stopping playback did not release the Android media session");
             check(activity.getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 0,
                 "Stopping playback must remove the media notification");
-            result.putString("stream", "PASS: dark launch, extensions, silent media notification, video title, background playback, Android player pause/resume, no PiP and notification cleanup.\n");
+            result.putString("stream", carMediaTest
+                ? "PASS: Android Auto media browser cold start, shared session, live metadata, next/previous/seek, background pause/resume, stop and cleanup.\n"
+                : "PASS: dark launch, extensions, silent media notification, video title, background playback, Android player pause/resume, no PiP and notification cleanup.\n");
             activity.runOnUiThread(() -> new android.os.Handler(android.os.Looper.getMainLooper())
                 .postDelayed(activity::finishAndRemoveTask, 2_000L));
             finish(Activity.RESULT_OK, result);

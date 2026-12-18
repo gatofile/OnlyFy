@@ -23,6 +23,14 @@ OnlyFy supports `open.spotify.com`, `spotify.link`, `spotify.app.link` and stand
 
 On Android 12 and newer, Spotify owns the web domains, so Android requires you to approve them manually once. The first time you open OnlyFy 1.3.4, tap **Activate links** on the one-time setup prompt to open Android's settings. You can reopen it later by long-pressing the OnlyFy icon and choosing **Settings → Open Spotify links → Activate links**. Then turn on **Open supported links** and select the available Spotify domains (on some devices: App info → Open by default). If the official Spotify app has claimed the domains, turn off its supported links first. Some apps that use their own embedded browser may require choosing Open in external app.
 
+## Android Auto (1.4.0.0 and later)
+
+OnlyFy exposes the native Android Auto media interface through a media browser connected to its existing Android media session. While parked, sign in to OnlyFy and start a song on your phone. Connect to Android Auto, then select OnlyFy in the car's media apps. The car can show the current track, artist and artwork and control play/pause, stop, next/previous and seeking when those actions are supported by the web player.
+
+OnlyFy is distributed as a GitHub APK, not a Play Store automotive app. If it does not appear in the Android Auto launcher, follow Google's [developer-mode and unknown sources testing instructions](https://developer.android.com/training/cars/testing#unknown-sources) while parked, then reconnect Android Auto. Only enable the testing option for APKs you trust.
+
+This first car integration browses the current playback session, not the complete Spotify catalog or library. A cold car connection does not launch a phone Activity, sign in, or start audio automatically; prepare music on your phone while parked first. Swiping OnlyFy away stops playback. Android Auto support is distinct from a standalone Android Automotive OS app.
+
 ## Updates in 1.3.0.4 and later
 
 OnlyFy checks GitHub when opened or resumed, at most once every five minutes. Long-press the launcher icon and choose **Settings → Check for updates** to check immediately. Downloads stay in OnlyFy. The app verifies the checksum, package, version and signer before offering installation.
