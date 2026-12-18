@@ -67,7 +67,7 @@
       const id=localId(realKind,title,subtitle,source);
       localRows.set(id,{row,source,kind:realKind,title,subtitle});
       if(localRows.size>500) localRows.delete(localRows.keys().next().value);
-      out.set(id,{path:id,title,subtitle});
+      out.set(id,{path:id,title,subtitle,source});
     }
     return [...out.values()].slice(0,100);
   }
@@ -158,7 +158,7 @@
       const row=await getLocal(target);
       if(!row?.isConnected) return [];
       const before=route();
-      (row.querySelector('a[href],button,[role=button]')||row).click();
+      (row.querySelector('a[href],[role=button]:not([aria-label^="Play" i]):not([aria-label^="Reproduzir" i])')||row).click();
       if(!await waitFor(()=>route()!==before && path(route()),5000)) return [];
       p=path(route());
     } else if(!p||!await navigate(p)) return [];
@@ -230,6 +230,13 @@
       if(!Number.isInteger(request?.id)||typeof request.target!=="string") return;
       serial=serial.then(async()=>{
         const result={id:request.id,ok:false,items:[]};
+        const local=/^\/onlyfy-local\/(track|artist|album|playlist)\/[a-z0-9]+$/.exec(request.target);
+        if(local && !localRows.has(request.target) && request.entry && typeof request.entry.source==="string") {
+          const source=request.entry.source, title=clean(request.entry.title), subtitle=clean(request.entry.subtitle);
+          if(title && (["playlists","artists","albums","/"].includes(source)||path(source)||/^\/search\/[^/?#]{1,600}$/.test(source)) &&
+              localId(local[1],title,subtitle,source)===request.target)
+            localRows.set(request.target,{row:null,source,kind:local[1],title,subtitle});
+        }
         try {
           if(request.action==="browse") {result.items=await browse(request.target);result.ok=true;}
           else if(request.action==="play") result.ok=await play(request.target);

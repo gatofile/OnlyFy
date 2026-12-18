@@ -83,6 +83,23 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         final int id=++sequence;
         try {
             JSONObject message = new JSONObject().put("id",id).put("action",action).put("target",target);
+            // A DOM-only row may have been collected in a previous document.
+            // Send its real label and originating page back to the content bridge.
+            if (target.startsWith("/onlyfy-local/")) {
+                for (Map.Entry<String,JSONObject> entry:browseCache.entrySet()) {
+                    JSONArray rows=entry.getValue().optJSONArray("items");
+                    if (rows==null) continue;
+                    for (int i=0;i<rows.length();i++) {
+                        JSONObject row=rows.optJSONObject(i);
+                        if (row!=null && target.equals(row.optString("path"))) {
+                            message.put("entry",new JSONObject().put("source",row.optString("source",entry.getKey()))
+                                .put("title",row.optString("title")).put("subtitle",row.optString("subtitle")));
+                            break;
+                        }
+                    }
+                    if(message.has("entry")) break;
+                }
+            }
             pending.put(id,new Pending(message,callback));
             ui.postDelayed(() -> {
                 Pending p=pending.remove(id);

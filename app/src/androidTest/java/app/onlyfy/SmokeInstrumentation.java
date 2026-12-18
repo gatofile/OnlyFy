@@ -110,7 +110,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).getBackground() instanceof android.graphics.drawable.RippleDrawable,
             "Shared dialog is missing rounded card background");
         runOnMainSync(() -> dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
-        check(clicked.get(), "Shared popup button failed");
+        await(clicked::get, "Shared popup button failed");
     }
 
     private void checkUpdatePrompts(Activity activity) {
