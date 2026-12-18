@@ -1210,3 +1210,15 @@ html [data-onlyfy-song-card] > [data-onlyfy-song-fallback] { top:4px !important;
 
 /* A hover-mounted native button is invoked by its persistent proxy, never displayed twice. */
 html [data-onlyfy-song-proxied] { display:none !important; }
+
+/* Search privacy: blank fields never reveal history or browse results.
+   Applies to both layouts, including suggestion portals outside the form. */
+html:not([data-onlyfy-search-has-query]) :is(#search-dropdown,[data-testid="search-dropdown"]),
+html[data-onlyfy-search-empty] :is(#main-view,.Root__main-view) > * {
+  display:none !important;
+}
+/* Do not show recent-history sections alongside actual query results either. */
+html :is(#search-dropdown,[data-testid="search-dropdown"]) :is([data-testid*="recent-search" i],[aria-label="Recent searches" i],[aria-label="Pesquisas recentes" i]),
+html[data-onlyfy-search-route] :is(#main-view,.Root__main-view) :is([data-testid*="recent-search" i],[aria-label="Recent searches" i],[aria-label="Pesquisas recentes" i]) {
+  display:none !important;
+}

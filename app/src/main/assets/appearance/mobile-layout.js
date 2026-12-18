@@ -3,7 +3,7 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.8.01";
+  const APP_VERSION = "1.3.8.02";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
@@ -907,7 +907,22 @@
     return /^\/search(?:\/|$)/.test(location.pathname);
   }
 
+  // Keep the search surface blank, including portal-mounted suggestions,
+  // until the field contains a non-whitespace query. Do not clear the user's
+  // account history or remove React-owned elements.
+  function syncSearchVisibility() {
+    const root = document.documentElement;
+    if (!root) return;
+    const input = document.querySelector(SEARCH_INPUT);
+    const hasQuery = Boolean(input?.value?.trim());
+    const searchPage = isSearchPage();
+    root.toggleAttribute("data-onlyfy-search-has-query", hasQuery);
+    root.toggleAttribute("data-onlyfy-search-route", searchPage);
+    root.toggleAttribute("data-onlyfy-search-empty", searchPage && !hasQuery);
+  }
+
   function syncSearch() {
+    syncSearchVisibility();
     const root = document.documentElement;
     const searchPage = enabled && isSearchPage();
     if (searchPage && !root.classList.contains("onlyfy-search-page")) dismissPlayerPanesForSearch();
@@ -955,6 +970,7 @@
 
   function start() {
     loadSetting();
+    syncSearchVisibility();
     scheduleScan();
     const observer = new MutationObserver(scheduleScan);
     observer.observe(document.documentElement, {
@@ -972,8 +988,17 @@
     window.visualViewport?.addEventListener("resize", scheduleScan);
     window.visualViewport?.addEventListener("scroll", scheduleScan);
     document.addEventListener("focusin", event => {
-      if (event.target.matches(SEARCH_INPUT)) dismissPlayerPanesForSearch();
+      if (event.target.matches(SEARCH_INPUT)) {
+        syncSearchVisibility();
+        dismissPlayerPanesForSearch();
+      }
     });
+    for (const type of ["input", "change"]) document.addEventListener(type, event => {
+      if (event.target.matches(SEARCH_INPUT)) {
+        syncSearchVisibility();
+        scheduleScan();
+      }
+    }, true);
     document.addEventListener("dblclick", event => {
       if (event.target.closest(SEARCH_TRACK) && !event.target.closest('button,a')) closeSearchAfterPlayback();
     }, true);
@@ -1035,7 +1060,7 @@
       }
       scheduleScan();
     }, true);
-    window.addEventListener("popstate", () => showLibrary(false));
+    window.addEventListener("popstate", () => { showLibrary(false); syncSearchVisibility(); scheduleScan(); });
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         if (libraryOpen) {

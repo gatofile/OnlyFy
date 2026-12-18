@@ -362,9 +362,10 @@ async function test(browser) {
   await page.evaluate(()=>{
     const home = document.querySelector('[data-testid=home-button]');
     home.parentElement.insertAdjacentHTML('beforeend',`<form role="search">
-      <input data-testid="search-input" placeholder="Search" value="test" aria-expanded="true">
+      <input data-testid="search-input" placeholder="Search" value="" aria-expanded="true">
       <button type="button" data-testid="clear-button" aria-label="Clear search"></button>
       <div id="search-dropdown" role="listbox" style="position:absolute;left:100px;width:175px">
+        <section data-testid="recent-searches">Recent searches</section>
         <div role="row"><button type="button" aria-label="Play Suggested song">Play</button>
           <div role="gridcell" style="display:none"><button type="button" data-testid="more-button" aria-label="More options for Suggested song">More</button></div>
         </div>
@@ -401,6 +402,16 @@ async function test(browser) {
   await search.tap();
   await page.locator('[data-onlyfy-player-pane=queue]').waitFor({state:'hidden'});
   const suggestions = page.locator('#search-dropdown');
+  await suggestions.waitFor({state:'hidden'});
+  await search.fill('   ');
+  await suggestions.waitFor({state:'hidden'});
+  await search.fill('test');
+  await suggestions.waitFor({state:'visible'});
+  assert.equal(await suggestions.locator('[data-testid=recent-searches]').isVisible(),false);
+  await search.fill('');
+  await suggestions.waitFor({state:'hidden'});
+  await search.fill('test');
+  await suggestions.waitFor({state:'visible'});
   const suggestionMore = suggestions.locator('[data-testid=more-button]');
   await suggestionMore.tap();
   assert.ok((await suggestionMore.boundingBox()).width>=44);
@@ -612,7 +623,7 @@ async function test(browser) {
   const toggle=page.locator('#onlyfy-mobile-layout-toggle');
   await toggle.waitFor();
   const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.8.01');
+  assert.equal(await appVersion.textContent(),'OnlyFy 1.3.8.02');
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -649,8 +660,58 @@ async function test(browser) {
   assert.deepEqual(await page.evaluate(()=>window.desktopMenuActions),['native','fallback']);
   console.log('PASS: desktop persistent menus; 5 viewports; persistent song menus; equal-height queue actions; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
 }
+
+async function testSearchVisibility(browser) {
+  for(const mobile of [true,false]) {
+    const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile});
+    await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width"><nav><input data-testid="search-input" placeholder="Search" aria-expanded="true"><button id="clear" type="button">Clear</button></nav><main id="main-view"><div id="content">Home content</div><section data-testid="recent-searches">History</section></main><div id="search-dropdown"><div id="suggestion">Actual result</div><section data-testid="recent-searches">History</section></div>'}));
+    await page.goto('https://open.spotify.com/');
+    await page.evaluate(mobile=>{
+      window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:mobile})}}};
+      window.prompt=()=>null;
+      document.querySelector('#clear').onclick=()=>{document.querySelector('input').value='';};
+    },mobile);
+    await page.addStyleTag({path:dir+'dark.css'});
+    await page.addScriptTag({path:dir+'mobile-layout.js'});
+    const input=page.locator('input'), dropdown=page.locator('#search-dropdown'), content=page.locator('#content');
+    await input.focus();
+    await dropdown.waitFor({state:'hidden'});
+    assert.equal(await content.isVisible(),true,'Empty search on Home must not hide Home');
+    await input.fill('   ');
+    await dropdown.waitFor({state:'hidden'});
+    await input.fill('song');
+    await dropdown.waitFor();
+    assert.equal(await dropdown.locator('[data-testid=recent-searches]').isVisible(),false);
+    await page.evaluate(()=>{history.pushState({},'','/search/song');document.querySelector('#content').textContent='Search results';});
+    await page.waitForFunction(()=>document.documentElement.hasAttribute('data-onlyfy-search-route'));
+    await content.waitFor();
+    assert.equal(await page.locator('#main-view [data-testid=recent-searches]').isVisible(),false);
+    await input.fill('');
+    await dropdown.waitFor({state:'hidden'});
+    await content.waitFor({state:'hidden'});
+    await input.fill('another song');
+    await dropdown.waitFor();
+    await content.waitFor();
+    await page.locator('#clear').click();
+    await dropdown.waitFor({state:'hidden'});
+    await content.waitFor({state:'hidden'});
+    // A portal remount must remain hidden without deleting native history.
+    await page.evaluate(()=>{const old=document.querySelector('#search-dropdown');old.replaceWith(old.cloneNode(true));});
+    await dropdown.waitFor({state:'hidden'});
+    assert.equal(await dropdown.locator('[data-testid=recent-searches]').count(),1);
+    await input.fill('third song');
+    await dropdown.waitFor(); await content.waitFor();
+    await page.evaluate(()=>{history.pushState({},'','/');document.querySelector('#content').textContent='Home again';});
+    await input.fill('');
+    await dropdown.waitFor({state:'hidden'});
+    await content.waitFor();
+    await page.close();
+  }
+  console.log('PASS: empty, whitespace, typed, cleared, remounted and routed search; mobile and desktop; recent searches hidden without deleting history.');
+}
+
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await test(browser); } finally { await browser.close(); }
+  try { await testSearchVisibility(browser); await test(browser); } finally { await browser.close(); }
 })();
