@@ -122,3 +122,14 @@ when idle as a cold-Play fallback for hosts that support it. Shuffle and Loop
 Repeat cycles off, all and one. The host chooses the actual placement, order,
 overflow menu and first screen. No new browse tabs or browser projection.
 Beta opt-in only.
+
+## Experimental 1.4.1.03b — dedicated Now Playing template
+
+Uses Car App Library 1.8.0 (Car API 8) and the dedicated MediaPlaybackTemplate
+as the only normal template screen. Actual media metadata, transport controls
+and cold Play come from the same existing MediaSession. Shuffle and Loop are
+explicit header icons to avoid relying on optional transport-control slots;
+unknown or unavailable modes do not invent state. The original media service
+remains for older Android Auto hosts. Templated media support is in beta and
+host compatibility/launcher selection must still be verified on a real car.
+No direct browser projection. Beta opt-in only.

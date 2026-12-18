@@ -17,6 +17,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private boolean ready;
     private int sequence, cancelled;
     private int shuffle=-1, repeat=-1;
+    private boolean shuffleAvailable,repeatAvailable;
+    boolean shuffleAvailable(){return shuffleAvailable;}
+    boolean repeatAvailable(){return repeatAvailable;}
     int shuffleMode(){return shuffle;}
     int repeatMode(){return repeat;}
     private void updateModes(JSONObject data){
@@ -25,8 +28,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         int nextShuffle=modes.optInt("shuffle",-1), nextRepeat=modes.optInt("repeat",-1);
         if(nextShuffle<0||nextShuffle>1)nextShuffle=-1;
         if(nextRepeat<0||nextRepeat>2)nextRepeat=-1;
-        if(nextShuffle!=shuffle||nextRepeat!=repeat){
-            shuffle=nextShuffle;repeat=nextRepeat;
+        boolean nextShuffleAvailable=modes.optBoolean("shuffleAvailable",nextShuffle>=0);
+        boolean nextRepeatAvailable=modes.optBoolean("repeatAvailable",nextRepeat>=0);
+        if(nextShuffle!=shuffle||nextRepeat!=repeat||nextShuffleAvailable!=shuffleAvailable||nextRepeatAvailable!=repeatAvailable){
+            shuffle=nextShuffle;repeat=nextRepeat;shuffleAvailable=nextShuffleAvailable;repeatAvailable=nextRepeatAvailable;
             if(CarMediaService.connected())PlaybackService.refresh();
         }
     }

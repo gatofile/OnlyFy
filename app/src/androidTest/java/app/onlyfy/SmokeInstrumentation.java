@@ -90,7 +90,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.1.02b".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.4.1.03b".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -113,13 +113,13 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void checkBetaIndex() {
         try {
             String sample = """
-                [{"tag_name":"v1.4.1.02b","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded","browser_download_url":"https://untrusted.invalid/update.json"}]},
+                [{"tag_name":"v1.4.1.03b","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded","browser_download_url":"https://untrusted.invalid/update.json"}]},
                  {"tag_name":"v1.4.1","draft":false,"prerelease":true,"assets":[{"name":"OnlyFy.apk","state":"uploaded"}]},
                  {"tag_name":"v1.5.0","draft":true,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded"}]},
                  {"tag_name":"v1.4.0.08","draft":false,"prerelease":false,"assets":[{"name":"update.json","state":"uploaded"}]},
                  {"tag_name":"v../evil","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded"}]}]
                 """;
-            check(BetaReleaseIndex.tags(sample).equals(java.util.Collections.singletonList("v1.4.1.02b")),
+            check(BetaReleaseIndex.tags(sample).equals(java.util.Collections.singletonList("v1.4.1.03b")),
                 "Prerelease index failed to filter stable, draft, missing metadata and invalid tag");
         } catch (org.json.JSONException e) { throw new AssertionError(e); }
     }
@@ -297,6 +297,27 @@ public final class SmokeInstrumentation extends Instrumentation {
         return items!=null && items.stream().anyMatch(item->id.equals(item.getMediaId()) && title.contentEquals(item.getDescription().getTitle()) &&
             (playable?item.isPlayable():item.isBrowsable()));
     }
+    private java.util.List<androidx.car.app.model.Action> templateActions(FyApp app,boolean enabled) {
+        java.util.concurrent.atomic.AtomicReference<java.util.List<androidx.car.app.model.Action>> actions=new java.util.concurrent.atomic.AtomicReference<>();
+        runOnMainSync(()->{
+            var template=CarPlaybackTemplateService.playbackTemplate(app,app.carBrowse.shuffleMode(),app.carBrowse.repeatMode(),enabled,enabled,
+                ()->carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null),
+                ()->carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null));
+            check(template.getHeader()!=null,"Playback template must have a header");
+            actions.set(template.getHeader().getEndHeaderActions());
+        });
+        check(actions.get().size()==2,"Dedicated template needs exactly two mode actions");
+        check(actions.get().get(0).isEnabled()==enabled && actions.get().get(1).isEnabled()==enabled,"Incorrect header action state");
+        check(actions.get().get(0).getIcon()!=null && actions.get().get(1).getIcon()!=null,"Header actions must use icons");
+        return actions.get();
+    }
+    private void tapTemplateAction(androidx.car.app.model.Action action) {
+        AtomicBoolean clicked=new AtomicBoolean();
+        action.getOnClickDelegate().sendClick(new androidx.car.app.OnDoneCallback(){
+            @Override public void onSuccess(androidx.car.app.serialization.Bundleable result){clicked.set(true);}
+        });
+        await(clicked::get,"Template action click not delivered");
+    }
     private void checkCarBrowse() throws Exception {
         FyApp app=(FyApp)getTargetContext().getApplicationContext();
         try(CarFixtureServer server=new CarFixtureServer()) {
@@ -304,6 +325,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             connectCarBeforeActivity();
             await(()->hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
             check(app.runtime==null && !app.playing,"Browsing woke the player");
+            templateActions(app,false);
             carController.getTransportControls().play();
             await(()->app.playing && carHasTitle("Car song"),"Cold Play did not start a real track");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
@@ -312,11 +334,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(carController.getPlaybackState().getCustomActions().get(0).getAction().equals(PlaybackService.CAR_SHUFFLE)
                 && carController.getPlaybackState().getCustomActions().get(1).getAction().equals(PlaybackService.CAR_REPEAT),
                 "Wrong custom action order");
-            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
+            tapTemplateAction(templateActions(app,true).get(0));
             await(()->app.carBrowse.shuffleMode()==1 && carController.getPlaybackState().getCustomActions().get(0).getIcon()==R.drawable.ic_car_shuffle_on,"Shuffle did not really switch on");
             carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
             await(()->app.carBrowse.shuffleMode()==0,"Shuffle did not really switch off");
-            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
+            tapTemplateAction(templateActions(app,true).get(1));
             await(()->app.carBrowse.repeatMode()==1 && carController.getPlaybackState().getCustomActions().get(1).getIcon()==R.drawable.ic_car_repeat_on,"Loop all did not switch on");
             carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
             await(()->app.carBrowse.repeatMode()==2 && carController.getPlaybackState().getCustomActions().get(1).getIcon()==R.drawable.ic_car_repeat_one,"Loop one did not switch on");
@@ -365,7 +387,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         try {
             if (carBrowseTest) {
                 checkCarBrowse();
-                result.putString("stream","PASS: minimal Android Auto cold Play, no folder, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
+                result.putString("stream","PASS: dedicated playback template actions, cold Play, no folder, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (carMediaTest) connectCarBeforeActivity();
@@ -554,6 +576,17 @@ public final class SmokeInstrumentation extends Instrumentation {
             AtomicBoolean movedBack = new AtomicBoolean();
             runOnMainSync(() -> movedBack.set(activity.moveTaskToBack(true)));
             check(movedBack.get(), "The activity could not move to the background");
+            // Explicit launcher Home is the equivalent user gesture if the
+            // emulator's task transition leaves the window visible.
+            SystemClock.sleep(500L);
+            AtomicBoolean stillVisible=new AtomicBoolean();
+            runOnMainSync(()->stillVisible.set(activity.getWindow().getDecorView().getWindowVisibility()==android.view.View.VISIBLE));
+            if(stillVisible.get()){
+                android.os.ParcelFileDescriptor home=getUiAutomation().executeShellCommand("input keyevent KEYCODE_HOME");
+                try(java.io.InputStream completion=new android.os.ParcelFileDescriptor.AutoCloseInputStream(home)){
+                    while(completion.read()!=-1){}
+                }
+            }
             await(() -> activity.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE,
                 "The activity must be hidden before testing background audio");
             if (carMediaTest) {

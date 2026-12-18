@@ -55,6 +55,9 @@ public final class UpdateInfoTest {
         UpdateInfo modesBeta=validate(54,55,"1.4.1.02b",URL.replace(VERSION,"1.4.1.02b"),PKG).asPrerelease();
         if(UpdateInfo.newest(carBeta,modesBeta,true)!=modesBeta || UpdateInfo.newest(stable,modesBeta,false)!=stable)
             throw new AssertionError("Latest beta must remain opt-in");
+        UpdateInfo templateBeta=validate(55,56,"1.4.1.03b",URL.replace(VERSION,"1.4.1.03b"),PKG).asPrerelease();
+        if(UpdateInfo.newest(modesBeta,templateBeta,true)!=templateBeta || UpdateInfo.newest(stable,templateBeta,false)!=stable)
+            throw new AssertionError("Template beta must remain opt-in");
         reject(54,betaName,URL.replace(VERSION,"1.4.1c"),PKG);
         reject(54,"1.4.1b/../../evil",URL,PKG);
         for (String invalid:new String[]{null, "", "a".repeat(63), "g".repeat(64)}) {

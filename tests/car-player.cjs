@@ -10,8 +10,8 @@ async function fixture(path,kind) {
   const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?String(!!shuffle):null,click:()=>{shuffle=1-shuffle;toggles++}},
     repeat:{getAttribute:n=>n==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,click:()=>{repeat=(repeat+1)%3;toggles++}}};
   const document={querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):
-    s.includes('control-button-shuffle')?(kind==='modes'?modeButton.shuffle:null):
-    s.includes('control-button-repeat')?(kind==='modes'?modeButton.repeat:null):main,querySelectorAll:()=>[]};
+    (s.includes('control-button-shuffle')||s.includes('aria-label*="shuffle"'))?(kind==='modes'?modeButton.shuffle:null):
+    (s.includes('control-button-repeat')||s.includes('aria-label*="repeat"'))?(kind==='modes'?modeButton.repeat:null):main,querySelectorAll:()=>[]};
   const port={onMessage:{addListener:fn=>receiver=fn},onDisconnect:{addListener(){}},postMessage:r=>results.push(r)};
   const window={};window.top=window;
   const context={window,document,navigator:{mediaSession},location:{pathname:path,origin:'https://open.spotify.com'},URL,
@@ -19,6 +19,7 @@ async function fixture(path,kind) {
   vm.runInNewContext(script,context);
   await new Promise(setImmediate);assert.equal(clicks,0,'no autoplay');
   if(kind==='modes'){
+    assert.equal(results[0].modes.shuffleAvailable,true);assert.equal(results[0].modes.repeatAvailable,true);
     for(const [id,action,expected] of [[1,'shuffle',1],[2,'shuffle',0],[3,'repeat',1],[4,'repeat',2],[5,'repeat',0]]){
       await receiver({id,action});
       assert.equal(results.at(-1).ok,true);

@@ -78,7 +78,9 @@
     const selector=name==="shuffle" ?
       '[data-testid="control-button-shuffle"], [data-testid="shuffle-button"]' :
       '[data-testid="control-button-repeat"], [data-testid="repeat-button"]';
-    const b=document.querySelector(selector);
+    const b=document.querySelector(selector) || document.querySelector(name==="shuffle" ?
+      '[data-testid="now-playing-bar"] button[aria-label*="shuffle" i], [data-testid="now-playing-bar"] button[aria-label*="aleat" i]' :
+      '[data-testid="now-playing-bar"] button[aria-label*="repeat" i], [data-testid="now-playing-bar"] button[aria-label*="repet" i]');
     return b && !b.disabled && b.getAttribute("aria-disabled")!=="true" ? b : null;
   }
   function mode(name) {
@@ -98,15 +100,16 @@
     if(/^(disable|desativar|turn off)/.test(label))return 1;
     return -1;
   }
-  const modes=()=>({shuffle:mode("shuffle"),repeat:mode("repeat")});
+  const modes=()=>({shuffle:mode("shuffle"),repeat:mode("repeat"),shuffleAvailable:!!modeButton("shuffle"),repeatAvailable:!!modeButton("repeat")});
   async function toggleMode(name,token){
     const button=modeButton(name), before=mode(name);
-    if(!button || before<0 || token.cancelled)return {ok:false};
+    if(!button || token.cancelled)return {ok:false};
     button.click();
     const until=Date.now()+2000;
     while(!token.cancelled && Date.now()<until){
       const after=mode(name);
       if(after>=0 && after!==before)return {ok:true};
+      if(before<0)return {ok:true};
       await sleep(100);
     }
     return {ok:false};
