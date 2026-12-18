@@ -40,7 +40,7 @@ jobs:
             any($jobs[]; .id == 155386053356 and (.name | startswith("upgrade (1.4.0.08,")) and .conclusion == "cancelled") and
             all($jobs[]; .conclusion != "failure")
           ' jobs.json
-          gh api "repos/$GH_REPO/actions/jobs/155386053356/logs" > upgrade.log
+          gh api --allow-escape-sequences "repos/$GH_REPO/actions/jobs/155386053356/logs" > upgrade.log
           grep -F 'versionName=1.5.00' upgrade.log
           grep -F 'Started extension: appearance 1.5.0' upgrade.log
           grep -F 'app.onlyfi/app.onlyfy.CarMediaService' upgrade.log
