@@ -25,6 +25,8 @@ public final class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String optionsUrl;
     private UpdateChecker updates;
+    AlertDialog linkSetupDialog;
+    static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -359,21 +361,54 @@ public final class MainActivity extends Activity {
             .show();
     }
 
+    private boolean spotifyLinksEnabled() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false;
+        try {
+            android.content.pm.verify.domain.DomainVerificationManager manager =
+                getSystemService(android.content.pm.verify.domain.DomainVerificationManager.class);
+            if (manager == null) return false;
+            android.content.pm.verify.domain.DomainVerificationUserState state =
+                manager.getDomainVerificationUserState(getPackageName());
+            if (state == null || !state.isLinkHandlingAllowed()) return false;
+            for (String host : new String[] {"open.spotify.com", "spotify.link", "spotify.app.link"}) {
+                Integer status = state.getHostToStateMap().get(host);
+                if (status == null || status == android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE)
+                    return false;
+            }
+            return true;
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    void maybePromptSpotifyLinks() {
+        if (isFinishing() || isDestroyed()) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
+        if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
+        if (!spotifyLinksEnabled()) openLinkSettings();
+        // One prompt per installation, including the first launch after upgrading to 1.3.4.
+        prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
+    }
+
     private void openLinkSettings() {
-        new AlertDialog.Builder(this).setTitle("Open Spotify links")
-            .setMessage("In Android's Open by default settings, turn on Open supported links and select the Spotify domains. If the official Spotify app opens the links instead, disable its supported links first.")
-            .setPositiveButton("Open settings", (d, w) -> {
-                Uri packageUri = Uri.parse("package:" + getPackageName());
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                        startActivity(new Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, packageUri));
-                    else
-                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri));
-                } catch (ActivityNotFoundException e) {
-                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri));
-                }
-            })
-            .setNegativeButton("Close", null).show();
+        if (linkSetupDialog != null && linkSetupDialog.isShowing()) return;
+        linkSetupDialog = new AlertDialog.Builder(this).setTitle("Open Spotify links in OnlyFy")
+            .setMessage("Open shared songs, albums and playlists directly in OnlyFy instead of your browser.\n\nIn the next screen, turn on Open supported links and select the Spotify links. If the official Spotify app still opens them, disable its supported links first.")
+            .setPositiveButton("Activate links", (d, w) -> launchLinkSettings())
+            .setNegativeButton("Not now", null).create();
+        linkSetupDialog.show();
+    }
+
+    private void launchLinkSettings() {
+        Uri packageUri = Uri.parse("package:" + getPackageName());
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                startActivity(new Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, packageUri));
+            else
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri));
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri));
+        }
     }
 
     private void openSpotifyAppSettings() {
@@ -408,6 +443,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        root.post(this::maybePromptSpotifyLinks);
         updates.resume();
         startService(new Intent(this, TaskLifecycleService.class));
         app.session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
@@ -421,6 +457,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         updates.close();
+        if (linkSetupDialog != null) linkSetupDialog.dismiss();
         ui.removeCallbacksAndMessages(null);
         view.releaseSession();
         if (app.activity.get() == this) {

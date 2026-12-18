@@ -21,7 +21,7 @@ Android 8.0+ is required. Install over the existing app to preserve sign-in. Ver
 
 OnlyFy supports `open.spotify.com`, `spotify.link`, `spotify.app.link` and standard `spotify:` content links, whether OnlyFy is already running or closed.
 
-On Android 12 and newer, Spotify owns the web domains, so Android requires you to approve them manually once. Long-press the OnlyFy icon and choose **Settings → Open Spotify links → Open settings**, then turn on **Open supported links** and select the available Spotify domains (on some devices: App info → Open by default). If the official Spotify app has claimed the domains, turn off its supported links first. Some apps that use their own embedded browser may require choosing Open in external app.
+On Android 12 and newer, Spotify owns the web domains, so Android requires you to approve them manually once. The first time you open OnlyFy 1.3.4, tap **Activate links** on the one-time setup prompt to open Android's settings. You can reopen it later by long-pressing the OnlyFy icon and choosing **Settings → Open Spotify links → Activate links**. Then turn on **Open supported links** and select the available Spotify domains (on some devices: App info → Open by default). If the official Spotify app has claimed the domains, turn off its supported links first. Some apps that use their own embedded browser may require choosing Open in external app.
 
 ## Updates in 1.3.0.4 and later
 

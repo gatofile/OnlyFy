@@ -39,6 +39,33 @@ public final class SmokeInstrumentation extends Instrumentation {
         throw new AssertionError(message);
     }
 
+    private void checkLinkSetupPrompt(MainActivity activity) {
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE);
+        runOnMainSync(() -> {
+            if (activity.linkSetupDialog != null) activity.linkSetupDialog.dismiss();
+            prefs.edit().remove(MainActivity.LINK_SETUP_SHOWN).apply();
+            activity.maybePromptSpotifyLinks();
+        });
+        waitForIdleSync();
+        android.app.AlertDialog dialog = activity.linkSetupDialog;
+        check(dialog != null && dialog.isShowing(), "First-launch link setup was not displayed");
+        check("Activate links".contentEquals(dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText()), "Activation button is missing");
+        check(prefs.getBoolean(MainActivity.LINK_SETUP_SHOWN, false), "Link setup prompt was not recorded");
+
+        android.content.IntentFilter filter = new android.content.IntentFilter(android.os.Build.VERSION.SDK_INT >= 31
+            ? android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
+            : android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        filter.addDataScheme("package");
+        ActivityMonitor monitor = addMonitor(filter, null, true);
+        runOnMainSync(() -> dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
+        waitForIdleSync();
+        check(monitor.getHits() == 1, "Activation button did not launch Android settings");
+        removeMonitor(monitor);
+        runOnMainSync(activity::maybePromptSpotifyLinks);
+        waitForIdleSync();
+        check(!dialog.isShowing() && activity.linkSetupDialog == dialog, "Link setup prompt appeared twice");
+    }
+
     private void checkUpdatePrompts(Activity activity) {
         for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values()) {
             AtomicBoolean actionCalled = new AtomicBoolean();
@@ -121,6 +148,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 return;
             }
             if (updatePromptTest) {
+                checkLinkSetupPrompt(activity);
                 checkUpdatePrompts(activity);
                 result.putString("stream", "PASS: update prompt layout and actions.\n");
                 finish(Activity.RESULT_OK, result);

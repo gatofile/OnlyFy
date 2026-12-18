@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: onlyfy-1.3.4-release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   release:
@@ -148,7 +148,7 @@ jobs:
           echo "$(jq -r .sha256 update.json)  OnlyFy-1.3.4.apk" | sha256sum -c -
           gh release create v1.3.4 OnlyFy-1.3.4.apk update.json --target "$GITHUB_SHA" --latest \
             --title "OnlyFy 1.3.4" \
-            --notes "Open shared Spotify song, album, artist, playlist and podcast links in OnlyFy. Handles cold starts and existing sessions. On Android 12+, enable Spotify domains once in OnlyFy settings > Open Spotify links > Open settings. Signed in-place update from 1.3.3."
+            --notes "Open shared Spotify song, album, artist, playlist and podcast links in OnlyFy. Handles cold starts and existing sessions. On Android 12+, tap Activate links in the first-launch prompt and enable Spotify domains in Android settings. Signed in-place update from 1.3.3."
       - name: Verify the public update feed
         run: |
           for attempt in {1..8}; do
