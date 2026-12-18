@@ -8,5 +8,5 @@ browser.runtime.onMessage.addListener((message,sender)=>{
   if(url.origin!=="https://open.spotify.com" && !(url.protocol==="http:"&&url.hostname==="127.0.0.1"))return undefined;
   const data=message.data;
   if(!data || !["poll","result"].includes(data.type))return undefined;
-  return browser.runtime.sendNativeMessage("onlyfy-car-bg",{...data,source:url.origin});
+  return browser.runtime.sendNativeMessage("onlyfy_car_bg",{...data,source:url.origin});
 });

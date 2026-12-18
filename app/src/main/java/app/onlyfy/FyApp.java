@@ -206,8 +206,8 @@ public final class FyApp extends Application {
         Log.i("OnlyFy", "Started extension: " + folder +
                 (extension.metaData == null ? "" : " " + extension.metaData.version));
         if ("appearance".equals(folder)) {
-            session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy-car");
-            extension.setMessageDelegate(carBrowse,"onlyfy-car-bg");
+            session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy_car");
+            extension.setMessageDelegate(carBrowse,"onlyfy_car_bg");
         }
         extension.setTabDelegate(new WebExtension.TabDelegate() {});
         startPageWhenProtected();

@@ -193,7 +193,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         // The separate extension-level delegate is only reachable by the
         // installed built-in appearance extension. Its background page checks
         // top-level origin before forwarding a content message.
-        boolean background="onlyfy-car-bg".equals(nativeApp) && sender.session==null;
+        boolean background="onlyfy_car_bg".equals(nativeApp) && sender.session==null;
         if (background) {
             Uri origin=Uri.parse(data.optString("source"));
             if (!(("https".equals(origin.getScheme()) && "open.spotify.com".equals(origin.getHost())) || app.isCarFixture(origin)))

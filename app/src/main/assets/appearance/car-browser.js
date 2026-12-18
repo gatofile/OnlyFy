@@ -266,7 +266,7 @@
   }
   function connect() {
     let current;
-    try {current=browser.runtime.connectNative("onlyfy-car");}
+    try {current=browser.runtime.connectNative("onlyfy_car");}
     catch (_) {setTimeout(connect,2000);return;}
     port=current;
     current.onMessage.addListener(request=>respond(request,result=>current.postMessage(result)));
@@ -284,7 +284,7 @@
       try {
         if(typeof browser.runtime.sendMessage==="function")return await browser.runtime.sendMessage({onlyfyCar:true,data});
       }catch(_){}
-      return browser.runtime.sendNativeMessage("onlyfy-car",data);
+      return browser.runtime.sendNativeMessage("onlyfy_car",data);
     };
     const poll=async()=>{
       try {

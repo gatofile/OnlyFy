@@ -17,7 +17,7 @@ const location={origin:'https://open.spotify.com',pathname:'/'};
 const window={};window.top=window;window.dispatchEvent=()=>{};
 const shortcut={getAttribute:()=>expanded?'true':'false',click:()=>expanded++};
 const document={querySelector:s=>s==='#onlyfy-library'?shortcut:s.includes('Desktop_LeftSidebar_Id')?library:s.includes('main-view')?main:null,querySelectorAll:s=>[...list,track]};
-const context={window,document,location,URL,history:{pushState(a,b,p){location.pathname=p;main.textContent=p;}},PopStateEvent:class{},getComputedStyle:()=>({overflowY:'visible'}),setTimeout,Date,Map,browser:{runtime:{connectNative:()=>({onMessage:{addListener:fn=>listener=fn},postMessage:msg=>{if(msg.ready)handshake=true;else sent(msg)}})}}};
+const context={window,document,location,URL,history:{pushState(a,b,p){location.pathname=p;main.textContent=p;}},PopStateEvent:class{},getComputedStyle:()=>({overflowY:'visible'}),setTimeout,Date,Map,browser:{runtime:{connectNative:application=>{assert.match(application,/^\w+(\.\w+)*$/);return {onMessage:{addListener:fn=>listener=fn},postMessage:msg=>{if(msg.ready)handshake=true;else sent(msg)}}}}}};
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/appearance/car-browser.js','utf8'),context);
 let id=0; const req=(action,target)=>new Promise(resolve=>{sent=resolve;listener({id:++id,action,target})});
 (async()=>{
