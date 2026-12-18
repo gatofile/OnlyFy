@@ -19,7 +19,7 @@ public final class FyApp extends Application {
     org.mozilla.geckoview.MediaSession media;
     private PlaybackController playback;
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
-    private final Runnable transitionEnd = () -> { if (!playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT); } };
+    private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
     String title = "Spotify", artist = "", error;
     double position, duration, playbackRate = 1;
