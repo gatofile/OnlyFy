@@ -3,7 +3,7 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.3";
+  const APP_VERSION = "1.3.4";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"]';
   let enabled = false;

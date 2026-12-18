@@ -77,13 +77,21 @@ public final class MainActivity extends Activity {
             }
             @Override public void onCanGoBack(GeckoSession s, boolean value) { app.canGoBack = value; }
             @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest request) {
+                String spotifyTarget = SpotifyLink.webUrl(request.uri);
+                if (spotifyTarget != null && !allowed(request.uri)) {
+                    // A shared short link may redirect to a spotify: URI instead of a web URL.
+                    ui.post(() -> app.openSpotifyLink(spotifyTarget));
+                    return GeckoResult.fromValue(AllowOrDeny.DENY);
+                }
                 if (allowed(request.uri) || (showingOptions && optionsUrl != null && request.uri.startsWith(Uri.parse(optionsUrl).getScheme() + "://" + Uri.parse(optionsUrl).getHost() + "/"))) return GeckoResult.fromValue(AllowOrDeny.ALLOW);
                 if (request.hasUserGesture) openExternal(request.uri);
                 return GeckoResult.fromValue(AllowOrDeny.DENY);
             }
             @Override public GeckoResult<GeckoSession> onNewSession(GeckoSession s, String uri) {
                 // Google sign-in links and Spotify links stay in this single persistent session.
-                if (allowed(uri)) new Handler(Looper.getMainLooper()).post(() -> app.session.loadUri(uri));
+                String spotifyTarget = SpotifyLink.webUrl(uri);
+                if (spotifyTarget != null) ui.post(() -> app.openSpotifyLink(spotifyTarget));
+                else if (allowed(uri)) ui.post(() -> app.session.loadUri(uri));
                 else openExternal(uri);
                 return null;
             }
@@ -266,6 +274,7 @@ public final class MainActivity extends Activity {
         if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null) return false;
         host = host.toLowerCase(java.util.Locale.ROOT);
         return host.equals("spotify.com") || host.endsWith(".spotify.com")
+            || (SpotifyLink.isShortHost(host) && SpotifyLink.webUrl(url) != null)
             || host.equals("accounts.google.com") || host.equals("myaccount.google.com")
             || host.equals("consent.google.com") || host.equals("accounts.google.pt")
             || host.equals("appleid.apple.com") || host.equals("www.facebook.com");
@@ -290,13 +299,23 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleIntent(intent); }
     private void handleIntent(Intent intent) {
         if (intent == null) return;
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+            String target = SpotifyLink.webUrl(intent.getDataString());
+            if (target != null) {
+                showingOptions = false;
+                if (fullscreen) app.session.exitFullScreen();
+                app.openSpotifyLink(target);
+            }
+            // Consume the launch link so recreation or a launcher tap cannot replay it.
+            intent.setData(null);
+        }
         if ("app.onlyfy.SETTINGS".equals(intent.getAction())) root.post(this::settings);
         if ("app.onlyfy.HOME".equals(intent.getAction()) && app.ready) app.session.loadUri("https://open.spotify.com/");
         intent.setAction(Intent.ACTION_MAIN);
     }
 
     private void settings() {
-        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates"};
+        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates", "Open Spotify links"};
         new AlertDialog.Builder(this).setTitle("OnlyFy").setItems(entries, (d, which) -> {
             if (which < 2 && !app.ready) {
                 Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
@@ -314,7 +333,8 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Close", null).show();
             if (which == 6) updates.check(true);
             if (which == 7) updates.preferences();
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.3")
+            if (which == 8) openLinkSettings();
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.3.4")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened. You can enable automatic downloads on unmetered networks in Automatic updates. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
@@ -337,6 +357,23 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Open Spotify app settings", (d, w) -> openSpotifyAppSettings())
             .setNegativeButton("Not now", null)
             .show();
+    }
+
+    private void openLinkSettings() {
+        new AlertDialog.Builder(this).setTitle("Open Spotify links")
+            .setMessage("In Android's Open by default settings, turn on Open supported links and select the Spotify domains. If the official Spotify app opens the links instead, disable its supported links first.")
+            .setPositiveButton("Open settings", (d, w) -> {
+                Uri packageUri = Uri.parse("package:" + getPackageName());
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                        startActivity(new Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, packageUri));
+                    else
+                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri));
+                } catch (ActivityNotFoundException e) {
+                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri));
+                }
+            })
+            .setNegativeButton("Close", null).show();
     }
 
     private void openSpotifyAppSettings() {

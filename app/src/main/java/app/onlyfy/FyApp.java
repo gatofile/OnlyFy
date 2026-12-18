@@ -27,6 +27,8 @@ public final class FyApp extends Application {
     WeakReference<MainActivity> activity = new WeakReference<>(null);
     final Map<String, WebExtension> extensions = new LinkedHashMap<>();
     int pending;
+    private String pendingSpotifyLink;
+    String lastSpotifyNavigation;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     void initialize() {
@@ -111,7 +113,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.3.3");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.3.4");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
@@ -139,8 +141,24 @@ public final class FyApp extends Application {
         if (!navigationStarted && error == null && extensions.containsKey("ublock") && extensions.containsKey("appearance")) {
             navigationStarted = true;
             runtime.getWebExtensionController().setTabActive(session, true);
-            session.loadUri("https://open.spotify.com/");
+            String target = pendingSpotifyLink == null ? "https://open.spotify.com/" : pendingSpotifyLink;
+            pendingSpotifyLink = null;
+            navigateSpotify(target);
         }
+    }
+
+    void openSpotifyLink(String target) {
+        if (target == null || closing) return;
+        if (!navigationStarted) {
+            pendingSpotifyLink = target;
+            return;
+        }
+        navigateSpotify(target);
+    }
+
+    private void navigateSpotify(String target) {
+        session.loadUri(target);
+        lastSpotifyNavigation = target;
     }
 
     private void install(String folder, String id) {

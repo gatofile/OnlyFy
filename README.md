@@ -17,6 +17,12 @@ Download the single APK from the [latest GitHub release](https://github.com/gato
 
 Android 8.0+ is required. Install over the existing app to preserve sign-in. Version 1.3.0.3 offers the upgrade in the app and opens the browser for the APK. Version 1.3.0.1 needs a manual download.
 
+## Open shared Spotify links (1.3.4 and later)
+
+OnlyFy supports `open.spotify.com`, `spotify.link`, `spotify.app.link` and standard `spotify:` content links, whether OnlyFy is already running or closed.
+
+On Android 12 and newer, Spotify owns the web domains, so Android requires you to approve them manually once. Long-press the OnlyFy icon and choose **Settings → Open Spotify links → Open settings**, then turn on **Open supported links** and select the available Spotify domains (on some devices: App info → Open by default). If the official Spotify app has claimed the domains, turn off its supported links first. Some apps that use their own embedded browser may require choosing Open in external app.
+
 ## Updates in 1.3.0.4 and later
 
 OnlyFy checks GitHub when opened or resumed, at most once every five minutes. Long-press the launcher icon and choose **Settings → Check for updates** to check immediately. Downloads stay in OnlyFy. The app verifies the checksum, package, version and signer before offering installation.

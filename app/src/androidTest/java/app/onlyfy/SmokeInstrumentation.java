@@ -15,11 +15,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest;
+    private boolean updatePromptTest, spotifyLinkTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         updatePromptTest = arguments != null && "true".equals(arguments.getString("updatePrompt"));
+        spotifyLinkTest = arguments != null && "true".equals(arguments.getString("spotifyLinks"));
         start();
     }
 
@@ -73,11 +74,52 @@ public final class SmokeInstrumentation extends Instrumentation {
         }
     }
 
+    private void checkSpotifyLinks(MainActivity activity) {
+        FyApp app = (FyApp)activity.getApplication();
+        await(() -> app.ready && app.navigationStarted, "Cold-start link did not start navigation");
+        check("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=onlyfy-test".equals(app.lastSpotifyNavigation),
+            "Cold-start link was replaced by the home page");
+        org.mozilla.geckoview.GeckoSession session = app.session;
+
+        // A normally shared HTTPS URL must resolve to OnlyFy once the user selects its domains.
+        for (String url : new String[] {
+                "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+                "https://spotify.link/example",
+                "https://spotify.app.link/example",
+                "spotify:album:6JWc4iAiJ9FjyK0g7aD6Hj" }) {
+            Intent view = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
+            java.util.List<android.content.pm.ResolveInfo> handlers = activity.getPackageManager().queryIntentActivities(view, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            check(handlers.stream().anyMatch(info -> activity.getPackageName().equals(info.activityInfo.packageName)),
+                "Missing registered intent handler: " + url);
+        }
+        String warm = "https://open.spotify.com/album/6JWc4iAiJ9FjyK0g7aD6Hj?si=warm";
+        runOnMainSync(() -> activity.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(warm))
+            .addCategory(Intent.CATEGORY_BROWSABLE).setPackage(activity.getPackageName())));
+        await(() -> warm.equals(app.lastSpotifyNavigation), "Warm link did not navigate");
+        check(app.session == session && app.activity.get() == activity, "Warm link must reuse the persistent activity/session");
+
+        runOnMainSync(() -> activity.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("spotify:episode:123abc"))
+            .addCategory(Intent.CATEGORY_BROWSABLE).setPackage(activity.getPackageName())));
+        String episode = "https://open.spotify.com/episode/123abc";
+        await(() -> episode.equals(app.lastSpotifyNavigation), "spotify: URI did not navigate as HTTPS");
+        runOnMainSync(() -> activity.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://open.spotify.com.evil.test/track/abc"))
+            .setClass(activity, MainActivity.class)));
+        waitForIdleSync();
+        check(episode.equals(app.lastSpotifyNavigation), "An invalid explicit intent must not navigate");
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (spotifyLinkTest) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=onlyfy-test"));
             MainActivity activity = (MainActivity)startActivitySync(intent);
+            if (spotifyLinkTest) {
+                checkSpotifyLinks(activity);
+                result.putString("stream", "PASS: Spotify links on cold and warm starts.\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if (updatePromptTest) {
                 checkUpdatePrompts(activity);
                 result.putString("stream", "PASS: update prompt layout and actions.\n");
