@@ -123,11 +123,12 @@ jobs:
             adb shell am instrument -w -e updatePrompt true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee update-ui.txt
             grep -F 'PASS: update prompt layout and actions.' update-ui.txt
             adb shell am force-stop app.onlyfi
+            adb shell pm set-app-links-allowed --user 0 --package app.onlyfi true
+            adb shell pm set-app-links-user-selection --user 0 --package app.onlyfi true open.spotify.com spotify.link spotify.app.link
+            adb shell pm get-app-links --user 0 app.onlyfi
             adb shell am instrument -w -e spotifyLinks true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee spotify-links.txt
             grep -F 'PASS: Spotify links on cold and warm starts.' spotify-links.txt
             adb shell am force-stop app.onlyfi
-            adb shell pm set-app-links-user-selection --user 0 --package app.onlyfi true open.spotify.com spotify.link spotify.app.link
-            adb shell pm set-app-links-allowed --user 0 --package app.onlyfi true
             adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT | tee link-launch.txt
             grep -F 'Activity: app.onlyfi/app.onlyfy.MainActivity' link-launch.txt
   publish:

@@ -115,7 +115,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "https://spotify.app.link/example",
                 "spotify:album:6JWc4iAiJ9FjyK0g7aD6Hj" }) {
             Intent view = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
-            java.util.List<android.content.pm.ResolveInfo> handlers = activity.getPackageManager().queryIntentActivities(view, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            java.util.List<android.content.pm.ResolveInfo> handlers = activity.getPackageManager().queryIntentActivities(view.setPackage(activity.getPackageName()), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
             check(handlers.stream().anyMatch(info -> activity.getPackageName().equals(info.activityInfo.packageName)),
                 "Missing registered intent handler: " + url);
         }
