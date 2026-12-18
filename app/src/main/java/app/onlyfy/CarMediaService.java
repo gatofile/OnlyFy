@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.media.MediaDescription;
 import android.media.session.MediaSessionManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,10 +20,10 @@ import java.util.List;
 
 /** Only the host's native player. One fallback Play item, no browse catalog. */
 public final class CarMediaService extends MediaBrowserServiceCompat {
-    static final String ROOT="onlyfy:root", PLAYER="onlyfy:player", CURRENT="onlyfy:current";
+    static final String ROOT="onlyfy:root", CURRENT="onlyfy:current";
     private static CarMediaService instance;
     private FyApp app;
-    private boolean bound;
+    private boolean bound, lastRootTrack;
     private final ServiceConnection connection=new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name,IBinder binder) {
             if(getSessionToken()==null && binder instanceof PlaybackService.LocalBinder) {
@@ -36,7 +35,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     };
     @Override public void onCreate() {
         super.onCreate();
-        app=(FyApp)getApplication(); instance=this;
+        app=(FyApp)getApplication(); instance=this; lastRootTrack=PlaybackService.hasTrack();
         // Discoverable without waking the browser or starting playback.
         bound=bindService(new Intent(this,PlaybackService.class),connection,Context.BIND_AUTO_CREATE);
     }
@@ -74,19 +73,24 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         return new MediaBrowserCompat.MediaItem(description.build(),MediaBrowserCompat.MediaItem.FLAG_PLAYABLE);
     }
     @Override public void onLoadChildren(String parent,Result<List<MediaBrowserCompat.MediaItem>> result) {
-        if(ROOT.equals(parent)) {
-            // Some hosts require a browsable root. There is only one entry;
-            // it is a fallback for opening the native player, not a catalog.
-            MediaDescriptionCompat desc=new MediaDescriptionCompat.Builder().setMediaId(PLAYER).setTitle("Player")
-                .setIconUri(android.net.Uri.parse("android.resource://"+getPackageName()+"/"+R.drawable.ic_play)).build();
-            result.sendResult(Collections.singletonList(new MediaBrowserCompat.MediaItem(desc,MediaBrowserCompat.MediaItem.FLAG_BROWSABLE)));
-        } else if(PLAYER.equals(parent)) result.sendResult(Collections.singletonList(currentItem()));
+        // A connected media session supplies Now Playing. Do not expose a
+        // redundant song list or a browsable "Player" folder. When idle,
+        // hosts supporting playable root items may offer a direct Play entry.
+        if(ROOT.equals(parent) && !PlaybackService.hasTrack())
+            result.sendResult(Collections.singletonList(currentItem()));
         else result.sendResult(Collections.emptyList());
     }
     @Override public void onLoadItem(String id,Result<MediaBrowserCompat.MediaItem> result) {
         result.sendResult(CURRENT.equals(id)?currentItem():null);
     }
-    static void invalidate() { if(instance!=null)instance.notifyChildrenChanged(PLAYER); }
+    static void invalidate() {
+        if(instance==null)return;
+        boolean track=PlaybackService.hasTrack();
+        if(track!=instance.lastRootTrack){
+            instance.lastRootTrack=track;
+            instance.notifyChildrenChanged(ROOT);
+        }
+    }
     static boolean connected() {return instance!=null;}
     @Override public void onDestroy() {
         if(instance==this){ instance=null;PlaybackService.carDisconnected();app.carDisconnected(); }

@@ -90,7 +90,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.1.01b".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.4.1.02b".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -113,13 +113,13 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void checkBetaIndex() {
         try {
             String sample = """
-                [{"tag_name":"v1.4.1.01b","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded","browser_download_url":"https://untrusted.invalid/update.json"}]},
+                [{"tag_name":"v1.4.1.02b","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded","browser_download_url":"https://untrusted.invalid/update.json"}]},
                  {"tag_name":"v1.4.1","draft":false,"prerelease":true,"assets":[{"name":"OnlyFy.apk","state":"uploaded"}]},
                  {"tag_name":"v1.5.0","draft":true,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded"}]},
                  {"tag_name":"v1.4.0.08","draft":false,"prerelease":false,"assets":[{"name":"update.json","state":"uploaded"}]},
                  {"tag_name":"v../evil","draft":false,"prerelease":true,"assets":[{"name":"update.json","state":"uploaded"}]}]
                 """;
-            check(BetaReleaseIndex.tags(sample).equals(java.util.Collections.singletonList("v1.4.1.01b")),
+            check(BetaReleaseIndex.tags(sample).equals(java.util.Collections.singletonList("v1.4.1.02b")),
                 "Prerelease index failed to filter stable, draft, missing metadata and invalid tag");
         } catch (org.json.JSONException e) { throw new AssertionError(e); }
     }
@@ -266,8 +266,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
         await(connected::get, "Android Auto media browser failed to connect at cold start");
         await(() -> carItems.get() != null && carItems.get().size() == 1 &&
-            CarMediaService.PLAYER.equals(carItems.get().get(0).getMediaId()) && carItems.get().get(0).isBrowsable(),
-            "Expected only the Player entry");
+            CarMediaService.CURRENT.equals(carItems.get().get(0).getMediaId()) && carItems.get().get(0).isPlayable(),
+            "Expected a direct idle Play entry, not a folder");
         await(() -> carController.getPlaybackState() != null &&
             carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED &&
             (carController.getPlaybackState().getActions() & android.media.session.PlaybackState.ACTION_PLAY)!=0,
@@ -302,12 +302,26 @@ public final class SmokeInstrumentation extends Instrumentation {
         try(CarFixtureServer server=new CarFixtureServer()) {
             runOnMainSync(()->app.carFixtureOrigin=server.origin());
             connectCarBeforeActivity();
-            var items=subscribeCar(CarMediaService.PLAYER);
-            await(()->hasCarItem(items.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
+            await(()->hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
             check(app.runtime==null && !app.playing,"Browsing woke the player");
             carController.getTransportControls().play();
             await(()->app.playing && carHasTitle("Car song"),"Cold Play did not start a real track");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
+            await(()->carItems.get()!=null && carItems.get().isEmpty(),"Active player exposed an unnecessary browse menu");
+            await(()->carController.getPlaybackState().getCustomActions().size()==2,"Missing shuffle and loop buttons");
+            check(carController.getPlaybackState().getCustomActions().get(0).getAction().equals(PlaybackService.CAR_SHUFFLE)
+                && carController.getPlaybackState().getCustomActions().get(1).getAction().equals(PlaybackService.CAR_REPEAT),
+                "Wrong custom action order");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
+            await(()->app.carBrowse.shuffleMode()==1 && carController.getPlaybackState().getCustomActions().get(0).getIcon()==R.drawable.ic_car_shuffle_on,"Shuffle did not really switch on");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
+            await(()->app.carBrowse.shuffleMode()==0,"Shuffle did not really switch off");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
+            await(()->app.carBrowse.repeatMode()==1 && carController.getPlaybackState().getCustomActions().get(1).getIcon()==R.drawable.ic_car_repeat_on,"Loop all did not switch on");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
+            await(()->app.carBrowse.repeatMode()==2 && carController.getPlaybackState().getCustomActions().get(1).getIcon()==R.drawable.ic_car_repeat_one,"Loop one did not switch on");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
+            await(()->app.carBrowse.repeatMode()==0,"Loop did not switch off");
             await(()->carController.getMetadata().getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)>0,
                 "Missing track duration");
             await(()->(carController.getPlaybackState().getActions() & android.media.session.PlaybackState.ACTION_SEEK_TO)!=0,"Missing seek action");
@@ -351,7 +365,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         try {
             if (carBrowseTest) {
                 checkCarBrowse();
-                result.putString("stream","PASS: minimal Android Auto cold Play, real metadata, pause/resume and no phone Activity.\n");
+                result.putString("stream","PASS: minimal Android Auto cold Play, no folder, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (carMediaTest) connectCarBeforeActivity();
@@ -563,7 +577,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> app.playing, "Returning interrupted playback");
             (carMediaTest ? carController : controller).getTransportControls().stop();
             if (carMediaTest) {
-                await(() -> carItems.get() != null && carItems.get().size() == 1 && carItems.get().stream().allMatch(item -> item.isBrowsable()), "Stopped car media browser still exposes stale song");
+                await(() -> carItems.get() != null && carItems.get().size() == 1 && carItems.get().stream().allMatch(item -> item.isPlayable()), "Stopped car media browser still exposes stale song");
                 await(() -> carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED,
                     "Car stop failed to clear current playback");
                 runOnMainSync(() -> carBrowser.disconnect());

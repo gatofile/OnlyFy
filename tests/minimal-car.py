@@ -12,7 +12,13 @@ assert not any(x.get(ns+'name') == 'android.intent.category.CAR_LAUNCHER' for x 
 assert ET.parse('app/src/main/res/xml/automotive_app_desc.xml').find('uses').get('name') == 'media'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.4.1.2'
+    assert ext['version'] == '1.4.1.3'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, no browser launcher or old catalog script')
+
+service = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text()
+assert 'FLAG_BROWSABLE' not in service and 'onlyfy:player' not in service
+player = Path('app/src/main/java/app/onlyfy/PlaybackService.java').read_text()
+assert player.index('state.addCustomAction(CAR_SHUFFLE') < player.index('state.addCustomAction(CAR_REPEAT')
+print('PASS: no Player folder; custom actions ordered shuffle then loop')

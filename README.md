@@ -112,3 +112,13 @@ signed-in web player privately and selects an actual song/album/playlist.
 Cold starts still depend on Spotify loading and a valid signed-in account.
 Only the Android Auto host controls the final layout. Use Beta updates in
 OnlyFy settings to receive this prerelease; the stable feed is unchanged.
+
+## Experimental 1.4.1.02b — Now Playing and playback modes
+
+Removes the Player folder and active song list; the native media session
+continues to supply Now Playing. A direct, playable root item is offered only
+when idle as a cold-Play fallback for hosts that support it. Shuffle and Loop
+(custom actions in that order) reflect and change the Spotify player controls.
+Repeat cycles off, all and one. The host chooses the actual placement, order,
+overflow menu and first screen. No new browse tabs or browser projection.
+Beta opt-in only.

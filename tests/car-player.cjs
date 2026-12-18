@@ -6,13 +6,30 @@ async function fixture(path,kind) {
   const anchor=(href)=>({...button,getAttribute:n=>n==='href'?href:null});
   const main={querySelector:()=>kind==='album'?button:null,querySelectorAll:()=>kind==='home'?[anchor('https://bad.example/track/evil'),anchor('/playlist/real123')]:[]};
   const mediaSession={get playbackState(){return playing?'playing':'paused'}};
-  const document={querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):main,querySelectorAll:()=>[]};
+  let shuffle=0,repeat=0,toggles=0;
+  const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?String(!!shuffle):null,click:()=>{shuffle=1-shuffle;toggles++}},
+    repeat:{getAttribute:n=>n==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,click:()=>{repeat=(repeat+1)%3;toggles++}}};
+  const document={querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):
+    s.includes('control-button-shuffle')?(kind==='modes'?modeButton.shuffle:null):
+    s.includes('control-button-repeat')?(kind==='modes'?modeButton.repeat:null):main,querySelectorAll:()=>[]};
   const port={onMessage:{addListener:fn=>receiver=fn},onDisconnect:{addListener(){}},postMessage:r=>results.push(r)};
   const window={};window.top=window;
   const context={window,document,navigator:{mediaSession},location:{pathname:path,origin:'https://open.spotify.com'},URL,
     Date:{now:()=>clock+=1000},setTimeout:f=>{if(f.name!=='poll')queueMicrotask(f)},browser:{runtime:{connectNative:()=>port,sendMessage:async()=>null}}};
   vm.runInNewContext(script,context);
   await new Promise(setImmediate);assert.equal(clicks,0,'no autoplay');
+  if(kind==='modes'){
+    for(const [id,action,expected] of [[1,'shuffle',1],[2,'shuffle',0],[3,'repeat',1],[4,'repeat',2],[5,'repeat',0]]){
+      await receiver({id,action});
+      assert.equal(results.at(-1).ok,true);
+      assert.equal(results.at(-1).modes[action],expected);
+      await receiver({id,action}); // duplicated transport message must not double-toggle
+      assert.equal(toggles,id);
+    }
+    await receiver({id:3,action:'repeat'});assert.equal(toggles,5);
+    assert.equal(clicks,0,'mode action must not start audio');
+    return;
+  }
   const message={action:'resume',id:1};
   const pending=receiver(message);
   if(kind==='cancel') await receiver({action:'cancel',id:1});
@@ -22,4 +39,4 @@ async function fixture(path,kind) {
   if(kind==='cancel'){assert.equal(clicks,0);assert.equal(results.length,1);}
   if(kind==='empty'){assert.equal(clicks,0);assert.equal(results.at(-1).ok,false);}
 }
-(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation and empty player');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation, empty player, shuffle/loop changes and duplicate commands');})().catch(e=>{console.error(e);process.exitCode=1;});

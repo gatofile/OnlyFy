@@ -16,6 +16,20 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private WebExtension.Port port;
     private boolean ready;
     private int sequence, cancelled;
+    private int shuffle=-1, repeat=-1;
+    int shuffleMode(){return shuffle;}
+    int repeatMode(){return repeat;}
+    private void updateModes(JSONObject data){
+        JSONObject modes=data.optJSONObject("modes");
+        if(modes==null)return;
+        int nextShuffle=modes.optInt("shuffle",-1), nextRepeat=modes.optInt("repeat",-1);
+        if(nextShuffle<0||nextShuffle>1)nextShuffle=-1;
+        if(nextRepeat<0||nextRepeat>2)nextRepeat=-1;
+        if(nextShuffle!=shuffle||nextRepeat!=repeat){
+            shuffle=nextShuffle;repeat=nextRepeat;
+            if(CarMediaService.connected())PlaybackService.refresh();
+        }
+    }
     private Pending pending;
     private static final class Pending {
         final JSONObject message;
@@ -34,6 +48,17 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             Pending request=new Pending(message,callback);pending=request;
             ui.postDelayed(()->{if(pending==request){cancel();callback.accept(null);}},45_000L);
             app.ensureCarDisplay();flush();
+        } catch(Exception error){pending=null;callback.accept(null);}
+    }
+    void toggleMode(String mode,Consumer<JSONObject> callback) {
+        if(app.closing || pending!=null || !("shuffle".equals(mode)||"repeat".equals(mode))){
+            callback.accept(null);return;
+        }
+        try {
+            JSONObject message=new JSONObject().put("id",++sequence).put("action",mode);
+            Pending request=new Pending(message,callback);pending=request;
+            ui.postDelayed(()->{if(pending==request){cancel();callback.accept(null);}},8_000L);
+            flush();
         } catch(Exception error){pending=null;callback.accept(null);}
     }
     private JSONObject cancellation() {
@@ -72,19 +97,19 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     @Override public void onPortMessage(Object msg,WebExtension.Port from) {
         if(from!=port||!(msg instanceof JSONObject))return;
         JSONObject data=(JSONObject)msg;
-        if(data.optBoolean("ready")){ready=true;flush();return;}
+        if(data.optBoolean("ready")){updateModes(data);ready=true;flush();return;}
         response(data);
     }
     private void response(JSONObject data) {
         Pending request=pending;
         if(request==null||data.optInt("id",-1)!=request.message.optInt("id"))return;
         String redirect=data.optString("redirect");
-        if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<3){
+        if("resume".equals(request.message.optString("action")) && !redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<3){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;
             try{request.message.put("id",++sequence);}catch(Exception impossible){}
             app.openSpotifyLink("https://open.spotify.com"+redirect);return;
         }
-        pending=null;request.callback.accept(data);
+        pending=null;updateModes(data);request.callback.accept(data);
     }
     @Override public GeckoResult<Object> onMessage(String nativeApp,Object message,WebExtension.MessageSender sender) {
         if(!(message instanceof JSONObject))return GeckoResult.fromValue(null);
@@ -97,6 +122,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } else if(!trusted(sender))return GeckoResult.fromValue(null);
         if("result".equals(data.optString("type"))){response(data);return GeckoResult.fromValue(null);}
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
+        // Keep a pending toggle atomic. The actual result updates the icon;
+        // unsolicited poll snapshots cannot publish a halfway-complete toggle.
+        if(pending==null || "resume".equals(pending.message.optString("action")))updateModes(data);
         if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(cancellation());
         Pending request=pending;
         if(request==null)return GeckoResult.fromValue(null);

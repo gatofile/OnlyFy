@@ -72,6 +72,45 @@
     if (!token.cancelled && route()==="/") return {ok:false,redirect:"/collection/tracks"};
     return {ok:false};
   }
+  // Read only two existing playback buttons. No catalog, observer or
+  // optimistic state: the native icon follows the actual Spotify setting.
+  function modeButton(name) {
+    const selector=name==="shuffle" ?
+      '[data-testid="control-button-shuffle"], [data-testid="shuffle-button"]' :
+      '[data-testid="control-button-repeat"], [data-testid="repeat-button"]';
+    const b=document.querySelector(selector);
+    return b && !b.disabled && b.getAttribute("aria-disabled")!=="true" ? b : null;
+  }
+  function mode(name) {
+    const b=modeButton(name);
+    if(!b)return -1;
+    const label=(b.getAttribute("aria-label")||b.getAttribute("title")||"").toLowerCase();
+    const pressed=b.getAttribute("aria-checked")??b.getAttribute("aria-pressed");
+    if(name==="repeat"){
+      if(b.querySelector?.('[data-testid="repeat-one"], [data-testid="repeat-one-icon"]') ||
+         /disable repeat|desativar repeti|turn off repeat/.test(label))return 2;
+      if(/enable repeat one|ativar repeti.*uma|repeat one song/.test(label))return 1;
+    }
+    if(name==="shuffle" && /enable smart shuffle|disable smart shuffle|ativar.*aleat.ria inteligente|desativar.*aleat.ria inteligente/.test(label))return 1;
+    if(pressed==="true")return 1;
+    if(pressed==="false")return 0;
+    if(/^(enable|ativar|turn on)/.test(label))return 0;
+    if(/^(disable|desativar|turn off)/.test(label))return 1;
+    return -1;
+  }
+  const modes=()=>({shuffle:mode("shuffle"),repeat:mode("repeat")});
+  async function toggleMode(name,token){
+    const button=modeButton(name), before=mode(name);
+    if(!button || before<0 || token.cancelled)return {ok:false};
+    button.click();
+    const until=Date.now()+2000;
+    while(!token.cancelled && Date.now()<until){
+      const after=mode(name);
+      if(after>=0 && after!==before)return {ok:true};
+      await sleep(100);
+    }
+    return {ok:false};
+  }
   async function command(data) {
     if (!data || !Number.isInteger(data.id)) return;
     if (data.action==="cancel") {
@@ -84,30 +123,31 @@
       }
       return;
     }
-    if (data.action!=="resume" || active) return;
+    if (!["resume","shuffle","repeat"].includes(data.action) || active) return;
     if (lastResult?.id===data.id) { send(lastResult); return; }
+    if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false};
     let result={ok:false};
-    try { result=await resume(token); } catch (_) {}
+    try { result=await (data.action==="resume" ? resume(token):toggleMode(data.action,token)); } catch (_) {}
     if (token.cancelled) {
       if (token.clicked && playing()) {
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();
         else document.querySelectorAll("audio").forEach(a=>a.pause());
       }
-    } else { lastResult={id:token.id,...result}; send(lastResult); }
+    } else { lastResult={id:token.id,...result,modes:modes()}; send(lastResult); }
     active=null;
   }
   try {
     port=browser.runtime.connectNative("onlyfy_car");
     port.onMessage.addListener(command);
     port.onDisconnect.addListener(()=>{port=null;});
-    port.postMessage({ready:true});
+    port.postMessage({ready:true,modes:modes()});
   } catch (_) { port=null; }
   // GeckoView versions without a content native port use the background relay.
   async function poll() {
     try {
       {
-        const message=await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id});
+        const message=await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id,modes:modes()});
         if(message) command(message);
       }
     } catch (_) {}

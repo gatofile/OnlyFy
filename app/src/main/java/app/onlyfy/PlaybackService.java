@@ -11,6 +11,7 @@ import org.mozilla.geckoview.MediaSession.Feature;
 /** One silent media notification and Android media session for active Spotify playback. */
 public final class PlaybackService extends Service {
     private static final int NOTIFICATION_ID = 1;
+    static final String CAR_SHUFFLE="app.onlyfy.SHUFFLE", CAR_REPEAT="app.onlyfy.REPEAT";
     private static final String CHANNEL = "media_playback";
     private static PlaybackService current;
     private FyApp app;
@@ -87,6 +88,12 @@ public final class PlaybackService extends Service {
             @Override public void onStop() { stopPlayback(); }
             @Override public void onSeekTo(long milliseconds) {
                 if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
+            }
+            @Override public void onCustomAction(String action,Bundle extras) {
+                if(!CarMediaService.connected() || !hasTrack())return;
+                String mode=CAR_SHUFFLE.equals(action) && app.carBrowse.shuffleMode()>=0 ? "shuffle" :
+                    CAR_REPEAT.equals(action) && app.carBrowse.repeatMode()>=0 ? "repeat" : null;
+                if(mode!=null)app.carBrowse.toggleMode(mode,response->update(false));
             }
             @Override public void onSkipToNext() { if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
             @Override public void onSkipToPrevious() { if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
@@ -198,6 +205,15 @@ public final class PlaybackService extends Service {
         if ((app.mediaFeatures & Feature.NEXT_TRACK) != 0) actions |= PlaybackState.ACTION_SKIP_TO_NEXT;
         if ((app.mediaFeatures & Feature.PREVIOUS_TRACK) != 0) actions |= PlaybackState.ACTION_SKIP_TO_PREVIOUS;
         PlaybackState.Builder state = new PlaybackState.Builder().setActions(actions);
+        if(CarMediaService.connected()){
+            int shuffle=app.carBrowse.shuffleMode(), repeat=app.carBrowse.repeatMode();
+            // The host lays out native previous/play/next and inserts these
+            // additional actions in this order, if it has enough space.
+            if(shuffle>=0)state.addCustomAction(CAR_SHUFFLE,shuffle==0?"Shuffle off":"Shuffle on",
+                shuffle==0?R.drawable.ic_car_shuffle:R.drawable.ic_car_shuffle_on);
+            if(repeat>=0)state.addCustomAction(CAR_REPEAT,repeat==0?"Loop off":repeat==1?"Loop all":"Loop one",
+                repeat==0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
+        }
         session.setPlaybackState(state.setState(app.playing ? PlaybackState.STATE_PLAYING : starting ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED,
                 Math.max(0, (long)(app.position*1000)), app.playing ? (float)app.playbackRate : 0f,
                 app.positionUpdatedAt).build());
