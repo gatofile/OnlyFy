@@ -3,8 +3,10 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-mobile-layout-toggle";
   const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.3.7";
+  const APP_VERSION = "1.3.8";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
+  const SHARE_PROMPT = "__ONLYFY_SHARE_TRACK__";
+  const SHARE_ID = "onlyfy-share-track";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
@@ -181,6 +183,8 @@
       if (panel.getAttribute("popover")==="manual") panel.removeAttribute("popover");
     }
     panel.removeAttribute("data-onlyfy-queue-confirm");
+    state.cancel.removeAttribute("data-onlyfy-clear-cancel");
+    state.clear.removeAttribute("data-onlyfy-clear-confirm");
     state.row.removeAttribute("data-onlyfy-queue-actions");
     panel.removeAttribute("data-onlyfy-direct-actions");
     for (const key of ["width","height","left","top"]) panel.style.removeProperty("--of-confirm-"+key);
@@ -189,7 +193,7 @@
   function fitQueueConfirmations() {
     const found = enabled ? findQueueConfirmations() : new Map();
     for (const [panel,state] of queueConfirmations) {
-      if (!found.has(panel) || found.get(panel).row!==state.row) releaseQueueConfirmation(panel,state);
+      if (!found.has(panel) || (found.get(panel).row!==state.row || found.get(panel).clear!==state.clear || found.get(panel).cancel!==state.cancel)) releaseQueueConfirmation(panel,state);
     }
     const viewport=window.visualViewport;
     const vw=viewport?.width || document.documentElement.clientWidth;
@@ -201,6 +205,8 @@
         state={...details,ownedPopover:false};
         queueConfirmations.set(panel,state);
         panel.setAttribute("data-onlyfy-queue-confirm","");
+        details.cancel.setAttribute("data-onlyfy-clear-cancel","");
+        details.clear.setAttribute("data-onlyfy-clear-confirm","");
         if (details.row===panel) panel.setAttribute("data-onlyfy-direct-actions","");
         else details.row.setAttribute("data-onlyfy-queue-actions","");
         // Keep native modal focus management; no reparenting or replacement of
@@ -556,6 +562,92 @@
     return playerPane;
   }
 
+  let shareHost=null, shareQueueBranch=null;
+  function canonicalTrackLink(value) {
+    if (!value) return null;
+    const uri=String(value).trim();
+    const spotify=uri.match(/^spotify:(track|episode):([A-Za-z0-9]{22})$/);
+    if (spotify) return "https://open.spotify.com/"+spotify[1]+"/"+spotify[2];
+    try {
+      const url=new URL(uri, "https://open.spotify.com/");
+      if (url.origin!=="https://open.spotify.com" || url.username || url.password) return null;
+      const match=url.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?(track|episode)\/([A-Za-z0-9]{22})\/?$/);
+      return match ? "https://open.spotify.com/"+match[1]+"/"+match[2] : null;
+    } catch (_) { return null; }
+  }
+  function currentTrackLink(player) {
+    const widget=player?.querySelector('[data-testid="now-playing-widget"]');
+    if (!widget) return null;
+    const title=widget.querySelector('[data-testid="context-item-info-title"],[data-testid="context-item-link"]');
+    const preferred=[title,title?.closest('a[href]'),title?.querySelector('a[href]')].filter(Boolean);
+    const candidates=[...preferred,widget,...widget.querySelectorAll('a[href],[data-uri],[data-track-uri],[data-spotify-uri]')];
+    for (const node of candidates) for (const attr of ["href","data-uri","data-track-uri","data-spotify-uri"]) {
+      const link=canonicalTrackLink(node.getAttribute(attr));
+      if(link) return link;
+    }
+    return null;
+  }
+  function shareCurrentTrack() {
+    const player=document.querySelector(PLAYER);
+    const link=currentTrackLink(player);
+    if (link) {
+      try { window.prompt(SHARE_PROMPT,link); } catch (_) {}
+      return;
+    }
+    // Some tracks expose their sharing actions only through the native menu.
+    const widget=player?.querySelector('[data-testid="now-playing-widget"]');
+    const more=widget?.querySelector('button[data-testid="more-button"],button[aria-haspopup="menu"]');
+    if (more) { more.click(); return; }
+    try { window.prompt(SHARE_PROMPT,""); } catch (_) {}
+  }
+  function syncShareButton() {
+    const player=enabled && document.querySelector(PLAYER);
+    const queue=player?.querySelector?.(PLAYER_BUTTONS.queue);
+    const lyrics=player?.querySelector?.(PLAYER_BUTTONS.lyrics);
+    let branch=queue, host=queue?.parentElement;
+    // Keep lyrics and queue in the original React tree. Find the utility
+    // group containing both, never the main player or track info.
+    if (queue && lyrics) {
+      for(let node=queue.parentElement;node && node!==player;node=node.parentElement) {
+        if(node.contains(lyrics)) { host=node; break; }
+      }
+      while(branch?.parentElement && branch.parentElement!==host) branch=branch.parentElement;
+    }
+    if (!queue || !host || host===player || !branch || host.querySelector('[data-testid="player-controls"]')) {
+      host=null; branch=null;
+    }
+    if(shareHost!==host || shareQueueBranch!==branch) {
+      shareHost?.removeAttribute("data-onlyfy-share-group");
+      shareQueueBranch?.removeAttribute("data-onlyfy-share-queue");
+      shareHost=host; shareQueueBranch=branch;
+    }
+    let button=document.getElementById(SHARE_ID);
+    if(!host) { button?.remove(); return; }
+    if(!button || button.parentElement!==host) {
+      button?.remove();
+      button=document.createElement("button");
+      button.id=SHARE_ID; button.type="button";
+      button.setAttribute("aria-label","Share currently playing song");
+      button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>';
+      button.addEventListener("click",event=>{event.stopPropagation();shareCurrentTrack();});
+      host.appendChild(button);
+    }
+    if(!host.hasAttribute("data-onlyfy-share-group")) host.setAttribute("data-onlyfy-share-group","");
+    if(!branch.hasAttribute("data-onlyfy-share-queue")) branch.setAttribute("data-onlyfy-share-queue","");
+  }
+  let queueHeader=null;
+  function syncQueueHeader(panel) {
+    const queue=panel?.getAttribute("data-onlyfy-player-pane")==="queue"?panel:null;
+    const heading=queue && [...queue.querySelectorAll('h1,h2,h3,header,[role="heading"]')].find(el=>
+      /^(queue|play queue|fila|fila de reprodução|warteschlange)$/i.test(el.textContent.trim()) && visible(el));
+    const header=heading && (heading.closest('header') || heading.parentElement?.querySelector('button') && heading.parentElement || heading);
+    if (header!==queueHeader) {
+      queueHeader?.removeAttribute("data-onlyfy-queue-header");
+      queueHeader=header || null;
+      queueHeader?.setAttribute("data-onlyfy-queue-header","");
+    }
+  }
+
   function syncScrollOwner(panel) {
     const pane = enabled && (libraryOpen ? document.querySelector(LIBRARY) :
       panel || document.querySelector("#main-view"));
@@ -751,7 +843,10 @@
       syncSearch();
       if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR))
         bar.toggleAttribute("data-onlyfy-remote-playback", !!bar.textContent.trim());
-      syncScrollOwner(syncPlayerPane());
+      syncShareButton();
+      const pane=syncPlayerPane();
+      syncQueueHeader(pane);
+      syncScrollOwner(pane);
       addToActiveMenu();
       fitQueueConfirmations();
       fitMenus();

@@ -1099,3 +1099,51 @@ html.onlyfy-mobile-layout [data-onlyfy-floating-menu][role="tooltip"] :is(button
    native element is focused or scrolled into view. Preserve inner scrollers. */
 html.onlyfy-mobile-layout :is(body,#main,[data-testid="root"]) { overflow:clip !important; }
 html.onlyfy-mobile-layout:not(.onlyfy-queue-preparing):not(.onlyfy-queue-open) #expanded-panel-portal:not([data-onlyfy-player-pane]):not(:has([data-onlyfy-player-pane],[aria-modal="true"],[role="dialog"],[role="menu"])) { min-width:0 !important; max-width:100% !important; overflow:clip !important; }
+
+/* Match the app's dark surface and give the original confirmation actions
+   one single, correctly sized hit surface rather than an oversized wrapper. */
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] {
+  background:#262626 !important; color:#fff !important;
+  padding:clamp(18px,5vw,24px) !important;
+  border-radius:14px !important; color-scheme:dark;
+}
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(h1,h2,h3,h4,p,[role="heading"]) { color:inherit !important; margin-block:0 10px !important; }
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] [data-onlyfy-queue-actions] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px !important; padding:16px 0 0 !important; }
+html.onlyfy-mobile-layout [data-onlyfy-queue-actions] > * { width:100% !important; padding:0 !important; margin:0 !important; border:0 !important; outline:none !important; box-shadow:none !important; }
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) {
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  box-sizing:border-box !important; width:100% !important; min-width:0 !important; max-width:100% !important;
+  min-height:48px !important; margin:0 !important; padding:10px 12px !important;
+  border-radius:28px !important; border:0 !important; box-shadow:none !important;
+  outline:none !important; text-align:center !important; font-weight:700 !important;
+  color:#fff !important; background:#414141 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] [data-onlyfy-clear-confirm] { background:#db1636 !important; }
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) :is(span,div) {
+  display:inline !important; width:auto !important; min-width:0 !important; max-width:100% !important;
+  padding:0 !important; margin:0 !important; background:transparent !important; color:inherit !important;
+  border:0 !important; box-shadow:none !important; outline:none !important; border-radius:0 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel])::after,
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel])::before,
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) :is(span,div)::after,
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) :is(span,div)::before { content:none !important; }
+html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]):focus-visible { outline:2px solid #fff !important; outline-offset:2px !important; }
+html.onlyfy-mobile-layout [data-onlyfy-direct-actions] > :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) { width:auto !important; flex:1 1 100px !important; }
+html.onlyfy-mobile-layout [data-onlyfy-queue-header] { position:relative !important; inset:auto !important; transform:none !important; translate:none !important; flex-shrink:0 !important; }
+/* Add a second utility row without moving or copying Spotify's queue button. */
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"] [data-onlyfy-share-group] {
+  display:grid !important; grid-template-columns:repeat(2,44px) !important;
+  grid-template-rows:repeat(2,44px) !important;
+  align-items:center !important; justify-items:center !important; justify-content:end !important;
+  gap:0 2px !important; min-width:90px !important; max-width:100% !important; width:90px !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-share-group] > [data-onlyfy-share-queue] { grid-column:2 !important; grid-row:1 !important; }
+html.onlyfy-mobile-layout #onlyfy-share-track {
+  grid-column:2 !important; grid-row:2 !important; padding:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  min-width:44px !important; width:44px !important; min-height:44px !important; height:44px !important;
+  background:transparent !important; color:var(--text-subdued,#b3b3b3) !important; border:0 !important;
+  border-radius:50% !important; cursor:pointer; touch-action:manipulation;
+}
+html.onlyfy-mobile-layout #onlyfy-share-track svg { width:22px !important; height:22px !important; flex:none !important; }
