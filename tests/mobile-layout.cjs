@@ -63,7 +63,10 @@ async function test(browser) {
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
   await page.evaluate(()=>{
-    window.prompt=(_,mode)=>{window.mode=mode};
+    window.prompt=(message,mode)=>{
+      if(message==="__ONLYFY_SETTINGS__") {window.openedOnlyFySettings=mode; return window.nextOnlyFyMode||mode;}
+      window.mode=mode;
+    };
     window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
@@ -623,10 +626,11 @@ async function test(browser) {
   await page.evaluate(()=>document.querySelector('#native-edit').remove());
   await page.locator('[data-testid=user-widget-link]').tap();
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button></div>'));
-  const toggle=page.locator('#onlyfy-mobile-layout-toggle');
+  const toggle=page.locator('#onlyfy-settings-button');
   await toggle.waitFor();
-  const appVersion=page.locator('#onlyfy-mobile-layout-toggle + #onlyfy-app-version');
-  assert.equal(await appVersion.textContent(),'OnlyFy 1.4.0.01');
+  assert.equal(await toggle.textContent(),'OnlyFy settings');
+  assert.equal(await toggle.getAttribute('aria-haspopup'),'dialog');
+  assert.equal(await page.locator('#onlyfy-mobile-layout-toggle,#onlyfy-app-version').count(),0);
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
   assert.equal(await page.evaluate(()=>window.edits),0);
@@ -634,6 +638,10 @@ async function test(browser) {
     const rect=el.getBoundingClientRect();
     return rect.left>=7 && rect.right<=innerWidth-7 && rect.top>=7 && el.scrollWidth<=el.clientWidth;
   }));
+  await toggle.tap();
+  assert.equal(await page.evaluate(()=>window.openedOnlyFySettings),"mobile");
+  assert.equal(await page.evaluate(()=>window.mode),"mobile");
+  await page.evaluate(()=>window.nextOnlyFyMode="desktop");
   await toggle.tap();
   await page.waitForFunction(()=>window.mode==="desktop");
   assert.deepEqual(await page.evaluate(()=>[window.setting,window.mode,document.querySelector('meta[name=viewport]').content,document.documentElement.className]),[false,'desktop','width=1000','']);

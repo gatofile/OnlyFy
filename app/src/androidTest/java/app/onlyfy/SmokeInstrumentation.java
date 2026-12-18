@@ -68,6 +68,38 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!dialog.isShowing() && activity.linkSetupDialog == dialog, "Link setup prompt appeared twice");
     }
 
+    private void checkOnlyFySettings(MainActivity activity) {
+        android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
+        AtomicBoolean layout = new AtomicBoolean(false);
+        check(!activity.updates.automaticUpdatesEnabled(), "Automatic updates should be off");
+        check(!activity.updates.hasStartedCheck(), "Opening the app while automatic updates are off started a check");
+        runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(false,layout::set));
+        waitForIdleSync();
+        View content = dialog[0].getWindow().getDecorView();
+        android.widget.Switch mobile = content.findViewWithTag("onlyfy-layout");
+        android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
+        TextView version = content.findViewWithTag("onlyfy-version");
+        check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
+        check("Version 1.4.0.02".contentEquals(version.getText()), "Wrong settings version");
+        check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
+        runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
+        check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
+        runOnMainSync(() -> { automatic.setChecked(false); dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); });
+        waitForIdleSync();
+        check(layout.get() && !activity.updates.automaticUpdatesEnabled(), "Settings did not persist selected state");
+        runOnMainSync(() -> { activity.updates.pause(); activity.updates.resume(); });
+        check(!activity.updates.hasStartedCheck(), "Resuming with automatic updates off initiated a check");
+        runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
+        waitForIdleSync();
+        runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-links").performClick());
+        waitForIdleSync();
+        check(activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing(), "Configure links did not open setup");
+        runOnMainSync(() -> { activity.linkSetupDialog.dismiss(); dialog[0] = activity.showOnlyFySettings(true,layout::set); });
+        waitForIdleSync();
+        runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-check").performClick());
+        await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
+    }
+
     private void checkUpdatePrompts(Activity activity) {
         for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values()) {
             AtomicBoolean actionCalled = new AtomicBoolean();
@@ -233,6 +265,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             if (carMediaTest) connectCarBeforeActivity();
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (spotifyLinkTest) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=onlyfy-test"));
+            if (updatePromptTest) getTargetContext().getSharedPreferences("onlyfy",android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("autoDownload",false).commit();
             MainActivity activity = (MainActivity)startActivitySync(intent);
             if (dialogLayoutTest) {
                 checkDialogLayout(activity);
@@ -249,7 +283,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             if (updatePromptTest) {
                 checkLinkSetupPrompt(activity);
                 checkUpdatePrompts(activity);
-                result.putString("stream", "PASS: update prompt layout and actions.\n");
+                checkOnlyFySettings(activity);
+                result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }

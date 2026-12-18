@@ -24,7 +24,8 @@ public final class MainActivity extends Activity {
     private TextView miniTitle, miniArtist, miniPlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String optionsUrl;
-    private UpdateChecker updates;
+    UpdateChecker updates;
+    private AlertDialog onlyFySettingsDialog;
     AlertDialog linkSetupDialog;
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
 
@@ -158,6 +159,11 @@ public final class MainActivity extends Activity {
             }
             @Override public GeckoResult<PromptResponse> onTextPrompt(GeckoSession s, TextPrompt p) {
                 GeckoResult<PromptResponse> result = new GeckoResult<>();
+                if ("__ONLYFY_SETTINGS__".equals(p.message)) {
+                    showOnlyFySettings("mobile".equals(p.defaultValue),
+                        enabled -> result.complete(p.confirm(enabled ? "mobile" : "desktop")));
+                    return result;
+                }
                 if ("__ONLYFY_DISPLAY_MODE__".equals(p.message)) {
                     // Always request Spotify's desktop website. The toggle changes only
                     // the CSS viewport so the desktop UI can reflow for a phone screen.
@@ -305,6 +311,61 @@ public final class MainActivity extends Activity {
         intent.setAction(Intent.ACTION_MAIN);
     }
 
+    /** Native settings sheet, shared with the web account menu via its prompt bridge. */
+    AlertDialog showOnlyFySettings(boolean mobile, java.util.function.Consumer<Boolean> applied) {
+        if (onlyFySettingsDialog != null && onlyFySettingsDialog.isShowing()) {
+            applied.accept(mobile);
+            return onlyFySettingsDialog;
+        }
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20),dp(8),dp(20),dp(12));
+        Switch layout = new Switch(this);
+        layout.setText("Mobile layout");
+        layout.setTag("onlyfy-layout");
+        layout.setChecked(mobile);
+        layout.setMinHeight(dp(56));
+        content.addView(layout, new LinearLayout.LayoutParams(-1,-2));
+        Switch automatic = new Switch(this);
+        automatic.setText("Automatic updates");
+        automatic.setTag("onlyfy-automatic");
+        automatic.setChecked(updates.automaticUpdatesEnabled());
+        automatic.setMinHeight(dp(56));
+        automatic.setOnCheckedChangeListener((button, checked) -> updates.setAutomaticUpdates(checked));
+        content.addView(automatic, new LinearLayout.LayoutParams(-1,-2));
+        Button check = new Button(this);
+        check.setText("Check for updates");
+        check.setAllCaps(false);
+        check.setTag("onlyfy-check");
+        check.setMinHeight(dp(48));
+        content.addView(check,new LinearLayout.LayoutParams(-1,-2));
+        Button links = new Button(this);
+        links.setText("Configure links");
+        links.setAllCaps(false);
+        links.setTag("onlyfy-links");
+        links.setMinHeight(dp(48));
+        content.addView(links,new LinearLayout.LayoutParams(-1,-2));
+        TextView version = new TextView(this);
+        version.setText("Version 1.4.0.02");
+        version.setTag("onlyfy-version");
+        version.setPadding(dp(4),dp(16),dp(4),dp(4));
+        content.addView(version,new LinearLayout.LayoutParams(-1,-2));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("OnlyFy settings")
+            .setView(scroll).setPositiveButton("Done",null)
+            .setNeutralButton("More settings",(d,w) -> ui.post(this::settings)).create();
+        dialog.setOnDismissListener(d -> {
+            onlyFySettingsDialog=null;
+            applied.accept(layout.isChecked());
+        });
+        check.setOnClickListener(v -> { dialog.dismiss(); ui.post(() -> updates.check(true)); });
+        links.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::openLinkSettings); });
+        onlyFySettingsDialog=dialog;
+        dialog.show();
+        return dialog;
+    }
+
     private void settings() {
         String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates", "Open Spotify links", "Android Auto", "Free up space"};
         new AlertDialog.Builder(this).setTitle("OnlyFy").setItems(entries, (d, which) -> {
@@ -329,8 +390,8 @@ public final class MainActivity extends Activity {
             if (which == 9) new AlertDialog.Builder(this).setTitle("Android Auto")
                 .setMessage("While parked, sign in and start music in OnlyFy. Connect your phone to Android Auto and choose OnlyFy as the media source. Browse your home, playlists, artists, albums and Liked Songs, or ask Android Auto to play a song by voice. Results depend on the signed-in web player and its available items.\n\nFor GitHub APK test installs, Android Auto may require developer mode and its Unknown sources option. Do not use the phone while driving.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.4.0.01")
-                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nChecks for GitHub updates when opened. You can enable automatic downloads on unmetered networks in Automatic updates. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+            if (which == 5) new AlertDialog.Builder(this).setTitle("OnlyFy 1.4.0.02")
+                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         }).show();
     }
@@ -379,7 +440,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.4.0.01.
+        // One prompt per installation, including the first launch after upgrading to 1.4.0.02.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
@@ -449,6 +510,7 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        if (onlyFySettingsDialog != null) onlyFySettingsDialog.dismiss();
         updates.close();
         if (linkSetupDialog != null) linkSetupDialog.dismiss();
         ui.removeCallbacksAndMessages(null);

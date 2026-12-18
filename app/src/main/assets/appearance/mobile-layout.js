@@ -1,10 +1,10 @@
 (() => {
   "use strict";
   const KEY = "onlyfyMobileLayout";
-  const ITEM_ID = "onlyfy-mobile-layout-toggle";
-  const VERSION_ID = "onlyfy-app-version";
-  const APP_VERSION = "1.4.0.01";
+  const ITEM_ID = "onlyfy-settings-button";
+  const APP_VERSION = "1.4.0.02";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
+  const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
@@ -768,7 +768,6 @@
       browser.storage.local.get(KEY).then(result => {
         enabled = result[KEY] === true;
         apply();
-        syncToggle();
         requestNativeMode();
       }).catch(apply);
     } catch (_) { apply(); }
@@ -819,66 +818,44 @@
     return menus[0];
   }
 
-  function syncToggle() {
-    document.querySelectorAll("#" + ITEM_ID).forEach(item => {
-      item.setAttribute("aria-checked", String(enabled));
-      const state = item.querySelector(".onlyfy-toggle-state");
-      const value = enabled ? "On" : "Off";
-      if (state && state.textContent !== value) state.textContent = value;
-    });
-  }
-
   function addToActiveMenu() {
     const active = activeMenu();
     const menu = active && (accountMenu || active.closest('[data-testid="user-widget-dropdown"]') ||
       active.querySelector('a[href*="/account/"],[data-testid="user-widget-dropdown-logout"],[data-testid="logout-button"]'))
       ? active : null;
     const existing = [...document.querySelectorAll("#" + ITEM_ID)];
-    document.querySelectorAll("#" + VERSION_ID).forEach(version => {
-      if (version.parentElement !== menu) version.remove();
-    });
     if (!menu) {
       existing.forEach(item => item.remove());
       return;
     }
     let item = menu.querySelector("#" + ITEM_ID);
     existing.forEach(other => { if (other !== item) other.remove(); });
-    if (item) {
-      syncToggle();
-      return;
-    }
+    if (item) return;
 
     item = document.createElement("button");
     item.id = ITEM_ID;
     item.type = "button";
-    item.setAttribute("role", "menuitemcheckbox");
-    item.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;";
-    const label = document.createElement("span");
-    label.textContent = "Mobile layout";
-    const state = document.createElement("span");
-    state.className = "onlyfy-toggle-state";
-    state.setAttribute("aria-hidden", "true");
-    item.append(label, state);
+    item.setAttribute("role", "menuitem");
+    item.setAttribute("aria-haspopup", "dialog");
+    item.style.cssText = "display:flex;align-items:center;width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;";
+    item.textContent = "OnlyFy settings";
     item.addEventListener("pointerenter", () => { item.style.background = "rgba(255,255,255,.12)"; });
     item.addEventListener("pointerleave", () => { item.style.background = "transparent"; });
     item.addEventListener("click", async event => {
       event.preventDefault();
       event.stopPropagation();
-      enabled = !enabled;
+      let mode = null;
+      try { mode = window.prompt(NATIVE_SETTINGS_PROMPT, enabled ? "mobile" : "desktop"); } catch (_) {}
+      if (mode !== "mobile" && mode !== "desktop") return;
+      const next = mode === "mobile";
+      if (next === enabled) return;
+      enabled = next;
       apply();
-      syncToggle();
-      // Changing Gecko's viewport reloads the document. Save before requesting it.
+      // Persist before the viewport changes and reloads the document.
       try { await browser.storage.local.set({[KEY]: enabled}); } catch (_) {}
       requestNativeMode();
     });
     menu.appendChild(item);
-    menu.querySelector("#" + VERSION_ID)?.remove();
-    const version = document.createElement("div");
-    version.id = VERSION_ID;
-    version.style.cssText = "padding:8px 16px;font-size:12px;color:var(--text-subdued,#b3b3b3);";
-    version.textContent = "OnlyFy " + APP_VERSION;
-    item.after(version);
-    syncToggle();
   }
 
   // New-account education is a presentation-only concern. Leave native

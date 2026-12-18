@@ -28,7 +28,7 @@ final class UpdateChecker {
     private boolean running, foreground, closed;
     private long lastAttempt = -1, promptedCode;
     private UpdateInfo pending, ready;
-    private boolean waitingForPermission;
+    private boolean waitingForPermission, pendingManual, readyAutomatic;
     private Future<?> download;
     private int downloadId;
     private final SharedPreferences preferences;
@@ -45,20 +45,26 @@ final class UpdateChecker {
             waitingForPermission=false;
             if (activity.getPackageManager().canRequestPackageInstalls()) install();
             else Toast.makeText(activity,"Installation cancelled. Check for updates to try again.",Toast.LENGTH_LONG).show();
-        } else if (ready!=null && promptedCode!=ready.versionCode) {
+        } else if (ready!=null && promptedCode!=ready.versionCode && (!readyAutomatic || automaticUpdatesEnabled())) {
             readyDialog();
         } else if (pending!=null) {
-            UpdateInfo release=pending; pending=null; offer(release,false);
-        } else check(false);
+            UpdateInfo release=pending; boolean manual=pendingManual; pending=null;
+            if (manual || automaticUpdatesEnabled()) offer(release,manual);
+        } else if (automaticUpdatesEnabled()) check(false);
     }
 
+    boolean automaticUpdatesEnabled() { return preferences.getBoolean("autoDownload",false); }
+    void setAutomaticUpdates(boolean enabled) {
+        preferences.edit().putBoolean("autoDownload",enabled).apply();
+        if (!enabled && pending!=null && !pendingManual) pending=null;
+        if (enabled) { lastAttempt=-1; promptedCode=0; }
+    }
+    boolean hasStartedCheck() { return lastAttempt>=0; }
     void preferences() {
-        String[] options={"Ask before downloading", "Download automatically on unmetered networks"};
         dialog=new AlertDialog.Builder(activity).setTitle("Automatic updates")
-            .setSingleChoiceItems(options,preferences.getBoolean("autoDownload",false)?1:0,(d,index)->{
-                preferences.edit().putBoolean("autoDownload",index==1).apply();
+            .setSingleChoiceItems(new String[]{"Off","On"},automaticUpdatesEnabled()?1:0,(d,index)->{
+                setAutomaticUpdates(index==1);
                 d.dismiss();
-                if (index==1) { lastAttempt=-1; promptedCode=0; check(false); }
             }).setNegativeButton("Cancel",null).show();
     }
     void pause() { foreground=false; }
@@ -66,8 +72,8 @@ final class UpdateChecker {
 
     void check(boolean manual) {
         long now=SystemClock.elapsedRealtime();
-        if (closed) return;
-        if (manual && ready!=null && apk(ready).isFile()) { readyDialog(); return; }
+        if (closed || (!manual && !automaticUpdatesEnabled())) return;
+        if (manual && ready!=null && apk(ready).isFile()) { readyAutomatic=false; readyDialog(); return; }
         if (download!=null) {
             if (manual) Toast.makeText(activity,"An update is downloading.",Toast.LENGTH_SHORT).show();
             return;
@@ -91,10 +97,10 @@ final class UpdateChecker {
             UpdateInfo result=release; Exception error=failure;
             ui.post(() -> {
                 running=false;
-                if (closed || activity.isFinishing() || activity.isDestroyed()) return;
+                if (closed || activity.isFinishing() || activity.isDestroyed() || (!manual && !automaticUpdatesEnabled())) return;
                 if (result!=null) {
                     if (manual) promptedCode=0;
-                    if (foreground) offer(result,manual); else pending=result;
+                    if (foreground) offer(result,manual); else { pending=result; pendingManual=manual; }
                 } else if (manual && foreground) {
                     new AlertDialog.Builder(activity).setTitle(error==null ? "You're up to date" : "Couldn't check for updates")
                         .setMessage(error==null ? "You have the latest OnlyFy release." : "Check your connection and try again. Updates are available after the GitHub release is published.")
@@ -113,10 +119,10 @@ final class UpdateChecker {
     }
 
     private void offer(UpdateInfo release, boolean manual) {
-        if (release.versionCode==promptedCode || (dialog!=null && dialog.isShowing())) return;
+        if ((!manual && !automaticUpdatesEnabled()) || release.versionCode==promptedCode || (dialog!=null && dialog.isShowing())) return;
         promptedCode=release.versionCode;
         ConnectivityManager network=activity.getSystemService(ConnectivityManager.class);
-        if (!manual && preferences.getBoolean("autoDownload",false) &&
+        if (!manual && automaticUpdatesEnabled() &&
                 network!=null && !network.isActiveNetworkMetered()) {
             download(release,true);
             return;
@@ -151,7 +157,7 @@ final class UpdateChecker {
                     HttpsURLConnection connection=open(release.apkUrl,false);
                     try (InputStream input=connection.getInputStream(); OutputStream out=new FileOutputStream(tmp)) {
                         UpdateDownload.copy(input,out,connection.getContentLengthLong(),release.sha256,percent->{
-                            if (automatic && activity.getSystemService(ConnectivityManager.class).isActiveNetworkMetered())
+                            if (automatic && (!automaticUpdatesEnabled() || activity.getSystemService(ConnectivityManager.class).isActiveNetworkMetered()))
                                 throw new CancellationException();
                             if (progress!=null) ui.post(() -> {
                                 if (!closed && request==downloadId && progress.isShowing())
@@ -186,8 +192,8 @@ final class UpdateChecker {
                 download=null;
                 if (progress!=null) progress.dismiss();
                 if (verified) {
-                    ready=release;
-                    if (foreground) readyDialog(); else promptedCode=0;
+                    ready=release; readyAutomatic=automatic;
+                    if (foreground && (!automatic || automaticUpdatesEnabled())) readyDialog(); else promptedCode=0;
                 } else {
                     promptedCode=0;
                     if (foreground && !automatic) {

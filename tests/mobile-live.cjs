@@ -96,7 +96,7 @@ async function run(browser) {
     if(width===320) {
       await page.locator('[data-testid=action-bar-row] [data-testid=more-button]').first().tap({timeout:4000});
       await capture('menu320');
-      assert.equal(await page.locator('#onlyfy-mobile-layout-toggle').count(),0);
+      assert.equal(await page.locator('#onlyfy-settings-button').count(),0);
       const popup = page.locator('[role=menu]:visible').first();
       await popup.waitFor({timeout:3000});
       assert.ok(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
