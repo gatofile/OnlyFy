@@ -29,12 +29,15 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private boolean ready;
     private final Map<String,JSONObject> browseCache=new LinkedHashMap<>();
     private boolean waitingForPage;
+    private long lastPoll;
+    private String pendingRedirect="";
     private int sequence;
     private final Map<Integer,Pending> pending = new LinkedHashMap<>();
     private static class Pending {
         final JSONObject message;
         final Consumer<JSONObject> callback;
         boolean sent;
+        long sentAt;
         int redirects;
         int reconnects;
         Pending(JSONObject message, Consumer<JSONObject> callback) { this.message=message; this.callback=callback; }
@@ -100,7 +103,15 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                     if(message.has("entry")) break;
                 }
             }
-            pending.put(id,new Pending(message,callback));
+            Pending next=new Pending(message,callback);
+            if ("browse".equals(action)) pending.put(id,next);
+            else {
+                Map<Integer,Pending> existing=new LinkedHashMap<>(pending);
+                pending.clear();
+                existing.forEach((key,value)->{if(value.sent)pending.put(key,value);});
+                pending.put(id,next);
+                existing.forEach((key,value)->{if(!value.sent)pending.put(key,value);});
+            }
             ui.postDelayed(() -> {
                 Pending p=pending.remove(id);
                 if (p!=null) {
@@ -108,7 +119,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                     p.callback.accept("browse".equals(action)?cached(target):null);
                     waitingForPage=false; flush();
                 }
-            }, 45_000L);
+            }, 60_000L);
             app.ensureCarDisplay();
             flush();
         } catch (Exception e) {
@@ -117,10 +128,14 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             callback.accept(null);
         }
     }
+    private boolean trusted(WebExtension.MessageSender sender) {
+        Uri uri=Uri.parse(sender.url == null ? "" : sender.url);
+        return sender.session == app.session && sender.isTopLevel() &&
+            (("https".equals(uri.getScheme()) && "open.spotify.com".equals(uri.getHost())) ||
+             app.isCarFixture(uri));
+    }
     @Override public void onConnect(WebExtension.Port incoming) {
-        Uri uri=Uri.parse(incoming.sender.url == null ? "" : incoming.sender.url);
-        if (incoming.sender.session != app.session || !incoming.sender.isTopLevel() ||
-                !"https".equals(uri.getScheme()) || !"open.spotify.com".equals(uri.getHost())) {
+        if (!trusted(incoming.sender)) {
             incoming.disconnect(); return;
         }
         if (port!=null && port!=incoming) {
@@ -134,7 +149,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         // Only one operation in flight. Navigation may replace the document.
         for (Pending p:pending.values()) if (p.sent) return;
         for (Pending p:new ArrayList<>(pending.values())) if (!p.sent) {
-            try { p.sent=true; port.postMessage(p.message); }
+            try { p.sent=true; p.sentAt=android.os.SystemClock.elapsedRealtime(); port.postMessage(p.message); }
             catch (RuntimeException error) { p.sent=false; android.util.Log.w("OnlyFyCar","Port send failed",error); }
             break;
         }
@@ -146,15 +161,18 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             ready=true; waitingForPage=false;
             android.util.Log.i("OnlyFyCar","Content bridge ready");
             flush();
-            if (pending.isEmpty()) CarMediaService.refreshSections();
+            CarMediaService.bridgeReady();
             return;
         }
+        handleResponse(data);
+    }
+    private void handleResponse(JSONObject data) {
         int id=data.optInt("id",-1);
         Pending p=pending.get(id);
         if (p==null) return;
         String redirect=data.optString("redirect");
         if (realPath(redirect) && p.redirects++ < 1) {
-            p.sent=false; waitingForPage=true; ready=false;
+            p.sent=false; waitingForPage=true; ready=false; pendingRedirect=redirect;
             app.openSpotifyLink("https://open.spotify.com"+redirect);
             return;
         }
@@ -166,6 +184,30 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         }
         p.callback.accept(data);
         flush();
+    }
+    // A one-shot content message also works if a persistent native port is
+    // lost while Android freezes or resumes the browser process.
+    @Override public org.mozilla.geckoview.GeckoResult<Object> onMessage(String nativeApp, Object message, WebExtension.MessageSender sender) {
+        if (!trusted(sender) || !(message instanceof JSONObject)) return org.mozilla.geckoview.GeckoResult.fromValue(null);
+        JSONObject data=(JSONObject)message;
+        if ("result".equals(data.optString("type"))) handleResponse(data);
+        if (!"poll".equals(data.optString("type"))) return org.mozilla.geckoview.GeckoResult.fromValue(null);
+        long now=android.os.SystemClock.elapsedRealtime();
+        boolean fresh=now-lastPoll>5000;
+        lastPoll=now;
+        if (fresh) { android.util.Log.i("OnlyFyCar","Content polling available"); CarMediaService.bridgeReady(); }
+        if (waitingForPage && !data.optString("route").equals(pendingRedirect)) return org.mozilla.geckoview.GeckoResult.fromValue(null);
+        if (waitingForPage) { waitingForPage=false; ready=false; }
+        for (Pending p:pending.values()) if (p.sent) {
+            // Recover a request whose port response disappeared. The content
+            // bridge deduplicates IDs and returns the completed result.
+            if (!data.optBoolean("busy") && now-p.sentAt>4500) {
+                p.sentAt=now; return org.mozilla.geckoview.GeckoResult.fromValue(p.message);
+            }
+            return org.mozilla.geckoview.GeckoResult.fromValue(null);
+        }
+        for (Pending p:pending.values()) { p.sent=true; p.sentAt=now; return org.mozilla.geckoview.GeckoResult.fromValue(p.message); }
+        return org.mozilla.geckoview.GeckoResult.fromValue(null);
     }
     @Override public void onDisconnect(WebExtension.Port from) {
         if (from != port) return;

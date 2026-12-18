@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
@@ -23,6 +23,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         spotifyLinkTest = arguments != null && "true".equals(arguments.getString("spotifyLinks"));
         dialogLayoutTest = arguments != null && "true".equals(arguments.getString("dialogLayout"));
         carMediaTest = arguments != null && "true".equals(arguments.getString("carMedia"));
+        carBrowseTest = arguments != null && "true".equals(arguments.getString("carBrowse"));
         start();
     }
 
@@ -80,7 +81,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.4.0.04".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.4.0.05".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -243,7 +244,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(connected::get, "Android Auto media browser failed to connect at cold start");
         await(() -> carItems.get() != null && carItems.get().size() == CarBrowseBridge.SECTIONS.size() && carItems.get().stream().allMatch(item -> item.isBrowsable()), "Idle media browser must have no fake tracks");
         await(() -> carController.getPlaybackState() != null &&
-            carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_ERROR,
+            carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_NONE,
             "Idle media session should report how to start music safely");
         carController.getTransportControls().play();
         waitForIdleSync();
@@ -252,12 +253,53 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(getTargetContext().getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 0,
             "Cold car connection must not post a notification");
         check(carBrowser.getRoot().equals(CarMediaService.ROOT), "Unexpected media browser root");
+        if (carBrowseTest) return;
         // An explicit car browse starts a real browser without opening an activity.
         android.util.Log.i("OnlyFyCarTest","Start private viewport from cold car");
         runOnMainSync(app::ensureCarDisplay);
         await(() -> app.runtime != null && app.hasCarDisplay() && app.activity.get() == null,
             "Car-only browser has no offscreen viewport");
         android.util.Log.i("OnlyFyCarTest","Cold car viewport ready");
+    }
+
+    private java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>> subscribeCar(String parent) {
+        java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>> items=new java.util.concurrent.atomic.AtomicReference<>();
+        runOnMainSync(()->carBrowser.subscribe(parent,new android.media.browse.MediaBrowser.SubscriptionCallback() {
+            @Override public void onChildrenLoaded(String id,java.util.List<android.media.browse.MediaBrowser.MediaItem> children) {items.set(children);}
+        }));
+        return items;
+    }
+    private boolean hasCarItem(java.util.List<android.media.browse.MediaBrowser.MediaItem> items,String id,String title,boolean playable) {
+        return items!=null && items.stream().anyMatch(item->id.equals(item.getMediaId()) && title.contentEquals(item.getDescription().getTitle()) &&
+            (playable?item.isPlayable():item.isBrowsable()));
+    }
+    private void checkCarBrowse() throws Exception {
+        FyApp app=(FyApp)getTargetContext().getApplicationContext();
+        try(CarFixtureServer server=new CarFixtureServer()) {
+            runOnMainSync(()->app.carFixtureOrigin=server.origin());
+            connectCarBeforeActivity();
+            String playlist=CarBrowseBridge.PREFIX+"/playlist/testplaylist";
+            String track=CarBrowseBridge.PREFIX+"/track/testtrack";
+            var home=subscribeCar(CarBrowseBridge.SECTION+"home");
+            await(()->hasCarItem(home.get(),playlist,"Car playlist",false),"Home never populated through native content bridge");
+            var playlists=subscribeCar(CarBrowseBridge.SECTION+"playlists");
+            await(()->hasCarItem(playlists.get(),playlist,"Car playlist",false),"Playlists never populated");
+            var artists=subscribeCar(CarBrowseBridge.SECTION+"artists");
+            await(()->hasCarItem(artists.get(),CarBrowseBridge.PREFIX+"/artist/testartist","Car artist",false),"Artists never populated");
+            var albums=subscribeCar(CarBrowseBridge.SECTION+"albums");
+            await(()->hasCarItem(albums.get(),CarBrowseBridge.PREFIX+"/album/testalbum","Car album",false),"Albums never populated");
+            var songs=subscribeCar(playlist);
+            await(()->hasCarItem(songs.get(),track,"Car song",true),"Playlist track never reached Android Auto");
+            check(!app.playing && app.activity.get()==null && app.hasCarDisplay(),"Music started or phone opened before touch selection");
+            carController.getTransportControls().playFromMediaId(track,null);
+            await(()->app.playing && carController.getMetadata()!=null && "Car song".equals(carController.getMetadata().getString(android.media.MediaMetadata.METADATA_KEY_TITLE)),
+                "Touch selection did not start audio through native content bridge");
+            check(app.activity.get()==null,"Car playback launched a phone Activity");
+            carController.getTransportControls().pause();
+            await(()->!app.playing,"Car pause did not reach selected track");
+            carController.getTransportControls().stop();
+            runOnMainSync(()->carBrowser.disconnect());
+        }
     }
 
     private static org.mozilla.geckoview.GeckoView findGeckoView(View view) {
@@ -281,6 +323,11 @@ public final class SmokeInstrumentation extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
+            if (carBrowseTest) {
+                checkCarBrowse();
+                result.putString("stream","PASS: cold Android Auto library tabs, playlist browsing and touch track playback without a phone Activity.\n");
+                finish(Activity.RESULT_OK,result);return;
+            }
             if (carMediaTest) connectCarBeforeActivity();
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (spotifyLinkTest) intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=onlyfy-test"));
@@ -491,7 +538,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             (carMediaTest ? carController : controller).getTransportControls().stop();
             if (carMediaTest) {
                 await(() -> carItems.get() != null && carItems.get().size() == CarBrowseBridge.SECTIONS.size() && carItems.get().stream().allMatch(item -> item.isBrowsable()), "Stopped car media browser still exposes stale song");
-                await(() -> carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_ERROR,
+                await(() -> carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_NONE,
                     "Car stop failed to clear current playback");
                 runOnMainSync(() -> carBrowser.disconnect());
             }

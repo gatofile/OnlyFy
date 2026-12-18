@@ -32,6 +32,13 @@ public final class FyApp extends Application {
     final Map<String, WebExtension> extensions = new LinkedHashMap<>();
     int pending;
     private String pendingSpotifyLink;
+    // Accessible only to instrumentation of a debuggable APK; a release can
+    // never accept a local origin as Spotify or change its startup address.
+    String carFixtureOrigin;
+    boolean isCarFixture(android.net.Uri uri) {
+        return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0 &&
+            carFixtureOrigin!=null && uri!=null && carFixtureOrigin.equals(uri.getScheme()+"://"+uri.getAuthority());
+    }
     String lastSpotifyNavigation;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -169,7 +176,7 @@ public final class FyApp extends Application {
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.4");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.4.0.5");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
@@ -214,6 +221,9 @@ public final class FyApp extends Application {
     }
 
     private void navigateSpotify(String target) {
+        if (carFixtureOrigin!=null && isCarFixture(android.net.Uri.parse(carFixtureOrigin)) &&
+            target.startsWith("https://open.spotify.com/"))
+            target=carFixtureOrigin+target.substring("https://open.spotify.com".length());
         session.loadUri(target);
         lastSpotifyNavigation = target;
     }

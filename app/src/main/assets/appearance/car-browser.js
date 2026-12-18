@@ -2,8 +2,8 @@
 (() => {
   "use strict";
   if (window !== window.top) return;
-  const main = () => document.querySelector("#main-view,[data-testid=main-view],main");
-  const library = () => document.querySelector("#Desktop_LeftSidebar_Id,.Root__nav-bar,[data-testid=left-sidebar]");
+  const main = () => document.querySelector("#main-view") || document.querySelector("[data-testid=main-view],main,.Root__main-view");
+  const library = () => document.querySelector("#Desktop_LeftSidebar_Id") || document.querySelector("[data-testid=your-library], [data-testid=left-sidebar], .Root__nav-bar");
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const route = () => location.pathname.replace(/^\/intl-[a-z-]+(?=\/)/i,"");
   const clean = value => String(value || "").trim().replace(/\s+/g," ").slice(0,200);
@@ -19,9 +19,10 @@
     } catch (_) {}
     return "";
   };
-  const rowSelector = '[data-testid=tracklist-row],[data-testid=card],[role=row],[data-testid=your-library-item],[data-encore-id=listRow]';
+  const rowSelector = '[data-testid=tracklist-row],[data-testid=card],[role=row],[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container]';
   const trackRows='[data-testid=tracklist-row],[data-testid=queue-track],[data-testid=queue-track-row]';
-  const libraryRows='[data-testid=your-library-item],[data-encore-id=listRow]';
+  const libraryRows='[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[role=listitem]';
+  const cards='[data-testid=card],[data-encore-id=card],[data-testid=entity-card]';
   const titleSelector='[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-encore-id=text]';
   const playSelector='[data-testid=play-button],[data-testid=play-track-button],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i],button[aria-label^="Pause " i],button[aria-label^="Pausar " i]';
   const actionPlay='[data-testid=action-bar] [data-testid=play-button],[data-testid=action-bar] button[aria-label^="Play" i],[data-testid=action-bar] button[aria-label^="Reproduzir" i],[data-testid=action-bar] button[aria-label^="Pause" i],[data-testid=action-bar] button[aria-label^="Pausar" i]';
@@ -49,15 +50,15 @@
       const p=itemPath(a);
       if (!p || (kind && !p.startsWith("/"+kind+"/"))) continue;
       const row=a.closest(rowSelector);
-      const title=label(a) || label(a.querySelector(titleSelector)) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector("img")?.alt);
+      const title=label(a.querySelector(titleSelector)) || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector("img")?.alt);
       if (!title || out.has(p)) continue;
       const subtitle=clean(p.startsWith("/track/")?[...(row?.querySelectorAll('a[href*="/artist/"]')||[])].map(x=>x.textContent).join(", "):"");
       out.set(p,{path:p,title,subtitle});
-      if(row) represented.add(row);
+      if(row && (!row.matches?.(trackRows) || p.startsWith("/track/"))) represented.add(row);
     }
     // Spotify's virtualized library and search may use divs/rows, not links.
     // These are user-visible real entries, not guessed Spotify IDs.
-    for(const row of root.querySelectorAll(kind && kind!=="track" ? libraryRows : trackRows)) {
+    for(const row of root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows : trackRows+","+cards+","+libraryRows)) {
       if(represented.has(row)) continue;
       const realKind=kind==="track" || (!kind && row.matches(trackRows))?"track":localKind(row,filtered?kind:"");
       if(!realKind || (kind && kind!==realKind)) continue;
@@ -121,10 +122,10 @@
         element.click(); await sleep(250); break;
       }
     }
-    const filter=await waitFor(()=>[...library().querySelectorAll(filterSelector)].find(el=>filters[target].test(label(el))),1500);
+    const filter=await waitFor(()=>[...(library()?.querySelectorAll(filterSelector)||[])].find(el=>filters[target].test(label(el))),2500);
     if(filter&&!active(filter)) {filter.click();await sleep(350);}
     const filtered=!!filter;
-    await waitFor(()=>entries(library(),kind,target,filtered).length,4000);
+    await waitFor(()=>entries(library(),kind,target,filtered).length,6500);
     return collect(library(),kind,target,filtered);
   }
   async function getLocal(id) {
@@ -164,6 +165,10 @@
     } else if(!p||!await navigate(p)) return [];
     await waitFor(()=>entries(main(),null,p).length||main()?.querySelector(actionPlay),5000);
     const items=await collect(main(),null,p);
+    if(p==="/" && !items.length) {
+      const fallback=await collect(library(),null,"/");
+      items.push(...fallback);
+    }
     if(p!=="/" && !p.startsWith("/track/") && main()?.querySelector(actionPlay))
       items.unshift({path:p,title:"Play all",subtitle:"",playAll:true});
     return items.filter(x=>x.path!==p||x.playAll);
@@ -192,7 +197,15 @@
     }
     const p=path(target);
     if(!p) return false;
-    if(p.startsWith("/track/")&&clickPlay(trackButton(p))) return true;
+    if(p.startsWith("/track/")) {
+      if(clickPlay(trackButton(p))) return true;
+      const link=main() && candidates(main()).find(a=>itemPath(a)===p);
+      const row=link?.closest("[data-testid=tracklist-row],[role=row]");
+      if(row) {
+        row.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));
+        if(clickPlay(await waitFor(()=>row.querySelector(playSelector),1000)))return true;
+      }
+    }
     if(!await navigate(p)) return false;
     return clickPlay(await waitFor(()=>main()?.querySelector(actionPlay)||(p.startsWith("/track/")&&trackButton(p)),5000));
   }
@@ -221,14 +234,13 @@
     return clickPlay(await waitFor(()=>document.querySelector('[data-testid=control-button-playpause],[data-testid=play-pause-button]'),2500));
   }
   let serial=Promise.resolve(), port=null;
-  function connect() {
-    let current;
-    try {current=browser.runtime.connectNative("onlyfy-car");}
-    catch (_) {setTimeout(connect,2000);return;}
-    port=current;
-    current.onMessage.addListener(request=>{
-      if(!Number.isInteger(request?.id)||typeof request.target!=="string") return;
-      serial=serial.then(async()=>{
+  const completed=new Map(), running=new Set();
+  function respond(request,send) {
+    if(!Number.isInteger(request?.id)||typeof request.target!=="string") return;
+    if(completed.has(request.id)){send(completed.get(request.id));return;}
+    if(running.has(request.id))return;
+    running.add(request.id);
+    serial=serial.then(async()=>{
         const result={id:request.id,ok:false,items:[]};
         const local=/^\/onlyfy-local\/(track|artist|album|playlist)\/[a-z0-9]+$/.exec(request.target);
         if(local && !localRows.has(request.target) && request.entry && typeof request.entry.source==="string") {
@@ -238,16 +250,26 @@
             localRows.set(request.target,{row:null,source,kind:local[1],title,subtitle});
         }
         try {
-          if(request.action==="browse") {result.items=await browse(request.target);result.ok=true;}
+          if(request.action==="browse") {result.items=await browse(request.target);result.ok=result.items.length>0 || !!document.querySelector('[data-testid="empty-state"],[data-testid="empty-library"],[data-testid="empty-playlist"]');}
           else if(request.action==="play") result.ok=await play(request.target);
           else if(request.action==="search") result.ok=await search(request.target);
           else if(request.action==="resume") result.ok=await resume();
         } catch(error) {
           if(error instanceof NavigationNeeded) result.redirect=error.target;
         }
-        try {current.postMessage(result);}catch(_){}
-      });
+        running.delete(request.id);
+        // Redirect responses are not cached: a new page must execute the
+        // original command after navigation.
+        if(!result.redirect){completed.set(request.id,result);if(completed.size>100)completed.delete(completed.keys().next().value);}
+        try {send(result);}catch(_){}
     });
+  }
+  function connect() {
+    let current;
+    try {current=browser.runtime.connectNative("onlyfy-car");}
+    catch (_) {setTimeout(connect,2000);return;}
+    port=current;
+    current.onMessage.addListener(request=>respond(request,result=>current.postMessage(result)));
     current.onDisconnect?.addListener(()=>{
       if(port!==current) return;
       port=null;setTimeout(connect,1000);
@@ -255,4 +277,16 @@
     try {current.postMessage({ready:true});}catch(_){}
   }
   connect();
+  // Native port messaging is fast; one-shot messaging is a separate recovery
+  // path for web processes whose port has been disconnected or suspended.
+  if(typeof browser.runtime.sendNativeMessage==="function") {
+    const poll=async()=>{
+      try {
+        const request=await browser.runtime.sendNativeMessage("onlyfy-car",{type:"poll",route:route(),busy:running.size>0});
+        if(request) respond(request,result=>browser.runtime.sendNativeMessage("onlyfy-car",{...result,type:"result"}).catch(()=>{}));
+      } catch(_) {}
+      setTimeout(poll,port?2000:700);
+    };
+    poll();
+  }
 })();

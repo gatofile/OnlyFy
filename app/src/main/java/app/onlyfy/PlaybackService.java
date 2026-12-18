@@ -133,8 +133,7 @@ public final class PlaybackService extends Service {
         session.setPlaybackState(new PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PREPARE |
                 PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PREPARE_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH)
-            .setState(PlaybackState.STATE_ERROR, 0, 0f)
-            .setErrorMessage("Choose music from Library or use voice search. Sign in on your phone only if needed.").build());
+            .setState(PlaybackState.STATE_NONE, 0, 0f).build());
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {

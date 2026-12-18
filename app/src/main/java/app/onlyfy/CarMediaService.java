@@ -25,6 +25,12 @@ public final class CarMediaService extends MediaBrowserService {
     private static CarMediaService instance;
     private FyApp app;
     private boolean bound;
+    private static final String RETRY="onlyfy:retry:";
+    private final java.util.Set<String> loading=new java.util.HashSet<>();
+    private final java.util.Set<String> requested=new java.util.HashSet<>();
+    private final java.util.Map<String,Long> fetched=new java.util.HashMap<>();
+    private final java.util.Set<String> failed=new java.util.HashSet<>();
+    private final java.util.Map<String,java.util.List<MediaBrowser.MediaItem>> rows=new java.util.HashMap<>();
     private final ServiceConnection connection = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             if (getSessionToken() == null && binder instanceof PlaybackService.LocalBinder) {
@@ -80,16 +86,48 @@ public final class CarMediaService extends MediaBrowserService {
             CarBrowseBridge.SECTIONS.forEach((id,title) -> items.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+id,title,"",false)));
             result.sendResult(items); return;
         }
-        String target = parentId.startsWith(CarBrowseBridge.SECTION) ? parentId.substring(CarBrowseBridge.SECTION.length()) :
-            parentId.startsWith(CarBrowseBridge.PREFIX) ? parentId.substring(CarBrowseBridge.PREFIX.length()) : "";
+        String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
+        String target = actual.startsWith(CarBrowseBridge.SECTION) ? actual.substring(CarBrowseBridge.SECTION.length()) :
+            actual.startsWith(CarBrowseBridge.PREFIX) ? actual.substring(CarBrowseBridge.PREFIX.length()) : "";
         if (!CarBrowseBridge.SECTIONS.containsKey(target) && !CarBrowseBridge.path(target)) {
-            result.sendResult(Collections.emptyList()); return;
+            result.sendResult(null); return;
         }
-        result.detach();
+        requested.add(actual);
+        boolean newRetry=parentId.startsWith(RETRY) && requested.add(parentId);
+        long age=android.os.SystemClock.elapsedRealtime()-fetched.getOrDefault(actual,-60_000L);
+        if (newRetry || age>30_000L) fetch(actual,target);
+        List<MediaBrowser.MediaItem> items=rows.get(actual);
+        if (items!=null && !items.isEmpty()) { result.sendResult(items); return; }
+        // Return immediately: several Auto hosts stop waiting for a detached
+        // result while a cold web browser is still starting. Refresh on arrival.
+        String title=loading.contains(actual)?"Loading music…":failed.contains(actual)?"Tap to retry":"No music found — refresh";
+        result.sendResult(Collections.singletonList(CarBrowseBridge.item(RETRY+actual,title,
+            loading.contains(actual)?"Library is opening":failed.contains(actual)?"Check connection or sign in once on phone":"",false)));
+    }
+
+    private void fetch(String parent,String target) {
+        if (!loading.add(parent)) return;
+        fetched.put(parent,android.os.SystemClock.elapsedRealtime());
         app.carBrowse.request("browse",target,response -> {
-            List<MediaBrowser.MediaItem> items=CarBrowseBridge.items(response);
-            result.sendResult(response==null ? CarBrowseBridge.items(app.carBrowse.cached(target)) : items);
+            loading.remove(parent);
+            if (instance!=this) return;
+            boolean ok=response!=null && response.optBoolean("ok");
+            if (ok) { rows.put(parent,CarBrowseBridge.items(response)); failed.remove(parent); }
+            else failed.add(parent);
+            fetched.put(parent,android.os.SystemClock.elapsedRealtime());
+            notifyChildrenChanged(parent);
+            if (requested.contains(RETRY+parent)) notifyChildrenChanged(RETRY+parent);
         });
+    }
+
+    static void bridgeReady() {
+        if(instance==null) return;
+        CarMediaService service=instance;
+        for(String parent:new java.util.ArrayList<>(service.requested)) {
+            if(parent.startsWith(RETRY) || !service.failed.contains(parent)) continue;
+            String target=parent.startsWith(CarBrowseBridge.SECTION)?parent.substring(CarBrowseBridge.SECTION.length()):parent.substring(CarBrowseBridge.PREFIX.length());
+            service.fetch(parent,target);
+        }
     }
 
     @Override public void onLoadItem(String itemId, Result<MediaBrowser.MediaItem> result) {

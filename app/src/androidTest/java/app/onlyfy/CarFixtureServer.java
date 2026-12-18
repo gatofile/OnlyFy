@@ -1,0 +1,60 @@
+package app.onlyfy;
+
+import java.net.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+
+/** Offline Spotify-shaped test page. Never shipped in the release APK. */
+final class CarFixtureServer implements AutoCloseable {
+    private final ServerSocket server;
+    CarFixtureServer() throws IOException {
+        server=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"));
+        Thread worker=new Thread(()->{
+            while(!server.isClosed()) {
+                try(Socket socket=server.accept()) {
+                    socket.setSoTimeout(3000);
+                    BufferedReader in=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8));
+                    String request=in.readLine();
+                    if(request==null) continue;
+                    String line;
+                    while((line=in.readLine())!=null&&!line.isEmpty()) {}
+                    byte[] content=HTML.getBytes(StandardCharsets.UTF_8);
+                    OutputStream out=socket.getOutputStream();
+                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "+content.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    out.write(content); out.flush();
+                } catch(IOException ignored) {}
+            }
+        },"OnlyFy test fixture");
+        worker.setDaemon(true);worker.start();
+    }
+    String origin(){return "http://127.0.0.1:"+server.getLocalPort();}
+    @Override public void close() throws IOException {server.close();}
+    private static final String HTML="""
+        <!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Car browse fixture</title></head>
+        <body><div id="Desktop_LeftSidebar_Id">
+        <button aria-pressed="false">Playlists</button><button aria-pressed="false">Artists</button><button aria-pressed="false">Albums</button>
+        <a href="/playlist/testplaylist">Car playlist</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a>
+        </div><main id="main-view"></main><audio loop></audio>
+        <script>
+        const main=document.querySelector('main'), audio=document.querySelector('audio');
+        const samples=16000*12,wav=new ArrayBuffer(44+samples*2),dv=new DataView(wav);
+        function ascii(o,s){for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));}
+        ascii(0,'RIFF');dv.setUint32(4,36+samples*2,true);ascii(8,'WAVE');ascii(12,'fmt ');
+        dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+        dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);
+        ascii(36,'data');dv.setUint32(40,samples*2,true);
+        for(let i=0;i<samples;i++)dv.setInt16(44+i*2,Math.round(1000*Math.sin(i*440*2*Math.PI/16000)),true);
+        audio.src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
+        function play(title){navigator.mediaSession.metadata=new MediaMetadata({title,artist:'Car artist'});audio.play();}
+        navigator.mediaSession.setActionHandler('play',()=>audio.play());
+        navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
+        function render(){
+          if(location.pathname==='/')main.innerHTML='<a href="/playlist/testplaylist">Car playlist</a>';
+          else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div>';
+          main.querySelectorAll('button').forEach(b=>b.onclick=()=>play('Car song'));
+        }
+        render();document.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();history.pushState({},'',a.getAttribute('href'));render();}});
+        document.querySelectorAll('#Desktop_LeftSidebar_Id button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
+        </script></body></html>
+        """;
+}
