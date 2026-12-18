@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.util.Log;
 import android.support.v4.media.MediaBrowserCompat;
-import android.support.v4.media.session.MediaControllerCompat;
 import androidx.annotation.NonNull;
 import androidx.car.app.CarAppService;
 import androidx.car.app.CarContext;
@@ -93,7 +92,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
     private static final class PlaybackScreen extends Screen {
         private final FyApp app;
         private MediaBrowserCompat browser;
-        private MediaControllerCompat controller;
         private boolean registered, closed, failed;
         private int lastShuffle=Integer.MIN_VALUE,lastRepeat=Integer.MIN_VALUE;
         private boolean lastShuffleEnabled,lastRepeatEnabled;
@@ -111,7 +109,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     @Override public void onConnected(){
                         if(closed)return;
                         try{
-                            controller=new MediaControllerCompat(app,browser.getSessionToken());
                             MediaPlaybackManager manager=(MediaPlaybackManager)getCarContext()
                                 .getCarService(CarContext.MEDIA_PLAYBACK_SERVICE);
                             manager.registerMediaPlaybackToken(browser.getSessionToken());
@@ -131,7 +128,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         private void unavailable(){
             if(closed)return;
-            registered=false;failed=true;controller=null;
+            registered=false;failed=true;
             activeScreens.remove(this);PlaybackService.refresh();
             invalidate();
         }
@@ -140,7 +137,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
             closed=true;registered=false;
             activeScreens.remove(this);
             if(browser!=null){browser.disconnect();browser=null;}
-            controller=null;
             PlaybackService.refresh();
         }
         private boolean shuffleEnabled(){return PlaybackService.hasTrack() && app.carBrowse.shuffleAvailable();}
@@ -155,8 +151,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }
         }
         private void toggle(String action){
-            if(!closed && registered && controller!=null)
-                controller.getTransportControls().sendCustomAction(action,null);
+            if(!closed && registered)PlaybackService.toggleCarMode(action);
         }
         @Override @NonNull public Template onGetTemplate(){
             if(registered){

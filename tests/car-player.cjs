@@ -9,15 +9,23 @@ async function fixture(path,kind) {
   let shuffle=0,repeat=0,toggles=0;
   const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?String(!!shuffle):null,click:()=>{shuffle=1-shuffle;toggles++}},
     repeat:{getAttribute:n=>n==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,click:()=>{repeat=(repeat+1)%3;toggles++}}};
-  const document={querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):
-    (s.includes('control-button-shuffle')||s.includes('aria-label*="shuffle"'))?(kind==='modes'?modeButton.shuffle:null):
-    (s.includes('control-button-repeat')||s.includes('aria-label*="repeat"'))?(kind==='modes'?modeButton.repeat:null):main,querySelectorAll:()=>[]};
+  const document={querySelector:s=>s.includes('control-button-playpause')?(['resume','overlap'].includes(kind)?button:null):
+    (s.includes('control-button-shuffle')||s.includes('aria-label*="shuffle"'))?(['modes','overlap'].includes(kind)?modeButton.shuffle:null):
+    (s.includes('control-button-repeat')||s.includes('aria-label*="repeat"'))?(['modes','overlap'].includes(kind)?modeButton.repeat:null):main,querySelectorAll:()=>[]};
   const port={onMessage:{addListener:fn=>receiver=fn},onDisconnect:{addListener(){}},postMessage:r=>results.push(r)};
   const window={};window.top=window;
   const context={window,document,navigator:{mediaSession},location:{pathname:path,origin:'https://open.spotify.com'},URL,
     Date:{now:()=>clock+=1000},setTimeout:f=>{if(f.name!=='poll')queueMicrotask(f)},browser:{runtime:{connectNative:()=>port,sendMessage:async()=>null}}};
   vm.runInNewContext(script,context);
   await new Promise(setImmediate);assert.equal(clicks,0,'no autoplay');
+  if(kind==='overlap'){
+    const resume=receiver({id:1,action:'resume'});
+    await receiver({id:2,action:'shuffle'}); // user clicked while resume was still in flight
+    await resume; await new Promise(setImmediate);
+    assert.equal(clicks,1);assert.equal(toggles,1);
+    assert.equal(results.at(-1).id,2);assert.equal(results.at(-1).modes.shuffle,1);
+    return;
+  }
   if(kind==='modes'){
     assert.equal(results[0].modes.shuffleAvailable,true);assert.equal(results[0].modes.repeatAvailable,true);
     for(const [id,action,expected] of [[1,'shuffle',1],[2,'shuffle',0],[3,'repeat',1],[4,'repeat',2],[5,'repeat',0]]){
@@ -40,4 +48,4 @@ async function fixture(path,kind) {
   if(kind==='cancel'){assert.equal(clicks,0);assert.equal(results.length,1);}
   if(kind==='empty'){assert.equal(clicks,0);assert.equal(results.at(-1).ok,false);}
 }
-(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation, empty player, shuffle/loop changes and duplicate commands');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/','overlap']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation, empty player, shuffle/loop changes duplicate commands and queued mode during startup');})().catch(e=>{console.error(e);process.exitCode=1;});

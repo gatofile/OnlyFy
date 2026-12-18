@@ -31,6 +31,7 @@ public final class PlaybackService extends Service {
             current.starting = false; current.ui.removeCallbacks(current.resumeFallback); current.ui.removeCallbacks(current.startTimeout);
             current.waitingForNext = false; current.ui.removeCallbacks(current.endSession);
             current.stopped = false;
+            current.app.carBrowse.confirmPlaying();
             if (current.started) { current.update(true); return; }
         }
         try { app.startForegroundService(new Intent(app, PlaybackService.class)); }
@@ -89,12 +90,7 @@ public final class PlaybackService extends Service {
             @Override public void onSeekTo(long milliseconds) {
                 if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
             }
-            @Override public void onCustomAction(String action,Bundle extras) {
-                if(!CarMediaService.connected() || !hasTrack())return;
-                String mode=CAR_SHUFFLE.equals(action) && app.carBrowse.shuffleAvailable() ? "shuffle" :
-                    CAR_REPEAT.equals(action) && app.carBrowse.repeatAvailable() ? "repeat" : null;
-                if(mode!=null)app.carBrowse.toggleMode(mode,response->update(false));
-            }
+            @Override public void onCustomAction(String action,Bundle extras) { toggleCarMode(action); }
             @Override public void onSkipToNext() { if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
             @Override public void onSkipToPrevious() { if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
         });
@@ -105,6 +101,20 @@ public final class PlaybackService extends Service {
         session.setExtras(reserved);
         current = this;
         update(false);
+    }
+
+    /** Header actions run in this process: don't send them through an
+     * asynchronous Android MediaController round trip to our own service. */
+    static void toggleCarMode(String action) {
+        PlaybackService service=current;
+        if(service==null || !CarMediaService.connected() || !hasTrack())return;
+        FyApp app=service.app;
+        String mode=CAR_SHUFFLE.equals(action) && app.carBrowse.shuffleAvailable() ? "shuffle" :
+            CAR_REPEAT.equals(action) && app.carBrowse.repeatAvailable() ? "repeat" : null;
+        if(mode!=null) {
+            android.util.Log.i("OnlyFyCar","Playback mode requested: "+mode);
+            app.carBrowse.toggleMode(mode,response->service.update(false));
+        }
     }
 
     private boolean supports(long feature) {

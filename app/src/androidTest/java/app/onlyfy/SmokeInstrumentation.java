@@ -301,8 +301,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         java.util.concurrent.atomic.AtomicReference<java.util.List<androidx.car.app.model.Action>> actions=new java.util.concurrent.atomic.AtomicReference<>();
         runOnMainSync(()->{
             var template=CarPlaybackTemplateService.playbackTemplate(app,app.carBrowse.shuffleMode(),app.carBrowse.repeatMode(),enabled,enabled,
-                ()->carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null),
-                ()->carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null));
+                ()->PlaybackService.toggleCarMode(PlaybackService.CAR_SHUFFLE),
+                ()->PlaybackService.toggleCarMode(PlaybackService.CAR_REPEAT));
             check(template.getHeader()!=null,"Playback template must have a header");
             actions.set(template.getHeader().getEndHeaderActions());
         });

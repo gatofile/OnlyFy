@@ -202,8 +202,8 @@ jobs:
             adb shell dumpsys package app.onlyfi | grep -F 'versionName=1.4.1.03b'
             adb logcat -c
             adb shell am start -W -n app.onlyfi/app.onlyfy.MainActivity
-            for attempt in $(seq 15); do adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.4.1.4' && break; sleep 2; done
-            adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.4.1.4'
+            for attempt in $(seq 15); do adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.4.1.5' && break; sleep 2; done
+            adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance 1.4.1.5'
             adb shell pidof app.onlyfi
             adb shell am force-stop app.onlyfi
             adb shell cmd package query-services --brief -a android.media.browse.MediaBrowserService -p app.onlyfi | tee car-services.txt

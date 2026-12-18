@@ -18,7 +18,7 @@
     return pauseLabel(globalButton()) || [...document.querySelectorAll("audio")].some(a => !a.paused && !a.ended);
   };
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-  let port, active, lastResult;
+  let port, active, lastResult, queued;
   const rpc = async data => {
     try { if (typeof browser.runtime.sendMessage === "function") return await browser.runtime.sendMessage({onlyfyCar:true,data}); } catch (_) {}
     return browser.runtime.sendNativeMessage("onlyfy_car",data);
@@ -117,6 +117,7 @@
   async function command(data) {
     if (!data || !Number.isInteger(data.id)) return;
     if (data.action==="cancel") {
+      if (queued?.id===data.id)queued=null;
       if (active?.id===data.id) {
         active.cancelled=true;
         if (active.clicked && playing()) {
@@ -126,7 +127,13 @@
       }
       return;
     }
-    if (!["resume","shuffle","repeat"].includes(data.action) || active) return;
+    if (!["resume","shuffle","repeat"].includes(data.action)) return;
+    if (active) {
+      // The native media session may confirm Play before the JS Play command
+      // finishes. Keep the next explicit button press, rather than dropping it.
+      if(data.id>active.id && (!queued || data.id>=queued.id))queued=data;
+      return;
+    }
     if (lastResult?.id===data.id) { send(lastResult); return; }
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false};
@@ -139,6 +146,7 @@
       }
     } else { lastResult={id:token.id,...result,modes:modes()}; send(lastResult); }
     active=null;
+    if(queued){const next=queued;queued=null;command(next);}
   }
   try {
     port=browser.runtime.connectNative("onlyfy_car");

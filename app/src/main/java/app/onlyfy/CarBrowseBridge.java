@@ -55,22 +55,53 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             app.ensureCarDisplay();flush();
         } catch(Exception error){pending=null;callback.accept(null);}
     }
+    // A real native playback event confirms a resume even if the web
+    // acknowledgement is still in flight. Late responses are ignored by ID.
+    void confirmPlaying() {
+        Pending request=pending;
+        if(request==null || !"resume".equals(request.message.optString("action")))return;
+        pending=null;
+        try{request.callback.accept(new JSONObject().put("ok",true));}
+        catch(org.json.JSONException impossible){request.callback.accept(null);}
+        drainModes();
+    }
+    private static final class ModeRequest {
+        final String mode; final Consumer<JSONObject> callback;
+        ModeRequest(String mode,Consumer<JSONObject> callback){this.mode=mode;this.callback=callback;}
+    }
+    private final java.util.ArrayDeque<ModeRequest> modeQueue=new java.util.ArrayDeque<>();
     void toggleMode(String mode,Consumer<JSONObject> callback) {
-        if(app.closing || pending!=null || !("shuffle".equals(mode)||"repeat".equals(mode))){
+        if(app.closing || !("shuffle".equals(mode)||"repeat".equals(mode)) || modeQueue.size()>=4){
             callback.accept(null);return;
         }
+        modeQueue.addLast(new ModeRequest(mode,callback));
+        drainModes();
+    }
+    private void drainModes() {
+        if(app.closing || pending!=null || modeQueue.isEmpty())return;
+        ModeRequest next=modeQueue.removeFirst();
         try {
-            JSONObject message=new JSONObject().put("id",++sequence).put("action",mode);
-            Pending request=new Pending(message,callback);pending=request;
-            ui.postDelayed(()->{if(pending==request){cancel();callback.accept(null);}},8_000L);
+            JSONObject message=new JSONObject().put("id",++sequence).put("action",next.mode);
+            Pending request=new Pending(message,next.callback);pending=request;
+            ui.postDelayed(()->{
+                if(pending==request){
+                    cancelPending();
+                    android.util.Log.w("OnlyFyCar","Playback mode timed out: "+next.mode);
+                    next.callback.accept(null); drainModes();
+                }
+            },12_000L);
             flush();
-        } catch(Exception error){pending=null;callback.accept(null);}
+        } catch(Exception error){pending=null;next.callback.accept(null);drainModes();}
     }
     private JSONObject cancellation() {
         try{return new JSONObject().put("action","cancel").put("id",cancelled);}
         catch(Exception impossible){return null;}
     }
     void cancel() {
+        modeQueue.clear();
+        cancelPending();
+    }
+    private void cancelPending(){
         if(pending==null)return;
         cancelled=pending.message.optInt("id");pending=null;
         if(port!=null)try{port.postMessage(cancellation());}catch(RuntimeException ignored){}
@@ -114,7 +145,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             try{request.message.put("id",++sequence);}catch(Exception impossible){}
             app.openSpotifyLink("https://open.spotify.com"+redirect);return;
         }
-        pending=null;updateModes(data);request.callback.accept(data);
+        pending=null;updateModes(data);request.callback.accept(data);drainModes();
+        if(!"resume".equals(request.message.optString("action")))
+            android.util.Log.i("OnlyFyCar","Playback mode result "+request.message.optString("action")+" ok="+data.optBoolean("ok")+" shuffle="+shuffle+" repeat="+repeat);
     }
     @Override public GeckoResult<Object> onMessage(String nativeApp,Object message,WebExtension.MessageSender sender) {
         if(!(message instanceof JSONObject))return GeckoResult.fromValue(null);
