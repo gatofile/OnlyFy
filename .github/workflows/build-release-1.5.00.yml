@@ -236,7 +236,7 @@ jobs:
             adb shell am force-stop app.onlyfi
             adb logcat -c
             adb shell am instrument -w -e phoneMedia true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee phone-media.txt
-            grep -F 'PASS: phone browser playback, Android player pause/resume, background playback and notification cleanup.' phone-media.txt || { adb logcat -d -b crash; adb logcat -d -s OnlyFy:V AndroidRuntime:E GeckoView:V; exit 1; }
+            grep -F 'PASS: phone browser playback, Android player pause/resume, background playback and notification cleanup.' phone-media.txt || { adb logcat -d -b crash; adb logcat -d -s OnlyFy:V AndroidRuntime:E GeckoView:V; adb shell dumpsys notification | grep -F -C 4 app.onlyfi || true; adb shell dumpsys activity services app.onlyfi; exit 1; }
 
   publish:
     needs: upgrade

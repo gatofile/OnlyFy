@@ -543,11 +543,31 @@ public final class SmokeInstrumentation extends Instrumentation {
                 carController.getTransportControls().skipToPrevious();
                 await(() -> carHasTitle("OnlyFy Test"), "Car previous did not reach Gecko media session");
             }
-            check(activity.getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 1,
-                "Playback must expose exactly one media notification");
-            android.app.Notification posted = activity.getSystemService(android.app.NotificationManager.class).getActiveNotifications()[0].getNotification();
-            android.media.session.MediaSession.Token postedToken = posted.extras.getParcelable(android.app.Notification.EXTRA_MEDIA_SESSION);
-            check(controller.getSessionToken().equals(postedToken), "The notification must link to the active Android media session");
+            android.app.NotificationManager notifications = activity.getSystemService(android.app.NotificationManager.class);
+            // MediaSession state can become visible before Android's notification service
+            // has finished posting the foreground media notification, especially after an upgrade.
+            // Wait for the real notification, not just for the playback state.
+            try {
+                await(() -> {
+                    android.service.notification.StatusBarNotification[] active = notifications.getActiveNotifications();
+                    if (active.length != 1) return false;
+                    android.app.Notification posted = active[0].getNotification();
+                    android.media.session.MediaSession.Token postedToken =
+                        posted.extras.getParcelable(android.app.Notification.EXTRA_MEDIA_SESSION);
+                    return controller.getSessionToken().equals(postedToken);
+                }, "Playback must expose exactly one media notification linked to the active Android media session");
+            } catch (AssertionError e) {
+                android.service.notification.StatusBarNotification[] active = notifications.getActiveNotifications();
+                StringBuilder details = new StringBuilder(" active=").append(active.length)
+                    .append(" notificationsEnabled=").append(notifications.areNotificationsEnabled());
+                for (android.service.notification.StatusBarNotification item : active) {
+                    details.append(" id=").append(item.getId())
+                        .append(" channel=").append(item.getNotification().getChannelId())
+                        .append(" tokenMatches=").append(controller.getSessionToken().equals(
+                            item.getNotification().extras.getParcelable(android.app.Notification.EXTRA_MEDIA_SESSION)));
+                }
+                throw new AssertionError(e.getMessage() + details, e);
+            }
             android.app.NotificationChannel channel = activity.getSystemService(android.app.NotificationManager.class).getNotificationChannel("media_playback");
             check(channel != null && channel.getSound() == null && channel.getImportance() <= android.app.NotificationManager.IMPORTANCE_LOW,
                 "The playback notification must be silent");
@@ -593,7 +613,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 runOnMainSync(() -> carBrowser.disconnect());
             }
             await(() -> PlaybackService.sessionToken() == null, "Stopping playback did not release the Android media session");
-            check(activity.getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 0,
+            await(() -> notifications.getActiveNotifications().length == 0,
                 "Stopping playback must remove the media notification");
             result.putString("stream", carMediaTest
                 ? "PASS: Android Auto media browser cold start, shared session, live metadata, next/previous/seek, background pause/resume, stop and cleanup.\n"
