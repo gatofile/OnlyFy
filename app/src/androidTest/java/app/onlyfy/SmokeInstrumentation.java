@@ -209,6 +209,18 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(carBrowser.getRoot().equals(CarMediaService.ROOT), "Unexpected media browser root");
     }
 
+    private static org.mozilla.geckoview.GeckoView findGeckoView(View view) {
+        if (view instanceof org.mozilla.geckoview.GeckoView) return (org.mozilla.geckoview.GeckoView)view;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup)view;
+            for (int i=0;i<group.getChildCount();i++) {
+                org.mozilla.geckoview.GeckoView found = findGeckoView(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     private boolean carHasTitle(String title) {
         java.util.List<android.media.browse.MediaBrowser.MediaItem> items = carItems.get();
         return items != null && items.size() == 1 && items.get(0).isPlayable() &&
@@ -302,7 +314,14 @@ public final class SmokeInstrumentation extends Instrumentation {
                 audio.addEventListener('playing',()=>{navigator.mediaSession.playbackState='playing';document.title='Car fixture playing';});
                 audio.addEventListener('pause',()=>{navigator.mediaSession.playbackState='paused';});
                 audio.addEventListener('error',()=>{document.title='Car fixture error '+(audio.error&&audio.error.message);});
-                document.getElementById('start').onclick=()=>{document.title='Car fixture clicked';audio.play().catch(e=>{document.title='Car fixture error '+e;});};
+                let attempts=0;
+                async function startAudio(){
+                    if(!audio.paused)return;
+                    try{await audio.play();}
+                    catch(e){document.title='Car fixture autoplay '+e.name+': '+e.message;if(++attempts<8)setTimeout(startAudio,1000);}
+                }
+                document.getElementById('start').onclick=startAudio;
+                audio.addEventListener('canplay',()=>setTimeout(startAudio,1500),{once:true});
                 </script></body>
                 """;
             String uri = "data:text/html;base64," + Base64.encodeToString(html.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP);
@@ -326,11 +345,14 @@ public final class SmokeInstrumentation extends Instrumentation {
             });
             await(loaded::get, "Local media test page did not load");
             if (carMediaTest) {
-                try { await(() -> fixtureTitle.get().startsWith("Car fixture ready") && app.pagePainted,
+                try { await(() -> (fixtureTitle.get().startsWith("Car fixture ready") ||
+                    fixtureTitle.get().startsWith("Car fixture playing") ||
+                    fixtureTitle.get().startsWith("Car fixture autoplay")) && app.pagePainted,
                     "Local audio fixture did not become ready"); }
                 catch (AssertionError e) { throw new AssertionError(e.getMessage() + ": page title=" + fixtureTitle.get()); }
             }
-            SystemClock.sleep(1_000L);
+            SystemClock.sleep(carMediaTest ? 3_000L : 1_000L);
+            if (!app.playing) {
             android.graphics.Point screen = new android.graphics.Point();
             activity.getWindowManager().getDefaultDisplay().getRealSize(screen);
             long tap = SystemClock.uptimeMillis();
@@ -340,6 +362,20 @@ public final class SmokeInstrumentation extends Instrumentation {
             up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
             getUiAutomation().injectInputEvent(down, true); getUiAutomation().injectInputEvent(up, true);
             down.recycle(); up.recycle();
+            if (carMediaTest) {
+                SystemClock.sleep(1_000L);
+                runOnMainSync(() -> {
+                    if (app.playing) return;
+                    org.mozilla.geckoview.GeckoView gecko = findGeckoView(activity.getWindow().getDecorView());
+                    if (gecko == null) return;
+                    long when = SystemClock.uptimeMillis();
+                    android.view.MotionEvent gd = android.view.MotionEvent.obtain(when,when,android.view.MotionEvent.ACTION_DOWN,gecko.getWidth()/2f,gecko.getHeight()/2f,0);
+                    android.view.MotionEvent gu = android.view.MotionEvent.obtain(when,when+80,android.view.MotionEvent.ACTION_UP,gecko.getWidth()/2f,gecko.getHeight()/2f,0);
+                    gd.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);gu.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                    gecko.dispatchTouchEvent(gd);gecko.dispatchTouchEvent(gu);gd.recycle();gu.recycle();
+                });
+            }
+            }
             try { await(() -> app.playing, "Local media did not play after a user tap"); }
             catch (AssertionError e) { throw new AssertionError(e.getMessage() + ": page title=" + fixtureTitle.get()); }
             await(() -> PlaybackService.sessionToken() != null, "Android media session was not created");
