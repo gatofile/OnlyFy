@@ -2,6 +2,13 @@ package app.onlyfy;
 
 import android.content.ComponentName;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.util.LruCache;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -51,6 +58,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
         MediaBrowserCompat browser;
         MediaControllerCompat controller;
         FyApp app;
+        final LruCache<Uri,Bitmap> art = new LruCache<>(96);
+        final Set<Uri> artPending = new HashSet<>();
+        final ExecutorService artWorkers = Executors.newFixedThreadPool(3);
+        final Runnable refreshArt=()->{if(!this.closed&&controller!=null){Screen top=getCarContext().getCarService(ScreenManager.class).getTop();if(top instanceof CatalogScreen)top.invalidate();}};
         CatalogScreen root;
         boolean failed, closed;
         @Override @NonNull public Screen onCreateScreen(@NonNull Intent intent) {
@@ -60,6 +71,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     closed=true;
                     if(browser!=null)browser.disconnect();
                     controller=null;
+                    artWorkers.shutdownNow();ui.removeCallbacks(refreshArt);art.evictAll();
                 }
             });
             root = new CatalogScreen(this, "home", "Home", 0);
@@ -103,6 +115,20 @@ public final class CarPlaybackTemplateService extends CarAppService {
             ScreenManager manager=getCarContext().getCarService(ScreenManager.class);
             if(!(manager.getTop() instanceof PlayerScreen))manager.push(new PlayerScreen(this));
         }
+        void loadArtwork(List<MediaBrowser.MediaItem> items) {
+            if(closed)return;
+            int count=0;
+            for(MediaBrowser.MediaItem item:items){
+                Uri uri=item.getDescription().getIconUri();
+                if(uri==null||!"content".equals(uri.getScheme())||!"app.onlyfi.carart".equals(uri.getAuthority()))continue;
+                if(++count>24)break;
+                if(art.get(uri)!=null||!artPending.add(uri))continue;
+                artWorkers.execute(()->{
+                    Bitmap bitmap=CarArtworkProvider.thumbnail(app,uri);
+                    ui.post(()->{if(closed)return;artPending.remove(uri);if(bitmap!=null){art.put(uri,bitmap);ui.removeCallbacks(refreshArt);ui.postDelayed(refreshArt,180);}});
+                });
+            }
+        }
         void queue() {
             getCarContext().getCarService(ScreenManager.class).popToRoot();
             root.select("queue");
@@ -116,8 +142,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
     private static CarIcon icon(CarContext c,int res) {
         return new CarIcon.Builder(IconCompat.createWithResource(c,res)).build();
     }
-    private static CarIcon artwork(CarContext c,MediaDescription d) {
+    private static CarIcon artwork(CarSession session,CarContext c,MediaDescription d) {
         if(d.getIconBitmap()!=null)return new CarIcon.Builder(IconCompat.createWithBitmap(d.getIconBitmap())).build();
+        Bitmap bitmap=d.getIconUri()==null?null:session.art.get(d.getIconUri());
+        if(bitmap!=null)return new CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build();
         if(d.getIconUri()!=null && "content".equals(d.getIconUri().getScheme()))
             return new CarIcon.Builder(IconCompat.createWithContentUri(d.getIconUri())).build();
         return icon(c,R.drawable.ic_car_library);
@@ -164,13 +192,13 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(search&&wanted.isEmpty()){loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;
             JSONObject cache=session.app.carBrowse.cached(wanted);
-            if(cache!=null)items=CarBrowseBridge.items(cache);
+            if(cache!=null){items=CarBrowseBridge.items(cache);session.loadArtwork(items);}
             loading=true;failed=false;loaded=true;
-            session.app.carBrowse.request(search?"searchBrowse":"browse",wanted,response->{
+            session.app.carBrowse.requestLatestBrowse(search?"searchBrowse":"browse",wanted,response->{
                 session.ui.post(()->{
                     if(destroyed||session.closed||token!=generation)return;
                     boolean ok=response!=null&&response.optBoolean("ok");
-                    if(ok)items=CarBrowseBridge.items(response);
+                    if(ok){items=CarBrowseBridge.items(response);session.loadArtwork(items);}
                     loading=false;failed=!ok;
                     invalidate();
                 });
@@ -195,7 +223,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         Row row(MediaBrowser.MediaItem item) {
             MediaDescription d=item.getDescription();
             Row.Builder row=new Row.Builder().setTitle(text(d.getTitle()))
-                .setImage(artwork(getCarContext(),d),Row.IMAGE_TYPE_SMALL);
+                .setImage(artwork(session,getCarContext(),d),Row.IMAGE_TYPE_SMALL);
             if(!text(d.getSubtitle()).isEmpty())row.addText(text(d.getSubtitle()));
             if(item.isPlayable() || depth<3)row.setOnClickListener(()->choose(item));
             return row.build();
@@ -218,51 +246,64 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 else b.setLoading(true);
                 return b.build();
             }
-            if(items.isEmpty() && loading && !"library".equals(target))return b.setLoading(true).build();
-            if("library".equals(target) && depth<3) {
-                GridSection.Builder categories=new GridSection.Builder().setTitle("Your library");
-                int count=0;
-                for(Map.Entry<String,String> filter:CarBrowseBridge.LIBRARY_FILTERS.entrySet()) {
-                    if(count++>=limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID,4))break;
-                    categories.addItem(new GridItem.Builder().setTitle(filter.getValue())
-                        .setImage(icon(getCarContext(),R.drawable.ic_car_library),GridItem.IMAGE_TYPE_LARGE)
-                        .setOnClickListener(()->getScreenManager().push(new CatalogScreen(session,filter.getKey(),filter.getValue(),depth+1))).build());
-                }
-                b.addSection(categories.build());
-            }
-            Map<String,List<MediaBrowser.MediaItem>> grids=new LinkedHashMap<>();
-            Map<String,List<MediaBrowser.MediaItem>> rows=new LinkedHashMap<>();
-            int gridRemaining=limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID,18)-("library".equals(target)?4:0);
-            int rowRemaining=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,24);
+            if(items.isEmpty() && loading)return b.setLoading(true).build();
+            // The library, queue and entity detail screens are plain lists.
+            // Home alone uses the original shelf order with image tiles.
+            final boolean home="home".equals(target);
+            int budget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,24);
+            int gridBudget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID,18);
+            List<MediaBrowser.MediaItem> display=new ArrayList<>();
             for(MediaBrowser.MediaItem item:items) {
-                MediaDescription d=item.getDescription();
-                if(!"queue".equals(target)&&item.isBrowsable()&&depth<3&&gridRemaining>0){
-                    grids.computeIfAbsent(group(d,"Albums and playlists"),key->new ArrayList<>()).add(item);gridRemaining--;
-                } else if(rowRemaining>0 && (item.isPlayable()||depth<3)) {
-                    rows.computeIfAbsent(group(d,"queue".equals(target)?"Up next":"Songs"),key->new ArrayList<>()).add(item);rowRemaining--;
+                if(item.getMediaId().startsWith(CarBrowseBridge.PLAY))continue;
+                if(!home&&!tabs&&!item.isPlayable()&&!target.startsWith("/genre/")&&!target.startsWith("/section/"))continue;
+                if(!home&&display.size()>=budget)break;
+                display.add(item);
+            }
+            if(!home){
+                RowSection.Builder section=new RowSection.Builder();
+                for(MediaBrowser.MediaItem item:display)section.addItem(row(item));
+                if(!display.isEmpty())b.addSection(section.build());
+            } else {
+                // Consecutive groups preserve the page's actual section order.
+                int remaining=24;
+                for(int offset=0;offset<display.size()&&remaining>0;){
+                    MediaBrowser.MediaItem first=display.get(offset);
+                    String heading=group(first.getDescription(),"");
+                    boolean tiles=first.isBrowsable()&&depth<3&&gridBudget>0;
+                    int end=offset+1;
+                    while(end<display.size()&&end-offset<remaining&&
+                          group(display.get(end).getDescription(),"").equals(heading)&&
+                          (display.get(end).isBrowsable()&&depth<3&&gridBudget>0)==tiles)end++;
+                    int count=Math.min(end-offset,remaining);
+                    if(tiles) {
+                        count=Math.min(count,gridBudget);
+                        GridSection.Builder section=new GridSection.Builder();
+                        if(!heading.isEmpty())section.setTitle(heading);
+                        for(int i=offset;i<offset+count;i++){
+                            MediaBrowser.MediaItem item=display.get(i);
+                            MediaDescription d=item.getDescription();
+                            GridItem.Builder tile=new GridItem.Builder().setTitle(text(d.getTitle()))
+                                .setImage(artwork(session,getCarContext(),d),GridItem.IMAGE_TYPE_LARGE)
+                                .setOnClickListener(()->choose(item));
+                            if(!text(d.getSubtitle()).isEmpty())tile.setText(text(d.getSubtitle()));
+                            section.addItem(tile.build());
+                        }
+                        b.addSection(section.build());gridBudget-=count;
+                    } else {
+                        count=Math.min(count,budget);
+                        if(count==0){offset=end;continue;}
+                        RowSection.Builder section=new RowSection.Builder();
+                        if(!heading.isEmpty())section.setTitle(heading);
+                        for(int i=offset;i<offset+count;i++)section.addItem(row(display.get(i)));
+                        b.addSection(section.build());budget-=count;
+                    }
+                    remaining-=count;offset+=count;
                 }
             }
-            for(Map.Entry<String,List<MediaBrowser.MediaItem>> g:grids.entrySet()){
-                GridSection.Builder section=new GridSection.Builder().setTitle(g.getKey());
-                for(MediaBrowser.MediaItem item:g.getValue()){
-                    MediaDescription d=item.getDescription();
-                    GridItem.Builder tile=new GridItem.Builder().setTitle(text(d.getTitle()))
-                        .setImage(artwork(getCarContext(),d),GridItem.IMAGE_TYPE_LARGE)
-                        .setOnClickListener(()->choose(item));
-                    if(!text(d.getSubtitle()).isEmpty())tile.setText(text(d.getSubtitle()));
-                    section.addItem(tile.build());
-                }
-                b.addSection(section.build());
-            }
-            for(Map.Entry<String,List<MediaBrowser.MediaItem>> g:rows.entrySet()){
-                RowSection.Builder section=new RowSection.Builder().setTitle(g.getKey());
-                for(MediaBrowser.MediaItem item:g.getValue())section.addItem(row(item));
-                b.addSection(section.build());
-            }
-            if(grids.isEmpty()&&rows.isEmpty()) {
-                Row.Builder status=new Row.Builder().setTitle(loading?"Loading music…":failed?"Could not load music":"No music found");
+            if(display.isEmpty()) {
+                Row.Builder status=new Row.Builder().setTitle(failed?"Could not load music":"No music found");
                 if(failed)status.addText("Check your connection and sign in on your phone");
-                if(!loading)status.setOnClickListener(()->{loaded=false;load();invalidate();});
+                status.setOnClickListener(()->{loaded=false;load();invalidate();});
                 b.addSection(new RowSection.Builder().addItem(status.build()).build());
             }
             return b.build();

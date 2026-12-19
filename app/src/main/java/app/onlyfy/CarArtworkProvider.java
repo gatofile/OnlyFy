@@ -40,6 +40,29 @@ public final class CarArtworkProvider extends ContentProvider {
             return Uri.parse("content://"+AUTHORITY+"/"+key);
         } catch(Exception ignored) {return null;}
     }
+    /** Decode a small thumbnail in our own process so hosts that cannot load
+     * the provider URI still receive a real artwork bitmap. Call off the UI thread. */
+    static android.graphics.Bitmap thumbnail(Context context,Uri uri) {
+        if(uri==null||!"content".equals(uri.getScheme())||!AUTHORITY.equals(uri.getAuthority())||
+            uri.getPathSegments().size()!=1||!sources.containsKey(uri.getLastPathSegment()))return null;
+        try(InputStream in=context.getContentResolver().openInputStream(uri);
+            ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+            if(in==null)return null;
+            byte[] buffer=new byte[8192];int n;
+            while((n=in.read(buffer))!=-1){if(out.size()+n>MAX_BYTES)return null;out.write(buffer,0,n);}
+            byte[] bytes=out.toByteArray();
+            android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+            options.inJustDecodeBounds=true;
+            android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
+            if(options.outWidth<=0||options.outHeight<=0||options.outWidth>4096||options.outHeight>4096)return null;
+            options.inJustDecodeBounds=false;options.inSampleSize=1;
+            while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>192)options.inSampleSize*=2;
+            android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
+            if(bitmap==null)return null;
+            float scale=Math.min(1f,80f/Math.max(bitmap.getWidth(),bitmap.getHeight()));
+            return android.graphics.Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*scale)),Math.max(1,Math.round(bitmap.getHeight()*scale)),true);
+        } catch(Exception ignored){return null;}
+    }
     @Override public boolean onCreate(){return true;}
     @Override public String getType(Uri uri){return "image/*";}
     @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String sort){return null;}

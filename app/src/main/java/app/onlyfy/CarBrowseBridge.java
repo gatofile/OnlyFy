@@ -112,6 +112,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         final Consumer<JSONObject> callback;
         long sentAt;
         int redirects;
+        boolean interactiveBrowse;
         String expectedRoute="";
         Pending(JSONObject message,Consumer<JSONObject> callback){this.message=message;this.callback=callback;}
     }
@@ -125,7 +126,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         ui.postDelayed(()->{if(pending==request)cancel();},24_000L);
         try{app.ensureCarDisplay();flush();}catch(RuntimeException error){cancel();}
     }
-    void request(String action,String target,Consumer<JSONObject> callback){
+    void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){
+        // Only queued template navigation is superseded; never cancel playback or legacy subscriptions.
+        for(Pending old:new ArrayList<>(waiting))if(old.interactiveBrowse && waiting.remove(old))ui.post(()->old.callback.accept(null));
+        requestInternal(action,target,callback,true);
+    }
+    void request(String action,String target,Consumer<JSONObject> callback){requestInternal(action,target,callback,false);}
+    private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse){
         if(app.closing||waiting.size()>=4||target==null||
             !(("browse".equals(action)&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
@@ -144,7 +151,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                 }
             }
             message.put("allowScroll",app.activity.get()==null);
-            Pending request=new Pending(message,callback);
+            Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"search".equals(action))waiting.addFirst(request);else waiting.addLast(request);
             runNext();
         }catch(Exception e){callback.accept(null);}

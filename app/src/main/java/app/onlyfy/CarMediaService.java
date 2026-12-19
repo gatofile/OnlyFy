@@ -148,11 +148,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private List<MediaBrowser.MediaItem> displayRows(String parent,String target) {
         List<MediaBrowser.MediaItem> items=rows.get(parent);
         List<MediaBrowser.MediaItem> display=new java.util.ArrayList<>();
-        if ("library".equals(target)) {
-            if(items!=null)display.addAll(items);
-            CarBrowseBridge.LIBRARY_FILTERS.forEach((id,title)->
-                display.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+id,title,"",false)));
-        } else if(items!=null)display.addAll(items);
+        if(items!=null)display.addAll(items);
         if(items==null || items.isEmpty()) {
             String title=loading.contains(parent)?"Still loading — refresh":
                 failed.contains(parent)?"Tap to retry":"No music found — refresh";

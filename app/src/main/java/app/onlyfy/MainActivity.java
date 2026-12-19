@@ -388,7 +388,7 @@ public final class MainActivity extends Activity {
         links.setMinHeight(dp(48));
         styleSettingsButton(links,false); addSettingsRow(content,links);
         TextView version = new TextView(this);
-        version.setText("Version 1.5.03b");
+        version.setText("Version 1.5.04b");
         version.setTag("onlyfy-version");
         version.setPadding(dp(4),dp(6),dp(4),dp(4));
         version.setTextColor(0xffaeb9c4);
@@ -442,7 +442,7 @@ public final class MainActivity extends Activity {
             if (which == 9) new OnlyFyDialog.Builder(this).setTitle("Android Auto")
                 .setMessage("Android Auto now provides a minimal native music player. Press Play to resume the last track or start music from your signed-in Spotify home page. Album art, title, playback controls, shuffle, loop and seek are shown by the car when supported. Sign in on the phone once while parked. No browser projection, Player folder or library tabs.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.5.03b")
+            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.5.04b")
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         };
@@ -501,7 +501,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.5.03b.
+        // One prompt per installation, including the first launch after upgrading to 1.5.04b.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
