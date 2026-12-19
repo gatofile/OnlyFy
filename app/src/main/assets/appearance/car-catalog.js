@@ -7,7 +7,7 @@
   const libraryRoots = () => {
     const control=document.querySelector("#onlyfy-library")?.getAttribute?.("aria-controls");
     const selectors=['#Desktop_LeftSidebar_Id','[data-testid="your-library"]','[data-testid="left-sidebar"]','[data-testid="library-sidebar"]','.Root__nav-bar','#Desktop_Sidebar_Id','[data-testid="library"]',
-      '[data-testid="your-library-items"]','[data-testid="library-item-list"]','[data-testid="library-list"]','[role="grid"][aria-label*="library" i]','[role="grid"][aria-label*="biblioteca" i]','[role="list"][aria-label*="library" i]','[data-testid="library-content"]'];
+      '[data-testid="your-library-items"]','[data-testid="library-item-list"]','[data-testid="library-list"]','[role="grid"][aria-label*="library" i]','[role="grid"][aria-label*="biblioteca" i]','[role="list"][aria-label*="library" i]','[data-testid="library-content"]','[data-testid="library-items"]','[data-testid="your-library-content"]','[aria-label="Your Library" i]:not(button)','[aria-label="A tua biblioteca" i]:not(button)'];
     return [...new Set([control && document.getElementById?.(control),...selectors.map(selector=>document.querySelector(selector))].filter(Boolean))];
   };
   const library = () => {
@@ -122,16 +122,74 @@
       (source==="/"||source==="/search")?label(heading):"";
     return {artwork,group};
   }
-  function rowTitle(row) {
-    return label(row.querySelector?.(titleSelector)) || label(row.querySelector?.('[data-testid="list-row-title"],[data-testid="entity-title"],p,[role="heading"]')) || clean(row.querySelector?.("img")?.alt) ||
+  const trackTitleFields=['[data-testid="queue-track-title"]','[data-testid="tracklist-row-title"]','[data-testid="track-title"]','[data-testid="internal-track-link"]','a[href*="/track/"]','[data-testid="entity-title"]','[data-encore-id="text"][data-text-variant*="body" i]'];
+  const artistFields='[data-testid="queue-track-artist"],[data-testid="track-artist"],[data-testid="tracklist-row-subtitle"],[data-testid="artist-name"],a[href*="/artist/"]';
+  const libraryType=/^(?:playlist|lista de reprodu[çc][ãa]o|album|álbum|artist|artista)(?:\s*[·•–—:-]\s*|\s+|$)/i;
+  function firstField(row,selectors,skipArtist=false){
+    for(const selector of selectors){
+      const el=row.querySelector?.(selector);
+      if(el && (!skipArtist || !el.closest?.(artistFields))) {
+        const name=label(el);if(name)return name;
+      }
+    }
+    return "";
+  }
+  function leafTexts(row){
+    return [...(row.querySelectorAll?.('span,p,strong,small,[data-encore-id="text"],[role="heading"]')||[])].filter(el=>!el.querySelector?.('span,p,strong,small,[data-encore-id="text"],[role="heading"]')).map(el=>({el,text:label(el)})).filter(x=>x.text);
+  }
+  function libraryMetadata(row){
+    return leafTexts(row).find(x=>libraryType.test(x.text) && !/^(?:playlist|artist|album)s?$/i.test(x.text))?.text||"";
+  }
+  function rowTitle(row,kind="") {
+    if(!row)return "";
+    if(kind==="track"){
+      const explicit=firstField(row,trackTitleFields,true);
+      if(explicit)return explicit;
+      const artists=new Set([...(row.querySelectorAll?.(artistFields)||[])].map(label));
+      const title=leafTexts(row).find(x=>!x.el.closest?.(artistFields)&&!artists.has(x.text)&&!/^\d+$/.test(x.text)&&!/^\d+:\d+$/.test(x.text));
+      if(title)return title.text;
+      const fallback=label(row.querySelector?.(titleSelector));
+      return !artists.has(fallback)?fallback:"";
+    }
+    const explicit=firstField(row,['[data-testid="your-library-item-title"]','[data-testid="list-row-title"]','[data-testid="library-item-title"]','[data-testid="entity-title"]','[data-testid="card-title"]']);
+    if(explicit)return explicit;
+    const metadata=libraryMetadata(row);
+    if(metadata){
+      const title=leafTexts(row).find(x=>x.text!==metadata&&!libraryType.test(x.text)&&!x.el.closest?.('button[aria-label*="more" i]'));
+      if(title)return title.text;
+    }
+    return label(row.querySelector?.(titleSelector)) || label(row.querySelector?.('p,[role="heading"]')) || clean(row.querySelector?.("img")?.alt) ||
       clean(row.getAttribute?.("aria-label")) || label(row);
   }
   function subtitleFor(row,p,title) {
-    if(p.startsWith("/track/") || p.startsWith("/onlyfy-local/track/"))
-      return clean([...(row?.querySelectorAll?.('a[href*="/artist/"]')||[])].map(label).join(", "));
+    if(p.startsWith("/track/") || p.startsWith("/onlyfy-local/track/")){
+      const links=[...(row?.querySelectorAll?.('a[href*="/artist/"]')||[])].map(label).filter(x=>x&&x!==title);
+      if(links.length)return clean([...new Set(links)].join(", "));
+      const direct=firstField(row||{},artistFields.split(","));
+      if(direct&&direct!==title)return direct;
+      return leafTexts(row||{}).find(x=>x.text!==title&&!/^\d+(?::\d+)?$/.test(x.text)&&!x.el.closest?.("button"))?.text||"";
+    }
+    const metadata=row&&libraryMetadata(row);
+    if(metadata&&metadata!==title)return metadata;
     const parts=[...(row?.querySelectorAll?.('[data-testid=card-subtitle],[data-encore-id=text],small')||[])].map(label)
       .filter(x=>x&&x!==title&&x.length<160);
     return clean(parts[0]||"");
+  }
+  // Recover rendered saved music cards even when the site uses plain divs.
+  // A type/owner line plus cover and title identifies a real library entry,
+  // without relying on a site-specific classname or account API.
+  function metadataRows(root){
+    const rows=[];
+    for(const {el,text} of leafTexts(root)){
+      if(!libraryType.test(text)||/^(?:playlist|artist|album)s?$/i.test(text))continue;
+      for(let node=el.parentElement,depth=0;node&&node!==root&&depth<6;node=node.parentElement,depth++){
+        if(!node.querySelector?.('img,[style*="background-image"]'))continue;
+        if(leafTexts(node).filter(x=>libraryType.test(x.text)&&! /^(?:playlist|artist|album)s?$/i.test(x.text)).length!==1)break;
+        const title=rowTitle(node);
+        if(title&&title!==text){rows.push(node);break;}
+      }
+    }
+    return rows;
   }
   function entries(root, kind, source="", filtered=false) {
     if (!root) return [];
@@ -150,7 +208,7 @@
       // Artist/album links inside a song row are metadata, not extra cards.
       if(trackRow&&!p.startsWith("/track/"))continue;
       if(row&&represented.has(row)&&!out.has(p))continue;
-      const title=label(a.querySelector?.(titleSelector)) || (a===row?label(row?.querySelector?.(titleSelector)):"") || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector?.("img")?.alt) || rowTitle(row||a);
+      const title=p.startsWith("/track/")?((a.getAttribute("href")&&label(a))||rowTitle(row||a,"track")||label(a)):(librarySource?rowTitle(row||a):"") || label(a.querySelector?.(titleSelector)) || (a===row?label(row?.querySelector?.(titleSelector)):"") || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector?.("img")?.alt) || rowTitle(row||a);
       if (!title) continue;
       const prior=out.get(p);
       const entry={path:p,title,subtitle:subtitleFor(row,p,title),...visual(row,a,p,source)};
@@ -159,7 +217,7 @@
       if(row)represented.add(row);
     }
     // Virtualized pages may use clickable rows rather than links.
-    const rowCandidates=[...root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows+(source==="queue"?",[role=row],[role=listitem],[data-encore-id=listRow],li":"") : trackRows+","+cards+","+libraryRows)];
+    const rowCandidates=[...new Set([...root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows+(source==="queue"?",[role=row],[role=listitem],[data-encore-id=listRow],li":"") : trackRows+","+cards+","+libraryRows),...(librarySource?metadataRows(root):[])])];
     // Nested Spotify rows often put title, type and artwork on different elements.
     // Prefer outer rows with actual metadata; keep one logical entity per row.
     for(const row of rowCandidates) {
@@ -172,7 +230,7 @@
       if(!realKind || (kind && kind!==realKind)) continue;
       if(source==="queue" && row.querySelector?.(trackRows+",[role=listitem],[role=row]"))continue;
       if(source==="queue" && !row.matches?.(trackRows) && !row.querySelector?.(titleSelector) && !row.querySelector?.(playSelector))continue;
-      const title=rowTitle(row);
+      const title=rowTitle(row,realKind);
       if(!title || (librarySource && /^(?:playlists|artists|albums|liked songs|your library|create|search|recently played|recents|preferences|expand|collapse)$/i.test(title) && !row.querySelector?.("img"))) continue;
       const idPath="/onlyfy-local/"+realKind+"/";
       const subtitle=subtitleFor(row,idPath,title);
@@ -241,7 +299,7 @@
   async function libraryBrowse(target,progress=null,allowScroll=true) {
     const shortcut=()=>document.querySelector("#onlyfy-library");
     if(shortcut()?.getAttribute("aria-expanded")==="false"){shortcut().click();await sleep(350);}
-    if(!entries(library(),null,target).length && typeof Event!=="undefined"){
+    if(typeof Event!=="undefined" && !entries(library(),null,target).length){
       // The responsive layout can keep the virtualized library hidden until
       // its own navigation state is open, even when the shortcut is absent.
       window.dispatchEvent(new Event("onlyfy:car-library-open"));
@@ -250,7 +308,7 @@
     if(!await waitFor(library,4500)) return [];
     if(currentToken?.cancelled)return [];
     const root=library();
-    const toggle=()=>library()?.querySelector?.('[data-testid=expand-library-button],[data-testid=expand-your-library],[data-testid=expand-library],[data-testid=collapse-library-button],[data-testid=collapse-your-library],button[aria-label*="Your Library" i],button[title*="Your Library" i],button[aria-label*="biblioteca" i]');
+    const toggle=()=>libraryRoots().map(root=>root.querySelector?.('[data-testid=expand-library-button],[data-testid=expand-your-library],[data-testid=expand-library],[data-testid=collapse-library-button],[data-testid=collapse-your-library],button[aria-label*="Your Library" i],button[title*="Your Library" i],button[aria-label*="biblioteca" i]')).find(Boolean);
     if(!entries(root,null,target).length){
       const button=toggle();
       const description=(button?.getAttribute("aria-label")||button?.getAttribute("title")||"");
@@ -303,11 +361,14 @@
     const root=await waitFor(()=>{const panel=queuePanel();return panel&&(entries(panel,"track","queue").length||queueEmpty(panel))?panel:null;},6500);
     return root?collect(root,"track","queue",false,null,allowScroll):[];
   }
+  // Non-invasive snapshot of the library already rendered on the phone.
+  // It also warms opaque row references for browsing when the car connects.
+  globalThis.onlyfyLibrarySnapshot=()=>entries(library(),null,"library");
   async function getLocal(id) {
     const saved=localRows.get(id);
     if (!saved) return null;
     const matches=row=>row?.isConnected &&
-      rowTitle(row)===saved.title;
+      rowTitle(row,saved.kind)===saved.title;
     if(matches(saved.row)) return saved.row;
     const librarySource=["library","playlists","artists","albums"].includes(saved.source);
     if(saved.source==="queue"){await queueBrowse(true);const row=localRows.get(id)?.row;return matches(row)?row:null;}

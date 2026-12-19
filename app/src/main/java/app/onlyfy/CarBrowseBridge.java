@@ -264,6 +264,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if("result".equals(data.optString("type"))){response(data);return GeckoResult.fromValue(null);}
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
         if(!pollSeen){pollSeen=true;CarMediaService.bridgeReady();}
+        JSONArray snapshot=data.optJSONArray("libraryItems");
+        if(snapshot!=null && snapshot.length()>0 && snapshot.length()<=100){
+            try {
+                JSONObject candidate=new JSONObject().put("ok",true).put("items",snapshot);
+                if(!items(candidate).isEmpty())browseCache.put("library",candidate);
+            }catch(org.json.JSONException ignored){}
+        }
         // Keep a pending toggle atomic. The actual result updates the icon;
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
         if(pending==null || !("shuffle".equals(pending.message.optString("action"))||"repeat".equals(pending.message.optString("action"))))updateModes(data);

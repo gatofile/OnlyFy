@@ -201,10 +201,17 @@
     port.postMessage({ready:true,modes:modes()});
   } catch (_) { port=null; }
   // GeckoView versions without a content native port use the background relay.
+  let lastLibrarySnapshot=0;
   async function poll() {
     try {
       {
-        const message=await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id,modes:modes()});
+        let snapshot;
+        if(!active && Date.now()-lastLibrarySnapshot>=8000){
+          lastLibrarySnapshot=Date.now();
+          const rows=globalThis.onlyfyLibrarySnapshot?.();
+          if(rows?.length)snapshot=rows;
+        }
+        const message=await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})});
         if(message) command(message);
       }
     } catch (_) {}

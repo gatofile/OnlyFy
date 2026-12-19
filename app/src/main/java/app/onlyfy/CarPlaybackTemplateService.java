@@ -62,12 +62,23 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final Set<Uri> artPending = new HashSet<>();
         final ExecutorService artWorkers = Executors.newFixedThreadPool(3);
         final Runnable refreshArt=()->{if(!this.closed&&controller!=null){Screen top=getCarContext().getCarService(ScreenManager.class).getTop();if(top instanceof CatalogScreen)top.invalidate();}};
-        int lastShuffle=-2,lastRepeat=-2;
+        int lastShuffle=-2,lastRepeat=-2,lastEqualizerFrame=-1;
+        long lastEqualizerRefresh;
+        int equalizerFrame(){
+            android.support.v4.media.session.PlaybackStateCompat state=controller==null?null:controller.getPlaybackState();
+            if(state==null||state.getState()!=android.support.v4.media.session.PlaybackStateCompat.STATE_PLAYING)return 0;
+            return 1+(int)((android.os.SystemClock.elapsedRealtime()/1400L)%3L);
+        }
         final MediaControllerCompat.Callback playerChanges=new MediaControllerCompat.Callback(){
             @Override public void onPlaybackStateChanged(android.support.v4.media.session.PlaybackStateCompat state){
                 if(!closed && controller!=null){
                     Screen top=getCarContext().getCarService(ScreenManager.class).getTop();
                     int shuffle=app.carBrowse.shuffleMode(),repeat=app.carBrowse.repeatMode();
+                    int frame=equalizerFrame();long now=android.os.SystemClock.elapsedRealtime();
+                    // Piggyback on normal media state refreshes rather than flooding the host with animation-only templates.
+                    if(top instanceof CatalogScreen && frame!=lastEqualizerFrame && (frame==0||lastEqualizerFrame<=0||now-lastEqualizerRefresh>=1400)){
+                        lastEqualizerFrame=frame;lastEqualizerRefresh=now;top.invalidate();
+                    }
                     if(shuffle!=lastShuffle||repeat!=lastRepeat){lastShuffle=shuffle;lastRepeat=repeat;if(top instanceof PlayerScreen)top.invalidate();}
                 }
             }
@@ -87,6 +98,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
             });
             root = new CatalogScreen(this, "home", "Home", 0);
             connect();
+            // Start the web session as soon as the car actually selects OnlyFy,
+            // overlapping renderer startup with the native media connection.
+            ui.post(()->{if(!closed)try{app.ensureCarDisplay();}catch(RuntimeException error){android.util.Log.w("OnlyFyCar","Browser prewarm",error);}});
             if(SHOW_PLAYBACK.equals(intent.getAction()) || "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK".equals(intent.getAction())) {
                 getCarContext().getCarService(ScreenManager.class).push(root);
                 return new PlayerScreen(this);
@@ -154,9 +168,11 @@ public final class CarPlaybackTemplateService extends CarAppService {
 
     // A custom floating action requires both an icon and a non-default background.
     // Shared with the emulator model-construction test so validation cannot be skipped.
-    static Action playbackAction(android.content.Context context,Runnable callback) {
+    static Action playbackAction(android.content.Context context,Runnable callback) {return playbackAction(context,callback,0);}
+    static Action playbackAction(android.content.Context context,Runnable callback,int frame) {
+        int res=frame==1?R.drawable.ic_car_now_playing_1:frame==2?R.drawable.ic_car_now_playing_2:frame==3?R.drawable.ic_car_now_playing_3:R.drawable.ic_car_now_playing;
         return new Action.Builder()
-            .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context,R.drawable.ic_car_now_playing)).build())
+            .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context,res)).build())
             .setBackgroundColor(CarColor.BLUE)
             .setOnClickListener(callback::run).build();
     }
@@ -261,6 +277,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     if(destroyed||session.closed||token!=generation)return;
                     boolean ok=response!=null&&response.optBoolean("ok");
                     if(ok){items=CarBrowseBridge.items(response);listSignature=String.valueOf(response.optJSONArray("items"));session.loadArtwork(items);}
+                    else if("library".equals(wanted)){
+                        JSONObject latest=session.app.carBrowse.cached(wanted);
+                        if(latest!=null){items=CarBrowseBridge.items(latest);session.loadArtwork(items);ok=!items.isEmpty();}
+                    }
                     loading=false;failed=!ok;
                     invalidate();
                 });
@@ -301,7 +321,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         SectionedItemTemplate sections() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
             if(session.controller!=null)
-                b.addAction(playbackAction(getCarContext(),session::player));
+                b.addAction(playbackAction(getCarContext(),session::player,session.equalizerFrame()));
             if(session.controller==null) {
                 if(session.failed)b.addSection(new RowSection.Builder().addItem(button("Reconnect",R.drawable.ic_car_home,session::connect)).build());
                 else b.setLoading(true);

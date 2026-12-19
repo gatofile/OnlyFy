@@ -70,6 +70,9 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     @Override public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
         if(!trustedCaller(this,clientPackageName,clientUid))return null;
+        // Prewarm on Android Auto connection, even if the phone UI is closed.
+        // Do not start playback or acquire audio focus; only load the browser.
+        if("com.google.android.projection.gearhead".equals(clientPackageName))handler.post(()->{if(instance==this&&!app.closing)try{app.ensureCarDisplay();}catch(RuntimeException error){android.util.Log.w("OnlyFyCar","Browser prewarm",error);}});
         Bundle hints=new Bundle();
         hints.putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED",true);
         hints.putBoolean(MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED,true);
