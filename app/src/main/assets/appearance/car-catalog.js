@@ -21,7 +21,7 @@
     return "";
   };
   const rowSelector = '[data-testid=tracklist-row],[data-testid=card],[data-encore-id=card],[data-testid=entity-card],[data-testid=top-result-card],[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=shortcuts-item],[role=row],[role=listitem]';
-  const trackRows='[data-testid=tracklist-row],[data-testid=queue-track],[data-testid=queue-track-row],[data-testid=track-row],.main-trackList-trackListRow,[data-testid=search-track-row]';
+  const trackRows='[data-testid=tracklist-row],[data-testid=queue-track],[data-testid=queue-track-row],[data-testid=queue-item],[data-testid=track-row],.main-trackList-trackListRow,[data-testid=search-track-row]';
   const libraryRows='[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=library-item-row],[role=listitem]';
   const cards='[data-testid=card],[data-encore-id=card],[data-testid=entity-card],[data-testid=top-result-card]';
   const titleSelector='[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-testid=queue-track-title],[data-testid=track-title],[data-encore-id=text]';
@@ -129,7 +129,7 @@
       if(row)represented.add(row);
     }
     // Virtualized pages may use clickable rows rather than links.
-    for(const row of root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows+(source==="queue"?",[role=row],[role=listitem],li":"") : trackRows+","+cards+","+libraryRows)) {
+    for(const row of root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows+(source==="queue"?",[role=row],[role=listitem],[data-encore-id=listRow],li":"") : trackRows+","+cards+","+libraryRows)) {
       if(represented.has(row)||candidates(row).some(a=>out.has(itemPath(a)))) continue;
       const realKind=kind==="track" || (!kind && row.matches(trackRows))?"track":localKind(row,filtered?kind:"");
       if(!realKind || (kind && kind!==realKind)) continue;
@@ -203,7 +203,7 @@
     if(currentToken?.cancelled)return [];
     const root=library(), shortcut=document.querySelector("#onlyfy-library");
     const toggle=root.querySelector?.('[data-testid=collapse-library-button],[data-testid=expand-library-button],[data-testid=expand-your-library],[data-testid=expand-library],button[aria-label*="Your Library" i],button[title*="Your Library" i]');
-    if(allowScroll && shortcut?.getAttribute("aria-expanded")==="false") {shortcut.click();await sleep(250);}
+    if((allowScroll || !entries(root,null,target).length) && shortcut?.getAttribute("aria-expanded")==="false") {shortcut.click();await sleep(250);}
     else if(toggle && (toggle.getAttribute("aria-expanded")==="false" || /expand|open|expandir/i.test(toggle.getAttribute("aria-label")||toggle.getAttribute("title")||"")) && (allowScroll||!entries(root,null,target).length)) {toggle.click();await sleep(250);}
     const kind={playlists:"playlist",artists:"artist",albums:"album"}[target];
     const filters={playlists:/^(playlists|listas de reprodução)$/i,artists:/^(artists|artistas)$/i,albums:/^(albums|álbuns|albuns)$/i};

@@ -129,6 +129,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){
         // Only queued template navigation is superseded; never cancel playback or legacy subscriptions.
         for(Pending old:new ArrayList<>(waiting))if(old.interactiveBrowse && waiting.remove(old))ui.post(()->old.callback.accept(null));
+        if(pending!=null && pending.interactiveBrowse)cancel();
         requestInternal(action,target,callback,true);
     }
     void request(String action,String target,Consumer<JSONObject> callback){requestInternal(action,target,callback,false);}
@@ -150,7 +151,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                     if(message.has("entry"))break;
                 }
             }
-            message.put("allowScroll",app.activity.get()==null);
+            MainActivity phone=app.activity.get();
+            message.put("allowScroll",phone==null || !phone.isPhoneVisible());
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action))waiting.addFirst(request);else waiting.addLast(request);
             runNext();

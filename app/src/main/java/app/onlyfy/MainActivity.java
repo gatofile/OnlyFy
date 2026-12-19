@@ -565,6 +565,8 @@ public final class MainActivity extends Activity {
     }
 
     /** Return false while the user is actively using the phone screen. */
+    boolean isPhoneVisible(){return phoneVisible;}
+
     boolean detachForCar() {
         if (phoneVisible) return false;
         if (viewAttached) { view.releaseSession(); viewAttached=false; }
