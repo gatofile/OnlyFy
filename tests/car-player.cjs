@@ -25,8 +25,17 @@ async function fixture(path,kind) {
     if(kind==='contextList')assert.equal(contextShuffle,0,'header shuffle must be set before Play');
     clicks++;if(kind!=='stalledList')playing=true;return {ok:true};
   };
+  let wireRequest;
+  if(kind==='wire')context.onlyfyCatalog=async request=>{wireRequest=request;return {ok:true};};
   vm.runInNewContext(script,context);
   await new Promise(setImmediate);assert.equal(clicks,0,'no autoplay');
+  if(kind==='wire'){
+    const request={id:1,action:'browsePage',target:'/playlist/real123',entry:{path:'/playlist/real123',title:'Playlist'},cursor:{offset:320,scrollTop:6400}};
+    await receiver({payload:JSON.stringify(request)});
+    assert.equal(JSON.stringify(wireRequest),JSON.stringify(request));
+    assert.equal(results.at(-1).ok,true);
+    await receiver({payload:'invalid JSON'});assert.equal(results.at(-1).id,1);return;
+  }
   if(kind==='stalledList'){
     await receiver({id:1,action:'playList',target:'/playlist/real123'});
     assert.equal(results.at(-1).ok,false);assert.equal(clicks,1);return;
@@ -73,5 +82,5 @@ async function fixture(path,kind) {
   if(kind==='cancel'){assert.equal(clicks,0);assert.equal(results.length,1);}
   if(kind==='empty'){assert.equal(clicks,0);assert.equal(results.at(-1).ok,false);}
 }
-(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/playlist/real123','list'],['/playlist/real123','coldList'],['/playlist/real123','noMode'],['/playlist/real123','stalledList'],['/playlist/real123','contextList']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation, empty player, shuffle/loop changes and duplicate commands');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/playlist/real123','list'],['/playlist/real123','coldList'],['/playlist/real123','noMode'],['/playlist/real123','stalledList'],['/playlist/real123','contextList'],['/playlist/real123','wire']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation, empty player, shuffle/loop changes and duplicate commands');})().catch(e=>{console.error(e);process.exitCode=1;});
 

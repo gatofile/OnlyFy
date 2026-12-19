@@ -240,7 +240,15 @@
     const modeApplied=(contextApplied===true||globalApplied===true)&&contextApplied!==false&&globalApplied!==false;
     return {...result,modeApplied,contextApplied:contextApplied===true};
   }
+  function decodeMessage(raw) {
+    try {
+      if(typeof raw==="string")raw=JSON.parse(raw);
+      if(typeof raw?.payload==="string")raw=JSON.parse(raw.payload);
+      return raw && typeof raw==="object" ? raw : null;
+    } catch (_) { return null; }
+  }
   async function command(data) {
+    data=decodeMessage(data);
     if (!data || !Number.isInteger(data.id)) return;
     if (data.action==="cancel") {
       if (active?.id===data.id) {
@@ -289,9 +297,9 @@
           const rows=globalThis.onlyfyLibrarySnapshot?.();
           if(rows?.length)snapshot=rows;
         }
-        const message=await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})});
+        const message=decodeMessage(await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})}));
         if(message?.pollDelay)delay=message.pollDelay;
-        else if(message) command(typeof message==="string"?JSON.parse(message):message);
+        else if(message) command(message);
       }
     } catch (_) {}
     setTimeout(poll,delay);

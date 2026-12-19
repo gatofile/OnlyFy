@@ -212,6 +212,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(!"shuffle".equals(mode)&&!"repeat".equals(mode)){callback.accept(null);return;}
         requestInternal(mode,"",callback,false);
     }
+    // Gecko native callbacks accept a flat JSON object reliably. Nested context
+    // and pagination objects must cross the callback as a serialized payload.
+    private JSONObject wireMessage(JSONObject message) {
+        if(message==null)return null;
+        try{return new JSONObject().put("payload",message.toString());}
+        catch(org.json.JSONException impossible){return null;}
+    }
     private JSONObject cancellation() {
         try{return new JSONObject().put("action","cancel").put("id",cancelled);}
         catch(Exception impossible){return null;}
@@ -219,7 +226,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     void cancel() {
         if(pending==null)return;
         Pending old=pending;cancelled=old.message.optInt("id");pending=null;
-        if(port!=null)try{port.postMessage(cancellation());}catch(RuntimeException ignored){}
+        if(port!=null)try{port.postMessage(wireMessage(cancellation()));}catch(RuntimeException ignored){}
         old.callback.accept(null);ui.post(this::runNext);
     }
     private boolean trusted(WebExtension.MessageSender sender) {
@@ -243,7 +250,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private void flush() {
         if(!ready||port==null||pending==null||pending.sentAt!=0)return;
         if(!pending.expectedRoute.isEmpty()&&!sameRoute(pending.expectedRoute,route(port)))return;
-        try{markSent(pending);port.postMessage(pending.message);}
+        try{markSent(pending);port.postMessage(wireMessage(pending.message));}
         catch(RuntimeException ignored){pending.sentAt=0;}
     }
     @Override public void onPortMessage(Object msg,WebExtension.Port from) {
@@ -330,7 +337,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         // Keep a pending toggle atomic. The actual result updates the icon;
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
         if(pending==null || !("shuffle".equals(pending.message.optString("action"))||"repeat".equals(pending.message.optString("action"))))updateModes(data);
-        if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(cancellation());
+        if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(wireMessage(cancellation()));
         Pending request=pending;
         if(request==null){
             try{return GeckoResult.fromValue(new JSONObject().put("pollDelay",app.carRequested?450:2500));}catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}
@@ -340,7 +347,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>4500)){
             markSent(request);
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+request.message.optString("action")+" id="+request.message.optInt("id"));
-            return GeckoResult.fromValue(request.message);
+            return GeckoResult.fromValue(wireMessage(request.message));
         }
         return GeckoResult.fromValue(null);
     }
