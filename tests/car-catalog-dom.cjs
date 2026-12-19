@@ -54,6 +54,35 @@ const {chromium}=require("playwright-core");
  assert.equal(await page.evaluate(()=>window.playCount),1);
  await req("play",artist.items.find(x=>x.title==="Hate Me").path);
  assert.equal(await page.evaluate(()=>window.playCount),2);
+
+ await page.evaluate(()=>{
+   const control=document.createElement("button");
+   control.setAttribute("data-testid","control-button-queue");
+   control.setAttribute("aria-controls","actual-queue");
+   control.setAttribute("aria-pressed","false");
+   control.onclick=()=>{
+     control.setAttribute("aria-pressed","true");
+     const aside=document.createElement("aside");
+     aside.id="actual-queue";aside.setAttribute("data-testid","right-sidebar");
+     aside.innerHTML='<h2>Queue</h2><div role="listitem"><span data-testid="queue-track-title">Upcoming song</span><button data-testid="play-track-button">Play</button></div>';
+     aside.querySelector("button").onclick=()=>window.playCount++;
+     document.body.append(aside);
+   };
+   document.body.append(control);
+ });
+ const queue=await req("browse","queue");
+ assert.deepEqual(queue.items.map(x=>x.title),["Upcoming song"]);
+ assert.equal((await req("play",queue.items[0].path)).ok,true);
+ assert.equal(await page.evaluate(()=>window.playCount),3);
+ await page.evaluate(()=>{
+   history.pushState({},"","/search/Juice%20WRLD");
+   document.querySelector("main").innerHTML='<section><h2>Songs</h2>'+Array.from({length:35},(_,i)=>'<div data-testid="tracklist-row"><a href="/track/song'+i+'">Song '+i+'</a></div>').join("")+'</section><section><h2>Artists</h2><article data-testid="card"><a href="/artist/juice">Juice WRLD</a></article></section>';
+ });
+ const search=await req("searchBrowse","Juice WRLD");
+ assert.equal(search.items[0].path,"/artist/juice");
+ const artistFromSearch=await req("browse",search.items[0].path);
+ assert.ok(artistFromSearch.items.some(x=>x.title==="Lucid Dreams"));
+ console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  console.log("PASS: real DOM shelf order, sibling artwork, unchanged library filters, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

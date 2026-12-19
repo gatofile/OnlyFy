@@ -98,8 +98,8 @@ public final class PlaybackService extends Service {
             }
             @Override public void onCustomAction(String action,Bundle extras) {
                 if(!CarMediaService.connected() || !hasTrack())return;
-                String mode=CAR_SHUFFLE.equals(action) && app.carBrowse.shuffleMode()>=0 ? "shuffle" :
-                    CAR_REPEAT.equals(action) && app.carBrowse.repeatMode()>=0 ? "repeat" : null;
+                String mode=CAR_SHUFFLE.equals(action) ? "shuffle" :
+                    CAR_REPEAT.equals(action) ? "repeat" : null;
                 if(mode!=null)app.carBrowse.toggleMode(mode,response->update(false));
             }
             @Override public void onSkipToNext() { if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
@@ -216,8 +216,8 @@ public final class PlaybackService extends Service {
             int shuffle=app.carBrowse.shuffleMode(), repeat=app.carBrowse.repeatMode();
             // The host lays out native previous/play/next and inserts these
             // additional actions in this order, if it has enough space.
-            if(shuffle>=0)state.addCustomAction(CAR_SHUFFLE,shuffle==0?"Shuffle off":"Shuffle on",
-                shuffle==0?R.drawable.ic_car_shuffle:R.drawable.ic_car_shuffle_on);
+            state.addCustomAction(CAR_SHUFFLE,shuffle<0?"Shuffle":shuffle==0?"Shuffle off":"Shuffle on",
+                shuffle<=0?R.drawable.ic_car_shuffle:R.drawable.ic_car_shuffle_on);
             if(repeat>=0)state.addCustomAction(CAR_REPEAT,repeat==0?"Loop off":repeat==1?"Loop all":"Loop one",
                 repeat==0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
         }

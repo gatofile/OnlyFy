@@ -20,7 +20,8 @@ public final class MainActivity extends Activity {
     private LinearLayout startup;
     private TextView startupStatus;
     private boolean fullscreen, showingOptions, mobileLayout;
-    private boolean phoneVisible, viewAttached;
+    private boolean phoneVisible, viewAttached, startupSlow;
+    private final Runnable startupWatchdog=()->{if(!isFinishing() && app!=null && !app.pagePainted){startupSlow=true;showStartupState();}};
     private LinearLayout miniPlayer;
     private TextView miniTitle, miniArtist, miniPlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -76,7 +77,7 @@ public final class MainActivity extends Activity {
         app.releaseCarDisplay();
         view.setSession(app.session);
         viewAttached=true;
-        view.coverUntilFirstPaint(Color.rgb(15,15,15));
+        // The dedicated startup overlay already covers the initial page; avoid a second cover that can remain after a warm reattach.
         app.session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override public void onLocationChange(GeckoSession s, String url, List<GeckoSession.PermissionDelegate.ContentPermission> permissions, Boolean hasGesture) {
                 if (url != null && allowed(url)) showingOptions = false;
@@ -116,7 +117,7 @@ public final class MainActivity extends Activity {
                 app.pagePainted = true; showStartupState();
             }
             @Override public void onPaintStatusReset(GeckoSession s) {
-                if (viewAttached) view.coverUntilFirstPaint(Color.rgb(15,15,15));
+                if (!app.pagePainted) showStartupState();
             }
             @Override public void onFullScreen(GeckoSession s, boolean enabled) {
                 // A video or a double tap must not rotate a phone or hide transport controls.
@@ -142,7 +143,8 @@ public final class MainActivity extends Activity {
         app.session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStop(GeckoSession s, boolean success) {
                 // Some error/extension pages do not send a contentful-paint event.
-                if (!success || showingOptions) { app.pagePainted = true; showStartupState(); }
+                if (success || showingOptions) { app.pagePainted = true; startupSlow=false; showStartupState(); }
+                else if(!app.pagePainted){startupSlow=true;showStartupState();}
             }
         });
         app.session.setPromptDelegate(new GeckoSession.PromptDelegate() {
@@ -184,8 +186,9 @@ public final class MainActivity extends Activity {
                         s.exitFullScreen();
                     settings.setUserAgentMode(userAgent);
                     settings.setViewportMode(viewport);
+                    app.saveMobileLayout(viewport==GeckoSessionSettings.VIEWPORT_MODE_MOBILE);
                     result.complete(p.dismiss());
-                    if (changed) s.reload();
+                    if (changed) ui.post(()->{if(!app.closing)s.reload();});
                     return result;
                 }
                 EditText text = new EditText(MainActivity.this); text.setText(p.defaultValue);
@@ -296,8 +299,13 @@ public final class MainActivity extends Activity {
     void showStartupState() {
         if (startup == null) return;
         startup.setVisibility(app.navigationStarted && app.pagePainted && app.error == null ? View.GONE : View.VISIBLE);
-        startupStatus.setText(app.error != null ? app.error + "\n\nTap to retry" : "Loading…");
-        startup.setOnClickListener(v -> { if (app.error != null) { app.installExtensions(); showStartupState(); } });
+        startupStatus.setText(app.error != null ? app.error + "\n\nTap to retry" : startupSlow ? "Still loading… Tap to retry" : "Loading…");
+        startup.setOnClickListener(v -> {
+            if(app.error!=null && !app.loading){app.installExtensions();startupSlow=false;}
+            else if(startupSlow && app.navigationStarted && !app.playing){startupSlow=false;app.session.reload();}
+            showStartupState();
+            ui.removeCallbacks(startupWatchdog);ui.postDelayed(startupWatchdog,15_000L);
+        });
     }
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleIntent(intent); }
@@ -585,6 +593,7 @@ public final class MainActivity extends Activity {
         app.session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
         app.session.setActive(true);
         app.session.setFocused(true);
+        showStartupState();ui.removeCallbacks(startupWatchdog);ui.postDelayed(startupWatchdog,15_000L);
     }
     @Override protected void onPause() { updates.pause(); app.session.setFocused(false); super.onPause(); }
     @Override protected void onStop() {

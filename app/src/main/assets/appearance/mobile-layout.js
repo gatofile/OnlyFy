@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.04b";
+  const APP_VERSION = "1.5.05b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -802,14 +802,17 @@
     try { window.prompt(NATIVE_MODE_PROMPT, enabled ? "mobile" : "desktop"); } catch (_) {}
   }
 
-  function loadSetting() {
+  let settingRevision=0;
+  function loadSetting(attempt=0) {
+    const revision=settingRevision;
     try {
       browser.storage.local.get(KEY).then(result => {
+        if(revision!==settingRevision)return;
         enabled = result[KEY] === true;
         apply();
         requestNativeMode();
-      }).catch(apply);
-    } catch (_) { apply(); }
+      }).catch(()=>{if(attempt<2)setTimeout(()=>{if(revision===settingRevision)loadSetting(attempt+1);},400*(attempt+1));});
+    } catch (_) { if(attempt<2)setTimeout(()=>{if(revision===settingRevision)loadSetting(attempt+1);},400*(attempt+1)); }
   }
 
   const watchedMedia = new WeakSet();
@@ -888,6 +891,7 @@
       if (mode !== "mobile" && mode !== "desktop") return;
       const next = mode === "mobile";
       if (next === enabled) return;
+      settingRevision++;
       enabled = next;
       apply();
       // Persist before the viewport changes and reloads the document.
@@ -1052,6 +1056,7 @@
     requestAnimationFrame(() => {
       scanQueued = false;
       lastScan = performance.now();
+      document.documentElement?.classList.toggle("onlyfy-mobile-layout",enabled);
       syncViewport();
       const route = location.pathname;
       if (route !== paneRoute) {
@@ -1180,6 +1185,8 @@
     document.addEventListener("fullscreenchange", exitMobileFullscreen);
     document.addEventListener("transitionend", event => { if (event.target.closest?.(FLOAT_SELECTOR + "," + DIALOG_SELECTOR)) scheduleScan(); }, true);
     window.addEventListener("resize", scheduleScan);
+    window.addEventListener("pageshow",()=>{apply();loadSetting();});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){apply();loadSetting();}});
     window.visualViewport?.addEventListener("resize", scheduleScan);
     window.visualViewport?.addEventListener("scroll", scheduleScan);
     document.addEventListener("focusin", event => {

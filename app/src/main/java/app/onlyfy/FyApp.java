@@ -31,6 +31,10 @@ public final class FyApp extends Application {
     WeakReference<MainActivity> activity = new WeakReference<>(null);
     final Map<String, WebExtension> extensions = new LinkedHashMap<>();
     int pending;
+    private int extensionAttempt;
+    private boolean startupRetried;
+    boolean savedMobileLayout(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("mobile_viewport",false);}
+    void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
     private String pendingSpotifyLink;
     // Accessible only to instrumentation of a debuggable APK; a release can
     // never accept a local origin as Spotify or change its startup address.
@@ -57,7 +61,7 @@ public final class FyApp extends Application {
         session = new GeckoSession(new GeckoSessionSettings.Builder()
             .usePrivateMode(false).suspendMediaWhenInactive(false)
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
+            .viewportMode(savedMobileLayout()?GeckoSessionSettings.VIEWPORT_MODE_MOBILE:GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; PlaybackService.refresh(); }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
@@ -156,6 +160,7 @@ public final class FyApp extends Application {
             }
             @Override public void onPageStop(GeckoSession session,boolean success) {
                 Log.i("OnlyFyCar","Car page loaded="+success);
+                if(success)pagePainted=true;
                 session.setActive(true);
             }
         });
@@ -180,13 +185,21 @@ public final class FyApp extends Application {
     void installExtensions() {
         if (loading) return;
         error = null; loading = true; pending = 2;
-        runtime.getWebExtensionController().list().accept(installed -> ui.post(() -> useInstalled(installed)),
-            exception -> ui.post(() -> useInstalled(java.util.Collections.emptyList())));
+        final int attempt=++extensionAttempt;
+        ui.postDelayed(()->{
+            if(closing || !loading || extensionAttempt!=attempt)return;
+            loading=false;extensionAttempt++;
+            if(!startupRetried){startupRetried=true;installExtensions();return;}
+            error="Startup is taking longer than expected. Tap to retry.";
+            MainActivity a=activity.get();if(a!=null)a.showStartupState();
+        },18_000L);
+        runtime.getWebExtensionController().list().accept(installed -> ui.post(() -> {if(extensionAttempt==attempt)useInstalled(installed);}),
+            exception -> ui.post(() -> {if(extensionAttempt==attempt)useInstalled(java.util.Collections.emptyList());}));
     }
 
     private void useInstalled(List<WebExtension> installed) {
         reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.5.4");
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.5.5");
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
@@ -243,9 +256,11 @@ public final class FyApp extends Application {
     }
 
     private void install(String folder, String id) {
+        final int attempt=extensionAttempt;
         runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + folder + "/", id).accept(extension -> ui.post(() -> {
-            register(folder, extension);
+            if(extensionAttempt==attempt)register(folder, extension);
         }), exception -> ui.post(() -> {
+            if(extensionAttempt!=attempt)return;
             Log.e("OnlyFy", "Extension installation failed: " + folder, exception);
             error = "Could not start " + folder + ". Tap Retry to try again.";
             completeInstall();

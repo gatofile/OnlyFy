@@ -4,7 +4,7 @@
   if(window!==window.top)return;
   let currentToken;
   const main = () => document.querySelector("#main-view") || document.querySelector("[data-testid=main-view],[data-testid=main-view-container],main,.Root__main-view");
-  const library = () => document.querySelector("#Desktop_LeftSidebar_Id") || document.querySelector("[data-testid=your-library], [data-testid=left-sidebar], .Root__nav-bar");
+  const library = () => document.querySelector("#Desktop_LeftSidebar_Id") || document.querySelector("[data-testid=your-library], [data-testid=left-sidebar], [data-testid=library-sidebar], .Root__nav-bar");
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const route = () => location.pathname.replace(/^\/intl-[a-z-]+(?=\/)/i,"");
   const clean = value => String(value || "").trim().replace(/\s+/g," ").slice(0,200);
@@ -20,11 +20,11 @@
     } catch (_) {}
     return "";
   };
-  const rowSelector = '[data-testid=tracklist-row],[data-testid=card],[data-encore-id=card],[data-testid=entity-card],[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=shortcuts-item],[role=row],[role=listitem]';
-  const trackRows='[data-testid=tracklist-row],[data-testid=queue-track],[data-testid=queue-track-row]';
-  const libraryRows='[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[role=listitem]';
-  const cards='[data-testid=card],[data-encore-id=card],[data-testid=entity-card]';
-  const titleSelector='[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-encore-id=text]';
+  const rowSelector = '[data-testid=tracklist-row],[data-testid=card],[data-encore-id=card],[data-testid=entity-card],[data-testid=top-result-card],[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=shortcuts-item],[role=row],[role=listitem]';
+  const trackRows='[data-testid=tracklist-row],[data-testid=queue-track],[data-testid=queue-track-row],[data-testid=track-row],.main-trackList-trackListRow,[data-testid=search-track-row]';
+  const libraryRows='[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=library-item-row],[role=listitem]';
+  const cards='[data-testid=card],[data-encore-id=card],[data-testid=entity-card],[data-testid=top-result-card]';
+  const titleSelector='[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-testid=queue-track-title],[data-testid=track-title],[data-encore-id=text]';
   const playSelector='[data-testid=play-button],[data-testid=play-track-button],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i],button[aria-label^="Pause " i],button[aria-label^="Pausar " i]';
   const actionPlay='[data-testid=action-bar] [data-testid=play-button],[data-testid=action-bar] button[aria-label^="Play" i],[data-testid=action-bar] button[aria-label^="Reproduzir" i],[data-testid=action-bar] button[aria-label^="Pause" i],[data-testid=action-bar] button[aria-label^="Pausar" i]';
   const itemPath = el => path(el?.getAttribute("href") || el?.getAttribute("data-uri") || el?.getAttribute("data-context-uri"));
@@ -120,7 +120,7 @@
       // Artist/album links inside a song row are metadata, not extra cards.
       if(trackRow&&!p.startsWith("/track/"))continue;
       if(row&&represented.has(row)&&!out.has(p))continue;
-      const title=label(a.querySelector?.(titleSelector)) || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector?.("img")?.alt) || rowTitle(row||a);
+      const title=label(a.querySelector?.(titleSelector)) || (a===row?label(row?.querySelector?.(titleSelector)):"") || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector?.("img")?.alt) || rowTitle(row||a);
       if (!title) continue;
       const prior=out.get(p);
       const entry={path:p,title,subtitle:subtitleFor(row,p,title),...visual(row,a,p,source)};
@@ -129,10 +129,11 @@
       if(row)represented.add(row);
     }
     // Virtualized pages may use clickable rows rather than links.
-    for(const row of root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows : trackRows+","+cards+","+libraryRows)) {
+    for(const row of root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows+(source==="queue"?",[role=row],[role=listitem],li":"") : trackRows+","+cards+","+libraryRows)) {
       if(represented.has(row)||candidates(row).some(a=>out.has(itemPath(a)))) continue;
       const realKind=kind==="track" || (!kind && row.matches(trackRows))?"track":localKind(row,filtered?kind:"");
       if(!realKind || (kind && kind!==realKind)) continue;
+      if(source==="queue" && !row.matches?.(trackRows) && !row.querySelector?.(titleSelector) && !row.querySelector?.(playSelector))continue;
       const title=rowTitle(row);
       if(!title) continue;
       const idPath="/onlyfy-local/"+realKind+"/";
@@ -143,7 +144,9 @@
       out.set(id,{path:id,title,subtitle,source,...visual(row,null,id,source)});positions.set(id,row);
     }
     // Linked and linkless rows should share their original document order.
-    return [...out.values()].sort((a,b)=>{const x=positions.get(a.path),y=positions.get(b.path);if(x===y||!x?.compareDocumentPosition)return 0;const pos=x.compareDocumentPosition(y);return pos&4?-1:pos&2?1:0;}).slice(0,100);
+    const ordered=[...out.values()].sort((a,b)=>{const x=positions.get(a.path),y=positions.get(b.path);if(x===y||!x?.compareDocumentPosition)return 0;const pos=x.compareDocumentPosition(y);return pos&4?-1:pos&2?1:0;});
+    if(source.startsWith("/search/"))ordered.sort((a,b)=>(a.group==="Artists"?0:1)-(b.group==="Artists"?0:1));
+    return ordered.slice(0,100);
   }
   async function waitFor(fn,max=6500) {
     const until=Date.now()+max;
@@ -199,9 +202,9 @@
     if(!await waitFor(library)) return [];
     if(currentToken?.cancelled)return [];
     const root=library(), shortcut=document.querySelector("#onlyfy-library");
-    const toggle=root.querySelector?.('[data-testid=collapse-library-button],[data-testid=expand-library-button],button[aria-label*="Expand Your Library" i]');
-    if(shortcut?.getAttribute("aria-expanded")==="false" && !entries(root,null,target).length) shortcut.click();
-    else if(toggle && !entries(root,null,target).length && /expand|open|expandir/i.test(toggle.getAttribute("aria-label")||"")) toggle.click();
+    const toggle=root.querySelector?.('[data-testid=collapse-library-button],[data-testid=expand-library-button],[data-testid=expand-your-library],[data-testid=expand-library],button[aria-label*="Your Library" i],button[title*="Your Library" i]');
+    if(allowScroll && shortcut?.getAttribute("aria-expanded")==="false") {shortcut.click();await sleep(250);}
+    else if(toggle && (toggle.getAttribute("aria-expanded")==="false" || /expand|open|expandir/i.test(toggle.getAttribute("aria-label")||toggle.getAttribute("title")||"")) && (allowScroll||!entries(root,null,target).length)) {toggle.click();await sleep(250);}
     const kind={playlists:"playlist",artists:"artist",albums:"album"}[target];
     const filters={playlists:/^(playlists|listas de reprodução)$/i,artists:/^(artists|artistas)$/i,albums:/^(albums|álbuns|albuns)$/i};
     const filterSelector='button,[role=tab],[role=button]';
@@ -209,7 +212,7 @@
     // The main Library tab must reflect the actual visible list and never
     // change the user's existing filter selection.
     if(target==="library"){
-      await waitFor(()=>entries(library(),null,target).length,4200);
+      await waitFor(()=>entries(library(),null,target).length || library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]'),5500);
       return collect(library(),null,target,false,progress,allowScroll);
     }
     for(const element of root.querySelectorAll(filterSelector)) {
@@ -224,6 +227,29 @@
     await waitFor(()=>entries(library(),kind,target,filtered).length,4200);
     return collect(library(),kind,target,filtered,progress,allowScroll);
   }
+  const queueButton=()=>document.querySelector('[data-testid="control-button-queue"],[data-testid="queue-button"],button[aria-label="Queue" i],button[aria-label="Fila" i],button[aria-label="Fila de reprodução" i]');
+  const queueSelector='[data-testid="queue-panel"],[data-testid="queue-container"],#queue-panel,[data-testid="queue-page"],[data-testid="queue-tracklist"],.main-queue-queue,[data-onlyfy-player-pane="queue"]';
+  function queuePanel(){
+    const direct=document.querySelector(queueSelector);
+    if(direct && !direct.closest?.('[hidden],[aria-hidden="true"]'))return direct;
+    const id=queueButton()?.getAttribute?.("aria-controls");
+    const controlled=id&&document.getElementById?.(id);
+    const rails=[controlled,...(document.querySelectorAll?.('#Desktop_PanelContainer_Id[aria-label],[data-testid="right-sidebar"],.Root__right-sidebar,#expanded-panel-portal')||[])];
+    for(const rail of rails){
+      if(!rail?.querySelector || rail.closest?.('[hidden],[aria-hidden="true"]'))continue;
+      if(rail===controlled || /^(queue|play queue|fila|fila de reprodução)$/i.test(rail.getAttribute?.("aria-label")||"") ||
+          [...(rail.querySelectorAll?.('h1,h2,h3,[role="heading"]')||[])].some(h=>/^(queue|play queue|fila|fila de reprodução)$/i.test(label(h))))return rail;
+    }
+    return null;
+  }
+  async function queueBrowse(allowScroll=true){
+    if(!queuePanel()){
+      const button=queueButton();
+      if(button && !currentToken?.cancelled && button.getAttribute?.("aria-pressed")!=="true" && button.getAttribute?.("aria-expanded")!=="true")button.click();
+    }
+    const root=await waitFor(()=>{const panel=queuePanel();return panel&&(entries(panel,"track","queue").length||panel.querySelector?.('[data-testid="empty-state"],[data-testid="empty-queue"]'))?panel:null;},6500);
+    return root?collect(root,"track","queue",false,null,allowScroll):[];
+  }
   async function getLocal(id) {
     const saved=localRows.get(id);
     if (!saved) return null;
@@ -231,7 +257,7 @@
       rowTitle(row)===saved.title;
     if(matches(saved.row)) return saved.row;
     const librarySource=["library","playlists","artists","albums"].includes(saved.source);
-    if(saved.source==="queue")return null;
+    if(saved.source==="queue"){await queueBrowse(true);const row=localRows.get(id)?.row;return matches(row)?row:null;}
     if(librarySource) await libraryBrowse(saved.source);
     else if(saved.source && !saved.source.startsWith("/onlyfy-local/")) await navigate(saved.source);
     const root=librarySource?library():main();
@@ -251,27 +277,15 @@
   }
   async function browse(target,progress=null,allowScroll=true) {
     if(["library","playlists","artists","albums"].includes(target)) return libraryBrowse(target,progress,allowScroll);
-    if(target==="queue"){
-      const panel=()=>document.querySelector('[data-testid="queue-panel"],[data-testid="queue-container"],#queue-panel,[data-testid="queue-page"],[data-testid="queue-tracklist"],.main-queue-queue');
-      if(!panel()){
-        const button=document.querySelector('[data-testid="control-button-queue"],[data-testid="queue-button"]');
-        if(button&&!currentToken?.cancelled)button.click();
-      }
-      // A mounted queue shell is not the same as a loaded list. Wait for
-      // existing rendered rows, including when the panel opens asynchronously.
-      const items=await waitFor(()=>{
-        const root=panel();
-        const rows=root?entries(root,"track","queue"):[];
-        return rows.length?rows:null;
-      },5000);
-      return items||[];
-    }
+    if(target==="queue")return queueBrowse(allowScroll);
     let p=target==="home"?"/":target==="search"?"/search":target==="songs"?"/collection/tracks":path(target);
     if(target.startsWith("/onlyfy-local/") && !target.startsWith("/onlyfy-local/track/")) {
       const row=await getLocal(target);
       if(!row?.isConnected) return [];
       const before=route(), previousContent=main()?.textContent;
-      (row.querySelector('a[href],[role=button]:not([aria-label^="Play" i]):not([aria-label^="Reproduzir" i])')||row).click();
+      const entityKind=target.split("/")[2];
+      const entityLink=candidates(row).find(a=>itemPath(a).startsWith("/"+entityKind+"/"));
+      (entityLink||row).click();
       if(!await waitFor(()=>route()!==before && path(route()) && main()?.textContent!==previousContent,5000)) return [];
       p=path(route());
     } else if(!p||!await navigate(p)) return [];
@@ -299,9 +313,9 @@
     return true;
   }
   function trackButton(target) {
-    for(const a of main()?candidates(main()):[]) {
+    for(const a of [...(queuePanel()?candidates(queuePanel()):[]),...(main()?candidates(main()):[])]) {
       if(itemPath(a)!==target) continue;
-      const b=a.closest("[data-testid=tracklist-row],[role=row]")?.querySelector(playSelector);
+      const b=a.closest(trackRows+",[role=row],[role=listitem],li")?.querySelector(playSelector);
       if(b) return b;
     }
     return null;
@@ -336,8 +350,9 @@
     if(!await navigate(target))return [];
     await waitFor(()=>entries(main(),null,target).length,5500);
     const results=await collect(main(),null,target,false,null,allowScroll);
-    const ranks={Songs:0,Albums:1,Artists:2,Playlists:3};
-    return results.sort((a,b)=>(ranks[a.group]??4)-(ranks[b.group]??4));
+    const normalized=wanted.toLocaleLowerCase();
+    const priority=x=>x.title.toLocaleLowerCase()===normalized?0:x.group==="Artists"?1:x.group==="Songs"?2:3;
+    return results.sort((a,b)=>priority(a)-priority(b));
   }
   async function search(query) {
     const wanted=clean(query);
@@ -378,7 +393,7 @@
         const items=await browse(target,null,request.allowScroll===true);
         // Read the already-mounted library while Home is fresh, without navigating or changing filters.
         const libraryItems=target==="home"?entries(library(),null,"library"):[];
-        return {ok:items.length>0 || target==="library",items,...(libraryItems.length?{libraryItems}:{})};
+        return {ok:items.length>0 || (target==="library" && !!library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]')) || (target==="queue" && !!queuePanel()?.querySelector?.('[data-testid="empty-state"],[data-testid="empty-queue"]')),items,...(libraryItems.length?{libraryItems}:{})};
       }
       if(request.action==="searchBrowse"){
         const items=await searchBrowse(target,request.allowScroll===true);

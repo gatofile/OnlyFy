@@ -85,7 +85,7 @@
     const b=modeButton(name);
     if(!b)return -1;
     const label=(b.getAttribute("aria-label")||b.getAttribute("title")||"").toLowerCase();
-    const pressed=b.getAttribute("aria-checked")??b.getAttribute("aria-pressed");
+    const pressed=b.getAttribute("aria-checked")??b.getAttribute("aria-pressed")??b.getAttribute("data-active");
     if(name==="repeat"){
       if(b.querySelector?.('[data-testid="repeat-one"], [data-testid="repeat-one-icon"]') ||
          /disable repeat|desativar repeti|turn off repeat/.test(label))return 2;
@@ -101,7 +101,7 @@
   const modes=()=>({shuffle:mode("shuffle"),repeat:mode("repeat")});
   async function toggleMode(name,token){
     const button=modeButton(name), before=mode(name);
-    if(!button || before<0 || token.cancelled)return {ok:false};
+    if(!button || token.cancelled)return {ok:false};
     button.click();
     const until=Date.now()+2000;
     while(!token.cancelled && Date.now()<until){

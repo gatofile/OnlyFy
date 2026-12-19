@@ -136,7 +136,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(app.closing||waiting.size()>=4||target==null||
             !(("browse".equals(action)&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
-              ("play".equals(action)&&path(target)))){callback.accept(null);return;}
+              ("play".equals(action)&&path(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
         try{
             JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
             if(target.startsWith("/onlyfy-local/")){
@@ -152,7 +152,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             }
             message.put("allowScroll",app.activity.get()==null);
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
-            if("play".equals(action)||"search".equals(action))waiting.addFirst(request);else waiting.addLast(request);
+            if("play".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action))waiting.addFirst(request);else waiting.addLast(request);
             runNext();
         }catch(Exception e){callback.accept(null);}
     }
@@ -170,15 +170,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } catch(Exception error){pending=null;callback.accept(null);}
     }
     void toggleMode(String mode,Consumer<JSONObject> callback) {
-        if(app.closing || pending!=null || !("shuffle".equals(mode)||"repeat".equals(mode))){
-            callback.accept(null);return;
-        }
-        try {
-            JSONObject message=new JSONObject().put("id",++sequence).put("action",mode);
-            Pending request=new Pending(message,callback);pending=request;
-            ui.postDelayed(()->{if(pending==request){cancel();}},8_000L);
-            flush();
-        } catch(Exception error){pending=null;callback.accept(null);}
+        if(!"shuffle".equals(mode)&&!"repeat".equals(mode)){callback.accept(null);return;}
+        requestInternal(mode,"",callback,false);
     }
     private JSONObject cancellation() {
         try{return new JSONObject().put("action","cancel").put("id",cancelled);}

@@ -42,7 +42,7 @@ import java.util.Map;
 /** Car API 8 frontend. The legacy media browser and existing playback session
  * remain available; the host applies its own driving and keyboard restrictions. */
 public final class CarPlaybackTemplateService extends CarAppService {
-    private static final String SHOW_PLAYBACK = "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK";
+    private static final String SHOW_PLAYBACK = androidx.car.app.media.MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK;
 
     @Override @NonNull public HostValidator createHostValidator() {
         return new HostValidator.Builder(this)
@@ -76,7 +76,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             });
             root = new CatalogScreen(this, "home", "Home", 0);
             connect();
-            if(SHOW_PLAYBACK.equals(intent.getAction())) {
+            if(SHOW_PLAYBACK.equals(intent.getAction()) || "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK".equals(intent.getAction())) {
                 getCarContext().getCarService(ScreenManager.class).push(root);
                 return new PlayerScreen(this);
             }
@@ -135,7 +135,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         @Override public void onNewIntent(@NonNull Intent intent) {
             super.onNewIntent(intent);
-            if(SHOW_PLAYBACK.equals(intent.getAction()))player();
+            if(SHOW_PLAYBACK.equals(intent.getAction()) || "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK".equals(intent.getAction()))player();
         }
     }
 
@@ -170,7 +170,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             this.session=session;this.target=target;this.title=title;this.depth=depth;tabs=depth==0;
             getLifecycle().addObserver((LifecycleEventObserver)(source,event)->{
                 if(event==Lifecycle.Event.ON_START) {
-                    if(session.controller!=null && (!loaded || "queue".equals(target)))load();
+                    if(session.controller!=null && (!loaded || "queue".equals(target) || "library".equals(target)))load();
                 } else if(event==Lifecycle.Event.ON_DESTROY) {destroyed=true;generation++;}
             });
         }
@@ -180,7 +180,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
             invalidate();
         }
         void select(String id) {
-            if(!CarBrowseBridge.SECTIONS.containsKey(id) || id.equals(target))return;
+            if(!CarBrowseBridge.SECTIONS.containsKey(id))return;
+            if(id.equals(target)){if(!loading)load();return;}
             generation++;target=id;title=CarBrowseBridge.SECTIONS.get(id);
             query="";items=Collections.emptyList();loading=false;loaded=false;failed=false;
             load();invalidate();
@@ -239,8 +240,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
         SectionedItemTemplate sections() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
             if(!tabs)b.setHeader(new Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build());
-            if(session.controller!=null && getCarContext().getCarAppApiLevel()==8)
-                b.addAction(Action.MEDIA_PLAYBACK);
+            if(session.controller!=null)
+                b.addAction(new Action.Builder().setIcon(icon(getCarContext(),R.drawable.ic_play)).setOnClickListener(session::player).build());
             if(session.controller==null) {
                 if(session.failed)b.addSection(new RowSection.Builder().addItem(button("Reconnect",R.drawable.ic_car_home,session::connect)).build());
                 else b.setLoading(true);
