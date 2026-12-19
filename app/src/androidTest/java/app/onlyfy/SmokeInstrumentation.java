@@ -215,6 +215,15 @@ public final class SmokeInstrumentation extends Instrumentation {
         }
     }
 
+    private void checkBundledExtensions(FyApp app) throws Exception {
+        for (String folder : new String[]{"appearance", "ublock"}) {
+            String expected = new org.json.JSONObject(asset(getTargetContext(), folder + "/manifest.json")).getString("version");
+            org.mozilla.geckoview.WebExtension extension = app.extensions.get(folder);
+            check(extension != null && extension.metaData != null && expected.equals(extension.metaData.version),
+                "Stale installed " + folder + " extension, expected version " + expected);
+        }
+    }
+
     private void checkDialogLayout(MainActivity activity) throws java.io.IOException {
         FyApp app = (FyApp)activity.getApplication();
         await(() -> app.ready && app.navigationStarted, "Gecko did not initialize for dialog layout test");
@@ -310,6 +319,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             } catch(AssertionError failure){
                 throw new AssertionError("Missing rendered home playlist; received "+home.get()+" browserReady="+app.ready+" navigationStarted="+app.navigationStarted+" pagePainted="+app.pagePainted+" error="+app.error,failure);
             }
+            checkBundledExtensions(app);
             check(!app.playing,"Browsing unexpectedly started music");
             var library=subscribeCar(CarBrowseBridge.SECTION+"library");
             await(()->hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/album/testalbum","Car album",false),"Missing rendered library album");
@@ -459,6 +469,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             }
             await(() -> app.ready, "Extensions did not become ready: " + app.error);
             check(app.extensions.size() == 2, "Both extensions must load");
+            checkBundledExtensions(app);
             check(app.session.getSettings().getUserAgentMode() == org.mozilla.geckoview.GeckoSessionSettings.USER_AGENT_MODE_DESKTOP, "Desktop user agent is required");
             check(app.session.getSettings().getViewportMode() == org.mozilla.geckoview.GeckoSessionSettings.VIEWPORT_MODE_DESKTOP, "Desktop viewport is required");
             check(MainActivity.allowed("https://open.spotify.com/track/test"), "Spotify navigation must stay in app");

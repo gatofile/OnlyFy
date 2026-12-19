@@ -198,19 +198,34 @@ public final class FyApp extends Application {
     }
 
     private void useInstalled(List<WebExtension> installed) {
-        reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.5.6");
+        reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", bundledExtensionVersion("ublock"));
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", bundledExtensionVersion("appearance"));
+    }
+
+    // The packaged manifest is the source of truth. Never reuse an older
+    // installed extension just because a previous app version expected it.
+    private String bundledExtensionVersion(String folder) {
+        try (java.io.InputStream input = getAssets().open(folder + "/manifest.json");
+             java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream()) {
+            byte[] chunk = new byte[4096];
+            for (int count; (count = input.read(chunk)) != -1;) buffer.write(chunk, 0, count);
+            return new org.json.JSONObject(buffer.toString("UTF-8")).getString("version");
+        } catch (Exception exception) {
+            Log.e("OnlyFy", "Cannot read bundled extension manifest: " + folder, exception);
+            // Do not reuse any installed version if the packaged version cannot be read.
+            return null;
+        }
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
         for (WebExtension extension : installed) {
             if (id.equals(extension.id) && extension.metaData != null &&
-                version.equals(extension.metaData.version) && extension.metaData.disabledFlags == 0) {
+                version != null && version.equals(extension.metaData.version) && extension.metaData.disabledFlags == 0) {
                 register(folder, extension);
                 return;
             }
         }
-        install(folder, id);
+        install(folder, id, version);
     }
 
     private void register(String folder, WebExtension extension) {
@@ -255,10 +270,18 @@ public final class FyApp extends Application {
         lastSpotifyNavigation = target;
     }
 
-    private void install(String folder, String id) {
+    private void install(String folder, String id, String expectedVersion) {
         final int attempt=extensionAttempt;
         runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + folder + "/", id).accept(extension -> ui.post(() -> {
-            if(extensionAttempt==attempt)register(folder, extension);
+            if(extensionAttempt!=attempt || closing)return;
+            if(expectedVersion != null && (extension.metaData == null || !expectedVersion.equals(extension.metaData.version))) {
+                Log.e("OnlyFy", "Bundled extension version mismatch: " + folder + " expected=" + expectedVersion +
+                    " actual=" + (extension.metaData == null ? "unknown" : extension.metaData.version));
+                error = "Could not update " + folder + ". Tap Retry to try again.";
+                completeInstall();
+                return;
+            }
+            register(folder, extension);
         }), exception -> ui.post(() -> {
             if(extensionAttempt!=attempt)return;
             Log.e("OnlyFy", "Extension installation failed: " + folder, exception);

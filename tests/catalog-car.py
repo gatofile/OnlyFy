@@ -49,3 +49,12 @@ assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' in template and 'button("Play"' in template
 assert 'playbackTemplate' in template and 'toggleShuffle::run' in template and 'toggleRepeat::run' in template
 print('PASS: live queue polling, list play actions and playback template modes')
+
+# Installed extensions must be compared against the packaged manifest, not a stale Java literal.
+fyapp = Path('app/src/main/java/app/onlyfy/FyApp.java').read_text()
+assert 'getAssets().open(folder + "/manifest.json")' in fyapp
+assert 'bundledExtensionVersion("appearance")' in fyapp
+assert 'bundledExtensionVersion("ublock")' in fyapp
+assert 'expectedVersion.equals(extension.metaData.version)' in fyapp
+assert not re.search(r'reuseOrInstall\(installed,\s*"appearance",\s*"[^"]+",\s*"\d', fyapp)
+print('PASS: cached extension versions follow bundled manifests')
