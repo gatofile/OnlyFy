@@ -289,7 +289,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     private java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>> subscribeCar(String parent) {
         java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>> items=new java.util.concurrent.atomic.AtomicReference<>();
         runOnMainSync(()->carBrowser.subscribe(parent,new android.media.browse.MediaBrowser.SubscriptionCallback() {
-            @Override public void onChildrenLoaded(String id,java.util.List<android.media.browse.MediaBrowser.MediaItem> children) {items.set(children);}
+            @Override public void onChildrenLoaded(String id,java.util.List<android.media.browse.MediaBrowser.MediaItem> children) {items.set(children); android.util.Log.i("OnlyFyCarTest","Received "+id+" "+children);}
         }));
         return items;
     }
@@ -312,7 +312,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             var queue=subscribeCar(CarBrowseBridge.SECTION+"queue");
             await(()->hasCarItem(queue.get(),CarBrowseBridge.PREFIX+"/track/queuedtrack","Queued song",true),"Missing asynchronously rendered queue track");
             var artist=subscribeCar(CarBrowseBridge.PREFIX+"/artist/testartist");
-            await(()->hasCarItem(artist.get(),CarBrowseBridge.PREFIX+"/track/artisttrack","Artist song",true),"Missing artist popular track");
+            try {
+                await(()->hasCarItem(artist.get(),CarBrowseBridge.PREFIX+"/track/artisttrack","Artist song",true),"Missing artist popular track");
+            } catch (AssertionError failure) {
+                throw new AssertionError("Missing artist popular track; received "+artist.get(),failure);
+            }
             check(artist.get().stream().allMatch(item -> item.isPlayable()),"Artist page must not return album/artist links");
             var playlist=subscribeCar(CarBrowseBridge.PREFIX+"/playlist/testplaylist");
             await(()->hasCarItem(playlist.get(),CarBrowseBridge.PREFIX+"/track/testtrack","Car song",true),"Missing rendered playlist track");

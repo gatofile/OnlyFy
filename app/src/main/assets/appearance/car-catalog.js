@@ -154,6 +154,7 @@
   async function navigate(target) {
     if(route()===target) return true;
     const before=main()?.textContent;
+    const detailRoute=/^\/(artist|album|playlist)\//.test(target);
     if(target.startsWith("/search/")){
       const searchBox=document.querySelector('[data-testid="search-input"],input[role="searchbox"],input[type="search"]');
       if(searchBox && typeof HTMLInputElement!=="undefined"){
@@ -164,14 +165,14 @@
         }catch(_){}
       }
     }
-    const link=[...document.querySelectorAll("a[href]")].find(a=>itemPath(a)===target);
+    const link=[...document.querySelectorAll("a[href]")].find(a=>itemPath(a)===target && !a.closest(trackRows)) || [...document.querySelectorAll("a[href]")].find(a=>itemPath(a)===target);
     const home=document.querySelector('[data-testid=home-button]');
     if(currentToken?.cancelled) return false;
     if(target==="/" && home) home.click();
     else if(link) link.click();
     else throw new NavigationNeeded(target);
     if(await waitFor(()=>route()===target && main() && main().textContent!==before,4000)) return true;
-    if(route()===target && main()) return true;
+    if(route()===target && main() && !detailRoute) return true;
     throw new NavigationNeeded(target);
   }
   async function collect(root,kind,source,filtered=false,progress=null,allowScroll=true) {
@@ -277,7 +278,11 @@
     const detail=/^\/(album|artist|playlist)\//.test(p)||p==="/collection/tracks";
     const kind=detail?"track":null;
     // A rendered artist header is not a loaded song list; wait for its tracks.
-    await waitFor(()=>entries(main(),kind,p).length,6000);
+    const loaded=await waitFor(()=>route()===p && entries(main(),kind,p).length,6000);
+    // A detail page can have a mounted route/header but stale or missing rows.
+    // Ask the native bridge for one clean navigation rather than returning an
+    // unrelated list or a permanently empty screen.
+    if(detail && !loaded && !currentToken?.cancelled && !target.startsWith("/onlyfy-local/")) throw new NavigationNeeded(p);
     const decorate=items=>{
       if(/^\/(album|artist|playlist)\//.test(p) || p==="/collection/tracks") {
         if(main()?.querySelector(actionPlay))

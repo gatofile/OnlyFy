@@ -222,6 +222,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private void response(JSONObject data) {
         Pending request=pending;
         if(request==null||data.optInt("id",-1)!=request.message.optInt("id"))return;
+        if (app.isCarFixture(Uri.parse(app.carFixtureOrigin==null?"":app.carFixtureOrigin))) {
+            JSONArray rows=data.optJSONArray("items");
+            android.util.Log.i("OnlyFyCarTest","Catalog "+request.message.optString("action")+" "+request.message.optString("target")+" ok="+data.optBoolean("ok")+" redirect="+data.optString("redirect")+" rows="+(rows==null?"none":rows.toString()));
+        }
         String redirect=data.optString("redirect");
         if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;
