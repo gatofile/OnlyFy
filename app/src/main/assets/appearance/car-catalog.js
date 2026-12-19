@@ -570,7 +570,12 @@
       }
       if(request.action==="listState"){
         const p=path(target),button=listPlayButton(main());
-        return {ok:!!p&&sameRoute(route(),p),active:!!button&&/^(pause|pausar|pausa)/i.test(button.getAttribute("aria-label")||"")};
+        const metadata=typeof navigator!=="undefined"?navigator.mediaSession?.metadata:null;
+        const tracks=entries(main(),"track",p);
+        const current=document.querySelector?.('[data-testid="now-playing-widget"] a[href*="/track/"],[data-testid="now-playing-bar"] a[href*="/track/"]');
+        const currentPath=itemPath(current);
+        const containsCurrent=tracks.some(x=>currentPath?x.path===currentPath:!!metadata?.title&&clean(metadata.title).toLowerCase()===x.title.toLowerCase()&&(!x.subtitle||!metadata.artist||clean(metadata.artist).toLowerCase()===x.subtitle.toLowerCase()));
+        return {ok:!!p&&sameRoute(route(),p),active:!!button&&/^(pause|pausar|pausa)/i.test(button.getAttribute("aria-label")||""),containsCurrent};
       }
       if(request.action==="prepareList"){
         const items=await browse(target,null,false);
