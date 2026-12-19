@@ -17,7 +17,8 @@
     let best=roots[0]||null, count=0;
     for(const root of roots){
       const size=entries(root,null,"library").length;
-      if(size>count){best=root;count=size;}
+      const score=size>0?size+((!root.getClientRects||root.getClientRects().length)?100000:0):0;
+      if(score>count){best=root;count=score;}
     }
     return best;
   };
@@ -336,11 +337,20 @@
       &&(!rows.length||rows.some(row=>el.contains?.(row))))
       .sort((a,b)=>(b.scrollHeight-b.clientHeight)-(a.scrollHeight-a.clientHeight))[0]||null;
   }
+  function detailRoot(p){
+    const root=main();
+    if(!root?.querySelectorAll)return root;
+    // Keep recommendation and merch shelves out of an album or playlist's
+    // own track list when the page exposes a dedicated list container.
+    const lists=root.querySelectorAll('[data-testid="playlist-tracklist"],[data-testid="album-tracklist"],[data-testid="tracklist"],[data-testid="track-list"],[data-testid="artist-popular-tracks"],[role="grid"]');
+    for(const list of lists)if(list!==root&&list.querySelector?.(trackRows))return list;
+    return root;
+  }
   async function settledRows(p,timeout=14000){
     let sig="", since=0;
     return waitFor(()=>{
       if(!surfaceReady(p))return null;
-      const root=main(), rows=entries(root,"track",p);
+      const root=detailRoot(p), rows=entries(root,"track",p);
       // Loading overlays must not be mistaken for a playable page.
       if(!rows.length||root.querySelector?.('[data-testid="tracklist-skeleton"]')){sig="";return null;}
       const next=rows.length+"|"+rows[0].path+"|"+rows.at(-1).path;
@@ -351,7 +361,7 @@
   // Read virtualised lists in bounded batches. The next cursor is an actual
   // scroll position, not a guessed song ID; static lists use the skip index.
   async function collectDetail(p,cursor){
-    const root=main(), scroll=scrollOwner(root), old=scroll?.scrollTop||0;
+    const root=detailRoot(p), scroll=scrollOwner(root), old=scroll?.scrollTop||0;
     const start=Math.max(0,Math.min(10000000,Number(cursor?.scroll)||0));
     let skip=Math.max(0,Math.min(100000,Number(cursor?.skip)||0));
     const out=new Map(), deadline=Date.now()+9500;
@@ -573,7 +583,7 @@
     if(p.startsWith("/track/")) {
       if(entry&&detailPath(entry.source||"")){
         if(!await navigate(entry.source)||!await settledRows(entry.source,10000))return false;
-        const scroll=scrollOwner(main());
+        const scroll=scrollOwner(detailRoot(entry.source));
         if(scroll&&Number.isFinite(entry.scrollTop)&&Math.abs(scroll.scrollTop-entry.scrollTop)>20){scroll.scrollTop=entry.scrollTop;await sleep(350);}
       }
       if(clickPlay(trackButton(p,!!entry&&detailPath(entry.source||"")))) return true;
@@ -678,7 +688,7 @@
         else if(p&&!await navigate(p))p="";
         if(!p||!detailPath(p))return {ok:false};
         if(!await settledRows(p))throw new NavigationNeeded(p);
-        const scroll=scrollOwner(main());
+        const scroll=scrollOwner(detailRoot(p));
         if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
         const rows=await settledRows(p,6000);
         const first=rows?.[0];
@@ -687,7 +697,7 @@
       if(request.action==="playList"){
         const p=path(target);
         if(!p||!detailPath(p)||!surfaceReady(p))return {ok:false};
-        const scroll=scrollOwner(main());if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
+        const scroll=scrollOwner(detailRoot(p));if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
         const first=(await settledRows(p,6000))?.[0];
         if(!first || (request.firstPath&&request.firstPath!==first.path))return {ok:false};
         // Explicitly choose the first track in the list. The header Play

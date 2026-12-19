@@ -793,7 +793,8 @@ async function testArtistLayout(browser) {
   await page.locator('#follow').tap(); await page.locator('.track button').first().tap(); await page.locator('.save').first().tap(); await page.locator('.more').first().tap();await page.locator('#see-more').tap();
   assert.deepEqual(await page.evaluate(()=>window.artistActions),['follow','play','save','menu','see-more']);
   // Desktop rules are unchanged when mobile layout is off.
-  await page.evaluate(()=>document.documentElement.classList.remove('onlyfy-mobile-layout'));
+  await page.evaluate(()=>{window.browser.storage.local.get=async()=>({onlyfyMobileLayout:false});window.dispatchEvent(new Event('pageshow'));});
+  await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-mobile-layout'));
   assert.equal(await page.locator('#topbar').evaluate(el=>getComputedStyle(el).display),'block');
   assert.equal(await page.locator('#overview').evaluate(el=>getComputedStyle(el).display),'grid');
   await page.close();
