@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 ns = '{http://schemas.android.com/apk/res/android}'
@@ -18,6 +19,10 @@ assert 'HostValidator.ALLOW_ALL_HOSTS_VALIDATOR' not in template
 assert all(f'tab("{tab}"' in template for tab in ['home', 'search', 'library', 'queue'])
 assert 'androidx.car.app:app:1.8.0' in Path('app/build.gradle').read_text()
 assert 'androidx.car.app:app-projected:1.8.0' in Path('app/build.gradle').read_text()
+# Fail in the fast catalog checks rather than after the emulator completes.
+gradle_version = re.search(r"versionName '([^']+)'", Path('app/build.gradle').read_text()).group(1)
+layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main/assets/appearance/mobile-layout.js').read_text()).group(1)
+assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
     assert ext['version'] == '1.5.7'
