@@ -66,7 +66,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         int equalizerFrame(){
             android.support.v4.media.session.PlaybackStateCompat state=controller==null?null:controller.getPlaybackState();
             if(state==null||state.getState()!=android.support.v4.media.session.PlaybackStateCompat.STATE_PLAYING)return 0;
-            return 1+(int)((android.os.SystemClock.elapsedRealtime()/1200L)%3L);
+            return 1+(int)((android.os.SystemClock.elapsedRealtime()/330L)%3L);
         }
         final MediaControllerCompat.Callback playerChanges=new MediaControllerCompat.Callback(){
             @Override public void onPlaybackStateChanged(android.support.v4.media.session.PlaybackStateCompat state){
@@ -200,7 +200,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(!visible||destroyed||session.closed)return;
             int frame=session.equalizerFrame();
             if(!loading&&frame!=shownFrame){shownFrame=frame;invalidate();}
-            if(frame!=0)session.ui.postDelayed(this,1200L);
+            if(frame!=0)session.ui.postDelayed(this,350L);
         }};
         boolean loading, loaded, failed, destroyed, visible, queueRefreshing, playPending;
         int pageOffset=0; JSONObject nextCursor;
@@ -238,7 +238,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if("search".equals(target))lastSearch=query;
             generation++;lateRefreshes=0;pageOffset=0;nextCursor=null;playPending=false;target=id;title=CarBrowseBridge.SECTIONS.get(id);
             query="search".equals(id)?lastSearch:"";items=Collections.emptyList();loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
-            load();scheduleQueue();invalidate();
+            // Switch the selected tab on the first tap, before its catalog request.
+            invalidate();scheduleQueue();
+            session.ui.post(()->{if(!destroyed&&id.equals(target))load();});
         }
         void scheduleQueue(){
             session.ui.removeCallbacks(refreshQueue);
@@ -260,11 +262,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 }
             }));
         }
-        void playList(String list){
+        void playList(String list){playList(list,false);}
+        void playList(String list,boolean shuffled){
             if(loading||failed||playPending||!loaded)return;
             playPending=true;invalidate();
             final int token=generation;
-            session.app.carBrowse.requestFromList("playList",list,target,response->session.ui.post(()->{
+            session.app.carBrowse.requestFromList("playList",list,target,shuffled,response->session.ui.post(()->{
                 if(destroyed||session.closed||token!=generation)return;
                 playPending=false;invalidate();
                 if(response!=null&&response.optBoolean("ok")){
@@ -342,6 +345,14 @@ public final class CarPlaybackTemplateService extends CarAppService {
             MediaDescription d=item.getDescription();
             Row.Builder row=new Row.Builder().setTitle(text(d.getTitle()))
                 .setImage(artwork(session,getCarContext(),d),Row.IMAGE_TYPE_SMALL);
+            if("search".equals(target)){
+                String href=item.getMediaId().startsWith(CarBrowseBridge.PREFIX)
+                    ?item.getMediaId().substring(CarBrowseBridge.PREFIX.length()):"";
+                String kind=href.startsWith("/album/")||href.startsWith("/onlyfy-local/album/")?"Album":
+                    href.startsWith("/artist/")||href.startsWith("/onlyfy-local/artist/")?"Artist":
+                    href.startsWith("/playlist/")||href.startsWith("/onlyfy-local/playlist/")?"Playlist":"Song";
+                row.addText(kind);
+            }
             if(!text(d.getSubtitle()).isEmpty())row.addText(text(d.getSubtitle()));
             if(item.isPlayable() || depth<3)row.setOnClickListener(()->choose(item));
             return row.build();
@@ -373,11 +384,11 @@ public final class CarPlaybackTemplateService extends CarAppService {
             for(MediaBrowser.MediaItem item:items)if(item.getMediaId().startsWith(CarBrowseBridge.PLAY)){list=item.getMediaId().substring(CarBrowseBridge.PLAY.length());break;}
             final String playableList=list;
             final boolean listControls=!tabs && playableList!=null && budget>=2;
-            if(listControls)budget--;
+            if(listControls)budget=Math.max(1,budget-2);
             List<MediaBrowser.MediaItem> display=new ArrayList<>();
             for(MediaBrowser.MediaItem item:items) {
                 if(item.getMediaId().startsWith(CarBrowseBridge.PLAY))continue;
-                if(!home&&!tabs&&!item.isPlayable()&&!target.startsWith("/genre/")&&!target.startsWith("/section/"))continue;
+                // Nested albums and artists remain browsable instead of being filtered out.
                 
                 display.add(item);
             }
@@ -391,7 +402,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(pageOffset>=display.size())pageOffset=Math.max(0,display.size()-pageSize);
                 int start=pageOffset,end=Math.min(display.size(),start+pageSize);
                 if(!tabs)section.setTitle(paged&&!display.isEmpty()?title+" · "+(start+1)+"–"+end+(nextCursor==null?" of "+display.size():""):title);
-                if(listControls)section.addItem(button("Play",R.drawable.ic_play,()->playList(playableList)));
+                if(listControls){
+                    section.addItem(button("Play",R.drawable.ic_play,()->playList(playableList,false)));
+                    section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
+                }
                 if(paged&&start>0&&budget>=3)section.addItem(button("Previous songs",R.drawable.ic_car_queue,()->{pageOffset=Math.max(0,start-pageSize);invalidate();}));
                 for(int i=start;i<end;i++)section.addItem(row(display.get(i)));
                 if(paged&&budget>=2&&(end<display.size()||nextCursor!=null))
