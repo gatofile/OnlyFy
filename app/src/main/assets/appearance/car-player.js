@@ -19,9 +19,16 @@
   };
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   let port, active, lastResult;
+  // A Gecko background message can stall indefinitely during startup.
+  // Time-limit it and retry through the other existing native transport.
+  const bounded=async promise=>{
+    let timer;
+    try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("car relay timeout")),3000);})]);}
+    finally{if(timer!==undefined&&typeof clearTimeout==="function")clearTimeout(timer);}
+  };
   const rpc = async data => {
-    try { if (typeof browser.runtime.sendMessage === "function") return await browser.runtime.sendMessage({onlyfyCar:true,data}); } catch (_) {}
-    return browser.runtime.sendNativeMessage("onlyfy_car",data);
+    try { if (typeof browser.runtime.sendMessage === "function") return await bounded(browser.runtime.sendMessage({onlyfyCar:true,data})); } catch (_) {}
+    return bounded(browser.runtime.sendNativeMessage("onlyfy_car",data));
   };
   const send = result => {
     try { if (port) port.postMessage(result); } catch (_) { port = null; }
@@ -220,7 +227,7 @@
     // A cold or paused web player may not have a shuffle control yet.
     // Configure it if it is available, but never block the explicit Play tap.
     let contextApplied=await setContextShuffle(wanted,token);
-    if(contextApplied===null&&mode("shuffle")>=0)await setShuffle(wanted,token);
+    if(mode("shuffle")>=0)await setShuffle(wanted,token);
     if(token.cancelled)return {ok:false};
     const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath},token);
     if(!result.ok||token.cancelled)return result;
@@ -229,7 +236,8 @@
     // Read the actual setting again after starting the selected list.
     const finalContext=await setContextShuffle(wanted,token);
     if(finalContext!==null)contextApplied=finalContext;
-    const modeApplied=contextApplied===null?await setShuffle(wanted,token,true):contextApplied===true;
+    const globalApplied=mode("shuffle")>=0||contextApplied===null?await setShuffle(wanted,token,true):null;
+    const modeApplied=(contextApplied===true||globalApplied===true)&&contextApplied!==false&&globalApplied!==false;
     return {...result,modeApplied,contextApplied:contextApplied===true};
   }
   async function command(data) {
@@ -258,12 +266,17 @@
     } else { lastResult={id:token.id,...result,modes:modes()}; send(lastResult); }
     active=null;
   }
-  try {
-    port=browser.runtime.connectNative("onlyfy_car");
-    port.onMessage.addListener(command);
-    port.onDisconnect.addListener(()=>{port=null;});
-    port.postMessage({ready:true,modes:modes()});
-  } catch (_) { port=null; }
+  let started=false;
+  function startBridge(){
+    if(started)return;started=true;
+    try {
+      port=browser.runtime.connectNative("onlyfy_car");
+      port.onMessage.addListener(command);
+      port.onDisconnect.addListener(()=>{port=null;});
+      port.postMessage({ready:true,modes:modes()});
+    } catch (_) { port=null; }
+    poll();
+  }
   // GeckoView versions without a content native port use the background relay.
   let lastLibrarySnapshot=0;
   async function poll() {
@@ -271,18 +284,20 @@
     try {
       {
         let snapshot;
-        if(!active && Date.now()-lastLibrarySnapshot>=8000){
+        if(document.readyState!=="loading"&&!active && Date.now()-lastLibrarySnapshot>=8000){
           lastLibrarySnapshot=Date.now();
           const rows=globalThis.onlyfyLibrarySnapshot?.();
           if(rows?.length)snapshot=rows;
         }
         const message=await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})});
         if(message?.pollDelay)delay=message.pollDelay;
-        else if(message) command(message);
+        else if(message) command(typeof message==="string"?JSON.parse(message):message);
       }
     } catch (_) {}
     setTimeout(poll,delay);
   }
-  poll();
+  if(document.readyState==="loading"&&document.addEventListener)
+    document.addEventListener("DOMContentLoaded",startBridge,{once:true});
+  else startBridge();
 })();
 

@@ -316,7 +316,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } else if(!trusted(sender))return GeckoResult.fromValue(null);
         if("result".equals(data.optString("type"))){response(data);return GeckoResult.fromValue(null);}
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
-        if(!pollSeen){pollSeen=true;CarMediaService.bridgeReady();}
+        if(!pollSeen){pollSeen=true;
+            if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Received first browser poll");
+            CarMediaService.bridgeReady();
+        }
         JSONArray snapshot=data.optJSONArray("libraryItems");
         if(snapshot!=null && snapshot.length()>0 && snapshot.length()<=100){
             try {
@@ -335,7 +338,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(!request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return GeckoResult.fromValue(null);
         long now=SystemClock.elapsedRealtime();
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>4500)){
-            markSent(request);return GeckoResult.fromValue(request.message);
+            markSent(request);
+            if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+request.message.optString("action")+" id="+request.message.optInt("id"));
+            return GeckoResult.fromValue(request.message);
         }
         return GeckoResult.fromValue(null);
     }
