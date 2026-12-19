@@ -31,6 +31,18 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private FyApp app;
     private boolean bound;
     private static final String RETRY="onlyfy:retry:";
+    private static final long RESPONSE_BUDGET_MS=7_000L;
+    private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final java.util.Map<String,java.util.List<BrowseReply>> waitingReplies=new java.util.HashMap<>();
+    private final class BrowseReply {
+        final String parent,target;
+        final Result<List<MediaBrowserCompat.MediaItem>> result;
+        boolean sent;
+        final Runnable timeout=()->finishReply(this);
+        BrowseReply(String parent,String target,Result<List<MediaBrowserCompat.MediaItem>> result){
+            this.parent=parent;this.target=target;this.result=result;
+        }
+    }
     private final java.util.Set<String> loading=new java.util.HashSet<>();
     private final java.util.Set<String> requested=new java.util.HashSet<>();
     private final java.util.Map<String,Long> fetched=new java.util.HashMap<>();
@@ -106,29 +118,65 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             result.sendResult(null); return;
         }
         requested.add(actual);
-        boolean newRetry=parentId.startsWith(RETRY) && requested.add(parentId);
+        boolean retry=parentId.startsWith(RETRY);
+        boolean newRetry=retry && requested.add(parentId);
         long age=android.os.SystemClock.elapsedRealtime()-fetched.getOrDefault(actual,-60_000L);
         if(!rows.containsKey(actual)) {
             JSONObject cached=app.carBrowse.cached(target);
             if(cached!=null)rows.put(actual,CarBrowseBridge.items(cached));
         }
-        if (newRetry || !fetched.containsKey(actual) || age>30_000L) fetch(actual,target);
-        List<MediaBrowser.MediaItem> items=rows.get(actual);
-        if ("library".equals(target)) {
-            List<MediaBrowser.MediaItem> mixed = new java.util.ArrayList<>();
-            CarBrowseBridge.LIBRARY_FILTERS.forEach((id,title) ->
-                mixed.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+id,title,"",false)));
-            if (items!=null) mixed.addAll(items);
-            if (items==null || items.isEmpty()) mixed.add(CarBrowseBridge.item(RETRY+actual,
-                loading.contains(actual)?"Loading library…":"Refresh library","",false));
-            result.sendResult(compat(mixed)); return;
+        // Return a cached list immediately, but allow a cold subscription to
+        // receive the actual result directly rather than relying on host refresh.
+        boolean refresh=newRetry || !fetched.containsKey(actual) ||
+            age>("queue".equals(target)?5_000L:30_000L);
+        if(rows.containsKey(actual) && !newRetry) {
+            result.sendResult(compat(displayRows(actual,target)));
+            if(refresh)fetch(actual,target);
+            return;
         }
-        if (items!=null && !items.isEmpty()) { result.sendResult(compat(items)); return; }
-        // Return immediately: several Auto hosts stop waiting for a detached
-        // result while a cold web browser is still starting. Refresh on arrival.
-        String title=loading.contains(actual)?"Loading music…":failed.contains(actual)?"Tap to retry":"No music found — refresh";
-        result.sendResult(compat(Collections.singletonList(CarBrowseBridge.item(RETRY+actual,title,
-            loading.contains(actual)?"Library is opening":failed.contains(actual)?"Check connection or sign in once on phone":"",false))));
+        if(!refresh && !loading.contains(actual)) {
+            result.sendResult(compat(displayRows(actual,target)));
+            return;
+        }
+        result.detach();
+        BrowseReply reply=new BrowseReply(actual,target,result);
+        waitingReplies.computeIfAbsent(actual,key->new java.util.ArrayList<>()).add(reply);
+        handler.postDelayed(reply.timeout,RESPONSE_BUDGET_MS);
+        if(refresh)fetch(actual,target);
+    }
+
+    private List<MediaBrowser.MediaItem> displayRows(String parent,String target) {
+        List<MediaBrowser.MediaItem> items=rows.get(parent);
+        List<MediaBrowser.MediaItem> display=new java.util.ArrayList<>();
+        if ("library".equals(target)) {
+            if(items!=null)display.addAll(items);
+            CarBrowseBridge.LIBRARY_FILTERS.forEach((id,title)->
+                display.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+id,title,"",false)));
+        } else if(items!=null)display.addAll(items);
+        if(items==null || items.isEmpty()) {
+            String title=loading.contains(parent)?"Still loading — refresh":
+                failed.contains(parent)?"Tap to retry":"No music found — refresh";
+            display.add(CarBrowseBridge.item(RETRY+parent,title,
+                failed.contains(parent)?"Check connection or sign in on phone":"",false));
+        }
+        return display;
+    }
+
+    private void finishReply(BrowseReply reply) {
+        if(reply.sent)return;
+        reply.sent=true;
+        handler.removeCallbacks(reply.timeout);
+        java.util.List<BrowseReply> pending=waitingReplies.get(reply.parent);
+        if(pending!=null) {
+            pending.remove(reply);
+            if(pending.isEmpty())waitingReplies.remove(reply.parent);
+        }
+        reply.result.sendResult(compat(displayRows(reply.parent,reply.target)));
+    }
+
+    private void finishReplies(String parent) {
+        java.util.List<BrowseReply> pending=waitingReplies.get(parent);
+        if(pending!=null)for(BrowseReply reply:new java.util.ArrayList<>(pending))finishReply(reply);
     }
 
     private void fetch(String parent,String target) {
@@ -142,6 +190,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             if (ok) { rows.put(parent,CarBrowseBridge.items(response)); failed.remove(parent); }
             else failed.add(parent);
             if(!partial)fetched.put(parent,android.os.SystemClock.elapsedRealtime());
+            if(ok || !partial)finishReplies(parent);
             notifyChildrenChanged(parent);
             if (requested.contains(RETRY+parent)) notifyChildrenChanged(RETRY+parent);
         });
@@ -227,6 +276,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     @Override public void onDestroy() {
         if (instance == this) { instance = null; app.carBrowse.clearCatalog(); PlaybackService.carDisconnected(); app.carDisconnected(); PlaybackService.refresh(); }
+        for(String parent:new java.util.ArrayList<>(waitingReplies.keySet()))finishReplies(parent);
+        handler.removeCallbacksAndMessages(null);
         if (bound) unbindService(connection);
         super.onDestroy();
     }

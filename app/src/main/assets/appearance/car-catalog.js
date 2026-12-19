@@ -3,7 +3,7 @@
   "use strict";
   if(window!==window.top)return;
   let currentToken;
-  const main = () => document.querySelector("#main-view") || document.querySelector("[data-testid=main-view],main,.Root__main-view");
+  const main = () => document.querySelector("#main-view") || document.querySelector("[data-testid=main-view],[data-testid=main-view-container],main,.Root__main-view");
   const library = () => document.querySelector("#Desktop_LeftSidebar_Id") || document.querySelector("[data-testid=your-library], [data-testid=left-sidebar], .Root__nav-bar");
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const route = () => location.pathname.replace(/^\/intl-[a-z-]+(?=\/)/i,"");
@@ -187,9 +187,19 @@
   async function browse(target,progress=null,allowScroll=true) {
     if(["library","playlists","artists","albums"].includes(target)) return libraryBrowse(target,progress,allowScroll);
     if(target==="queue"){
-      let root=document.querySelector('[data-testid="queue-panel"],[data-testid="queue-container"]');
-      if(!root){ const button=document.querySelector('[data-testid="control-button-queue"],[data-testid="queue-button"]');if(button&&!currentToken?.cancelled)button.click(); root=await waitFor(()=>document.querySelector('[data-testid="queue-panel"],[data-testid="queue-container"]'),2000);}
-      return root?entries(root,"track","queue"): [];
+      const panel=()=>document.querySelector('[data-testid="queue-panel"],[data-testid="queue-container"],#queue-panel,[data-testid="queue-page"],[data-testid="queue-tracklist"],.main-queue-queue');
+      if(!panel()){
+        const button=document.querySelector('[data-testid="control-button-queue"],[data-testid="queue-button"]');
+        if(button&&!currentToken?.cancelled)button.click();
+      }
+      // A mounted queue shell is not the same as a loaded list. Wait for
+      // existing rendered rows, including when the panel opens asynchronously.
+      const items=await waitFor(()=>{
+        const root=panel();
+        const rows=root?entries(root,"track","queue"):[];
+        return rows.length?rows:null;
+      },5000);
+      return items||[];
     }
     let p=target==="home"?"/":target==="search"?"/search":target==="songs"?"/collection/tracks":path(target);
     if(target.startsWith("/onlyfy-local/") && !target.startsWith("/onlyfy-local/track/")) {

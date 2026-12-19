@@ -36,6 +36,7 @@ final class CarFixtureServer implements AutoCloseable {
         <button aria-pressed="false">Playlists</button><button aria-pressed="false">Artists</button><button aria-pressed="false">Albums</button>
         <a href="/playlist/testplaylist">Car playlist</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a>
         </div><main id="main-view"></main>
+        <button data-testid="control-button-queue">Queue</button>
         <button data-testid="control-button-shuffle" aria-pressed="false">Shuffle</button>
         <button data-testid="control-button-repeat" aria-label="Enable repeat">Repeat</button>
         <audio loop></audio>
@@ -63,6 +64,11 @@ final class CarFixtureServer implements AutoCloseable {
           else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div>';
           main.querySelectorAll('button').forEach(b=>b.onclick=()=>play('Car song'));
         }
+        document.querySelector('[data-testid=control-button-queue]').onclick=()=>{
+          if(document.querySelector('#queue-panel'))return;
+          const panel=document.createElement('div');panel.id='queue-panel';document.body.appendChild(panel);
+          setTimeout(()=>panel.innerHTML='<div data-testid="queue-track"><a href="/track/queuedtrack">Queued song</a></div>',350);
+        };
         const shuffle=document.querySelector('[data-testid=control-button-shuffle]'),repeat=document.querySelector('[data-testid=control-button-repeat]');
         shuffle.onclick=()=>shuffle.setAttribute('aria-pressed',shuffle.getAttribute('aria-pressed')==='false'?'true':'false');
         let repeatMode=0;

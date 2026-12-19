@@ -90,7 +90,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.5.01b".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.5.02b".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -307,6 +307,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             var home=subscribeCar(CarBrowseBridge.SECTION+"home");
             await(()->hasCarItem(home.get(),CarBrowseBridge.PREFIX+"/playlist/testplaylist","Car playlist",false),"Missing rendered home playlist");
             check(!app.playing,"Browsing unexpectedly started music");
+            var library=subscribeCar(CarBrowseBridge.SECTION+"library");
+            await(()->hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/album/testalbum","Car album",false),"Missing rendered library album");
+            var queue=subscribeCar(CarBrowseBridge.SECTION+"queue");
+            await(()->hasCarItem(queue.get(),CarBrowseBridge.PREFIX+"/track/queuedtrack","Queued song",true),"Missing asynchronously rendered queue track");
             var playlist=subscribeCar(CarBrowseBridge.PREFIX+"/playlist/testplaylist");
             await(()->hasCarItem(playlist.get(),CarBrowseBridge.PREFIX+"/track/testtrack","Car song",true),"Missing rendered playlist track");
             check(!app.playing,"Opening playlist unexpectedly started music");

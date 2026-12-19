@@ -15,7 +15,7 @@ assert not Path('app/src/main/java/app/onlyfy/CarPlaybackTemplateService.java').
 assert 'androidx.car.app:app' not in Path('app/build.gradle').read_text()
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.5.1'
+    assert ext['version'] == '1.5.2'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog, no projected browser')

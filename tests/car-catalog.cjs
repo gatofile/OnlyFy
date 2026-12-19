@@ -18,13 +18,18 @@ const window={};window.top=window;window.dispatchEvent=()=>{};
 const shortcut={getAttribute:()=>expanded?'true':'false',click:()=>expanded++};
 const shuffleButton={disabled:false,getAttribute:name=>name==='aria-pressed'?String(shuffle):null,click:()=>shuffle=!shuffle};
 const repeatButton={disabled:false,getAttribute:name=>name==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,querySelector:()=>null,click:()=>repeat=(repeat+1)%3};
-const document={querySelector:s=>s.includes('control-button-shuffle')?shuffleButton:s.includes('control-button-repeat')?repeatButton:s==='#onlyfy-library'?shortcut:s.includes('Desktop_LeftSidebar_Id')?library:s.includes('main-view')?main:null,querySelectorAll:s=>[...list,track]};
+let queueOpen=false,queueReady=false;
+const queueButton={click(){queueOpen=true;setTimeout(()=>queueReady=true,180);}};
+const queuePanel={querySelectorAll:s=>s==='a[href]'?(queueReady?[track]:[]):[],querySelector:()=>null};
+const document={querySelector:s=>s.includes('control-button-queue')?queueButton:s.includes('queue-panel')?(queueOpen?queuePanel:null):s.includes('control-button-shuffle')?shuffleButton:s.includes('control-button-repeat')?repeatButton:s==='#onlyfy-library'?shortcut:s.includes('Desktop_LeftSidebar_Id')?library:s.includes('main-view')?main:null,querySelectorAll:s=>[...list,track]};
 const context={window,document,location,URL,history:{pushState(a,b,p){location.pathname=p;main.textContent=p;}},PopStateEvent:class{},getComputedStyle:()=>({overflowY:'visible'}),setTimeout,Date,Map,browser:{runtime:{connectNative:application=>{assert.match(application,/^\w+(\.\w+)*$/);return {onMessage:{addListener:fn=>listener=fn},postMessage:msg=>{if(msg.ready)handshake=true;else if(!msg.type)sent(msg)}}}}}};
 context.globalThis=context;
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/appearance/car-catalog.js','utf8'),context);
 let id=0; const req=(action,target)=>context.onlyfyCatalog({id:++id,action,target},{cancelled:false});
 (async()=>{
- let r=await req('browse','library');assert.ok(r.items.some(x=>x.title==='My playlist'));assert.ok(r.items.some(x=>x.title==='Album'));
+ let r=await req('browse','home');assert.ok(r.items.some(x=>x.title==='Test song'));
+ r=await req('browse','queue');assert.equal(queueOpen,true);assert.ok(r.items.some(x=>x.title==='Test song'));
+ r=await req('browse','library');assert.ok(r.items.some(x=>x.title==='My playlist'));assert.ok(r.items.some(x=>x.title==='Album'));
  r=await req('browse','playlists');assert.equal(r.items[0].path,'/playlist/p1');
  r=await req('browse','/playlist/p1');assert.ok(r.items.some(x=>x.title==='Test song'));assert.ok(r.items.some(x=>x.playAll));
  assert.equal(plays,0,'browse never starts playback');
@@ -32,5 +37,5 @@ let id=0; const req=(action,target)=>context.onlyfyCatalog({id:++id,action,targe
  r=await req('searchBrowse','Test song');assert.equal(r.redirect,'/search/Test%20song');
  location.pathname='/search/Test%20song';r=await req('searchBrowse','Test song');assert.ok(r.items.some(x=>x.title==='Test song'));
  r=await req('play','https://elsewhere.test/track/evil');assert.equal(r.ok,false);assert.equal(plays,1);
- console.log('PASS: rendered library, playlist, track selection, search and external URL rejection');
+ console.log('PASS: home, delayed queue, rendered library, playlist, track selection, search and external URL rejection');
 })().catch(e=>{console.error(e);process.exitCode=1;});
