@@ -147,7 +147,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(app.closing||waiting.size()>=4||target==null||
             !(("browse".equals(action)&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
-              ("play".equals(action)&&path(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
+              (("play".equals(action)||"playList".equals(action)||"playListShuffle".equals(action))&&path(target))||("queueSnapshot".equals(action)&&"queue".equals(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
         try{
             JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
             if(target.startsWith("/onlyfy-local/")){
@@ -164,7 +164,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             MainActivity phone=app.activity.get();
             message.put("allowScroll",phone==null || !phone.isPhoneVisible());
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
-            if("play".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action))waiting.addFirst(request);else waiting.addLast(request);
+            if("play".equals(action)||"playList".equals(action)||"playListShuffle".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action))waiting.addFirst(request);else waiting.addLast(request);
             runNext();
         }catch(Exception e){callback.accept(null);}
     }
@@ -239,7 +239,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         }
         pending=null;updateModes(data);
         String action=request.message.optString("action");
-        if(("browse".equals(action)||"searchBrowse".equals(action)) && data.optBoolean("ok")){
+        if(("browse".equals(action)||"searchBrowse".equals(action)||"queueSnapshot".equals(action)) && data.optBoolean("ok")){
             browseCache.put(request.message.optString("target"),data);
             JSONArray libraryItems=data.optJSONArray("libraryItems");
             if("home".equals(request.message.optString("target")) && libraryItems!=null && libraryItems.length()>0) {

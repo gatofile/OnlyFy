@@ -218,8 +218,8 @@ public final class PlaybackService extends Service {
             // additional actions in this order, if it has enough space.
             state.addCustomAction(CAR_SHUFFLE,shuffle<0?"Shuffle":shuffle==0?"Shuffle off":"Shuffle on",
                 shuffle<=0?R.drawable.ic_car_shuffle:R.drawable.ic_car_shuffle_on);
-            if(repeat>=0)state.addCustomAction(CAR_REPEAT,repeat==0?"Loop off":repeat==1?"Loop all":"Loop one",
-                repeat==0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
+            state.addCustomAction(CAR_REPEAT,repeat<0?"Loop":repeat==0?"Loop off":repeat==1?"Loop all":"Loop one",
+                repeat<=0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
         }
         session.setPlaybackState(state.setState(app.playing ? PlaybackState.STATE_PLAYING : starting ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED,
                 Math.max(0, (long)(app.position*1000)), app.playing ? (float)app.playbackRate : 0f,

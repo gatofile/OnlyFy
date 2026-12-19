@@ -20,7 +20,7 @@ assert 'androidx.car.app:app:1.8.0' in Path('app/build.gradle').read_text()
 assert 'androidx.car.app:app-projected:1.8.0' in Path('app/build.gradle').read_text()
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.5.6'
+    assert ext['version'] == '1.5.7'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Car API 8 templates')
@@ -39,3 +39,8 @@ assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
 assert 'CarBrowseBridge.LIBRARY_FILTERS' not in template
 print('PASS: direct library list, template artwork and latest navigation')
+
+assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
+assert 'button("Shuffle Play"' in template and 'button("Play"' in template
+assert 'playbackTemplate' in template and 'toggleShuffle::run' in template and 'toggleRepeat::run' in template
+print('PASS: live queue polling, list play actions and playback template modes')

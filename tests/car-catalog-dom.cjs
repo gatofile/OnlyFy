@@ -6,8 +6,8 @@ const {chromium}=require("playwright-core");
  const page=await browser.newPage({viewport:{width:430,height:900}});
  await page.route("https://open.spotify.com/**",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html>
  <aside id="Desktop_LeftSidebar_Id"><button aria-pressed="true" onclick="window.filterClicks++">Playlists</button>
- <div data-testid="your-library-item" role="button" onclick="openEntity('/playlist/music')">
- <img src="https://mosaic.scdn.co/300/music"><span data-encore-id="text">Music</span><small>Playlist · gato_file</small></div></aside>
+ <div role="grid"><div role="row" onclick="openEntity('/playlist/music')"><div role="gridcell">
+ <img src="https://mosaic.scdn.co/300/music"><span data-encore-id="text">Music</span><small>Playlist · gato_file</small></div></div></div></aside>
  <main id="main-view"></main><script>
  window.filterClicks=0;window.playCount=0;
  function openEntity(path){history.pushState({},'',path);render()}
@@ -74,6 +74,11 @@ const {chromium}=require("playwright-core");
  assert.deepEqual(queue.items.map(x=>x.title),["Upcoming song"]);
  assert.equal((await req("play",queue.items[0].path)).ok,true);
  assert.equal(await page.evaluate(()=>window.playCount),3);
+ await page.evaluate(()=>document.querySelector('[data-testid="queue-track-title"]').textContent="Next song");
+ const changed=await req("queueSnapshot","queue");
+ assert.deepEqual(changed.items.map(x=>x.title),["Next song"]);
+ await page.evaluate(()=>document.querySelector("#actual-queue").innerHTML='<h2>Queue</h2><div data-testid="empty-queue">Your queue is empty</div>');
+ const empty=await req("queueSnapshot","queue");assert.equal(empty.ok,true);assert.deepEqual(empty.items,[]);
  await page.evaluate(()=>{
    history.pushState({},"","/search/Juice%20WRLD");
    document.querySelector("main").innerHTML='<section><h2>Songs</h2>'+Array.from({length:35},(_,i)=>'<div data-testid="tracklist-row"><a href="/track/song'+i+'">Song '+i+'</a></div>').join("")+'</section><section><h2>Artists</h2><article data-testid="card"><a href="/artist/juice">Juice WRLD</a></article></section>';
