@@ -8,11 +8,11 @@ const list=[link('/playlist/p1','My playlist'),artist,link('/album/alb','Album')
 let expanded=0, selected=0;
 const uriItem={textContent:'New saved album',getAttribute:n=>n==='data-uri'?'spotify:album:album2':null,querySelector:()=>null,closest:()=>null};
 const filter={textContent:'Albums',getAttribute:()=>null,click:()=>selected++};
-const library={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri]'?[...list,uriItem]:s.includes('role=tab')?[filter]:[],clientHeight:0,scrollHeight:0};
+const library={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri],[data-spotify-uri]'?[...list,uriItem]:s.includes('role=tab')?[filter]:[],clientHeight:0,scrollHeight:0};
 const localTrack={isConnected:true,textContent:'Rendered track',getAttribute:()=>null,
  matches:()=>true,querySelector:s=>s.includes('internal-track-link')?{textContent:'Rendered track',getAttribute:()=>null}:s.includes('play-button')?play:null,
  querySelectorAll:()=>[]};
-const main={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri]'?[track,artist]:s.includes('queue-track')?[localTrack]:[],querySelector:s=>s.includes('action-bar')?play:null,textContent:'Home',clientHeight:0,scrollHeight:0};
+const main={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri],[data-spotify-uri]'?[track,artist]:s.includes('queue-track')?[localTrack]:[],querySelector:s=>s.includes('action-bar')?play:null,textContent:'Home',clientHeight:0,scrollHeight:0};
 const location={origin:'https://open.spotify.com',pathname:'/'};
 const window={};window.top=window;window.dispatchEvent=()=>{};
 const shortcut={getAttribute:()=>expanded?'true':'false',click:()=>expanded++};
@@ -20,7 +20,7 @@ const shuffleButton={disabled:false,getAttribute:name=>name==='aria-pressed'?Str
 const repeatButton={disabled:false,getAttribute:name=>name==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,querySelector:()=>null,click:()=>repeat=(repeat+1)%3};
 let queueOpen=false,queueReady=false;
 const queueButton={click(){queueOpen=true;setTimeout(()=>queueReady=true,180);}};
-const queuePanel={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri]'?(queueReady?[track]:[]):[],querySelector:()=>null};
+const queuePanel={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri],[data-spotify-uri]'?(queueReady?[track]:[]):[],querySelector:()=>null};
 const document={querySelector:s=>s.includes('control-button-queue')?queueButton:s.includes('queue-panel')?(queueOpen?queuePanel:null):s.includes('control-button-shuffle')?shuffleButton:s.includes('control-button-repeat')?repeatButton:s==='#onlyfy-library'?shortcut:s.includes('Desktop_LeftSidebar_Id')?library:s.includes('main-view')?main:null,querySelectorAll:s=>[...list,track]};
 const context={window,document,location,URL,history:{pushState(a,b,p){location.pathname=p;main.textContent=p;}},PopStateEvent:class{},getComputedStyle:()=>({overflowY:'visible'}),setTimeout,Date,Map,browser:{runtime:{connectNative:application=>{assert.match(application,/^\w+(\.\w+)*$/);return {onMessage:{addListener:fn=>listener=fn},postMessage:msg=>{if(msg.ready)handshake=true;else if(!msg.type)sent(msg)}}}}}};
 context.globalThis=context;
@@ -35,7 +35,8 @@ let id=0; const req=(action,target)=>context.onlyfyCatalog({id:++id,action,targe
  assert.equal(plays,0,'browse never starts playback');
  r=await req('play','/track/xyz');assert.equal(r.ok,true);assert.equal(plays,1);
  r=await req('searchBrowse','Test song');assert.equal(r.redirect,'/search/Test%20song');
- location.pathname='/search/Test%20song';r=await req('searchBrowse','Test song');assert.ok(r.items.some(x=>x.title==='Test song'));
+ location.pathname='/search/Test%20song';main.textContent='Search Test song';r=await req('searchBrowse','Test song');assert.ok(r.items.some(x=>x.title==='Test song'));
  r=await req('play','https://elsewhere.test/track/evil');assert.equal(r.ok,false);assert.equal(plays,1);
  console.log('PASS: home, delayed queue, rendered library, playlist, track selection, search and external URL rejection');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

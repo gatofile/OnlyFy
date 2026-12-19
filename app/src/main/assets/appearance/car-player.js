@@ -89,7 +89,7 @@
     for(let b of choices){
       if(!b)continue;
       if(b.matches && !b.matches('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
-      if(b && typeof b.click==="function" && !b.disabled && b.getAttribute?.("aria-disabled")!=="true"){
+      if(b && !b.closest?.('[data-testid="action-bar"],[data-testid="album-header"],[data-testid="playlist-header"]') && typeof b.click==="function" && !b.disabled && b.getAttribute?.("aria-disabled")!=="true"){
         const title=(b.getAttribute("aria-label")||b.getAttribute("title")||"");
         if(name==="shuffle" && /shuffle play|play shuffled|reproduzir.*aleat/i.test(title))continue;
         return b;
@@ -97,8 +97,7 @@
     }
     return null;
   }
-  function mode(name) {
-    const b=modeButton(name);
+  function mode(name,b=modeButton(name)) {
     if(!b)return -1;
     const label=(b.getAttribute("aria-label")||b.getAttribute("title")||"").toLowerCase();
     const pressed=b.getAttribute("aria-checked")??b.getAttribute("aria-pressed")??b.getAttribute("data-active")??b.getAttribute("data-state");
@@ -148,6 +147,42 @@
     const after=mode("shuffle");
     return !token.cancelled && after===wanted;
   }
+  // The context action bar has its own shuffle switch (separate from
+  // the bottom transport). Restrict it to the selected music page.
+  function contextShuffleButton(){
+    const root=document.querySelector?.('#main-view,[data-testid="main-view-container"],main');
+    if(!root?.querySelectorAll)return null;
+    const selectors='[data-testid="shuffle-button"],[data-testid="context-shuffle-button"],[data-testid="shuffle-play-button"],button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[aria-label*="baralh" i]';
+    for(let b of root.querySelectorAll(selectors)){
+      if(!b.matches?.('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
+      if(!b||b.matches?.('[data-testid="control-button-shuffle"]')||b.disabled||b.getAttribute("aria-disabled")==="true")continue;
+      if(b.closest?.('[data-testid="tracklist-row"],[role="row"],[data-testid="card"],[data-encore-id="card"]'))continue;
+      const label=b.getAttribute("aria-label")||b.getAttribute("title")||"";
+      if(/shuffle play|play shuffled|reproduzir.*aleat/i.test(label)&&mode("shuffle",b)<0)continue;
+      return b;
+    }
+    return null;
+  }
+  async function setContextShuffle(wanted,token){
+    for(let n=0;n<3&&!token.cancelled;n++){
+      const b=contextShuffleButton();
+      if(!b)return null;
+      const previous=mode("shuffle",b);
+      if(previous===wanted)return true;
+      // Do not guess whether an unlabelled switch is on or off.
+      if(previous<0)return false;
+      b.click();
+      const until=Date.now()+1400;
+      do{
+        const after=mode("shuffle",contextShuffleButton());
+        if(after===wanted)return true;
+        if(after>=0&&after!==previous)break;
+        await sleep(120);
+      }while(!token.cancelled&&Date.now()<until);
+      if(mode("shuffle",contextShuffleButton())===previous)return false;
+    }
+    return mode("shuffle",contextShuffleButton())===wanted;
+  }
   async function toggleShuffle(token){
     const before=mode("shuffle");
     if(before<0)return toggleMode("shuffle",token);
@@ -161,7 +196,7 @@
     return track?.getAttribute?.("href")||track?.textContent||"";
   }
   async function confirmList(listPath,wasPlaying,before,beforeMetadata,token){
-    const until=Date.now()+6500;
+    const until=Date.now()+2600;
     while(!token.cancelled&&Date.now()<until){
       if(playing()){
         if(!wasPlaying || (before&&mediaSignature()&&mediaSignature()!==before) || (beforeMetadata && navigator.mediaSession?.metadata && navigator.mediaSession.metadata!==beforeMetadata))return true;
@@ -178,16 +213,19 @@
     const wanted=data.action==="playListShuffle"?1:0;
     // A cold or paused web player may not have a shuffle control yet.
     // Configure it if it is available, but never block the explicit Play tap.
-    if(mode("shuffle")>=0)await setShuffle(wanted,token);
+    let contextApplied=await setContextShuffle(wanted,token);
+    if(contextApplied===null&&mode("shuffle")>=0)await setShuffle(wanted,token);
     if(token.cancelled)return {ok:false};
     const wasPlaying=playing(),before=mediaSignature(),beforeMetadata=navigator.mediaSession?.metadata;
     const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath},token);
     if(!result.ok||token.cancelled)return result;
-    if(!await confirmList(prepared.listPath,wasPlaying,before,beforeMetadata,token))return {ok:false,reason:"playback_not_confirmed"};
+    if(!await confirmList(prepared.listPath,wasPlaying,before,beforeMetadata,token))return {ok:false,requested:true,reason:"playback_not_confirmed"};
     // Context changes can replace or reset the transport controls.
     // Read the actual setting again after starting the selected list.
-    const modeApplied=await setShuffle(wanted,token,true);
-    return {...result,modeApplied};
+    const finalContext=await setContextShuffle(wanted,token);
+    if(finalContext!==null)contextApplied=finalContext;
+    const modeApplied=contextApplied===null?await setShuffle(wanted,token,true):contextApplied===true;
+    return {...result,modeApplied,contextApplied:contextApplied===true};
   }
   async function command(data) {
     if (!data || !Number.isInteger(data.id)) return;
@@ -224,6 +262,7 @@
   // GeckoView versions without a content native port use the background relay.
   let lastLibrarySnapshot=0;
   async function poll() {
+    let delay=port?1000:350;
     try {
       {
         let snapshot;
@@ -233,10 +272,12 @@
           if(rows?.length)snapshot=rows;
         }
         const message=await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})});
-        if(message) command(message);
+        if(message?.pollDelay)delay=message.pollDelay;
+        else if(message) command(message);
       }
     } catch (_) {}
-    setTimeout(poll,port?3000:1000);
+    setTimeout(poll,delay);
   }
   poll();
 })();
+

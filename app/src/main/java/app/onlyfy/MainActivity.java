@@ -633,6 +633,7 @@ public final class MainActivity extends Activity {
 
         }
         super.onDestroy();
-        if (isFinishing() && !isChangingConfigurations() && !app.carRequested) app.closeApp();
+        if (isFinishing() && !isChangingConfigurations()) app.dismissPhoneTask();
     }
 }
+

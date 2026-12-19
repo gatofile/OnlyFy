@@ -199,7 +199,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final Runnable refreshEqualizer=new Runnable(){@Override public void run(){
             if(!visible||destroyed||session.closed)return;
             int frame=session.equalizerFrame();
-            if(frame!=shownFrame){shownFrame=frame;invalidate();}
+            if(!loading&&frame!=shownFrame){shownFrame=frame;invalidate();}
             if(frame!=0)session.ui.postDelayed(this,1200L);
         }};
         boolean loading, loaded, failed, destroyed, visible, queueRefreshing;
@@ -209,7 +209,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             refreshQueueSnapshot();
             session.ui.postDelayed(this,3000);
         }};
-        int generation=0;
+        int generation=0, lateRefreshes=0;
         List<MediaBrowser.MediaItem> items=Collections.emptyList();
         CatalogScreen(CarSession session,String target,String title,int depth) {
             super(session.getCarContext());
@@ -235,7 +235,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         void select(String id) {
             if(!CarBrowseBridge.SECTIONS.containsKey(id))return;
             if("search".equals(target))lastSearch=query;
-            generation++;target=id;title=CarBrowseBridge.SECTIONS.get(id);
+            generation++;lateRefreshes=0;target=id;title=CarBrowseBridge.SECTIONS.get(id);
             query="search".equals(id)?lastSearch:"";items=Collections.emptyList();loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
             load();scheduleQueue();invalidate();
         }
@@ -266,7 +266,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     session.player();
                     if(!response.optBoolean("modeApplied",true))androidx.car.app.CarToast.makeText(getCarContext(),shuffled?"List started; shuffle unavailable":"List started; shuffle state could not be changed",androidx.car.app.CarToast.LENGTH_SHORT).show();
                 }
-                else androidx.car.app.CarToast.makeText(getCarContext(),"Could not start list",androidx.car.app.CarToast.LENGTH_SHORT).show();
+                else androidx.car.app.CarToast.makeText(getCarContext(),response!=null&&response.optBoolean("requested")?"Playback requested; waiting for music":"Could not start list",androidx.car.app.CarToast.LENGTH_SHORT).show();
             }));
         }
         void load() {
@@ -289,13 +289,17 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     }
                     loading=false;failed=!ok;
                     invalidate();
+                    // A header can mount before the song rows; keep Play available
+                    // and refresh the details once more without another tap.
+                    if(ok && ((depth>0 && items.size()==1 && items.get(0).getMediaId().startsWith(CarBrowseBridge.PLAY)) || (search && response.optBoolean("needsRefresh"))) && lateRefreshes++<2)
+                        session.ui.postDelayed(()->{if(visible&&!destroyed&&token==generation&&!loading)load();},1200L);
                 });
             });
         }
         void submit(String value) {
             String trimmed=value==null?"":value.trim();
             if(trimmed.length()>160)trimmed=trimmed.substring(0,160);
-            generation++;query=trimmed;lastSearch=trimmed;items=Collections.emptyList();loading=false;loaded=false;failed=false;
+            generation++;lateRefreshes=0;query=trimmed;lastSearch=trimmed;items=Collections.emptyList();loading=false;loaded=false;failed=false;
             load();invalidate();
         }
         void choose(MediaBrowser.MediaItem item) {
@@ -472,3 +476,4 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
     }
 }
+

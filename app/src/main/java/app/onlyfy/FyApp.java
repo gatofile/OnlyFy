@@ -21,7 +21,7 @@ public final class FyApp extends Application {
     private CarBrowserDisplay carDisplay;
     boolean carRequested;
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
-    private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT); } };
+    private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
     String title = "Spotify", artist = "", error;
     double position, duration, playbackRate = 1;
@@ -86,7 +86,7 @@ public final class FyApp extends Application {
                 playing = false; if (playback != null) playback.pause();
                 PlaybackService.refresh();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
-                session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+                session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
@@ -143,6 +143,7 @@ public final class FyApp extends Application {
         if (phone != null && !phone.detachForCar()) {
             session.setActive(true); return;
         }
+        if (carDisplay != null) { session.setPriorityHint(GeckoSession.PRIORITY_HIGH); return; }
         if (carDisplay == null) {
             try {
                 carDisplay = new CarBrowserDisplay(this,session);
@@ -313,6 +314,18 @@ public final class FyApp extends Application {
         return Double.isFinite(duration) && duration > 0 ? Math.min(duration, value) : value;
     }
 
+    /** Swiping away the phone activity need not destroy a connected car's browser.
+     * With no car, stop audio and services and let Android reclaim the idle process. */
+    void dismissPhoneTask() {
+        if (closing || carRequested) return;
+        cancelFocusResume();
+        if (media != null) media.pause();
+        playing=false;
+        if(playback!=null)playback.stop();
+        if(session!=null)session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+        stopService(new Intent(this,PlaybackService.class));
+    }
+
     void closeApp() {
         if (closing) return;
         closing = true;
@@ -333,3 +346,4 @@ public final class FyApp extends Application {
         ui.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 5_000L);
     }
 }
+

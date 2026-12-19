@@ -72,7 +72,7 @@ const {chromium}=require("playwright-core");
      setTimeout(()=>{
        render();
        const tracks=document.querySelectorAll('[data-testid="tracklist-row"]');
-       for(const row of tracks){row.removeAttribute('data-testid');row.setAttribute('role','row');}
+       for(const row of tracks){row.removeAttribute('data-testid');row.removeAttribute('role');}
      },300);
    };
  });
@@ -132,3 +132,4 @@ const {chromium}=require("playwright-core");
  console.log("PASS: real DOM shelf order, sibling artwork, unchanged library filters, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+

@@ -281,7 +281,7 @@ public final class PlaybackService extends Service {
         stopSelf(); // A car browser can keep the session bound, but not foreground.
     }
 
-    @Override public void onTaskRemoved(Intent rootIntent) { app.closeApp(); stopSelf(); }
+    @Override public void onTaskRemoved(Intent rootIntent) { if(!app.carRequested){stopPlayback();app.dismissPhoneTask();} }
     @Override public void onDestroy() {
         boolean ownsNotification = current == this;
         if (ownsNotification) current = null;
@@ -297,3 +297,4 @@ public final class PlaybackService extends Service {
     }
     @Override public IBinder onBind(Intent intent) { return browserBinder; }
 }
+
