@@ -223,6 +223,15 @@
     const play=row.querySelector?.(playSelector);
     return !!(title && (artist||play) || artist&&play&&rowTitle(row,"track"));
   }
+  function searchSectionKind(row) {
+    const section=row?.closest?.('section,[data-testid="search-results"],[role="region"]');
+    const heading=label(section?.querySelector?.('h2,h3,[data-testid="section-title"],[role="heading"]')).toLowerCase();
+    if(/^(albums|álbuns|albuns)$/.test(heading))return "album";
+    if(/^(artists|artistas)$/.test(heading))return "artist";
+    if(/^(playlists|listas de reprodução)$/.test(heading))return "playlist";
+    if(/^(songs|músicas|musicas|faixas|tracks)$/.test(heading))return "track";
+    return "";
+  }
   function entries(root, kind, source="", filtered=false) {
     if (!root) return [];
     const librarySource=["library","playlists","artists","albums"].includes(source);
@@ -239,7 +248,7 @@
       const trackRow=isTrackRow(row) || a.closest?.(trackRows) || plain.some(el=>el.contains?.(a));
       // A linked music entity carries its own type; do not reject it based on a title containing "playlist" or "artist".
       // Artist/album links inside a song row are metadata, not extra cards.
-      if(trackRow&&!p.startsWith("/track/"))continue;
+      if(trackRow&&!p.startsWith("/track/") && (!source.startsWith("/search/") || a.closest?.(trackRows)))continue;
       if(row&&represented.has(row)&&!out.has(p))continue;
       const title=p.startsWith("/track/")?((a.getAttribute("href")&&label(a))||rowTitle(row||a,"track")||label(a)):(librarySource?rowTitle(row||a):"") || label(a.querySelector?.(titleSelector)) || (a===row?label(row?.querySelector?.(titleSelector)):"") || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector?.("img")?.alt) || rowTitle(row||a);
       if (!title) continue;
@@ -262,7 +271,8 @@
       const fallback=actualRow?visibleKind:"";
       if(kind==="track" && !track && source!=="queue")continue;
       if(!librarySource && track && [...represented].some(el=>el.contains?.(row)||row.contains?.(el)))continue;
-      const realKind=kind==="track" || (!kind && track)?"track":localKind(row,filtered?kind:fallback);
+      const searchKind=source.startsWith("/search/")?searchSectionKind(row):"";
+      const realKind=kind==="track"?"track":searchKind || (!kind && track?"track":localKind(row,filtered?kind:fallback));
       if(!realKind || (kind && kind!==realKind)) continue;
       if(source==="queue" && row.querySelector?.(trackRows+",[role=listitem],[role=row]"))continue;
       if(source==="queue" && !row.matches?.(trackRows) && !row.querySelector?.(titleSelector) && !row.querySelector?.(playSelector))continue;
@@ -299,14 +309,20 @@
     previousSurface={target,root:main(),text:before};
     
     if(target.startsWith("/search/")){
+      // The URL must match the query and the SPA must finish rendering a fresh
+      // surface. A route change alone can still show the previous results.
       const searchBox=document.querySelector('[data-testid="search-input"],input[role="searchbox"],input[type="search"]');
       if(searchBox && typeof HTMLInputElement!=="undefined"){
         try{
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(searchBox,decodeURIComponent(target.slice(8)));
+          const wanted=decodeURIComponent(target.slice(8));
+          const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+          if(setter)setter.call(searchBox,wanted);else searchBox.value=wanted;
           searchBox.dispatchEvent(new Event("input",{bubbles:true}));
-          if(await waitFor(()=>sameRoute(route(),target),1000)) return true;
+          searchBox.dispatchEvent(new Event("change",{bubbles:true}));
+          if(await waitFor(()=>sameRoute(route(),target)&&surfaceReady(target),1900))return true;
         }catch(_){}
       }
+      throw new NavigationNeeded(target);
     }
     const link=[...document.querySelectorAll("a[href]")].find(a=>itemPath(a)===target && !a.closest(trackRows)) || [...document.querySelectorAll("a[href]")].find(a=>itemPath(a)===target);
     const home=document.querySelector('[data-testid=home-button]');
@@ -364,27 +380,39 @@
     const root=detailRoot(p), scroll=scrollOwner(root), old=scroll?.scrollTop||0;
     const start=Math.max(0,Math.min(10000000,Number(cursor?.scroll)||0));
     let skip=Math.max(0,Math.min(100000,Number(cursor?.skip)||0));
-    const out=new Map(), deadline=Date.now()+9500;
-    
+    const out=new Map(), deadline=Date.now()+14000;
+    let endChecks=0, stalled=0;
     nextCursor=null;
     try{
-      if(scroll){scroll.scrollTop=start;await sleep(220);}
-      for(let i=0;i<22&&!currentToken?.cancelled;i++){
+      if(scroll){scroll.scrollTop=start;await sleep(240);}
+      // Virtualized Spotify rows only exist after scrolling them into view.
+      // Let Next songs resume from the last real scroll position when needed.
+      for(let i=0;i<80&&!currentToken?.cancelled;i++){
         if(!surfaceReady(p))break;
         const top=scroll?.scrollTop||0;
-        const rows=entries(root,"track",p);
+        const rows=entries(detailRoot(p),"track",p);
         for(let j=skip;j<rows.length;j++){
           const entry=rows[j];
           if(out.size>=320){nextCursor={scroll:top,skip:j};return [...out.values()];}
-          if(!out.has(entry.path)){out.set(entry.path,{...entry,source:p,scrollTop:top});}
+          if(!out.has(entry.path))out.set(entry.path,{...entry,source:p,scrollTop:top});
         }
         skip=0;
-        if(!scroll||top+scroll.clientHeight>=scroll.scrollHeight-4)break;
-        const next=Math.min(scroll.scrollHeight-scroll.clientHeight,top+Math.max(100,scroll.clientHeight-100));
+        if(!scroll)break;
+        const end=Math.max(0,scroll.scrollHeight-scroll.clientHeight);
+        if(top>=end-4){
+          await sleep(350);
+          if(scroll.scrollHeight-scroll.clientHeight<=top+4 && ++endChecks>=2)break;
+          if(Date.now()>deadline){nextCursor={scroll:top,skip:0};break;}
+          continue;
+        }
+        endChecks=0;
+        const next=Math.min(end,top+Math.max(120,Math.floor(scroll.clientHeight*0.8)));
         if(next<=top+1)break;
-        if(Date.now()>deadline||i===21){nextCursor={scroll:next,skip:0};break;}
-        scroll.scrollTop=next;await sleep(240);
+        if(Date.now()>deadline){nextCursor={scroll:next,skip:0};break;}
+        scroll.scrollTop=next;await sleep(260);
+        if(scroll.scrollTop<=top+1){if(++stalled>=3)break;}else stalled=0;
       }
+      if(scroll&&!nextCursor&&Date.now()>deadline)nextCursor={scroll:scroll.scrollTop,skip:0};
     }finally{if(scroll)scroll.scrollTop=old;}
     return [...out.values()];
   }
