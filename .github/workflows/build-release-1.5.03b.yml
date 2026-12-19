@@ -3,8 +3,6 @@ name: Build OnlyFy 1.5.03b Car App Library beta
 on:
   push:
     branches: [experimental/1.5.03b-templates]
-    paths:
-      - ".github/workflows/build-release-1.5.03b.yml"
   workflow_dispatch:
 
 permissions:

@@ -16,6 +16,7 @@ template = Path('app/src/main/java/app/onlyfy/CarPlaybackTemplateService.java').
 assert 'registerMediaPlaybackToken' in template and 'SectionedItemTemplate' in template and 'TabTemplate' in template
 assert 'HostValidator.ALLOW_ALL_HOSTS_VALIDATOR' not in template
 assert all(f'tab("{tab}"' in template for tab in ['home', 'search', 'library', 'queue'])
+assert 'androidx.car.app:app:1.8.0' in Path('app/build.gradle').read_text()
 assert 'androidx.car.app:app-projected:1.8.0' in Path('app/build.gradle').read_text()
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
