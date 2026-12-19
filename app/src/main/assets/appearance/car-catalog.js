@@ -61,6 +61,10 @@
     return "/onlyfy-local/"+kind+"/"+(hash>>>0).toString(36);
   }
   function localKind(row, fallback) {
+    const metadata=libraryMetadata(row);
+    if(/^(?:playlist|lista de reprodu[çc][ãa]o)/i.test(metadata))return "playlist";
+    if(/^(?:album|álbum)/i.test(metadata))return "album";
+    if(/^(?:artist|artista)/i.test(metadata))return "artist";
     const value=clean([row.getAttribute("aria-label"),row.getAttribute("data-testid"),row.textContent,
       ...[...row.querySelectorAll("[data-encore-id=text],small")].slice(0,3).map(label)].join(" "));
     if (/\b(?:playlist|lista de reprodu[çc][ãa]o|lista de reproducci[oó]n)\b/i.test(value)) return "playlist";

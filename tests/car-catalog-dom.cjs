@@ -65,6 +65,7 @@ const {chromium}=require("playwright-core");
  await page.evaluate(()=>{
    openEntity("/");
    const portal=document.querySelector('[data-testid="your-library-items"]');
+   document.querySelector("#Desktop_LeftSidebar_Id button").removeAttribute("aria-pressed");
    portal.innerHTML='<div style="display:flex"><img src="https://mosaic.scdn.co/300/music"><div><p>Music</p><p>Playlist • gato_file</p></div></div>';
    portal.firstElementChild.onclick=()=>openEntity('/playlist/music');
  });
