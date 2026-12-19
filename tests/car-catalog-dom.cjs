@@ -48,7 +48,17 @@ const {chromium}=require("playwright-core");
  assert.equal((await req("prepareList","/playlist/music")).ok,true);
  assert.equal((await req("playList","/playlist/music")).ok,true);
  assert.equal(await page.evaluate(()=>window.listPlays),1);
+ // The compact rail can expose filters but mount the real list elsewhere.
+ await page.evaluate(()=>{
+   openEntity("/");
+   const row=document.querySelector('[aria-label="Your Library"]');
+   const portal=document.createElement("div");
+   portal.setAttribute("data-testid","your-library-items");
+   portal.append(row);document.body.append(portal);
+   row.querySelector("small").remove();
+ });
  const libAgain=await req("browse","library");
+ assert.deepEqual(libAgain.items.map(x=>x.title),["Music"]);
  const reopen=await req("browse",libAgain.items[0].path);
  assert.equal(reopen.ok,true);assert.ok(reopen.items.some(x=>x.title==="Lucid Dreams"));
  await page.evaluate(()=>openEntity('/'));

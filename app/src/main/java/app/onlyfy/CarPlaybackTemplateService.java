@@ -68,7 +68,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(!closed && controller!=null){
                     Screen top=getCarContext().getCarService(ScreenManager.class).getTop();
                     int shuffle=app.carBrowse.shuffleMode(),repeat=app.carBrowse.repeatMode();
-                    if(shuffle!=lastShuffle||repeat!=lastRepeat){lastShuffle=shuffle;lastRepeat=repeat;if(top instanceof PlayerScreen||top instanceof PlaybackOptionsScreen)top.invalidate();}
+                    if(shuffle!=lastShuffle||repeat!=lastRepeat){lastShuffle=shuffle;lastRepeat=repeat;if(top instanceof PlayerScreen)top.invalidate();}
                 }
             }
         };
@@ -156,7 +156,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
     // Shared with the emulator model-construction test so validation cannot be skipped.
     static Action playbackAction(android.content.Context context,Runnable callback) {
         return new Action.Builder()
-            .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context,R.drawable.ic_play)).build())
+            .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context,R.drawable.ic_car_now_playing)).build())
             .setBackgroundColor(CarColor.BLUE)
             .setOnClickListener(callback::run).build();
     }
@@ -300,7 +300,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         SectionedItemTemplate sections() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
-            if(!tabs)b.setHeader(new Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build());
             if(session.controller!=null)
                 b.addAction(playbackAction(getCarContext(),session::player));
             if(session.controller==null) {
@@ -328,6 +327,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }
             if(!home){
                 RowSection.Builder section=new RowSection.Builder();
+                if(!tabs)section.setTitle(title);
                 if(listControls){
                     section.addItem(button("Play",R.drawable.ic_play,()->playList(playableList,false)));
                     section.addItem(button("Shuffle Play",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
@@ -386,7 +386,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }).setSearchHint("Songs, artists, albums").setInitialSearchText(query).setShowKeyboardByDefault(false);
             if(loading && items.isEmpty())return b.setLoading(true).build();
             ItemList.Builder list=new ItemList.Builder();
-            if(session.controller!=null)list.addItem(button("Now playing",R.drawable.ic_play,session::player));
+            if(session.controller!=null)list.addItem(button("Now playing",R.drawable.ic_car_now_playing,session::player));
             else if(session.failed)list.addItem(button("Reconnect",R.drawable.ic_car_home,session::connect));
             for(int i=0;i<Math.min(items.size(),limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,25)-1);i++)list.addItem(row(items.get(i)));
             if(!query.isEmpty()&&items.isEmpty()&&session.controller!=null)
@@ -395,15 +395,17 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         Tab tab(String id,String label,int res){return new Tab.Builder().setContentId(id).setTitle(label).setIcon(icon(getCarContext(),res)).build();}
         Template withTabs(Template content) {
-            if(!tabs)return content;
             return new TabTemplate.Builder(new TabTemplate.TabCallback(){
-                @Override public void onTabSelected(@NonNull String id){select(id);}
+                @Override public void onTabSelected(@NonNull String id){
+                    if(tabs) select(id);
+                    else { getScreenManager().popToRoot(); session.root.select(id); }
+                }
             }).setHeaderAction(Action.APP_ICON)
                 .addTab(tab("home","Home",R.drawable.ic_car_home))
                 .addTab(tab("search","Search",R.drawable.ic_car_search))
                 .addTab(tab("library","Library",R.drawable.ic_car_library))
                 .addTab(tab("queue","Queue",R.drawable.ic_car_queue))
-                .setActiveTabContentId(target).setTabContents(new TabContents.Builder(content).build()).build();
+                .setActiveTabContentId(tabs?target:session.root.target).setTabContents(new TabContents.Builder(content).build()).build();
         }
         @Override @NonNull public Template onGetTemplate() {
             if(session.controller!=null&&!loaded&&!loading)session.ui.post(()->{if(!loaded&&!loading)load();});
@@ -414,10 +416,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 // Keep navigation and playback accessible even when one host
                 // rejects a model (for example an unsupported artwork/action).
                 SectionedItemTemplate.Builder recovery=new SectionedItemTemplate.Builder();
-                if(!tabs)recovery.setHeader(new Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build());
                 RowSection.Builder rows=new RowSection.Builder()
                     .addItem(button("Reload music",R.drawable.ic_car_home,()->{loaded=false;loading=false;load();invalidate();}));
-                if(session.controller!=null)rows.addItem(button("Now playing",R.drawable.ic_play,session::player));
+                if(session.controller!=null)rows.addItem(button("Now playing",R.drawable.ic_car_now_playing,session::player));
                 recovery.addSection(rows.build());
                 return withTabs(recovery.build());
             }
@@ -426,31 +427,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
 
     // The host chooses the actual transport layout. Use MediaSession custom
     // actions for the lower playback controls, not duplicate header toggles.
-    static MediaPlaybackTemplate playbackTemplate(Runnable openOptions){
+    static MediaPlaybackTemplate playbackTemplate(){
         return new MediaPlaybackTemplate.Builder().setHeader(new Header.Builder()
-            .setTitle("Now playing").setStartHeaderAction(Action.BACK)
-            .addEndHeaderAction(new Action.Builder().setTitle("Playback options")
-                .setOnClickListener(openOptions::run).build()).build()).build();
-    }
-    private static final class PlaybackOptionsScreen extends Screen {
-        final CarSession session;
-        PlaybackOptionsScreen(CarSession session){super(session.getCarContext());this.session=session;}
-        void toggle(String mode){
-            session.app.carBrowse.toggleMode(mode,response->session.ui.post(()->{
-                if(session.closed)return;
-                if(response==null||!response.optBoolean("ok"))androidx.car.app.CarToast.makeText(getCarContext(),"Playback setting unavailable",androidx.car.app.CarToast.LENGTH_SHORT).show();
-                invalidate();
-            }));
-        }
-        @Override @NonNull public Template onGetTemplate(){
-            int shuffle=session.app.carBrowse.shuffleMode(),repeat=session.app.carBrowse.repeatMode();
-            return new SectionedItemTemplate.Builder().setHeader(new Header.Builder().setTitle("Playback options").setStartHeaderAction(Action.BACK).build())
-                .addSection(new RowSection.Builder()
-                    .addItem(new Row.Builder().setTitle(shuffle<0?"Shuffle":shuffle==0?"Shuffle off":"Shuffle on")
-                        .setImage(icon(getCarContext(),shuffle>0?R.drawable.ic_car_shuffle_on:R.drawable.ic_car_shuffle)).setOnClickListener(()->toggle("shuffle")).build())
-                    .addItem(new Row.Builder().setTitle(repeat<0?"Loop":repeat==0?"Loop off":repeat==1?"Loop all":"Loop one")
-                        .setImage(icon(getCarContext(),repeat<=0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one)).setOnClickListener(()->toggle("repeat")).build()).build()).build();
-        }
+            .setTitle("Now playing").setStartHeaderAction(Action.BACK).build()).build();
     }
     private static final class PlayerScreen extends Screen {
         final CarSession session;
@@ -463,7 +442,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 return new PaneTemplate.Builder(new Pane.Builder().setLoading(true).build())
                     .setHeader(new Header.Builder().setTitle("OnlyFy").setStartHeaderAction(Action.BACK).build()).build();
             }
-            return playbackTemplate(()->getScreenManager().push(new PlaybackOptionsScreen(session)));
+            return playbackTemplate();
         }
     }
 }

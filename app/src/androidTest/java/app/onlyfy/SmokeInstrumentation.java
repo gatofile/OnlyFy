@@ -90,7 +90,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.5.04b".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.5.09b".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -413,11 +413,11 @@ public final class SmokeInstrumentation extends Instrumentation {
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
             androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
-                .addAction(action).addSection(new androidx.car.app.model.RowSection.Builder().addItem(row).build()).build();
+                .addAction(action).addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
             for(int shuffle=-1;shuffle<=1;shuffle++)for(int repeat=-1;repeat<=2;repeat++){
-                androidx.car.app.media.model.MediaPlaybackTemplate player=CarPlaybackTemplateService.playbackTemplate(()->{});
+                androidx.car.app.media.model.MediaPlaybackTemplate player=CarPlaybackTemplateService.playbackTemplate();
                 check(player.getHeader()!=null,"Now Playing header missing");
-                check(player.getHeader().getEndHeaderActions().size()==1,"Now Playing must offer playback options fallback");
+                check(player.getHeader().getEndHeaderActions().isEmpty(),"Now Playing must not show redundant playback options");
             }
             androidx.car.app.model.CarIcon icon=action.getIcon();
             for(androidx.car.app.model.SectionedItemTemplate model:new androidx.car.app.model.SectionedItemTemplate[]{loading,populated}) {
@@ -425,7 +425,9 @@ public final class SmokeInstrumentation extends Instrumentation {
                     @Override public void onTabSelected(String id){}
                 }).setHeaderAction(androidx.car.app.model.Action.APP_ICON)
                     .addTab(new androidx.car.app.model.Tab.Builder().setContentId("home").setTitle("Home").setIcon(icon).build())
+                    .addTab(new androidx.car.app.model.Tab.Builder().setContentId("search").setTitle("Search").setIcon(icon).build())
                     .addTab(new androidx.car.app.model.Tab.Builder().setContentId("library").setTitle("Library").setIcon(icon).build())
+                    .addTab(new androidx.car.app.model.Tab.Builder().setContentId("queue").setTitle("Queue").setIcon(icon).build())
                     .setActiveTabContentId("home").setTabContents(new androidx.car.app.model.TabContents.Builder(model).build()).build();
             }
         });

@@ -396,7 +396,7 @@ public final class MainActivity extends Activity {
         links.setMinHeight(dp(48));
         styleSettingsButton(links,false); addSettingsRow(content,links);
         TextView version = new TextView(this);
-        version.setText("Version 1.5.04b");
+        version.setText("Version " + installedVersion());
         version.setTag("onlyfy-version");
         version.setPadding(dp(4),dp(6),dp(4),dp(4));
         version.setTextColor(0xffaeb9c4);
@@ -450,7 +450,7 @@ public final class MainActivity extends Activity {
             if (which == 9) new OnlyFyDialog.Builder(this).setTitle("Android Auto")
                 .setMessage("Android Auto now provides a minimal native music player. Press Play to resume the last track or start music from your signed-in Spotify home page. Album art, title, playback controls, shuffle, loop and seek are shown by the car when supported. Sign in on the phone once while parked. No browser projection, Player folder or library tabs.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.5.04b")
+            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         };
@@ -509,7 +509,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.5.04b.
+        // One prompt per installation, including the first launch after upgrading.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
@@ -567,6 +567,22 @@ public final class MainActivity extends Activity {
     /** Return false while the user is actively using the phone screen. */
     boolean isPhoneVisible(){return phoneVisible;}
 
+    private String installedVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException ignored) { return ""; }
+    }
+
+    private void restorePhoneViewport() {
+        if (!phoneVisible || !viewAttached || app.closing) return;
+        GeckoSessionSettings settings = app.session.getSettings();
+        int viewport = app.savedMobileLayout() ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
+        if (settings.getUserAgentMode() != GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            settings.setUserAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP);
+        if (settings.getViewportMode() != viewport) settings.setViewportMode(viewport);
+        view.requestLayout();
+        view.invalidate();
+    }
+
     boolean detachForCar() {
         if (phoneVisible) return false;
         if (viewAttached) { view.releaseSession(); viewAttached=false; }
@@ -581,6 +597,8 @@ public final class MainActivity extends Activity {
             view.setSession(app.session);
             viewAttached=true;
         }
+        restorePhoneViewport();
+        view.post(this::restorePhoneViewport);
     }
 
     @Override protected void onResume() {
