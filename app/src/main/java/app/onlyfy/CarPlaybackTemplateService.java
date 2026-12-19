@@ -62,23 +62,18 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final Set<Uri> artPending = new HashSet<>();
         final ExecutorService artWorkers = Executors.newFixedThreadPool(3);
         final Runnable refreshArt=()->{if(!this.closed&&controller!=null){Screen top=getCarContext().getCarService(ScreenManager.class).getTop();if(top instanceof CatalogScreen)top.invalidate();}};
-        int lastShuffle=-2,lastRepeat=-2,lastEqualizerFrame=-1;
-        long lastEqualizerRefresh;
+        int lastShuffle=-2,lastRepeat=-2;
         int equalizerFrame(){
             android.support.v4.media.session.PlaybackStateCompat state=controller==null?null:controller.getPlaybackState();
             if(state==null||state.getState()!=android.support.v4.media.session.PlaybackStateCompat.STATE_PLAYING)return 0;
-            return 1+(int)((android.os.SystemClock.elapsedRealtime()/1400L)%3L);
+            return 1+(int)((android.os.SystemClock.elapsedRealtime()/1200L)%3L);
         }
         final MediaControllerCompat.Callback playerChanges=new MediaControllerCompat.Callback(){
             @Override public void onPlaybackStateChanged(android.support.v4.media.session.PlaybackStateCompat state){
                 if(!closed && controller!=null){
                     Screen top=getCarContext().getCarService(ScreenManager.class).getTop();
                     int shuffle=app.carBrowse.shuffleMode(),repeat=app.carBrowse.repeatMode();
-                    int frame=equalizerFrame();long now=android.os.SystemClock.elapsedRealtime();
-                    // Piggyback on normal media state refreshes rather than flooding the host with animation-only templates.
-                    if(top instanceof CatalogScreen && frame!=lastEqualizerFrame && (frame==0||lastEqualizerFrame<=0||now-lastEqualizerRefresh>=1400)){
-                        lastEqualizerFrame=frame;lastEqualizerRefresh=now;top.invalidate();
-                    }
+                    if(top instanceof CatalogScreen)((CatalogScreen)top).scheduleEqualizer();
                     if(shuffle!=lastShuffle||repeat!=lastRepeat){lastShuffle=shuffle;lastRepeat=repeat;if(top instanceof PlayerScreen)top.invalidate();}
                 }
             }
@@ -199,7 +194,14 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final CarSession session;
         final boolean tabs;
         final int depth;
-        String target,title,query="";
+        String target,title,query="",lastSearch="";
+        int shownFrame=-1;
+        final Runnable refreshEqualizer=new Runnable(){@Override public void run(){
+            if(!visible||destroyed||session.closed)return;
+            int frame=session.equalizerFrame();
+            if(frame!=shownFrame){shownFrame=frame;invalidate();}
+            if(frame!=0)session.ui.postDelayed(this,1200L);
+        }};
         boolean loading, loaded, failed, destroyed, visible, queueRefreshing;
         String listSignature="";
         final Runnable refreshQueue=new Runnable(){@Override public void run(){
@@ -216,21 +218,25 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(event==Lifecycle.Event.ON_START) {
                     visible=true;
                     if(session.controller!=null && (!loaded || "queue".equals(target) || "library".equals(target)))load();
-                    scheduleQueue();
-                } else if(event==Lifecycle.Event.ON_STOP) {visible=false;session.ui.removeCallbacks(refreshQueue);}
-                else if(event==Lifecycle.Event.ON_DESTROY) {visible=false;destroyed=true;generation++;session.ui.removeCallbacks(refreshQueue);}
+                    scheduleQueue();scheduleEqualizer();
+                } else if(event==Lifecycle.Event.ON_STOP) {visible=false;session.ui.removeCallbacks(refreshQueue);session.ui.removeCallbacks(refreshEqualizer);}
+                else if(event==Lifecycle.Event.ON_DESTROY) {visible=false;destroyed=true;generation++;session.ui.removeCallbacks(refreshQueue);session.ui.removeCallbacks(refreshEqualizer);}
             });
         }
         void connectionChanged(){
             if(session.controller==null){generation++;loading=false;loaded=false;failed=true;}
             else if(!loaded && !loading)load();
-            invalidate();
+            scheduleEqualizer();invalidate();
+        }
+        void scheduleEqualizer(){
+            session.ui.removeCallbacks(refreshEqualizer);
+            if(visible&&!destroyed)refreshEqualizer.run();
         }
         void select(String id) {
             if(!CarBrowseBridge.SECTIONS.containsKey(id))return;
-            if(id.equals(target)){if(!loading)load();return;}
+            if("search".equals(target))lastSearch=query;
             generation++;target=id;title=CarBrowseBridge.SECTIONS.get(id);
-            query="";items=Collections.emptyList();loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
+            query="search".equals(id)?lastSearch:"";items=Collections.emptyList();loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
             load();scheduleQueue();invalidate();
         }
         void scheduleQueue(){
@@ -289,7 +295,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         void submit(String value) {
             String trimmed=value==null?"":value.trim();
             if(trimmed.length()>160)trimmed=trimmed.substring(0,160);
-            generation++;query=trimmed;items=Collections.emptyList();loading=false;loaded=false;failed=false;
+            generation++;query=trimmed;lastSearch=trimmed;items=Collections.emptyList();loading=false;loaded=false;failed=false;
             load();invalidate();
         }
         void choose(MediaBrowser.MediaItem item) {
@@ -406,7 +412,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }).setSearchHint("Songs, artists, albums").setInitialSearchText(query).setShowKeyboardByDefault(false);
             if(loading && items.isEmpty())return b.setLoading(true).build();
             ItemList.Builder list=new ItemList.Builder();
-            if(session.controller!=null)list.addItem(button("Now playing",R.drawable.ic_car_now_playing,session::player));
+            if(session.controller!=null)list.addItem(button("Now playing",session.equalizerFrame()==1?R.drawable.ic_car_now_playing_1:session.equalizerFrame()==2?R.drawable.ic_car_now_playing_2:session.equalizerFrame()==3?R.drawable.ic_car_now_playing_3:R.drawable.ic_car_now_playing,session::player));
             else if(session.failed)list.addItem(button("Reconnect",R.drawable.ic_car_home,session::connect));
             for(int i=0;i<Math.min(items.size(),limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,25)-1);i++)list.addItem(row(items.get(i)));
             if(!query.isEmpty()&&items.isEmpty()&&session.controller!=null)

@@ -67,11 +67,19 @@ const {chromium}=require("playwright-core");
    const portal=document.querySelector('[data-testid="your-library-items"]');
    document.querySelector("#Desktop_LeftSidebar_Id button").removeAttribute("aria-pressed");
    portal.innerHTML='<div style="display:flex"><img src="https://mosaic.scdn.co/300/music"><div><p>Music</p><p>Playlist • gato_file</p></div></div>';
-   portal.firstElementChild.onclick=()=>openEntity('/playlist/music');
+   portal.querySelector('p').onclick=()=>{
+     history.pushState({},'','/playlist/music');
+     setTimeout(()=>{
+       render();
+       const tracks=document.querySelectorAll('[data-testid="tracklist-row"]');
+       for(const row of tracks){row.removeAttribute('data-testid');row.setAttribute('role','row');}
+     },300);
+   };
  });
  const plainLibrary=await req("browse","library");
  assert.deepEqual(plainLibrary.items.map(x=>[x.title,x.subtitle]),[["Music","Playlist • gato_file"]]);
- assert.equal((await req("browse",plainLibrary.items[0].path)).ok,true);
+ const plainDetail=await req("browse",plainLibrary.items[0].path);
+ assert.equal(plainDetail.ok,true);assert.ok(plainDetail.items.some(x=>x.title==='Hate Me'));
  await page.evaluate(()=>openEntity('/'));
  let artist=await req("browse","/artist/juice");
  assert.deepEqual(artist.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
@@ -114,6 +122,12 @@ const {chromium}=require("playwright-core");
  assert.equal(search.items[0].path,"/artist/juice");
  const artistFromSearch=await req("browse",search.items[0].path);
  assert.ok(artistFromSearch.items.some(x=>x.title==="Lucid Dreams"));
+ await page.evaluate(()=>{
+   history.pushState({},"","/search/Delayed%20song");
+   document.querySelector("main").innerHTML="<section><h2>Artists</h2><a href=\"/artist/juice\">Juice WRLD</a></section>";
+   setTimeout(()=>{document.querySelector("main").insertAdjacentHTML("beforeend",'<div role="row"><span data-testid="track-title">Delayed song</span><a href="/artist/juice">Juice WRLD</a><button data-testid="play-track-button">Play</button></div>');},500);
+ });
+ const delayed=await req("searchBrowse","Delayed song");assert.ok(delayed.items.some(x=>x.title==="Delayed song"));
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  console.log("PASS: real DOM shelf order, sibling artwork, unchanged library filters, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}

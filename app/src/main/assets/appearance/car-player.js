@@ -153,6 +153,25 @@
     if(before<0)return toggleMode("shuffle",token);
     return {ok:await setShuffle(before>0?0:1,token)};
   }
+  function mediaSignature(){
+    const metadata=navigator.mediaSession?.metadata;
+    if(metadata?.title)return [metadata.title,metadata.artist,metadata.album].join("|");
+    const widget=document.querySelector?.('[data-testid="now-playing-widget"],[data-testid="now-playing-bar"]');
+    const track=widget?.querySelector?.('a[href*="/track/"],[data-testid="now-playing-track-link"]');
+    return track?.getAttribute?.("href")||track?.textContent||"";
+  }
+  async function confirmList(listPath,wasPlaying,before,token){
+    const until=Date.now()+6500;
+    while(!token.cancelled&&Date.now()<until){
+      if(playing()){
+        if(!wasPlaying || (before&&mediaSignature()&&mediaSignature()!==before))return true;
+        const state=await globalThis.onlyfyCatalog({action:"listState",target:listPath},token);
+        if(state.ok&&state.active)return true;
+      }
+      await sleep(250);
+    }
+    return false;
+  }
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
@@ -161,8 +180,10 @@
     // Configure it if it is available, but never block the explicit Play tap.
     if(mode("shuffle")>=0)await setShuffle(wanted,token);
     if(token.cancelled)return {ok:false};
+    const wasPlaying=playing(),before=mediaSignature();
     const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath},token);
     if(!result.ok||token.cancelled)return result;
+    if(!await confirmList(prepared.listPath,wasPlaying,before,token))return {ok:false,reason:"playback_not_confirmed"};
     // Context changes can replace or reset the transport controls.
     // Read the actual setting again after starting the selected list.
     const modeApplied=await setShuffle(wanted,token,true);

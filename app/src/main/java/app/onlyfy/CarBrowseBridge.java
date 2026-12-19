@@ -133,7 +133,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(request.firstSentAt==0){
             request.firstSentAt=request.sentAt;
             if(!"resume".equals(request.message.optString("action")))
-                ui.postDelayed(()->{if(pending==request)cancel();},24_000L);
+                ui.postDelayed(()->{if(pending==request)cancel();},38_000L);
         }
     }
     void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){
@@ -163,6 +163,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             }
             MainActivity phone=app.activity.get();
             message.put("allowScroll",phone==null || !phone.isPhoneVisible());
+            if(interactiveBrowse)message.put("refresh",true);
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"playList".equals(action)||"playListShuffle".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){
                 if(pending!=null&&pending.interactiveBrowse)cancel();
@@ -206,8 +207,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private static boolean allowedRoute(String route) {
         return realPath(route);
     }
+    private static boolean sameRoute(String first,String second){return Uri.decode(first).equals(Uri.decode(second));}
     private String route(WebExtension.Port from) {
-        String path=Uri.parse(from.sender.url==null?"":from.sender.url).getPath();
+        String path=Uri.parse(from.sender.url==null?"":from.sender.url).getEncodedPath();
         return path==null?"":path.replaceFirst("^/intl-[a-zA-Z-]+(?=/)","");
     }
     @Override public void onConnect(WebExtension.Port incoming) {
@@ -217,7 +219,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     private void flush() {
         if(!ready||port==null||pending==null||pending.sentAt!=0)return;
-        if(!pending.expectedRoute.isEmpty()&&!pending.expectedRoute.equals(route(port)))return;
+        if(!pending.expectedRoute.isEmpty()&&!sameRoute(pending.expectedRoute,route(port)))return;
         try{markSent(pending);port.postMessage(pending.message);}
         catch(RuntimeException ignored){pending.sentAt=0;}
     }
@@ -237,6 +239,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         String redirect=data.optString("redirect");
         if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;
+            if(request.message.optString("target").startsWith("/onlyfy-local/")&&path(redirect)){
+                try{request.message.put("resolvedRoute",redirect);}catch(org.json.JSONException ignored){}
+            }
             try{request.message.put("id",++sequence);}catch(Exception impossible){}
             app.openSpotifyLink("https://open.spotify.com"+redirect);return;
         }
@@ -277,7 +282,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(cancellation());
         Pending request=pending;
         if(request==null)return GeckoResult.fromValue(null);
-        if(!request.expectedRoute.isEmpty()&&!request.expectedRoute.equals(data.optString("route")))return GeckoResult.fromValue(null);
+        if(!request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return GeckoResult.fromValue(null);
         long now=SystemClock.elapsedRealtime();
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>4500)){
             markSent(request);return GeckoResult.fromValue(request.message);

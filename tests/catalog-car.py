@@ -25,7 +25,7 @@ layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main
 assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.5.10'
+    assert ext['version'] == '1.5.11'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Car API 8 templates')
@@ -53,7 +53,9 @@ assert 'setActiveTabContentId(tabs?target:session.root.target)' in template
 activity = Path('app/src/main/java/app/onlyfy/MainActivity.java').read_text()
 assert 'version.setText("Version " + installedVersion())' in activity
 assert 'getPackageInfo(getPackageName(), 0).versionName' in activity
-print('PASS: live queue polling, list play actions and playback template modes')
+assert 'refreshEqualizer' in template and 'scheduleEqualizer' in template
+assert 'if(id.equals(target)){if(!loading)load();return;}' not in template
+print('PASS: live queue polling, list play actions, animated shortcut and refreshed navigation')
 
 # Installed extensions must be compared against the packaged manifest, not a stale Java literal.
 fyapp = Path('app/src/main/java/app/onlyfy/FyApp.java').read_text()
