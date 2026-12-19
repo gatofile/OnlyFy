@@ -377,12 +377,37 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     }
 
+    private void checkCarTemplateModels() {
+        runOnMainSync(()->{
+            // The real AndroidX builder validates the same custom action the
+            // app sends to the host. A missing background threw on 1.5.05b.
+            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(getTargetContext(),()->{});
+            check(!androidx.car.app.model.CarColor.DEFAULT.equals(action.getBackgroundColor()),"Playback FAB background missing");
+            check(action.getIcon()!=null && action.getOnClickDelegate()!=null,"Playback FAB must have icon and callback");
+            androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
+                .addAction(action).setLoading(true).build();
+            androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
+            androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
+                .addAction(action).addSection(new androidx.car.app.model.RowSection.Builder().addItem(row).build()).build();
+            androidx.car.app.model.CarIcon icon=action.getIcon();
+            for(androidx.car.app.model.SectionedItemTemplate model:new androidx.car.app.model.SectionedItemTemplate[]{loading,populated}) {
+                new androidx.car.app.model.TabTemplate.Builder(new androidx.car.app.model.TabTemplate.TabCallback(){
+                    @Override public void onTabSelected(String id){}
+                }).setHeaderAction(androidx.car.app.model.Action.APP_ICON)
+                    .addTab(new androidx.car.app.model.Tab.Builder().setContentId("home").setTitle("Home").setIcon(icon).build())
+                    .addTab(new androidx.car.app.model.Tab.Builder().setContentId("library").setTitle("Library").setIcon(icon).build())
+                    .setActiveTabContentId("home").setTabContents(new androidx.car.app.model.TabContents.Builder(model).build()).build();
+            }
+        });
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
             if (carBrowseTest) {
+                checkCarTemplateModels();
                 checkCarBrowse();
-                result.putString("stream","PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
+                result.putString("stream","PASS: Android Auto template models and playback action validated.\nPASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (carMediaTest) connectCarBeforeActivity();

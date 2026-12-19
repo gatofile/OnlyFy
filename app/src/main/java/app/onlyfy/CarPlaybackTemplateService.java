@@ -139,6 +139,15 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
     }
 
+    // A custom floating action requires both an icon and a non-default background.
+    // Shared with the emulator model-construction test so validation cannot be skipped.
+    static Action playbackAction(android.content.Context context,Runnable callback) {
+        return new Action.Builder()
+            .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context,R.drawable.ic_play)).build())
+            .setBackgroundColor(CarColor.BLUE)
+            .setOnClickListener(callback::run).build();
+    }
+
     private static CarIcon icon(CarContext c,int res) {
         return new CarIcon.Builder(IconCompat.createWithResource(c,res)).build();
     }
@@ -241,7 +250,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
             if(!tabs)b.setHeader(new Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build());
             if(session.controller!=null)
-                b.addAction(new Action.Builder().setIcon(icon(getCarContext(),R.drawable.ic_play)).setOnClickListener(session::player).build());
+                b.addAction(playbackAction(getCarContext(),session::player));
             if(session.controller==null) {
                 if(session.failed)b.addSection(new RowSection.Builder().addItem(button("Reconnect",R.drawable.ic_car_home,session::connect)).build());
                 else b.setLoading(true);
@@ -324,9 +333,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             return b.setItemList(list.build()).build();
         }
         Tab tab(String id,String label,int res){return new Tab.Builder().setContentId(id).setTitle(label).setIcon(icon(getCarContext(),res)).build();}
-        @Override @NonNull public Template onGetTemplate() {
-            if(session.controller!=null&&!loaded&&!loading)session.ui.post(()->{if(!loaded&&!loading)load();});
-            Template content="search".equals(target)?search():sections();
+        Template withTabs(Template content) {
             if(!tabs)return content;
             return new TabTemplate.Builder(new TabTemplate.TabCallback(){
                 @Override public void onTabSelected(@NonNull String id){select(id);}
@@ -336,6 +343,23 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 .addTab(tab("library","Library",R.drawable.ic_car_library))
                 .addTab(tab("queue","Queue",R.drawable.ic_car_queue))
                 .setActiveTabContentId(target).setTabContents(new TabContents.Builder(content).build()).build();
+        }
+        @Override @NonNull public Template onGetTemplate() {
+            if(session.controller!=null&&!loaded&&!loading)session.ui.post(()->{if(!loaded&&!loading)load();});
+            try {
+                return withTabs("search".equals(target)?search():sections());
+            } catch(RuntimeException invalidModel) {
+                android.util.Log.e("OnlyFyCar","Catalog template rejected; using recovery screen",invalidModel);
+                // Keep navigation and playback accessible even when one host
+                // rejects a model (for example an unsupported artwork/action).
+                SectionedItemTemplate.Builder recovery=new SectionedItemTemplate.Builder();
+                if(!tabs)recovery.setHeader(new Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build());
+                RowSection.Builder rows=new RowSection.Builder()
+                    .addItem(button("Reload music",R.drawable.ic_car_home,()->{loaded=false;loading=false;load();invalidate();}));
+                if(session.controller!=null)rows.addItem(button("Now playing",R.drawable.ic_play,session::player));
+                recovery.addSection(rows.build());
+                return withTabs(recovery.build());
+            }
         }
     }
 
