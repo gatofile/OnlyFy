@@ -281,7 +281,7 @@ jobs:
           echo "$(jq -r .sha256 update.json)  OnlyFy-1.5.15b.apk" | sha256sum -c -
           gh release create v1.5.15b OnlyFy-1.5.15b.apk OnlyFy-1.5.15b-arm64.apk update.json --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "OnlyFy 1.5.15b" \
-            --notes "Android Auto beta: random non-first Shuffle, reliable list pagination, cleared and settled search, currently playing album artwork, and explicit refresh. Stable release unchanged."
+            --notes "Android Auto beta: confirmed header-only Shuffle before random non-first playback, reliable list pagination, cleared and settled search, currently playing album artwork, and explicit refresh. Stable release unchanged."
 
       - name: Verify prerelease does not replace stable
         env:

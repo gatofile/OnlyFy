@@ -92,7 +92,7 @@
       'button[aria-label*="repeat" i],button[title*="repeat" i],button[aria-label*="repet" i],button[title*="repet" i]';
     const player=document.querySelector?.('[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar');
     const primary=name==="shuffle"?'[data-testid="control-button-shuffle"]':'[data-testid="control-button-repeat"]';
-    const choices=[player?.querySelector?.(primary),document.querySelector(primary),player?.querySelector?.(specific),player?.querySelector?.(fallback),document.querySelector(specific),document.querySelector(fallback)];
+    const choices=[player?.querySelector?.(primary),document.querySelector(primary),player?.querySelector?.(specific),player?.querySelector?.(fallback)];
     for(let b of choices){
       if(!b)continue;
       if(b.matches && !b.matches('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
@@ -159,11 +159,11 @@
   function contextShuffleButton(){
     const root=document.querySelector?.('#main-view,[data-testid="main-view-container"],main');
     if(!root?.querySelectorAll)return null;
-    const selectors='[data-testid="shuffle-button"],[data-testid="context-shuffle-button"],[data-testid="shuffle-play-button"],button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[aria-label*="baralh" i]';
+    const selectors='[data-testid="shuffle-button"],[data-testid="context-shuffle-button"],[data-testid="shuffle-control"],[data-testid="shuffle-play-button"],button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[aria-label*="baralh" i]';
     for(let b of root.querySelectorAll(selectors)){
       if(!b.matches?.('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
       if(!b||b.matches?.('[data-testid="control-button-shuffle"]')||b.disabled||b.getAttribute("aria-disabled")==="true")continue;
-      if(b.closest?.('[data-testid="tracklist-row"],[role="row"],[data-testid="card"],[data-encore-id="card"]'))continue;
+      if(b.closest?.('[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar,[data-testid="tracklist-row"],[role="row"],[data-testid="card"],[data-encore-id="card"]'))continue;
       const label=b.getAttribute("aria-label")||b.getAttribute("title")||"";
       if(/shuffle play|play shuffled|reproduzir.*aleat/i.test(label)&&mode("shuffle",b)<0)continue;
       return b;
@@ -225,24 +225,23 @@
     if(!prepared.ok||token.cancelled)return prepared;
     // Play starts at track one; Shuffle selects a random non-first rendered track.
     const wanted=data.shuffle===true?1:0;
-    // Normal Play can work while the transport is still mounting.
-    // Shuffle, however, must be confirmed BEFORE selecting a song.
+    // List buttons control the selected page's header only, never the
+    // bottom now-playing shuffle switch. Wait for the header to mount.
+    if(wanted===1){
+      const until=Date.now()+3500;
+      while(!token.cancelled&&!contextShuffleButton()&&Date.now()<until)await sleep(150);
+    }
     let contextApplied=await setContextShuffle(wanted,token);
-    let globalBefore=null;
-    if(mode("shuffle")>=0)globalBefore=await setShuffle(wanted,token);
-    else if(wanted===1&&contextApplied!==true)globalBefore=await setShuffle(wanted,token,true);
     if(token.cancelled)return {ok:false};
-    if(wanted===1&&(contextApplied===false||(contextApplied!==true&&globalBefore!==true)||(globalBefore===false&&mode("shuffle")>=0)))
-      return {ok:false,reason:"shuffle_not_ready"};
+    if(wanted===1&&contextApplied!==true)return {ok:false,reason:"shuffle_not_ready"};
     const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath,selected:prepared.selected},token);
     if(!result.ok||token.cancelled)return result;
     if(!await confirmList({...prepared,...result},token))return {ok:false,requested:true,reason:"playback_not_confirmed"};
-    // Context changes can replace or reset the transport controls.
-    // Read the actual setting again after starting the selected list.
+    // The site can recreate its header after playback changes. Recheck
+    // only that context switch; do not touch global transport shuffle.
     const finalContext=await setContextShuffle(wanted,token);
     if(finalContext!==null)contextApplied=finalContext;
-    const globalApplied=mode("shuffle")>=0||contextApplied===null?await setShuffle(wanted,token,true):null;
-    const modeApplied=(contextApplied===true||globalApplied===true)&&contextApplied!==false&&globalApplied!==false;
+    const modeApplied=contextApplied===true||(wanted===0&&contextApplied===null);
     return {...result,modeApplied,contextApplied:contextApplied===true};
   }
   function decodeMessage(raw) {

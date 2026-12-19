@@ -8,12 +8,12 @@ async function fixture(path,kind) {
   const mediaSession={get playbackState(){return playing?'playing':'paused'}};
   let shuffle=kind==='list'?1:0,repeat=0,toggles=0,contextShuffle=kind==='contextList'?1:0,contextToggles=0;
   const headerShuffle={disabled:false,matches:s=>s.includes("button")&&!s.includes("control-button"),closest:()=>null,getAttribute:n=>n==="aria-pressed"?String(!!contextShuffle):null,click:()=>{contextShuffle=1-contextShuffle;contextToggles++}};
-  if(kind==="contextList")main.querySelectorAll=()=>[headerShuffle];
+  if(kind==="contextList"||kind==="shuffleBefore")main.querySelectorAll=()=>[headerShuffle];
   const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?String(!!shuffle):null,click:()=>{shuffle=1-shuffle;toggles++}},
     repeat:{getAttribute:n=>n==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,click:()=>{repeat=(repeat+1)%3;toggles++}}};
   const document={querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):
-    s.includes('control-button-shuffle')?((['modes','list','contextList','shuffleBefore'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.shuffle:null):
-    s.includes('control-button-repeat')?((['modes','list','contextList','shuffleBefore'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.repeat:null):main,querySelectorAll:()=>[]};
+    s.includes('control-button-shuffle')?((['modes','list','contextList','shuffleBefore','noModeShuffle'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.shuffle:null):
+    s.includes('control-button-repeat')?((['modes','list','contextList','shuffleBefore','noModeShuffle'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.repeat:null):main,querySelectorAll:()=>[]};
   const port={onMessage:{addListener:fn=>receiver=fn},onDisconnect:{addListener(){}},postMessage:r=>results.push(r)};
   const window={};window.top=window;
   const context={window,document,navigator:{mediaSession},location:{pathname:path,origin:'https://open.spotify.com'},URL,
@@ -23,7 +23,7 @@ async function fixture(path,kind) {
     if(request.action==='listState')return {ok:true,active:playing};
     assert.equal(request.action,'playList');assert.equal(request.target,'/playlist/real123');
     if(kind==='contextList')assert.equal(contextShuffle,0,'header shuffle must be set before Play');
-    if(kind==='shuffleBefore')assert.equal(shuffle,1,'shuffle must be enabled before playback');
+    if(kind==='shuffleBefore'){assert.equal(contextShuffle,1,'header shuffle must be enabled before playback');assert.equal(shuffle,0,'bottom shuffle must remain untouched');}
     clicks++;if(kind!=='stalledList')playing=true;return {ok:true};
   };
   let wireRequest;
@@ -40,7 +40,7 @@ async function fixture(path,kind) {
   if(kind==='shuffleBefore'||kind==='noModeShuffle'){
     await receiver({id:1,action:'playList',target:'/playlist/real123',shuffle:true});
     assert.equal(results.at(-1).ok,kind==='shuffleBefore');
-    assert.equal(clicks,kind==='shuffleBefore'?1:0);
+    assert.equal(clicks,kind==='shuffleBefore'?1:0);assert.equal(toggles,0,'list action must never toggle bottom shuffle');
     if(kind==='noModeShuffle')assert.equal(results.at(-1).reason,'shuffle_not_ready');return;
   }
   if(kind==='stalledList'){
@@ -49,7 +49,7 @@ async function fixture(path,kind) {
   }
   if(kind==='noMode'){
     await receiver({id:1,action:'playList',target:'/playlist/real123'});
-    assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).modeApplied,false);assert.equal(clicks,1);return;
+    assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).modeApplied,true);assert.equal(clicks,1);return;
   }
   if(kind==='coldList'){
     await receiver({id:1,action:'playList',target:'/playlist/real123'});
@@ -64,9 +64,9 @@ async function fixture(path,kind) {
   }
   if(kind==='list'){
     await receiver({id:1,action:'playList',target:'/playlist/real123'});
-    assert.equal(results.at(-1).ok,true);assert.equal(shuffle,0);assert.equal(clicks,1);
+    assert.equal(results.at(-1).ok,true);assert.equal(shuffle,1);assert.equal(clicks,1);
     await receiver({id:2,action:'playList',target:'/playlist/real123'});
-    assert.equal(results.at(-1).ok,true);assert.equal(shuffle,0);assert.equal(clicks,2);return;
+    assert.equal(results.at(-1).ok,true);assert.equal(shuffle,1);assert.equal(clicks,2);return;
   }
   if(kind==='modes'){
     for(const [id,action,expected] of [[1,'shuffle',1],[2,'shuffle',0],[3,'repeat',1],[4,'repeat',2],[5,'repeat',0]]){

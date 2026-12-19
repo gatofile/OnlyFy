@@ -347,15 +347,18 @@ public final class SmokeInstrumentation extends Instrumentation {
             runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
             await(()->listResult.get()!=null,"Play list did not return");
             check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Play list did not start normally");
-            await(()->app.carBrowse.shuffleMode()==0 && app.playing,"Normal Play did not clear shuffle");
+            await(()->app.carBrowse.shuffleMode()==1 && app.playing,"Normal list Play changed the bottom shuffle setting");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.toggleMode("shuffle",listResult::set));
+            await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==0,"Bottom shuffle did not turn off");
             listResult.set(null);
             runOnMainSync(()->app.carBrowse.requestFromList("playList","/playlist/testplaylist","/playlist/testplaylist",true,listResult::set));
             await(()->listResult.get()!=null,"Shuffle list did not return");
             check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Shuffle list did not start");
-            await(()->app.carBrowse.shuffleMode()==1 && carHasTitle("Shuffle song"),"Shuffle must start a non-first song");
+            await(()->app.carBrowse.shuffleMode()==0 && carHasTitle("Shuffle song"),"Header shuffle must start a non-first song without changing bottom shuffle");
             listResult.set(null);
             runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
-            await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==0 && carHasTitle("Car song"),"Normal Play must restore first song and clear shuffle");
+            await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==0 && carHasTitle("Car song"),"Normal Play must restore first song without changing bottom shuffle");
 
             await(()->hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"library","Library",false),"Missing native Library tab");
             await(()->carController.getPlaybackState().getCustomActions().size()==2,"Missing shuffle and loop buttons");
