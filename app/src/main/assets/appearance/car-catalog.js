@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   if(window!==window.top)return;
-  let currentToken, previousSurface=null;
+  let currentToken, previousSurface=null, nextCursor=null;
   const main = () => document.querySelector("#main-view") || document.querySelector("[data-testid=main-view],[data-testid=main-view-container],main,.Root__main-view");
   const libraryRoots = () => {
     const control=document.querySelector("#onlyfy-library")?.getAttribute?.("aria-controls");
@@ -52,8 +52,8 @@
     return [...root.querySelectorAll('[data-testid="play-button"],[data-testid="play-pause-button"],button[aria-label^="Play" i],button[aria-label^="Reproduzir" i],button[aria-label^="Pause" i],button[aria-label^="Pausar" i]')].map(asButton).filter(Boolean).find(b=>
       !b.closest?.(trackRows+","+cards+",[role=row],[role=listitem]")&&!/shuffle|aleat/i.test(b.getAttribute("aria-label")||"")&&!b.disabled&&b.getAttribute("aria-disabled")!=="true")||null;
   }
-  const itemPath = el => path(el?.getAttribute("href")) || path(el?.getAttribute("data-uri")) || path(el?.getAttribute("data-context-uri")) || path(el?.getAttribute("data-spotify-uri"));
-  const candidates = root => root ? [...root.querySelectorAll("a[href],[data-uri],[data-context-uri],[data-spotify-uri]")] : [];
+  const itemPath = el => path(el?.getAttribute("href")) || path(el?.getAttribute("data-uri")) || path(el?.getAttribute("data-context-uri")) || path(el?.getAttribute("data-spotify-uri")) || path(el?.getAttribute("data-entity-uri"));
+  const candidates = root => root ? [...root.querySelectorAll("a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]")] : [];
   const localRows = new Map();
   function localId(kind,title,subtitle,source) {
     // A non-Spotify opaque identifier for a rendered row with no exposed URL.
@@ -243,7 +243,7 @@
       const title=p.startsWith("/track/")?((a.getAttribute("href")&&label(a))||rowTitle(row||a,"track")||label(a)):(librarySource?rowTitle(row||a):"") || label(a.querySelector?.(titleSelector)) || (a===row?label(row?.querySelector?.(titleSelector)):"") || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector?.("img")?.alt) || rowTitle(row||a);
       if (!title) continue;
       const prior=out.get(p);
-      const entry={path:p,title,subtitle:subtitleFor(row,p,title),...visual(row,a,p,source)};
+      const entry={path:p,title,subtitle:subtitleFor(row,p,title),source,...visual(row,a,p,source)};
       if(!prior){out.set(p,entry);positions.set(p,row||a);}
       else if(!prior.artwork&&entry.artwork)prior.artwork=entry.artwork;
       if(row)represented.add(row);
@@ -271,7 +271,7 @@
       const subtitle=subtitleFor(row,idPath,title);
       const id=localId(realKind,title,subtitle,source);
       if(out.has(id))continue;
-      const ancestor=[row,...candidates(row),row.closest?.("a[href],[data-uri],[data-context-uri],[data-spotify-uri]")].map(itemPath).find(p=>p.startsWith("/"+realKind+"/"));
+      const ancestor=[row,...candidates(row),row.closest?.("a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]")].map(itemPath).find(p=>p.startsWith("/"+realKind+"/"));
       const resolved=ancestor||localRows.get(id)?.resolved;
       localRows.set(id,{row,source,kind:realKind,title,subtitle,resolved});
       if(localRows.size>500) localRows.delete(localRows.keys().next().value);
@@ -280,7 +280,7 @@
     // Linked and linkless rows should share their original document order.
     const ordered=[...out.values()].sort((a,b)=>{const x=positions.get(a.path),y=positions.get(b.path);if(x===y||!x?.compareDocumentPosition)return 0;const pos=x.compareDocumentPosition(y);return pos&4?-1:pos&2?1:0;});
     if(source.startsWith("/search/"))ordered.sort((a,b)=>(a.group==="Artists"?0:1)-(b.group==="Artists"?0:1));
-    return ordered.slice(0,100);
+    return kind==="track"&&/^\/(album|artist|playlist|collection)\//.test(source)?ordered:ordered.slice(0,100);
   }
   async function waitFor(fn,max=6500) {
     const until=Date.now()+max;
@@ -313,17 +313,70 @@
     if(target==="/" && home) home.click();
     else if(link) link.click();
     else throw new NavigationNeeded(target);
-    if(await waitFor(()=>sameRoute(route(),target),1600)) return true;
+    if(await waitFor(()=>sameRoute(route(),target),3200)) return true;
     if(sameRoute(route(),target)) return true;
     throw new NavigationNeeded(target);
   }
   function surfaceReady(target){
-    if(!sameRoute(route(),target)||!main())return false;
+    if(!sameRoute(route(),target)||!main()||document.readyState==="loading")return false;
+    if(main().getAttribute?.("aria-busy")==="true")return false;
     if(previousSurface&&sameRoute(previousSurface.target,target)){
       if(main()===previousSurface.root&&main().textContent===previousSurface.text)return false;
       previousSurface=null;
     }
     return true;
+  }
+  const detailPath=p=>/^\/(album|artist|playlist)\//.test(p)||p==="/collection/tracks";
+  function scrollOwner(root){
+    if(!root)return null;
+    const ancestry=[];for(let el=root;el&&ancestry.length<9;el=el.parentElement)ancestry.push(el);
+    const rows=[...root.querySelectorAll(trackRows)];
+    const all=[...new Set([...ancestry,...root.querySelectorAll('div,[data-overlayscrollbars-viewport],[data-onlyfy-scroll-owner]')])];
+    return all.filter(el=>el.clientHeight>70&&el.scrollHeight>el.clientHeight+20&&/auto|scroll|overlay/.test(getComputedStyle(el).overflowY)
+      &&(!rows.length||rows.some(row=>el.contains?.(row))))
+      .sort((a,b)=>(b.scrollHeight-b.clientHeight)-(a.scrollHeight-a.clientHeight))[0]||null;
+  }
+  async function settledRows(p,timeout=14000){
+    let sig="", since=0;
+    return waitFor(()=>{
+      if(!surfaceReady(p))return null;
+      const root=main(), rows=entries(root,"track",p);
+      // Loading overlays must not be mistaken for a playable page.
+      if(!rows.length||root.querySelector?.('[data-testid="tracklist-skeleton"]')){sig="";return null;}
+      const next=rows.length+"|"+rows[0].path+"|"+rows.at(-1).path;
+      if(next!==sig){sig=next;since=Date.now();return null;}
+      return Date.now()-since>=300?rows:null;
+    },timeout);
+  }
+  // Read virtualised lists in bounded batches. The next cursor is an actual
+  // scroll position, not a guessed song ID; static lists use the skip index.
+  async function collectDetail(p,cursor){
+    const root=main(), scroll=scrollOwner(root), old=scroll?.scrollTop||0;
+    const start=Math.max(0,Math.min(10000000,Number(cursor?.scroll)||0));
+    let skip=Math.max(0,Math.min(100000,Number(cursor?.skip)||0));
+    const out=new Map(), deadline=Date.now()+9500;
+    
+    nextCursor=null;
+    try{
+      if(scroll){scroll.scrollTop=start;await sleep(220);}
+      for(let i=0;i<22&&!currentToken?.cancelled;i++){
+        if(!surfaceReady(p))break;
+        const top=scroll?.scrollTop||0;
+        const rows=entries(root,"track",p);
+        for(let j=skip;j<rows.length;j++){
+          const entry=rows[j];
+          if(out.size>=320){nextCursor={scroll:top,skip:j};return [...out.values()];}
+          if(!out.has(entry.path)){out.set(entry.path,{...entry,source:p,scrollTop:top});}
+        }
+        skip=0;
+        if(!scroll||top+scroll.clientHeight>=scroll.scrollHeight-4)break;
+        const next=Math.min(scroll.scrollHeight-scroll.clientHeight,top+Math.max(100,scroll.clientHeight-100));
+        if(next<=top+1)break;
+        if(Date.now()>deadline||i===21){nextCursor={scroll:next,skip:0};break;}
+        scroll.scrollTop=next;await sleep(240);
+      }
+    }finally{if(scroll)scroll.scrollTop=old;}
+    return [...out.values()];
   }
   async function collect(root,kind,source,filtered=false,progress=null,allowScroll=true) {
     if(!root || currentToken?.cancelled) return [];
@@ -349,7 +402,7 @@
   async function libraryBrowse(target,progress=null,allowScroll=true) {
     const shortcut=()=>document.querySelector("#onlyfy-library");
     if(shortcut()?.getAttribute("aria-expanded")==="false"){shortcut().click();await sleep(350);}
-    if(typeof Event!=="undefined" && !entries(library(),null,target).length){
+    if(typeof Event!=="undefined"){
       // The responsive layout can keep the virtualized library hidden until
       // its own navigation state is open, even when the shortcut is absent.
       window.dispatchEvent(new Event("onlyfy:car-library-open"));
@@ -420,20 +473,19 @@
     const matches=row=>row?.isConnected &&
       rowTitle(row,saved.kind)===saved.title;
     const librarySource=["library","playlists","artists","albums"].includes(saved.source);
-    if(matches(saved.row) && (!librarySource || !saved.row.getClientRects || saved.row.getClientRects().length)) return saved.row;
+    if(!librarySource&&matches(saved.row)&&(!detailPath(saved.source||"")||sameRoute(route(),saved.source)))return saved.row;
     if(saved.source==="queue"){await queueBrowse(true);const row=localRows.get(id)?.row;return matches(row)?row:null;}
     if(librarySource) {
-      await libraryBrowse(saved.source); const row=localRows.get(id)?.row; if(matches(row))return row;
+      await libraryBrowse(saved.source,null,false); const row=localRows.get(id)?.row; if(matches(row))return row;
       const found=[...localRows.values()].filter(x=>x.source===saved.source&&x.kind===saved.kind&&x.title===saved.title&&matches(x.row));
       if(found.length===1){localRows.set(id,{...found[0],resolved:saved.resolved||found[0].resolved});return found[0].row;}
     }
-    else if(saved.source && !saved.source.startsWith("/onlyfy-local/")) await navigate(saved.source);
+    else if(saved.source && !saved.source.startsWith("/onlyfy-local/")) {await navigate(saved.source);if(detailPath(saved.source))await settledRows(saved.source,10000);}
     const root=librarySource?library():main();
     if(!root) return null;
-    const scroll=[root,...root.querySelectorAll("div")].filter(el=>el.clientHeight>70 && el.scrollHeight>el.clientHeight+20 && /auto|scroll/.test(getComputedStyle(el).overflowY))
-      .sort((a,b)=>(b.scrollHeight-b.clientHeight)-(a.scrollHeight-a.clientHeight))[0];
-    if(scroll) scroll.scrollTop=0;
-    for(let i=0;i<8 && !currentToken?.cancelled;i++) {
+    const scroll=scrollOwner(root);
+    if(scroll) scroll.scrollTop=Number(saved.scrollTop)||0;
+    for(let i=0;i<24 && !currentToken?.cancelled;i++) {
       if(scroll) await sleep(220);
       entries(root,saved.kind,saved.source,librarySource);
       const row=localRows.get(id)?.row;
@@ -448,30 +500,31 @@
     if(!saved)return "";
     const kind=target.split("/")[2];
     const resolved=saved.resolved;
-    if(resolved&&path(resolved)&&await navigate(resolved))return resolved;
+    if(resolved&&path(resolved)){if(!sameRoute(route(),resolved))throw new NavigationNeeded(resolved);return resolved;}
     const row=await getLocal(target);
     if(!row?.isConnected)return "";
     const heading=main()?.querySelector?.('h1,[data-testid="entity-title"]');
     if(route().startsWith("/"+kind+"/")&&label(heading)===saved.title){saved.resolved=path(route());return saved.resolved;}
     // A row can expose a destination on its parent, an image wrapper, or
     // a child title rather than on the metadata container we extracted.
-    const links=[row,row.closest?.("a[href],[data-uri],[data-context-uri]"),...candidates(row)].filter(Boolean);
+    const parents=[];for(let n=row;n&&parents.length<6;n=n.parentElement)parents.push(n);
+    const links=[...parents,...candidates(row)].filter(Boolean);
     const direct=links.map(itemPath).find(p=>p.startsWith("/"+kind+"/"));
-    if(direct){saved.resolved=direct;if(await navigate(direct))return direct;}
+    if(direct){saved.resolved=direct;if(!sameRoute(route(),direct))throw new NavigationNeeded(direct);return direct;}
     const before=route(),oldRoot=main(),oldText=oldRoot?.textContent;
     const titleNode=leafTexts(row).find(x=>x.text===saved.title)?.el;
     const clickable=(el)=>el&&!el.matches?.(playSelector)&&!/^(?:play|pause|more options|menu|reproduzir|pausar)\b/i.test(el.getAttribute?.("aria-label")||"");
-    const targets=[...new Set([titleNode?.closest?.('button,[role=button],a[href]'),titleNode,row,row.parentElement?.closest?.('[role=row],[role=listitem],[role=button],[tabindex="0"]'),...(row.querySelectorAll?.('a[href],[tabindex="0"],img')||[])].filter(clickable))];
+    const targets=[...new Set([titleNode?.closest?.('button,[role=button],a[href]'),...parents.filter(el=>el.matches?.('[role=row],[role=button],[role=listitem],[tabindex="0"]')),titleNode,row,...(row.querySelectorAll?.('a[href],[role=button],[tabindex="0"],img')||[])].filter(clickable))];
     for(const node of targets.slice(0,5)){
       if(currentToken?.cancelled)return "";
-      node.click();
+      node.scrollIntoView?.({block:"nearest"});node.click();
       // Route confirmation and loading track rows are deliberately separate.
-      const opened=await waitFor(()=>{const p=path(route());return p.startsWith("/"+kind+"/")&&p!==before?p:null;},900);
+      const opened=await waitFor(()=>{const p=path(route());return p.startsWith("/"+kind+"/")&&p!==before?p:null;},2300);
       if(opened){previousSurface={target:opened,root:oldRoot,text:oldText};saved.resolved=opened;const current=localRows.get(target);if(current)current.resolved=opened;return opened;}
     }
     return "";
   }
-  async function browse(target,progress=null,allowScroll=true,refresh=false) {
+  async function browse(target,progress=null,allowScroll=true,refresh=false,cursor=null) {
     if(["library","playlists","artists","albums"].includes(target)) return libraryBrowse(target,progress,allowScroll);
     if(target==="queue")return queueBrowse(allowScroll);
     let p=target==="home"?"/":target==="search"?"/search":target==="songs"?"/collection/tracks":path(target);
@@ -479,39 +532,34 @@
       p=await openRenderedEntity(target);
       if(!p)return [];
     } else if(!p||!await navigate(p,refresh)) return [];
-    const detail=/^\/(album|artist|playlist)\//.test(p)||p==="/collection/tracks";
+    const detail=detailPath(p);
     const kind=detail?"track":null;
-    // A rendered artist header is not a loaded song list; wait for its tracks.
-    const loaded=await waitFor(()=>surfaceReady(p) && entries(main(),kind,p).length,detail?4800:4000);
-    // A detail page can have a mounted route/header but stale or missing rows.
-    // Ask the native bridge for one clean navigation rather than returning an
-    // unrelated list or a permanently empty screen.
-    if(detail && !loaded && (!surfaceReady(p)||!listPlayButton(main())) && !currentToken?.cancelled) throw new NavigationNeeded(p);
-    const decorate=items=>{
-      if(/^\/(album|artist|playlist)\//.test(p) || p==="/collection/tracks") {
-        if(items.length || listPlayButton(main()))
-          return [{path:p,title:"Play all",subtitle:"",playAll:true},...items.filter(x=>x.path!==p)];
-      }
-      return items.filter(x=>x.path!==p||x.playAll);
-    };
+    if(detail){
+      // A spinner or header alone is not a successful detail load.
+      if(!await settledRows(p))throw new NavigationNeeded(p);
+      const items=await collectDetail(p,cursor);
+      if(!items.length&&!cursor)throw new NavigationNeeded(p);
+      return [{path:p,title:"Play all",subtitle:"",playAll:true},...items];
+    }
+    await waitFor(()=>surfaceReady(p)&&entries(main(),kind,p).length,8500);
     if(!surfaceReady(p))throw new NavigationNeeded(p);
-    const items=await collect(main(),kind,p,false,progress?items=>progress(decorate(items)):null,allowScroll);
-    return decorate(items);
+    return (await collect(main(),kind,p,false,progress,allowScroll)).filter(x=>x.path!==p||x.playAll);
   }
   function clickPlay(button) {
     if(!button||button.disabled||button.getAttribute("aria-disabled")==="true"||currentToken?.cancelled) return false;
     if(!/^(pause|pausar)/i.test(button.getAttribute("aria-label")||"")) { if(currentToken)currentToken.clicked=true;button.click(); }
     return true;
   }
-  function trackButton(target) {
-    for(const a of [...(queuePanel()?candidates(queuePanel()):[]),...(main()?candidates(main()):[])]) {
+  function trackButton(target,listOnly=false) {
+    for(const a of [...(!listOnly&&queuePanel()?candidates(queuePanel()):[]),...(main()?candidates(main()):[])]) {
       if(itemPath(a)!==target) continue;
-      const b=a.closest(trackRows+",[role=row],[role=listitem],li")?.querySelector(playSelector);
+      const row=a.closest(trackRows+",[role=row],[role=listitem],li")|| (main()?plainTrackRows(main()).find(el=>el.contains?.(a)):null);
+      const b=row?.querySelector(playSelector);
       if(b) return b;
     }
     return null;
   }
-  async function play(target) {
+  async function play(target,entry=null) {
     if(target.startsWith("/onlyfy-local/track/")) {
       const row=await getLocal(target);
       if(!row?.isConnected) return false;
@@ -523,14 +571,20 @@
     const p=path(target);
     if(!p || /^\/(genre|section)\//.test(p)) return false;
     if(p.startsWith("/track/")) {
-      if(clickPlay(trackButton(p))) return true;
+      if(entry&&detailPath(entry.source||"")){
+        if(!await navigate(entry.source)||!await settledRows(entry.source,10000))return false;
+        const scroll=scrollOwner(main());
+        if(scroll&&Number.isFinite(entry.scrollTop)&&Math.abs(scroll.scrollTop-entry.scrollTop)>20){scroll.scrollTop=entry.scrollTop;await sleep(350);}
+      }
+      if(clickPlay(trackButton(p,!!entry&&detailPath(entry.source||"")))) return true;
       const link=main() && candidates(main()).find(a=>itemPath(a)===p);
-      const row=link?.closest("[data-testid=tracklist-row],[role=row]");
+      const row=link?.closest(trackRows+",[role=row]")||plainTrackRows(main()).find(el=>el.contains?.(link));
       if(row) {
         row.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));
         if(clickPlay(await waitFor(()=>row.querySelector(playSelector),1000)))return true;
       }
     }
+    if(entry&&detailPath(entry.source||""))return false;
     if(!await navigate(p)) return false;
     return clickPlay(await waitFor(()=>listPlayButton(main())||(p.startsWith("/track/")&&trackButton(p)),5000));
   }
@@ -585,13 +639,19 @@
       const target=request.target;
       if(typeof target!=="string"||target.length>1800)return {ok:false};
       const local=/^\/onlyfy-local\/(track|artist|album|playlist)\/[a-z0-9]+$/.exec(target);
+      // A native retry may have reloaded the document and erased opaque row
+      // references. Use the already observed, type-checked destination.
+      const resolved=path(request.resolvedRoute);
+      if(local&&local[1]!=="track"&&resolved.startsWith("/"+local[1]+"/")&&!localRows.has(target))
+        localRows.set(target,{resolved,kind:local[1]});
       if(local&&!localRows.has(target)&&request.entry){
         const {source,title,subtitle}=request.entry;
         if(typeof source==="string"&&typeof title==="string"&&typeof subtitle==="string"&&
           (["library","playlists","artists","albums","/","/search","queue"].includes(source)||path(source)||/^\/search\/[^/?#]{1,600}$/.test(source))&&
           localId(local[1],clean(title),clean(subtitle),source)===target)
-          localRows.set(target,{row:null,source,kind:local[1],title:clean(title),subtitle:clean(subtitle),resolved:path(request.resolvedRoute)||path(request.entry.resolvedRoute)});
+          localRows.set(target,{row:null,source,kind:local[1],title:clean(title),subtitle:clean(subtitle),resolved:path(request.resolvedRoute)||path(request.entry.resolvedRoute),scrollTop:request.entry.scrollTop});
       }
+      if(local&&localRows.has(target)&&request.entry?.scrollTop!=null)localRows.get(target).scrollTop=request.entry.scrollTop;
       if(local&&request.resolvedRoute&&localRows.has(target)) localRows.get(target).resolved=path(request.resolvedRoute)||localRows.get(target).resolved;
       if(request.action==="queueSnapshot"){
         const panel=queuePanel();
@@ -616,31 +676,42 @@
         let p=path(target);
         if(target.startsWith("/onlyfy-local/"))p=await openRenderedEntity(target);
         else if(p&&!await navigate(p))p="";
-        if(!p||!(/^\/(album|artist|playlist)\//.test(p)||p==="/collection/tracks"))return {ok:false};
-        // Do not crawl or scroll an entire album before responding to Play.
-        const ready=await waitFor(()=>surfaceReady(p)&&(listPlayButton(main())||entries(main(),"track",p).length),4000);
-        return {ok:!!ready,listPath:p};
+        if(!p||!detailPath(p))return {ok:false};
+        if(!await settledRows(p))throw new NavigationNeeded(p);
+        const scroll=scrollOwner(main());
+        if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
+        const rows=await settledRows(p,6000);
+        const first=rows?.[0];
+        return {ok:!!first,listPath:p,firstPath:first?.path,firstTitle:first?.title,firstArtist:first?.subtitle};
       }
       if(request.action==="playList"){
         const p=path(target);
-        if(!p||route()!==p||!(/^\/(album|artist|playlist)\//.test(p)||p==="/collection/tracks"))return {ok:false};
-        const button=listPlayButton(main());
-        if(button&&clickPlay(button))return {ok:true,requested:true};
-        const first=entries(main(),"track",p)[0];
-        const ok=!!first && await play(first.path);return {ok,requested:ok};
+        if(!p||!detailPath(p)||!surfaceReady(p))return {ok:false};
+        const scroll=scrollOwner(main());if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
+        const first=(await settledRows(p,6000))?.[0];
+        if(!first || (request.firstPath&&request.firstPath!==first.path))return {ok:false};
+        // Explicitly choose the first track in the list. The header Play
+        // button can resume a previous song, so never use it for this action.
+        const ok=await play(first.path,{...first,source:p,scrollTop:0});
+        return {ok,requested:ok,firstPath:first.path,firstTitle:first.title,firstArtist:first.subtitle};
       }
-      if(request.action==="browse"){
-        const items=await browse(target,null,request.allowScroll===true,request.refresh===true);
-        // Read the already-mounted library while Home is fresh, without navigating or changing filters.
+      if(request.action==="browse"||request.action==="browsePage"){
+        const listed=path(target);
+        // For a known library URI, bypass the sidebar overlay's SPA click
+        // and load the normal Spotify page directly in the existing session.
+        if(listed&&detailPath(listed)&&["library","playlists","albums","artists"].includes(request.entry?.source)&&!sameRoute(route(),listed))
+          throw new NavigationNeeded(listed);
+        nextCursor=null;
+        const items=await browse(target,null,request.allowScroll===true,request.refresh===true,request.cursor);
         const libraryItems=target==="home"?entries(library(),null,"library"):[];
-        return {ok:items.length>0 || (target==="library" && !!library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]')) || (target==="queue" && queueEmpty(queuePanel())),items,...(libraryItems.length?{libraryItems}:{})};
+        return {ok:items.length>0 || (target==="library" && !!library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]')) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(libraryItems.length?{libraryItems}:{})};
       }
       if(request.action==="searchBrowse"){
         const items=await searchBrowse(target,request.allowScroll===true);
         return {ok:items.length>0||explicitNoResults(),items,needsRefresh:items.length>0&&!items.some(x=>x.path.includes("/track/"))};
       }
       if(request.action==="play"){
-        const ok=await play(target);
+        const ok=await play(target,request.entry);
         return {ok};
       }
       if(request.action==="search")return {ok:await search(target)};

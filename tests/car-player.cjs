@@ -6,7 +6,7 @@ async function fixture(path,kind) {
   const anchor=(href)=>({...button,getAttribute:n=>n==='href'?href:null});
   const main={querySelector:()=>kind==='album'?button:null,querySelectorAll:()=>kind==='home'?[anchor('https://bad.example/track/evil'),anchor('/playlist/real123')]:[]};
   const mediaSession={get playbackState(){return playing?'playing':'paused'}};
-  let shuffle=0,repeat=0,toggles=0,contextShuffle=0,contextToggles=0;
+  let shuffle=kind==='list'?1:0,repeat=0,toggles=0,contextShuffle=kind==='contextList'?1:0,contextToggles=0;
   const headerShuffle={disabled:false,matches:s=>s.includes("button")&&!s.includes("control-button"),closest:()=>null,getAttribute:n=>n==="aria-pressed"?String(!!contextShuffle):null,click:()=>{contextShuffle=1-contextShuffle;contextToggles++}};
   if(kind==="contextList")main.querySelectorAll=()=>[headerShuffle];
   const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?String(!!shuffle):null,click:()=>{shuffle=1-shuffle;toggles++}},
@@ -22,7 +22,7 @@ async function fixture(path,kind) {
     if(request.action==='prepareList')return {ok:true,listPath:'/playlist/real123'};
     if(request.action==='listState')return {ok:true,active:playing};
     assert.equal(request.action,'playList');assert.equal(request.target,'/playlist/real123');
-    if(kind==='contextList')assert.equal(contextShuffle,request.expectShuffle??(clicks===0?1:0),'header shuffle must be set before Play');
+    if(kind==='contextList')assert.equal(contextShuffle,0,'header shuffle must be set before Play');
     clicks++;if(kind!=='stalledList')playing=true;return {ok:true};
   };
   vm.runInNewContext(script,context);
@@ -36,19 +36,19 @@ async function fixture(path,kind) {
     assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).modeApplied,false);assert.equal(clicks,1);return;
   }
   if(kind==='coldList'){
-    await receiver({id:1,action:'playListShuffle',target:'/playlist/real123'});
-    assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).modeApplied,true);assert.equal(clicks,1);assert.equal(shuffle,1);return;
+    await receiver({id:1,action:'playList',target:'/playlist/real123'});
+    assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).modeApplied,true);assert.equal(clicks,1);assert.equal(shuffle,0);return;
   }
   if(kind==='contextList'){
-    await receiver({id:1,action:'playListShuffle',target:'/playlist/real123'});
+    await receiver({id:1,action:'playList',target:'/playlist/real123'});
     assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).contextApplied,true);
-    assert.equal(contextShuffle,1);assert.equal(shuffle,0);assert.equal(contextToggles,1);
+    assert.equal(contextShuffle,0);assert.equal(shuffle,0);assert.equal(contextToggles,1);
     await receiver({id:2,action:'playList',target:'/playlist/real123'});
-    assert.equal(results.at(-1).ok,true);assert.equal(contextShuffle,0);assert.equal(contextToggles,2);assert.equal(toggles,0);return;
+    assert.equal(results.at(-1).ok,true);assert.equal(contextShuffle,0);assert.equal(contextToggles,1);assert.equal(toggles,0);return;
   }
   if(kind==='list'){
-    await receiver({id:1,action:'playListShuffle',target:'/playlist/real123'});
-    assert.equal(results.at(-1).ok,true);assert.equal(shuffle,1);assert.equal(clicks,1);
+    await receiver({id:1,action:'playList',target:'/playlist/real123'});
+    assert.equal(results.at(-1).ok,true);assert.equal(shuffle,0);assert.equal(clicks,1);
     await receiver({id:2,action:'playList',target:'/playlist/real123'});
     assert.equal(results.at(-1).ok,true);assert.equal(shuffle,0);assert.equal(clicks,2);return;
   }

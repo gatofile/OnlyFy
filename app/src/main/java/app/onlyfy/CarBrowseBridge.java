@@ -47,9 +47,15 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     JSONObject cached(String target) { return browseCache.get(target); }
     MediaBrowser.MediaItem cachedItem(String mediaId) {
-        for (JSONObject response:browseCache.values())
-            for (MediaBrowser.MediaItem item:items(response))
-                if (mediaId.equals(item.getMediaId())) return item;
+        for(JSONObject response:browseCache.values()){
+            JSONArray rows=response.optJSONArray("items");if(rows==null)continue;
+            for(int i=0;i<rows.length();i++){
+                JSONObject row=rows.optJSONObject(i);if(row==null)continue;
+                String href=row.optString("path");
+                if(!mediaId.equals((row.optBoolean("playAll")?PLAY:PREFIX)+href))continue;
+                try{return items(new JSONObject().put("items",new JSONArray().put(row))).stream().findFirst().orElse(null);}catch(org.json.JSONException ignored){}
+            }
+        }
         return null;
     }
     static MediaBrowser.MediaItem item(String id, String title, String subtitle, boolean playable) {
@@ -74,7 +80,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         JSONArray array = response.optJSONArray("items");
         if (array == null) return result;
         Set<String> seen = new HashSet<>();
-        for (int i=0; i<Math.min(100,array.length()); i++) {
+        for (int i=0; i<Math.min(10001,array.length()); i++) {
             JSONObject row = array.optJSONObject(i);
             if (row == null) continue;
             String href=row.optString("path"), title=row.optString("title"), subtitle=row.optString("subtitle");
@@ -134,27 +140,41 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(request.firstSentAt==0){
             request.firstSentAt=request.sentAt;
             if(!"resume".equals(request.message.optString("action")))
-                ui.postDelayed(()->{if(pending==request)cancel();},38_000L);
+                ui.postDelayed(()->{if(pending==request)cancel();},65_000L);
         }
     }
-    void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){
+    void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){requestLatestBrowse(action,target,null,callback);}
+    void requestLatestBrowse(String action,String target,String source,Consumer<JSONObject> callback){
         // Only queued template navigation is superseded; never cancel playback or legacy subscriptions.
         for(Pending old:new ArrayList<>(waiting))if(old.interactiveBrowse && waiting.remove(old))ui.post(()->old.callback.accept(null));
         if(pending!=null && pending.interactiveBrowse)cancel();
-        requestInternal(action,target,callback,true);
+        requestInternal(action,target,callback,true,source,null);
     }
     void request(String action,String target,Consumer<JSONObject> callback){requestInternal(action,target,callback,false);}
+    void requestFromList(String action,String target,String source,Consumer<JSONObject> callback){
+        requestInternal(action,target,callback,false,source,null);
+    }
+    void requestNextPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
+        requestInternal("browsePage",target,callback,true,target,cursor);
+    }
     private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse){
+        requestInternal(action,target,callback,interactiveBrowse,null,null);
+    }
+    private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor){
         if(app.closing||waiting.size()>=4||target==null||
-            !(("browse".equals(action)&&(isSection(target)||path(target)))||
+            !((("browse".equals(action)||"browsePage".equals(action))&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
-              (("play".equals(action)||"playList".equals(action)||"playListShuffle".equals(action))&&path(target))||("queueSnapshot".equals(action)&&"queue".equals(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
+              (("play".equals(action)||"playList".equals(action))&&path(target))||("queueSnapshot".equals(action)&&"queue".equals(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
         try{
             JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
-            if(target.startsWith("/onlyfy-local/")){
+            if(cursor!=null)message.put("cursor",cursor);
+            if(target.startsWith("/onlyfy-local/")||"play".equals(action)||("browse".equals(action)&&path(target))){
                 String resolved=resolvedPaths.get(target);
                 if(resolved!=null)message.put("resolvedRoute",resolved);
-                for(JSONObject cached:browseCache.values()){
+                List<JSONObject> sources=new ArrayList<>();
+                if(preferredSource!=null&&browseCache.containsKey(preferredSource))sources.add(browseCache.get(preferredSource));
+                sources.addAll(browseCache.values());
+                for(JSONObject cached:sources){
                     JSONArray rows=cached.optJSONArray("items");
                     if(rows==null)continue;
                     for(int i=0;i<rows.length();i++){
@@ -168,7 +188,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             message.put("allowScroll",phone==null || !phone.isPhoneVisible());
             if(interactiveBrowse)message.put("refresh",true);
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
-            if("play".equals(action)||"playList".equals(action)||"playListShuffle".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){
+            if("play".equals(action)||"playList".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){
                 if(pending!=null&&pending.interactiveBrowse)cancel();
                 waiting.addFirst(request);
             }else waiting.addLast(request);
@@ -253,8 +273,30 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         }
         pending=null;updateModes(data);
         String action=request.message.optString("action");
-        if(("browse".equals(action)||"searchBrowse".equals(action)||"queueSnapshot".equals(action)) && data.optBoolean("ok")){
+        if("browsePage".equals(action)&&data.optBoolean("ok")){
+            JSONObject previous=browseCache.get(request.message.optString("target"));
+            if(previous!=null){
+                JSONArray combined=new JSONArray();Set<String> seen=new HashSet<>();
+                for(JSONArray part:new JSONArray[]{previous.optJSONArray("items"),data.optJSONArray("items")}){
+                    if(part==null)continue;
+                    for(int i=0;i<part.length()&&combined.length()<10001;i++){
+                        JSONObject row=part.optJSONObject(i);
+                        if(row!=null&&seen.add(row.optString("path")+"|"+row.optBoolean("playAll")))combined.put(row);
+                    }
+                }
+                try{data.put("items",combined);}catch(org.json.JSONException ignored){}
+            }
+        }
+        if(("browse".equals(action)||"browsePage".equals(action)||"searchBrowse".equals(action)||"queueSnapshot".equals(action)) && data.optBoolean("ok")){
             browseCache.put(request.message.optString("target"),data);
+            if(request.message.optString("target").startsWith("/onlyfy-local/")){
+                JSONArray rows=data.optJSONArray("items");
+                JSONObject first=rows==null?null:rows.optJSONObject(0);
+                if(first!=null&&first.optBoolean("playAll")&&realPath(first.optString("path"))){
+                    resolvedPaths.put(request.message.optString("target"),first.optString("path"));
+                    if(resolvedPaths.size()>300)resolvedPaths.remove(resolvedPaths.keySet().iterator().next());
+                }
+            }
             JSONArray libraryItems=data.optJSONArray("libraryItems");
             if("home".equals(request.message.optString("target")) && libraryItems!=null && libraryItems.length()>0) {
                 try {browseCache.put("library",new JSONObject().put("ok",true).put("items",libraryItems));} catch(Exception ignored){}

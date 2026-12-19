@@ -82,7 +82,7 @@ public final class PlaybackService extends Service {
                 else if(CarMediaService.connected() && mediaId!=null && app.carBrowse.cachedItem(mediaId)!=null && app.carBrowse.cachedItem(mediaId).isPlayable()){
                     String prefix=mediaId.startsWith(CarBrowseBridge.PLAY)?CarBrowseBridge.PLAY:CarBrowseBridge.PREFIX;
                     if(mediaId.startsWith(prefix)){
-                        app.carBrowse.request("play",mediaId.substring(prefix.length()),response->update(false));
+                        app.carBrowse.request(CarBrowseBridge.PLAY.equals(prefix)?"playList":"play",mediaId.substring(prefix.length()),response->update(false));
                     }
                 }
             }

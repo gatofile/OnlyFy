@@ -195,13 +195,19 @@
     const track=widget?.querySelector?.('a[href*="/track/"],[data-testid="now-playing-track-link"]');
     return track?.getAttribute?.("href")||track?.textContent||"";
   }
-  async function confirmList(listPath,wasPlaying,before,beforeMetadata,token){
-    const until=Date.now()+2600;
+  async function confirmList(first,token){
+    const until=Date.now()+6500;
+    const normalize=s=>String(s||"").trim().toLowerCase();
     while(!token.cancelled&&Date.now()<until){
       if(playing()){
-        if(!wasPlaying || (before&&mediaSignature()&&mediaSignature()!==before) || (beforeMetadata && navigator.mediaSession?.metadata && navigator.mediaSession.metadata!==beforeMetadata))return true;
-        const state=await globalThis.onlyfyCatalog({action:"listState",target:listPath},token);
-        if(state.ok&&(state.active||state.containsCurrent))return true;
+        const metadata=navigator.mediaSession?.metadata;
+        const widget=document.querySelector?.('[data-testid="now-playing-widget"],[data-testid="now-playing-bar"]');
+        const link=widget?.querySelector?.('a[href*="/track/"],[data-testid="now-playing-track-link"]');
+        // A current track is sufficient only if it is the requested first
+        // song, not simply any song from the same playlist.
+        if(first.firstPath&&link&&target(link)===first.firstPath)return true;
+        if(first.firstTitle&&normalize(metadata?.title)===normalize(first.firstTitle))return true;
+        if(!first.firstTitle&&!first.firstPath)return true;
       }
       await sleep(250);
     }
@@ -210,16 +216,15 @@
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
-    const wanted=data.action==="playListShuffle"?1:0;
+    const wanted=0;
     // A cold or paused web player may not have a shuffle control yet.
     // Configure it if it is available, but never block the explicit Play tap.
     let contextApplied=await setContextShuffle(wanted,token);
     if(contextApplied===null&&mode("shuffle")>=0)await setShuffle(wanted,token);
     if(token.cancelled)return {ok:false};
-    const wasPlaying=playing(),before=mediaSignature(),beforeMetadata=navigator.mediaSession?.metadata;
-    const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath},token);
+    const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath},token);
     if(!result.ok||token.cancelled)return result;
-    if(!await confirmList(prepared.listPath,wasPlaying,before,beforeMetadata,token))return {ok:false,requested:true,reason:"playback_not_confirmed"};
+    if(!await confirmList({...prepared,...result},token))return {ok:false,requested:true,reason:"playback_not_confirmed"};
     // Context changes can replace or reset the transport controls.
     // Read the actual setting again after starting the selected list.
     const finalContext=await setContextShuffle(wanted,token);
@@ -239,12 +244,12 @@
       }
       return;
     }
-    if (!["resume","shuffle","repeat","browse","searchBrowse","queueSnapshot","play","playList","playListShuffle","search"].includes(data.action) || active) return;
+    if (!["resume","shuffle","repeat","browse","searchBrowse","queueSnapshot","browsePage","play","playList","search"].includes(data.action) || active) return;
     if (lastResult?.id===data.id) { send(lastResult); return; }
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false};
     let result={ok:false};
-    try { result=await (data.action==="resume" ? resume(token):data.action==="shuffle"?toggleShuffle(token):data.action==="repeat"?toggleMode(data.action,token):["playList","playListShuffle"].includes(data.action)?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
+    try { result=await (data.action==="resume" ? resume(token):data.action==="shuffle"?toggleShuffle(token):data.action==="repeat"?toggleMode(data.action,token):data.action==="playList"?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
     if (token.cancelled) {
       if (token.clicked && playing()) {
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();

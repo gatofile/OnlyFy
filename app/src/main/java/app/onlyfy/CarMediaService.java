@@ -152,7 +152,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private List<MediaBrowser.MediaItem> displayRows(String parent,String target) {
         List<MediaBrowser.MediaItem> items=rows.get(parent);
         List<MediaBrowser.MediaItem> display=new java.util.ArrayList<>();
-        if(items!=null)display.addAll(items);
+        if(items!=null)display.addAll(items.subList(0,Math.min(items.size(),320)));
         if(items==null || items.isEmpty()) {
             String title=loading.contains(parent)?"Still loading — refresh":
                 failed.contains(parent)?"Tap to retry":"No music found — refresh";
@@ -289,3 +289,4 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         super.onDestroy();
     }
 }
+

@@ -90,7 +90,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.5.12b".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.5.13b".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -339,10 +339,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->app.playing && carHasTitle("Car song"),"Selecting track did not start playback");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
             java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> listResult=new java.util.concurrent.atomic.AtomicReference<>();
-            runOnMainSync(()->app.carBrowse.request("playListShuffle","/playlist/testplaylist",listResult::set));
-            await(()->listResult.get()!=null,"Shuffle Play did not return");
-            check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Shuffle Play did not start a shuffled list");
-            await(()->app.carBrowse.shuffleMode()==1 && app.playing,"Shuffle Play setting was not applied");
+            runOnMainSync(()->app.carBrowse.toggleMode("shuffle",listResult::set));
+            await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==1,"Shuffle setting did not turn on");
             listResult.set(null);
             runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
             await(()->listResult.get()!=null,"Play list did not return");

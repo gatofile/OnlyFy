@@ -32,7 +32,15 @@ const {chromium}=require("playwright-core");
  await page.route("https://mosaic.scdn.co/**",r=>r.abort());
  await page.goto("https://open.spotify.com/");
  await page.addScriptTag({content:fs.readFileSync("app/src/main/assets/appearance/car-catalog.js","utf8")});
- const req=(action,target)=>page.evaluate(([action,target])=>onlyfyCatalog({action,target,allowScroll:false},{cancelled:false}),[action,target]);
+ const req=async(action,target,extra={})=>{
+   let result=await page.evaluate(([action,target,extra])=>onlyfyCatalog({action,target,allowScroll:false,...extra},{cancelled:false}),[action,target,extra]);
+   if(result.redirect && /^\/(playlist|album|artist)\//.test(result.redirect)){
+     const resolvedRoute=result.redirect;
+     await page.evaluate(p=>openEntity(p),resolvedRoute);
+     result=await page.evaluate(([action,target,extra,resolvedRoute])=>onlyfyCatalog({action,target,allowScroll:false,...extra,resolvedRoute},{cancelled:false}),[action,target,extra,resolvedRoute]);
+   }
+   return result;
+ };
  let home=await req("browse","home");
  assert.deepEqual(home.items.map(x=>x.title),["Juice WRLD","Na Zona","UM DIA VAIS PERCEBER","tá calor e a culpa é tua","Mix"]);
  assert.equal(home.items[0].artwork,"https://i.scdn.co/image/juice");
@@ -47,7 +55,9 @@ const {chromium}=require("playwright-core");
  assert.deepEqual(detail.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
  assert.equal((await req("prepareList","/playlist/music")).ok,true);
  assert.equal((await req("playList","/playlist/music")).ok,true);
- assert.equal(await page.evaluate(()=>window.listPlays),1);
+ assert.equal(await page.evaluate(()=>window.listPlays),0);
+ assert.equal(await page.evaluate(()=>window.playCount),1);
+ await page.evaluate(()=>window.playCount=0);
  // The compact rail can expose filters but mount the real list elsewhere.
  await page.evaluate(()=>{
    openEntity("/");
@@ -128,6 +138,42 @@ const {chromium}=require("playwright-core");
    setTimeout(()=>{document.querySelector("main").insertAdjacentHTML("beforeend",'<div role="row"><span data-testid="track-title">Delayed song</span><a href="/artist/juice">Juice WRLD</a><button data-testid="play-track-button">Play</button></div>');},500);
  });
  const delayed=await req("searchBrowse","Delayed song");assert.ok(delayed.items.some(x=>x.title==="Delayed song"));
+ // The header can appear immediately while the actual list is still blank.
+ await page.evaluate(()=>{
+   history.pushState({},"","/playlist/longlist");
+   document.querySelector("main").innerHTML='<div data-testid="action-bar"><button data-testid="play-button" onclick="window.listPlays++">Play all</button></div><div data-testid="tracklist-skeleton">Loading</div>';
+   setTimeout(()=>{
+     document.querySelector('[data-testid="tracklist-skeleton"]').outerHTML='<div data-testid="playlist-tracklist">'+Array.from({length:350},(_,i)=>'<div data-testid="tracklist-row"><a href="/track/long'+i+'">Song '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>').join("")+'</div>';
+   },900);
+ });
+ const long=await req("browse","/playlist/longlist");
+ assert.equal(long.ok,true);assert.equal(long.items[1].title,"Song 1");assert.equal(long.items[8].title,"Song 8");
+ assert.equal(long.items.length,321);assert.ok(long.nextCursor);
+ const continuation=await req("browsePage","/playlist/longlist",{cursor:long.nextCursor});
+ assert.equal(continuation.items[1].title,"Song 321");assert.equal(continuation.items.at(-1).title,"Song 350");assert.equal(continuation.nextCursor,undefined);
+ assert.equal((await req("play","/track/long7",{entry:long.items[8]})).ok,true);
+ assert.equal(await page.evaluate(()=>window.lastPlayed),7);
+ assert.equal((await req("playList","/playlist/longlist")).ok,true);
+ assert.equal(await page.evaluate(()=>window.lastPlayed),0);
+ assert.equal(await page.evaluate(()=>window.listPlays),0);
+ // Virtualized lists swap actual rows as the viewport scrolls.
+ await page.evaluate(()=>{
+   history.pushState({},"","/album/virtual");
+   const root=document.querySelector("main");
+   root.innerHTML='<div id="virtual" style="height:300px;overflow:auto"><div id="spacer" style="height:2400px;position:relative"></div></div>';
+   const scroller=document.querySelector("#virtual"),space=document.querySelector("#spacer");
+   function rows(){
+     const start=Math.floor(scroller.scrollTop/50);
+     space.innerHTML=Array.from({length:Math.min(10,48-start)},(_,k)=>{const i=start+k;return '<div data-testid="tracklist-row" style="position:absolute;top:'+(i*50)+'px;height:50px"><a href="/track/virtual'+i+'">Virtual '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>'}).join("");
+   }
+   scroller.addEventListener("scroll",rows);rows();
+ });
+ const virtual=await req("browse","/album/virtual");
+ assert.equal(virtual.items.length,49);assert.equal(virtual.items.at(-1).title,"Virtual 48");
+ const far=virtual.items.find(x=>x.title==="Virtual 34");assert.ok(far.scrollTop>0);
+ assert.equal((await req("play",far.path,{entry:far})).ok,true);
+ assert.equal(await page.evaluate(()=>window.lastPlayed),33);
+ console.log("PASS: delayed playlist readiness, 350-song continuation, first-track Play and virtualized late-track playback");
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  console.log("PASS: real DOM shelf order, sibling artwork, unchanged library filters, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
