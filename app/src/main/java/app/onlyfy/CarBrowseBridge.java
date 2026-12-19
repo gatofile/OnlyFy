@@ -90,7 +90,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private final FyApp app;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private WebExtension.Port port;
-    private boolean ready;
+    private boolean ready, pollSeen;
     private int sequence, cancelled;
     private int shuffle=-1, repeat=-1;
     int shuffleMode(){return shuffle;}
@@ -110,7 +110,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private static final class Pending {
         final JSONObject message;
         final Consumer<JSONObject> callback;
-        long sentAt;
+        long sentAt, firstSentAt;
         int redirects;
         boolean interactiveBrowse;
         String expectedRoute="";
@@ -123,8 +123,18 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         Pending request=waiting.removeFirst();
         pending=request;
         try{request.message.put("id",++sequence);}catch(Exception impossible){}
-        ui.postDelayed(()->{if(pending==request)cancel();},24_000L);
+        // Allow the cold browser and extension handshake its own budget. The
+        // actual catalog execution deadline starts only when a request is sent.
+        ui.postDelayed(()->{if(pending==request && request.firstSentAt==0)cancel();},50_000L);
         try{app.ensureCarDisplay();flush();}catch(RuntimeException error){cancel();}
+    }
+    private void markSent(Pending request) {
+        request.sentAt=SystemClock.elapsedRealtime();
+        if(request.firstSentAt==0){
+            request.firstSentAt=request.sentAt;
+            if(!"resume".equals(request.message.optString("action")))
+                ui.postDelayed(()->{if(pending==request)cancel();},24_000L);
+        }
     }
     void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){
         // Only queued template navigation is superseded; never cancel playback or legacy subscriptions.
@@ -205,13 +215,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private void flush() {
         if(!ready||port==null||pending==null||pending.sentAt!=0)return;
         if(!pending.expectedRoute.isEmpty()&&!pending.expectedRoute.equals(route(port)))return;
-        try{pending.sentAt=SystemClock.elapsedRealtime();port.postMessage(pending.message);}
+        try{markSent(pending);port.postMessage(pending.message);}
         catch(RuntimeException ignored){pending.sentAt=0;}
     }
     @Override public void onPortMessage(Object msg,WebExtension.Port from) {
         if(from!=port||!(msg instanceof JSONObject))return;
         JSONObject data=(JSONObject)msg;
-        if(data.optBoolean("ready")){updateModes(data);ready=true;flush();return;}
+        if(data.optBoolean("ready")){updateModes(data);ready=true;flush();CarMediaService.bridgeReady();return;}
         response(data);
     }
     private void response(JSONObject data) {
@@ -250,6 +260,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } else if(!trusted(sender))return GeckoResult.fromValue(null);
         if("result".equals(data.optString("type"))){response(data);return GeckoResult.fromValue(null);}
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
+        if(!pollSeen){pollSeen=true;CarMediaService.bridgeReady();}
         // Keep a pending toggle atomic. The actual result updates the icon;
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
         if(pending==null || !("shuffle".equals(pending.message.optString("action"))||"repeat".equals(pending.message.optString("action"))))updateModes(data);
@@ -259,13 +270,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(!request.expectedRoute.isEmpty()&&!request.expectedRoute.equals(data.optString("route")))return GeckoResult.fromValue(null);
         long now=SystemClock.elapsedRealtime();
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>4500)){
-            request.sentAt=now;return GeckoResult.fromValue(request.message);
+            markSent(request);return GeckoResult.fromValue(request.message);
         }
         return GeckoResult.fromValue(null);
     }
     @Override public void onDisconnect(WebExtension.Port from) {
         if(from!=port)return;
-        port=null;ready=false;
+        port=null;ready=false;pollSeen=false;
         if(pending!=null)pending.sentAt=0;
     }
 }

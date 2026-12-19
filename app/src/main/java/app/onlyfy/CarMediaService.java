@@ -47,6 +47,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private final java.util.Set<String> requested=new java.util.HashSet<>();
     private final java.util.Map<String,Long> fetched=new java.util.HashMap<>();
     private final java.util.Set<String> failed=new java.util.HashSet<>();
+    private final java.util.Set<String> coldRetried=new java.util.HashSet<>();
     private final java.util.Map<String,java.util.List<MediaBrowser.MediaItem>> rows=new java.util.HashMap<>();
     private final ServiceConnection connection = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
@@ -183,8 +184,14 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             if(!partial)loading.remove(parent);
             if (instance!=this) return;
             boolean ok=response!=null && response.optBoolean("ok");
-            if (ok) { rows.put(parent,CarBrowseBridge.items(response)); failed.remove(parent); }
-            else failed.add(parent);
+            if (ok) { rows.put(parent,CarBrowseBridge.items(response)); failed.remove(parent);coldRetried.remove(parent); }
+            else {
+                failed.add(parent);
+                // Cold startup may outlast the first catalog response. Retry once
+                // automatically when no cached rows exist; never spin on an empty library.
+                if(!partial && !rows.containsKey(parent) && coldRetried.add(parent))
+                    handler.postDelayed(()->{if(instance==this && failed.contains(parent))fetch(parent,target);},1200L);
+            }
             if(!partial)fetched.put(parent,android.os.SystemClock.elapsedRealtime());
             if(ok || !partial)finishReplies(parent);
             notifyChildrenChanged(parent);
@@ -197,6 +204,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         CarMediaService service=instance;
         for(String parent:new java.util.ArrayList<>(service.requested)) {
             if(parent.startsWith(RETRY) || !service.failed.contains(parent)) continue;
+            if(!service.coldRetried.add(parent))continue;
             String target=parent.startsWith(CarBrowseBridge.SECTION)?parent.substring(CarBrowseBridge.SECTION.length()):parent.substring(CarBrowseBridge.PREFIX.length());
             service.fetch(parent,target);
         }

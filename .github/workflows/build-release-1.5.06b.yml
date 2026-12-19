@@ -74,8 +74,8 @@ jobs:
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb logcat -c
             adb shell am instrument -w -e carBrowse true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-browse.txt
-            grep -F 'PASS: Android Auto template models and playback action validated.' car-browse.txt
             grep -F 'PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.' car-browse.txt || { adb logcat -d -b crash; adb logcat -d | grep -Ei 'OnlyFy|GeckoConsole|GeckoView|geckoview|androidruntime|native messag|extension|127.0.0.1' | tail -250; exit 1; }
+            grep -F 'PASS: Android Auto template models and playback action validated.' car-browse.txt
   release:
     needs: [phone-review, car-proof]
     runs-on: ubuntu-latest

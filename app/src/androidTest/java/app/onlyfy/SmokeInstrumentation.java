@@ -305,7 +305,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
             check(app.runtime==null && !app.playing,"Browsing woke the player");
             var home=subscribeCar(CarBrowseBridge.SECTION+"home");
-            await(()->hasCarItem(home.get(),CarBrowseBridge.PREFIX+"/playlist/testplaylist","Car playlist",false),"Missing rendered home playlist");
+            try {
+                await(()->hasCarItem(home.get(),CarBrowseBridge.PREFIX+"/playlist/testplaylist","Car playlist",false),"Missing rendered home playlist");
+            } catch(AssertionError failure){
+                throw new AssertionError("Missing rendered home playlist; received "+home.get()+" browserReady="+app.ready+" navigationStarted="+app.navigationStarted+" pagePainted="+app.pagePainted+" error="+app.error,failure);
+            }
             check(!app.playing,"Browsing unexpectedly started music");
             var library=subscribeCar(CarBrowseBridge.SECTION+"library");
             await(()->hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/album/testalbum","Car album",false),"Missing rendered library album");
