@@ -70,7 +70,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!dialog.isShowing() && activity.linkSetupDialog == dialog, "Link setup prompt appeared twice");
     }
 
-    private void checkOnlyFySettings(MainActivity activity) {
+    private void checkOnlyFySettings(MainActivity activity) throws android.content.pm.PackageManager.NameNotFoundException {
         android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
         AtomicBoolean layout = new AtomicBoolean(false);
         check(!activity.updates.automaticUpdatesEnabled(), "Automatic updates should be off");
@@ -90,7 +90,9 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.5.13b".contentEquals(version.getText()), "Wrong settings version");
+        String installedVersion = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+        check(version != null && ("Version " + installedVersion).contentEquals(version.getText()),
+                "Wrong settings version: expected " + installedVersion + ", displayed " + (version == null ? "(missing)" : version.getText()));
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
