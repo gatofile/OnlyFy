@@ -230,6 +230,12 @@
   async function libraryBrowse(target,progress=null,allowScroll=true) {
     const shortcut=()=>document.querySelector("#onlyfy-library");
     if(shortcut()?.getAttribute("aria-expanded")==="false"){shortcut().click();await sleep(350);}
+    if(!entries(library(),null,target).length && typeof Event!=="undefined"){
+      // The responsive layout can keep the virtualized library hidden until
+      // its own navigation state is open, even when the shortcut is absent.
+      window.dispatchEvent(new Event("onlyfy:car-library-open"));
+      await sleep(350);
+    }
     if(!await waitFor(library,4500)) return [];
     if(currentToken?.cancelled)return [];
     const root=library();

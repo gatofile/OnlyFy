@@ -1272,6 +1272,11 @@
       }
       scheduleScan();
     }, true);
+    window.addEventListener("onlyfy:car-library-open",()=>{
+      if(!enabled)return;
+      const rail=document.querySelector(LIBRARY);
+      if(rail){previousLocation=location.pathname;showLibrary(true);expandLibrary(rail);scheduleScan();}
+    });
     window.addEventListener("popstate", () => { showLibrary(false); syncSearchVisibility(); scheduleScan(); });
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") {

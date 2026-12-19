@@ -84,11 +84,16 @@
       'button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[title*="aleat" i],button[aria-label*="baralh" i]' :
       'button[aria-label*="repeat" i],button[title*="repeat" i],button[aria-label*="repet" i],button[title*="repet" i]';
     const player=document.querySelector?.('[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar');
-    const choices=[player?.querySelector?.(specific),document.querySelector(specific),player?.querySelector?.(fallback),document.querySelector(fallback)];
+    const primary=name==="shuffle"?'[data-testid="control-button-shuffle"]':'[data-testid="control-button-repeat"]';
+    const choices=[player?.querySelector?.(primary),document.querySelector(primary),player?.querySelector?.(specific),player?.querySelector?.(fallback),document.querySelector(specific),document.querySelector(fallback)];
     for(let b of choices){
       if(!b)continue;
       if(b.matches && !b.matches('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
-      if(b && typeof b.click==="function" && !b.disabled && b.getAttribute?.("aria-disabled")!=="true")return b;
+      if(b && typeof b.click==="function" && !b.disabled && b.getAttribute?.("aria-disabled")!=="true"){
+        const title=(b.getAttribute("aria-label")||b.getAttribute("title")||"");
+        if(name==="shuffle" && /shuffle play|play shuffled|reproduzir.*aleat/i.test(title))continue;
+        return b;
+      }
     }
     return null;
   }
