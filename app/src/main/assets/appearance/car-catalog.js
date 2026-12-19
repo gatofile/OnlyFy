@@ -120,7 +120,7 @@
       if(librarySource && !/^\/(artist|album|playlist)\//.test(p) && p!=="/collection/tracks")continue;
       const row=librarySource?(a.closest?.(libraryRows)||enclosingCard(a,p,root)):enclosingCard(a,p,root);
       const trackRow=row?.matches?.(trackRows) || a.closest?.(trackRows);
-      if(librarySource){const type=localKind(row,"");if(type && p!=="/collection/tracks" && !p.startsWith("/"+type+"/"))continue;}
+      if(librarySource && row?.querySelectorAll){const type=localKind(row,"");if(type && p!=="/collection/tracks" && !p.startsWith("/"+type+"/"))continue;}
       // Artist/album links inside a song row are metadata, not extra cards.
       if(trackRow&&!p.startsWith("/track/"))continue;
       if(row&&represented.has(row)&&!out.has(p))continue;
