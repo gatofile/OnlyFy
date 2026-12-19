@@ -248,7 +248,7 @@
       const trackRow=isTrackRow(row) || a.closest?.(trackRows) || plain.some(el=>el.contains?.(a));
       // A linked music entity carries its own type; do not reject it based on a title containing "playlist" or "artist".
       // Artist/album links inside a song row are metadata, not extra cards.
-      if(trackRow&&!p.startsWith("/track/") && (!source.startsWith("/search/") || a.closest?.(trackRows)))continue;
+      if(trackRow&&!p.startsWith("/track/"))continue;
       if(row&&represented.has(row)&&!out.has(p))continue;
       const title=p.startsWith("/track/")?((a.getAttribute("href")&&label(a))||rowTitle(row||a,"track")||label(a)):(librarySource?rowTitle(row||a):"") || label(a.querySelector?.(titleSelector)) || (a===row?label(row?.querySelector?.(titleSelector)):"") || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector?.("img")?.alt) || rowTitle(row||a);
       if (!title) continue;
@@ -272,7 +272,7 @@
       if(kind==="track" && !track && source!=="queue")continue;
       if(!librarySource && track && [...represented].some(el=>el.contains?.(row)||row.contains?.(el)))continue;
       const searchKind=source.startsWith("/search/")?searchSectionKind(row):"";
-      const realKind=kind==="track"?"track":searchKind || (!kind && track?"track":localKind(row,filtered?kind:fallback));
+      const realKind=kind==="track"||(!kind&&track)?"track":searchKind || localKind(row,filtered?kind:fallback);
       if(!realKind || (kind && kind!==realKind)) continue;
       if(source==="queue" && row.querySelector?.(trackRows+",[role=listitem],[role=row]"))continue;
       if(source==="queue" && !row.matches?.(trackRows) && !row.querySelector?.(titleSelector) && !row.querySelector?.(playSelector))continue;
