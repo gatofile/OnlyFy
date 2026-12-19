@@ -25,7 +25,7 @@ layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main
 assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.5.13'
+    assert ext['version'] == '1.5.14'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Car API 8 templates')
@@ -56,6 +56,14 @@ assert 'version.setText("Version " + installedVersion())' in activity
 assert 'getPackageInfo(getPackageName(), 0).versionName' in activity
 assert 'refreshEqualizer' in template and 'scheduleEqualizer' in template
 assert 'if(id.equals(target)){if(!loading)load();return;}' not in template
+assert 'button("Shuffle",R.drawable.ic_car_shuffle' in template
+assert 'row.addText(kind)' in template
+assert '330L' in template and '350L' in template
+assert 'playList(String list,boolean shuffled)' in template
+assert 'requestFromList("playList",list,target,shuffled' in template
+catalog = Path('app/src/main/assets/appearance/car-catalog.js').read_text()
+assert 'for(let i=0;i<80' in catalog and 'nextCursor={scroll:' in catalog
+assert 'function searchSectionKind(row)' in catalog
 print('PASS: live queue polling, list play actions, animated shortcut and refreshed navigation')
 
 # Installed extensions must be compared against the packaged manifest, not a stale Java literal.
