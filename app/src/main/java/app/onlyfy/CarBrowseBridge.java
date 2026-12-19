@@ -7,10 +7,86 @@ import android.os.SystemClock;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.GeckoResult;
 import org.json.JSONObject;
+import org.json.JSONArray;
+import android.os.Bundle;
+import android.media.MediaDescription;
+import android.media.browse.MediaBrowser;
+import androidx.media.utils.MediaConstants;
+import java.util.*;
 import java.util.function.Consumer;
 
-/** A single explicit Play command. No catalog requests, scans or caches. */
+/** Single serialized web request stream, plus bounded in-memory catalog results. */
 final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtension.PortDelegate {
+    static final String PREFIX = "onlyfy:item:";
+    static final String SECTION = "onlyfy:section:";
+    static final String PLAY = "onlyfy:play:";
+    static final Map<String,String> SECTIONS = new LinkedHashMap<>();
+    static final Map<String,String> LIBRARY_FILTERS = new LinkedHashMap<>();
+    static {
+        SECTIONS.put("home", "Home");
+        SECTIONS.put("library", "Library");
+        SECTIONS.put("search", "Search");
+        SECTIONS.put("queue", "Queue");
+        LIBRARY_FILTERS.put("playlists", "Playlists");
+        LIBRARY_FILTERS.put("artists", "Artists");
+        LIBRARY_FILTERS.put("albums", "Albums");
+        LIBRARY_FILTERS.put("songs", "Liked Songs");
+    }
+    static boolean isSection(String target) {
+        return SECTIONS.containsKey(target) || LIBRARY_FILTERS.containsKey(target);
+    }
+    private final Map<String,JSONObject> browseCache=new LinkedHashMap<>();
+    private final ArrayDeque<Pending> waiting=new ArrayDeque<>();
+    static boolean path(String value) {
+        return value != null && value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/onlyfy-local/(?:track|artist|album|playlist)/[a-z0-9]{1,32}");
+    }
+    static boolean isTrack(String value) { return value.startsWith("/track/") || value.startsWith("/onlyfy-local/track/"); }
+    static boolean realPath(String value) {
+        return value != null && (value.equals("/") || value.equals("/search") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/search/[^/?#]{1,1800}"));
+    }
+    JSONObject cached(String target) { return browseCache.get(target); }
+    MediaBrowser.MediaItem cachedItem(String mediaId) {
+        for (JSONObject response:browseCache.values())
+            for (MediaBrowser.MediaItem item:items(response))
+                if (mediaId.equals(item.getMediaId())) return item;
+        return null;
+    }
+    static MediaBrowser.MediaItem item(String id, String title, String subtitle, boolean playable) {
+        return styledItem(id,title,subtitle,playable,"","");
+    }
+    private static MediaBrowser.MediaItem styledItem(String id,String title,String subtitle,boolean playable,String artwork,String group){
+        MediaDescription.Builder b=new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle);
+        Uri image=CarArtworkProvider.register(artwork);
+        if(image!=null)b.setIconUri(image);
+        Bundle extras=new Bundle();
+        if(group!=null && !group.isEmpty())extras.putString(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,group.substring(0,Math.min(120,group.length())));
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
+            !playable && image!=null?MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM:MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_BROWSABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_PLAYABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        b.setExtras(extras);
+        return new MediaBrowser.MediaItem(b.build(),playable?MediaBrowser.MediaItem.FLAG_PLAYABLE:MediaBrowser.MediaItem.FLAG_BROWSABLE);
+    }
+    static List<MediaBrowser.MediaItem> items(JSONObject response) {
+        List<MediaBrowser.MediaItem> result = new ArrayList<>();
+        if (response == null) return result;
+        JSONArray array = response.optJSONArray("items");
+        if (array == null) return result;
+        Set<String> seen = new HashSet<>();
+        for (int i=0; i<Math.min(100,array.length()); i++) {
+            JSONObject row = array.optJSONObject(i);
+            if (row == null) continue;
+            String href=row.optString("path"), title=row.optString("title"), subtitle=row.optString("subtitle");
+            if (!path(href) || title.trim().isEmpty()) continue;
+            boolean playAll=row.optBoolean("playAll") && !isTrack(href);
+            String id=(playAll ? PLAY : PREFIX)+href;
+            if (!seen.add(id)) continue;
+            result.add(styledItem(id, title.substring(0,Math.min(title.length(),200)),
+                subtitle.substring(0,Math.min(subtitle.length(),200)), playAll || isTrack(href),row.optString("artwork"),row.optString("group")));
+        }
+        return result;
+    }
+
     private final FyApp app;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private WebExtension.Port port;
@@ -41,12 +117,48 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     CarBrowseBridge(FyApp app){this.app=app;}
 
+    private void runNext() {
+        if(pending!=null||waiting.isEmpty()||app.closing||!CarMediaService.connected())return;
+        Pending request=waiting.removeFirst();
+        pending=request;
+        try{request.message.put("id",++sequence);}catch(Exception impossible){}
+        ui.postDelayed(()->{if(pending==request)cancel();},24_000L);
+        try{app.ensureCarDisplay();flush();}catch(RuntimeException error){cancel();}
+    }
+    void request(String action,String target,Consumer<JSONObject> callback){
+        if(app.closing||waiting.size()>=4||target==null||
+            !(("browse".equals(action)&&(isSection(target)||path(target)))||
+              (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
+              ("play".equals(action)&&path(target)))){callback.accept(null);return;}
+        try{
+            JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
+            if(target.startsWith("/onlyfy-local/")){
+                for(JSONObject cached:browseCache.values()){
+                    JSONArray rows=cached.optJSONArray("items");
+                    if(rows==null)continue;
+                    for(int i=0;i<rows.length();i++){
+                        JSONObject row=rows.optJSONObject(i);
+                        if(row!=null && target.equals(row.optString("path"))){message.put("entry",row);break;}
+                    }
+                    if(message.has("entry"))break;
+                }
+            }
+            message.put("allowScroll",app.activity.get()==null);
+            Pending request=new Pending(message,callback);
+            if("play".equals(action)||"search".equals(action))waiting.addFirst(request);else waiting.addLast(request);
+            runNext();
+        }catch(Exception e){callback.accept(null);}
+    }
+    void clearCatalog(){
+        browseCache.clear();
+        while(!waiting.isEmpty())waiting.removeFirst().callback.accept(null);
+    }
     void resume(Consumer<JSONObject> callback) {
         if(app.closing || pending!=null){callback.accept(null);return;}
         try {
             JSONObject message=new JSONObject().put("id",++sequence).put("action","resume");
             Pending request=new Pending(message,callback);pending=request;
-            ui.postDelayed(()->{if(pending==request){cancel();callback.accept(null);}},45_000L);
+            ui.postDelayed(()->{if(pending==request){cancel();}},45_000L);
             app.ensureCarDisplay();flush();
         } catch(Exception error){pending=null;callback.accept(null);}
     }
@@ -57,7 +169,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         try {
             JSONObject message=new JSONObject().put("id",++sequence).put("action",mode);
             Pending request=new Pending(message,callback);pending=request;
-            ui.postDelayed(()->{if(pending==request){cancel();callback.accept(null);}},8_000L);
+            ui.postDelayed(()->{if(pending==request){cancel();}},8_000L);
             flush();
         } catch(Exception error){pending=null;callback.accept(null);}
     }
@@ -67,8 +179,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     void cancel() {
         if(pending==null)return;
-        cancelled=pending.message.optInt("id");pending=null;
+        Pending old=pending;cancelled=old.message.optInt("id");pending=null;
         if(port!=null)try{port.postMessage(cancellation());}catch(RuntimeException ignored){}
+        old.callback.accept(null);ui.post(this::runNext);
     }
     private boolean trusted(WebExtension.MessageSender sender) {
         Uri uri=Uri.parse(sender.url==null?"":sender.url);
@@ -76,8 +189,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             (("https".equals(uri.getScheme())&&"open.spotify.com".equals(uri.getHost()))||app.isCarFixture(uri));
     }
     private static boolean allowedRoute(String route) {
-        return "/".equals(route)||"/collection/tracks".equals(route)||
-            route.matches("/(?:track|album|playlist)/[A-Za-z0-9]{1,64}");
+        return realPath(route);
     }
     private String route(WebExtension.Port from) {
         String path=Uri.parse(from.sender.url==null?"":from.sender.url).getPath();
@@ -104,12 +216,18 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         Pending request=pending;
         if(request==null||data.optInt("id",-1)!=request.message.optInt("id"))return;
         String redirect=data.optString("redirect");
-        if("resume".equals(request.message.optString("action")) && !redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<3){
+        if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;
             try{request.message.put("id",++sequence);}catch(Exception impossible){}
             app.openSpotifyLink("https://open.spotify.com"+redirect);return;
         }
-        pending=null;updateModes(data);request.callback.accept(data);
+        pending=null;updateModes(data);
+        String action=request.message.optString("action");
+        if(("browse".equals(action)||"searchBrowse".equals(action)) && data.optBoolean("ok")){
+            browseCache.put(request.message.optString("target"),data);
+            while(browseCache.size()>35)browseCache.remove(browseCache.keySet().iterator().next());
+        }
+        request.callback.accept(data);ui.post(this::runNext);
     }
     @Override public GeckoResult<Object> onMessage(String nativeApp,Object message,WebExtension.MessageSender sender) {
         if(!(message instanceof JSONObject))return GeckoResult.fromValue(null);
@@ -124,7 +242,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
         // Keep a pending toggle atomic. The actual result updates the icon;
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
-        if(pending==null || "resume".equals(pending.message.optString("action")))updateModes(data);
+        if(pending==null || !("shuffle".equals(pending.message.optString("action"))||"repeat".equals(pending.message.optString("action"))))updateModes(data);
         if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(cancellation());
         Pending request=pending;
         if(request==null)return GeckoResult.fromValue(null);

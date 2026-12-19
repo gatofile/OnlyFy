@@ -90,7 +90,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.5.00".contentEquals(version.getText()), "Wrong settings version");
+        check("Version 1.5.01b".contentEquals(version.getText()), "Wrong settings version");
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -265,9 +265,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             carBrowser.connect();
         });
         await(connected::get, "Android Auto media browser failed to connect at cold start");
-        await(() -> carItems.get() != null && carItems.get().size() == 1 &&
-            CarMediaService.CURRENT.equals(carItems.get().get(0).getMediaId()) && carItems.get().get(0).isPlayable(),
-            "Expected a direct idle Play entry, not a folder");
+        await(() -> hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true) &&
+            hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"home","Home",false),
+            "Expected idle Play and native Home tab");
         await(() -> carController.getPlaybackState() != null &&
             carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED &&
             (carController.getPlaybackState().getActions() & android.media.session.PlaybackState.ACTION_PLAY)!=0,
@@ -304,10 +304,16 @@ public final class SmokeInstrumentation extends Instrumentation {
             connectCarBeforeActivity();
             await(()->hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
             check(app.runtime==null && !app.playing,"Browsing woke the player");
-            carController.getTransportControls().play();
-            await(()->app.playing && carHasTitle("Car song"),"Cold Play did not start a real track");
+            var home=subscribeCar(CarBrowseBridge.SECTION+"home");
+            await(()->hasCarItem(home.get(),CarBrowseBridge.PREFIX+"/playlist/testplaylist","Car playlist",false),"Missing rendered home playlist");
+            check(!app.playing,"Browsing unexpectedly started music");
+            var playlist=subscribeCar(CarBrowseBridge.PREFIX+"/playlist/testplaylist");
+            await(()->hasCarItem(playlist.get(),CarBrowseBridge.PREFIX+"/track/testtrack","Car song",true),"Missing rendered playlist track");
+            check(!app.playing,"Opening playlist unexpectedly started music");
+            carController.getTransportControls().playFromMediaId(CarBrowseBridge.PREFIX+"/track/testtrack",null);
+            await(()->app.playing && carHasTitle("Car song"),"Selecting track did not start playback");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
-            await(()->carItems.get()!=null && carItems.get().isEmpty(),"Active player exposed an unnecessary browse menu");
+            await(()->hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"library","Library",false),"Missing native Library tab");
             await(()->carController.getPlaybackState().getCustomActions().size()==2,"Missing shuffle and loop buttons");
             check(carController.getPlaybackState().getCustomActions().get(0).getAction().equals(PlaybackService.CAR_SHUFFLE)
                 && carController.getPlaybackState().getCustomActions().get(1).getAction().equals(PlaybackService.CAR_REPEAT),
@@ -365,7 +371,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         try {
             if (carBrowseTest) {
                 checkCarBrowse();
-                result.putString("stream","PASS: minimal Android Auto cold Play, no folder, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
+                result.putString("stream","PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (carMediaTest) connectCarBeforeActivity();

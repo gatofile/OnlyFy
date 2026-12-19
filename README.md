@@ -132,3 +132,7 @@ apart from release version metadata. The newer app and extension versions allow
 an in-place update from both previous stable and beta builds. Stable updates
 are available even with Beta updates disabled. Android Auto still determines
 which controls appear and whether it initially displays the browse surface.
+
+## Experimental 1.5.01b — Android Auto library
+
+Adds native browse tabs for Home, Library (playlists, artists, albums and liked songs), Search and Queue. Browsing requests read rendered Spotify web controls, with a bounded in-memory cache; the existing GeckoView player is retained. The host chooses which categories and search controls are shown. Sign in on the phone first. Catalog navigation can be slow or incomplete on cold starts or if Spotify changes its site; some content requires a page navigation and may interrupt audio. No account restrictions are changed. This build is a prerelease; enable Beta updates to opt in.

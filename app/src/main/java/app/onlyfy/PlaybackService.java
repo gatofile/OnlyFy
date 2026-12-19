@@ -79,10 +79,17 @@ public final class PlaybackService extends Service {
             @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) { update(false); }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
+                else if(CarMediaService.connected() && mediaId!=null && app.carBrowse.cachedItem(mediaId)!=null && app.carBrowse.cachedItem(mediaId).isPlayable()){
+                    String prefix=mediaId.startsWith(CarBrowseBridge.PLAY)?CarBrowseBridge.PLAY:CarBrowseBridge.PREFIX;
+                    if(mediaId.startsWith(prefix)){
+                        app.carBrowse.request("play",mediaId.substring(prefix.length()),response->update(false));
+                    }
+                }
             }
             @Override public void onPlayFromSearch(String query, Bundle extras) {
                 String wanted = query == null ? "" : query.trim();
                 if (wanted.isEmpty() || (hasTrack() && wanted.equalsIgnoreCase(app.title))) requestResume();
+                else if(CarMediaService.connected())app.carBrowse.request("search",wanted.substring(0,Math.min(200,wanted.length())),response->update(false));
             }
             @Override public void onPause() { cancelCarStart(); app.cancelFocusResume(); if (app.media != null) app.media.pause(); update(false); }
             @Override public void onStop() { stopPlayback(); }

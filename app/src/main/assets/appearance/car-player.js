@@ -123,12 +123,12 @@
       }
       return;
     }
-    if (!["resume","shuffle","repeat"].includes(data.action) || active) return;
+    if (!["resume","shuffle","repeat","browse","searchBrowse","play","search"].includes(data.action) || active) return;
     if (lastResult?.id===data.id) { send(lastResult); return; }
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false};
     let result={ok:false};
-    try { result=await (data.action==="resume" ? resume(token):toggleMode(data.action,token)); } catch (_) {}
+    try { result=await (data.action==="resume" ? resume(token):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
     if (token.cancelled) {
       if (token.clicked && playing()) {
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();
