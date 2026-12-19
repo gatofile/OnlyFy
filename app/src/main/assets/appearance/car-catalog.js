@@ -234,12 +234,12 @@
     // Nested Spotify rows often put title, type and artwork on different elements.
     // Prefer outer rows with actual metadata; keep one logical entity per row.
     for(const row of rowCandidates) {
-      if(represented.has(row)||candidates(row).some(a=>out.has(itemPath(a)))) continue;
+      const track=isTrackRow(row);
+      if(represented.has(row)||candidates(row).some(a=>{const p=itemPath(a);return out.has(p)&&(!track||p.startsWith("/track/"));})) continue;
       if(librarySource && [...represented].some(el=>el.contains?.(row)||row.contains?.(el)))continue;
       if(librarySource && rowCandidates.filter(other=>other!==row&&row.contains?.(other)&&other.matches?.("[role=row],[role=listitem]")&&!other.querySelector?.("[role=row],[role=listitem]")).length>1)continue;
       const actualRow=librarySource && (row.querySelector?.("img")||row.querySelector?.(titleSelector)||row.matches?.('[data-testid="your-library-item"],[data-testid="library-item"],[data-encore-id="listRow"]'));
       const fallback=actualRow?visibleKind:"";
-      const track=isTrackRow(row);
       if(kind==="track" && !track && source!=="queue")continue;
       if(!librarySource && track && [...represented].some(el=>el.contains?.(row)||row.contains?.(el)))continue;
       const realKind=kind==="track" || (!kind && track)?"track":localKind(row,filtered?kind:fallback);
