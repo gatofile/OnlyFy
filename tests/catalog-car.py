@@ -25,7 +25,7 @@ layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main
 assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.5.7'
+    assert ext['version'] == '1.5.8'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Car API 8 templates')
@@ -47,7 +47,7 @@ print('PASS: direct library list, template artwork and latest navigation')
 
 assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' in template and 'button("Play"' in template
-assert 'playbackTemplate' in template and 'toggleShuffle::run' in template and 'toggleRepeat::run' in template
+assert 'playbackTemplate' in template and 'PlaybackOptionsScreen' in template and 'toggle("shuffle")' in template and 'toggle("repeat")' in template
 print('PASS: live queue polling, list play actions and playback template modes')
 
 # Installed extensions must be compared against the packaged manifest, not a stale Java literal.

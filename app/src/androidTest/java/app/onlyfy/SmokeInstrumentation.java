@@ -338,6 +338,17 @@ public final class SmokeInstrumentation extends Instrumentation {
             carController.getTransportControls().playFromMediaId(CarBrowseBridge.PREFIX+"/track/testtrack",null);
             await(()->app.playing && carHasTitle("Car song"),"Selecting track did not start playback");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
+            java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> listResult=new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(()->app.carBrowse.request("playListShuffle","/playlist/testplaylist",listResult::set));
+            await(()->listResult.get()!=null,"Shuffle Play did not return");
+            check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Shuffle Play did not start a shuffled list");
+            await(()->app.carBrowse.shuffleMode()==1 && app.playing,"Shuffle Play setting was not applied");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
+            await(()->listResult.get()!=null,"Play list did not return");
+            check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Play list did not start normally");
+            await(()->app.carBrowse.shuffleMode()==0 && app.playing,"Normal Play did not clear shuffle");
+
             await(()->hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"library","Library",false),"Missing native Library tab");
             await(()->carController.getPlaybackState().getCustomActions().size()==2,"Missing shuffle and loop buttons");
             check(carController.getPlaybackState().getCustomActions().get(0).getAction().equals(PlaybackService.CAR_SHUFFLE)
@@ -404,9 +415,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).addSection(new androidx.car.app.model.RowSection.Builder().addItem(row).build()).build();
             for(int shuffle=-1;shuffle<=1;shuffle++)for(int repeat=-1;repeat<=2;repeat++){
-                androidx.car.app.media.model.MediaPlaybackTemplate player=CarPlaybackTemplateService.playbackTemplate(getTargetContext(),shuffle,repeat,()->{},()->{});
+                androidx.car.app.media.model.MediaPlaybackTemplate player=CarPlaybackTemplateService.playbackTemplate(()->{});
                 check(player.getHeader()!=null,"Now Playing header missing");
-                check(player.getHeader().getEndHeaderActions().size()==2,"Now Playing requires shuffle and loop actions");
+                check(player.getHeader().getEndHeaderActions().size()==1,"Now Playing must offer playback options fallback");
             }
             androidx.car.app.model.CarIcon icon=action.getIcon();
             for(androidx.car.app.model.SectionedItemTemplate model:new androidx.car.app.model.SectionedItemTemplate[]{loading,populated}) {

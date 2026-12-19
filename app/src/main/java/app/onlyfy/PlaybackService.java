@@ -97,7 +97,7 @@ public final class PlaybackService extends Service {
                 if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
             }
             @Override public void onCustomAction(String action,Bundle extras) {
-                if(!CarMediaService.connected() || !hasTrack())return;
+                if(!CarMediaService.connected())return;
                 String mode=CAR_SHUFFLE.equals(action) ? "shuffle" :
                     CAR_REPEAT.equals(action) ? "repeat" : null;
                 if(mode!=null)app.carBrowse.toggleMode(mode,response->update(false));
@@ -106,10 +106,7 @@ public final class PlaybackService extends Service {
             @Override public void onSkipToPrevious() { if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
         });
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
-        Bundle reserved = new Bundle();
-        reserved.putBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_PREVIOUS",true);
-        reserved.putBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_NEXT",true);
-        session.setExtras(reserved);
+        // Leave unoccupied transport slots available for the host to display shuffle and repeat.
         current = this;
         update(false);
     }

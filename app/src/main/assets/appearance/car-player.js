@@ -74,53 +74,94 @@
   }
   // Read only two existing playback buttons. No catalog, observer or
   // optimistic state: the native icon follows the actual Spotify setting.
+  // Resolve the real Web Player transport buttons, including localized labels
+  // and controls whose test id is on a wrapper rather than the button.
   function modeButton(name) {
-    const selector=name==="shuffle" ?
-      '[data-testid="control-button-shuffle"], [data-testid="shuffle-button"]' :
-      '[data-testid="control-button-repeat"], [data-testid="repeat-button"]';
-    const b=document.querySelector(selector);
-    return b && !b.disabled && b.getAttribute("aria-disabled")!=="true" ? b : null;
+    const specific=name==="shuffle" ?
+      '[data-testid="control-button-shuffle"], [data-testid="shuffle-button"], [data-testid="shuffle-control"]' :
+      '[data-testid="control-button-repeat"], [data-testid="repeat-button"], [data-testid="repeat-control"]';
+    const fallback=name==="shuffle" ?
+      'button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[title*="aleat" i],button[aria-label*="baralh" i]' :
+      'button[aria-label*="repeat" i],button[title*="repeat" i],button[aria-label*="repet" i],button[title*="repet" i]';
+    const player=document.querySelector?.('[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar');
+    const choices=[player?.querySelector?.(specific),document.querySelector(specific),player?.querySelector?.(fallback),document.querySelector(fallback)];
+    for(let b of choices){
+      if(!b)continue;
+      if(b.matches && !b.matches('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
+      if(b && typeof b.click==="function" && !b.disabled && b.getAttribute?.("aria-disabled")!=="true")return b;
+    }
+    return null;
   }
   function mode(name) {
     const b=modeButton(name);
     if(!b)return -1;
     const label=(b.getAttribute("aria-label")||b.getAttribute("title")||"").toLowerCase();
-    const pressed=b.getAttribute("aria-checked")??b.getAttribute("aria-pressed")??b.getAttribute("data-active");
+    const pressed=b.getAttribute("aria-checked")??b.getAttribute("aria-pressed")??b.getAttribute("data-active")??b.getAttribute("data-state");
     if(name==="repeat"){
       if(b.querySelector?.('[data-testid="repeat-one"], [data-testid="repeat-one-icon"]') ||
          /disable repeat|desativar repeti|turn off repeat/.test(label))return 2;
       if(/enable repeat one|ativar repeti.*uma|repeat one song/.test(label))return 1;
     }
-    if(name==="shuffle" && /enable smart shuffle|disable smart shuffle|ativar.*aleat.ria inteligente|desativar.*aleat.ria inteligente/.test(label))return 1;
-    if(pressed==="true")return 1;
-    if(pressed==="false")return 0;
-    if(/^(enable|ativar|turn on)/.test(label))return 0;
-    if(/^(disable|desativar|turn off)/.test(label))return 1;
+    if(name==="shuffle"){
+      if(/disable smart shuffle|turn off smart shuffle|desativar.*aleat.ria inteligente/.test(label)||pressed==="mixed")return 2;
+      if(/enable smart shuffle|turn on smart shuffle|ativar.*aleat.ria inteligente/.test(label))return 1;
+    }
+    if(["true","on","checked","active","pressed"].includes(pressed))return 1;
+    if(["false","off","unchecked","inactive","unpressed"].includes(pressed))return 0;
+    if(/^(enable|ativar|turn on|ligar|activate)/.test(label))return 0;
+    if(/^(disable|desativar|turn off|desligar|deactivate)/.test(label))return 1;
     return -1;
   }
-  const modes=()=>({shuffle:mode("shuffle"),repeat:mode("repeat")});
+  const modes=()=>({shuffle:Math.min(1,mode("shuffle")),repeat:mode("repeat")});
   async function toggleMode(name,token){
     const button=modeButton(name), before=mode(name);
     if(!button || token.cancelled)return {ok:false};
+    const signature=b=>[b?.getAttribute("aria-label"),b?.getAttribute("title"),b?.getAttribute("aria-pressed"),b?.getAttribute("aria-checked"),b?.getAttribute("data-active"),b?.getAttribute("data-state")].join("|");
+    const prior=signature(button);
     button.click();
-    const until=Date.now()+2000;
+    const until=Date.now()+2400;
     while(!token.cancelled && Date.now()<until){
       const after=mode(name);
       if(after>=0 && after!==before)return {ok:true};
+      if(signature(modeButton(name))!==prior && after>=0)return {ok:true};
       await sleep(100);
     }
     return {ok:false};
+  }
+  async function setShuffle(wanted,token,waitForControl=false){
+    if(waitForControl){
+      const until=Date.now()+3500;
+      while(!token.cancelled && !modeButton("shuffle") && Date.now()<until)await sleep(150);
+    }
+    for(let i=0;i<3 && !token.cancelled;i++){
+      const before=mode("shuffle");
+      if(before===wanted)return true;
+      if(!modeButton("shuffle"))return false;
+      const result=await toggleMode("shuffle",token);
+      if(!result.ok)return false;
+    }
+    const after=mode("shuffle");
+    return !token.cancelled && after===wanted;
+  }
+  async function toggleShuffle(token){
+    const before=mode("shuffle");
+    if(before<0)return toggleMode("shuffle",token);
+    return {ok:await setShuffle(before>0?0:1,token)};
   }
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
     const wanted=data.action==="playListShuffle"?1:0;
-    for(let i=0;i<3 && mode("shuffle")!==wanted && !token.cancelled;i++){
-      if(!modeButton("shuffle"))return {ok:false};
-      await toggleMode("shuffle",token);
-    }
-    if(token.cancelled||mode("shuffle")!==wanted)return {ok:false};
-    return globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath},token);
+    // A cold or paused web player may not have a shuffle control yet.
+    // Configure it if it is available, but never block the explicit Play tap.
+    if(mode("shuffle")>=0)await setShuffle(wanted,token);
+    if(token.cancelled)return {ok:false};
+    const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath},token);
+    if(!result.ok||token.cancelled)return result;
+    // Context changes can replace or reset the transport controls.
+    // Read the actual setting again after starting the selected list.
+    const modeApplied=await setShuffle(wanted,token,true);
+    return {...result,modeApplied};
   }
   async function command(data) {
     if (!data || !Number.isInteger(data.id)) return;
@@ -139,7 +180,7 @@
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false};
     let result={ok:false};
-    try { result=await (data.action==="resume" ? resume(token):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):["playList","playListShuffle"].includes(data.action)?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
+    try { result=await (data.action==="resume" ? resume(token):data.action==="shuffle"?toggleShuffle(token):data.action==="repeat"?toggleMode(data.action,token):["playList","playListShuffle"].includes(data.action)?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
     if (token.cancelled) {
       if (token.clicked && playing()) {
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();

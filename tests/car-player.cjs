@@ -10,19 +10,23 @@ async function fixture(path,kind) {
   const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?String(!!shuffle):null,click:()=>{shuffle=1-shuffle;toggles++}},
     repeat:{getAttribute:n=>n==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,click:()=>{repeat=(repeat+1)%3;toggles++}}};
   const document={querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):
-    s.includes('control-button-shuffle')?(['modes','list'].includes(kind)?modeButton.shuffle:null):
-    s.includes('control-button-repeat')?(['modes','list'].includes(kind)?modeButton.repeat:null):main,querySelectorAll:()=>[]};
+    s.includes('control-button-shuffle')?((['modes','list'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.shuffle:null):
+    s.includes('control-button-repeat')?((['modes','list'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.repeat:null):main,querySelectorAll:()=>[]};
   const port={onMessage:{addListener:fn=>receiver=fn},onDisconnect:{addListener(){}},postMessage:r=>results.push(r)};
   const window={};window.top=window;
   const context={window,document,navigator:{mediaSession},location:{pathname:path,origin:'https://open.spotify.com'},URL,
     Date:{now:()=>clock+=1000},setTimeout:f=>{if(f.name!=='poll')queueMicrotask(f)},browser:{runtime:{connectNative:()=>port,sendMessage:async()=>null}}};
-  if(kind==='list')context.onlyfyCatalog=async request=>{
+  if(kind==='list'||kind==='coldList')context.onlyfyCatalog=async request=>{
     if(request.action==='prepareList')return {ok:true,listPath:'/playlist/real123'};
     assert.equal(request.action,'playList');assert.equal(request.target,'/playlist/real123');
     clicks++;return {ok:true};
   };
   vm.runInNewContext(script,context);
   await new Promise(setImmediate);assert.equal(clicks,0,'no autoplay');
+  if(kind==='coldList'){
+    await receiver({id:1,action:'playListShuffle',target:'/playlist/real123'});
+    assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).modeApplied,true);assert.equal(clicks,1);assert.equal(shuffle,1);return;
+  }
   if(kind==='list'){
     await receiver({id:1,action:'playListShuffle',target:'/playlist/real123'});
     assert.equal(results.at(-1).ok,true);assert.equal(shuffle,1);assert.equal(clicks,1);
@@ -50,4 +54,4 @@ async function fixture(path,kind) {
   if(kind==='cancel'){assert.equal(clicks,0);assert.equal(results.length,1);}
   if(kind==='empty'){assert.equal(clicks,0);assert.equal(results.at(-1).ok,false);}
 }
-(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/playlist/real123','list']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation, empty player, shuffle/loop changes and duplicate commands');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/playlist/real123','list'],['/playlist/real123','coldList']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation, empty player, shuffle/loop changes and duplicate commands');})().catch(e=>{console.error(e);process.exitCode=1;});

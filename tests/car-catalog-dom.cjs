@@ -6,10 +6,10 @@ const {chromium}=require("playwright-core");
  const page=await browser.newPage({viewport:{width:430,height:900}});
  await page.route("https://open.spotify.com/**",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html>
  <aside id="Desktop_LeftSidebar_Id"><button aria-pressed="true" onclick="window.filterClicks++">Playlists</button>
- <div role="grid"><div role="row" onclick="openEntity('/playlist/music')"><div role="gridcell">
- <img src="https://mosaic.scdn.co/300/music"><span data-encore-id="text">Music</span><small>Playlist · gato_file</small></div></div></div></aside>
+ <div role="grid" aria-label="Filters"><button>Preferences</button></div><div role="grid" aria-label="Your Library"><div role="row" onclick="openEntity('/playlist/music')"><div role="gridcell"><div data-encore-id="listRow">
+ <img src="https://mosaic.scdn.co/300/music"><span data-encore-id="text">Music</span><small>Playlist · gato_file</small></div></div></div></div></aside>
  <main id="main-view"></main><script>
- window.filterClicks=0;window.playCount=0;
+ window.filterClicks=0;window.playCount=0;window.listPlays=0;
  function openEntity(path){history.pushState({},'',path);render()}
  function render(){const root=document.querySelector('main');
  if(location.pathname==='/') root.innerHTML=\`
@@ -20,7 +20,7 @@ const {chromium}=require("playwright-core");
  <article data-testid="card"><img src="https://i.scdn.co/image/van"><a href="/album/van">tá calor e a culpa é tua</a></article></section>
  <section><h2>Your top mixes</h2><a href="/playlist/mix">Mix</a></section>\`;
  else root.innerHTML=\`
- <div data-testid="action-bar"><button data-testid="play-button">Play all</button></div>
+ <div data-testid="playlist-header"><button data-testid="play-button" onclick="window.listPlays++">Play all</button></div>
  <h2>Popular</h2><div data-testid="tracklist-row"><img src="https://i.scdn.co/image/lucid"><a href="/track/lucid">Lucid Dreams</a><a href="/artist/juice">Juice WRLD</a><a href="/album/goodbye">Goodbye</a><button data-testid="play-track-button" onclick="window.playCount++">Play</button></div>
  <div data-testid="tracklist-row"><span data-testid="tracklist-row-title">Hate Me</span><a href="/artist/ellie">Ellie Goulding</a><button data-testid="play-track-button" onclick="window.playCount++">Play</button></div>
  <section><h2>Discography</h2><a href="/album/other">Other album</a></section>\`;
@@ -45,6 +45,9 @@ const {chromium}=require("playwright-core");
  assert.equal(await page.evaluate(()=>window.filterClicks),0);
  let detail=await req("browse",lib.items[0].path);
  assert.deepEqual(detail.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
+ assert.equal((await req("prepareList","/playlist/music")).ok,true);
+ assert.equal((await req("playList","/playlist/music")).ok,true);
+ assert.equal(await page.evaluate(()=>window.listPlays),1);
  const libAgain=await req("browse","library");
  const reopen=await req("browse",libAgain.items[0].path);
  assert.equal(reopen.ok,true);assert.ok(reopen.items.some(x=>x.title==="Lucid Dreams"));

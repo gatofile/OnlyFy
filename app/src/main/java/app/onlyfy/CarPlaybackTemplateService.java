@@ -68,7 +68,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(!closed && controller!=null){
                     Screen top=getCarContext().getCarService(ScreenManager.class).getTop();
                     int shuffle=app.carBrowse.shuffleMode(),repeat=app.carBrowse.repeatMode();
-                    if(shuffle!=lastShuffle||repeat!=lastRepeat){lastShuffle=shuffle;lastRepeat=repeat;if(top instanceof PlayerScreen)top.invalidate();}
+                    if(shuffle!=lastShuffle||repeat!=lastRepeat){lastShuffle=shuffle;lastRepeat=repeat;if(top instanceof PlayerScreen||top instanceof PlaybackOptionsScreen)top.invalidate();}
                 }
             }
         };
@@ -240,7 +240,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
         void playList(String list,boolean shuffled){
             session.app.carBrowse.request(shuffled?"playListShuffle":"playList",list,response->session.ui.post(()->{
                 if(destroyed||session.closed)return;
-                if(response!=null&&response.optBoolean("ok"))session.player();
+                if(response!=null&&response.optBoolean("ok")){
+                    session.player();
+                    if(!response.optBoolean("modeApplied",true))androidx.car.app.CarToast.makeText(getCarContext(),shuffled?"List started; shuffle unavailable":"List started; shuffle state could not be changed",androidx.car.app.CarToast.LENGTH_SHORT).show();
+                }
                 else androidx.car.app.CarToast.makeText(getCarContext(),"Could not start list",androidx.car.app.CarToast.LENGTH_SHORT).show();
             }));
         }
@@ -370,7 +373,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }
             if(display.isEmpty() && !listControls) {
                 Row.Builder status=new Row.Builder().setTitle(failed?"Could not load music":"No music found");
-                if(failed)status.addText("Check your connection and sign in on your phone");
+                if(failed)status.addText("library".equals(target)?"Could not read the library. Tap to retry.":"Check your connection and sign in on your phone");
                 status.setOnClickListener(()->{loaded=false;load();invalidate();});
                 b.addSection(new RowSection.Builder().addItem(status.build()).build());
             }
@@ -421,15 +424,33 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
     }
 
-    static MediaPlaybackTemplate playbackTemplate(android.content.Context context,int shuffle,int repeat,Runnable toggleShuffle,Runnable toggleRepeat){
+    // The host chooses the actual transport layout. Use MediaSession custom
+    // actions for the lower playback controls, not duplicate header toggles.
+    static MediaPlaybackTemplate playbackTemplate(Runnable openOptions){
         return new MediaPlaybackTemplate.Builder().setHeader(new Header.Builder()
             .setTitle("Now playing").setStartHeaderAction(Action.BACK)
-            .addEndHeaderAction(new Action.Builder()
-                .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context,shuffle>0?R.drawable.ic_car_shuffle_on:R.drawable.ic_car_shuffle)).build())
-                .setOnClickListener(toggleShuffle::run).build())
-            .addEndHeaderAction(new Action.Builder()
-                .setIcon(new CarIcon.Builder(IconCompat.createWithResource(context,repeat<=0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one)).build())
-                .setOnClickListener(toggleRepeat::run).build()).build()).build();
+            .addEndHeaderAction(new Action.Builder().setTitle("Playback options")
+                .setOnClickListener(openOptions::run).build()).build()).build();
+    }
+    private static final class PlaybackOptionsScreen extends Screen {
+        final CarSession session;
+        PlaybackOptionsScreen(CarSession session){super(session.getCarContext());this.session=session;}
+        void toggle(String mode){
+            session.app.carBrowse.toggleMode(mode,response->session.ui.post(()->{
+                if(session.closed)return;
+                if(response==null||!response.optBoolean("ok"))androidx.car.app.CarToast.makeText(getCarContext(),"Playback setting unavailable",androidx.car.app.CarToast.LENGTH_SHORT).show();
+                invalidate();
+            }));
+        }
+        @Override @NonNull public Template onGetTemplate(){
+            int shuffle=session.app.carBrowse.shuffleMode(),repeat=session.app.carBrowse.repeatMode();
+            return new SectionedItemTemplate.Builder().setHeader(new Header.Builder().setTitle("Playback options").setStartHeaderAction(Action.BACK).build())
+                .addSection(new RowSection.Builder()
+                    .addItem(new Row.Builder().setTitle(shuffle<0?"Shuffle":shuffle==0?"Shuffle off":"Shuffle on")
+                        .setImage(icon(getCarContext(),shuffle>0?R.drawable.ic_car_shuffle_on:R.drawable.ic_car_shuffle)).setOnClickListener(()->toggle("shuffle")).build())
+                    .addItem(new Row.Builder().setTitle(repeat<0?"Loop":repeat==0?"Loop off":repeat==1?"Loop all":"Loop one")
+                        .setImage(icon(getCarContext(),repeat<=0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one)).setOnClickListener(()->toggle("repeat")).build()).build()).build();
+        }
     }
     private static final class PlayerScreen extends Screen {
         final CarSession session;
@@ -442,10 +463,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 return new PaneTemplate.Builder(new Pane.Builder().setLoading(true).build())
                     .setHeader(new Header.Builder().setTitle("OnlyFy").setStartHeaderAction(Action.BACK).build()).build();
             }
-            int shuffle=session.app.carBrowse.shuffleMode(),repeat=session.app.carBrowse.repeatMode();
-            return playbackTemplate(getCarContext(),shuffle,repeat,
-                ()->session.app.carBrowse.toggleMode("shuffle",response->session.ui.post(this::invalidate)),
-                ()->session.app.carBrowse.toggleMode("repeat",response->session.ui.post(this::invalidate)));
+            return playbackTemplate(()->getScreenManager().push(new PlaybackOptionsScreen(session)));
         }
     }
 }
