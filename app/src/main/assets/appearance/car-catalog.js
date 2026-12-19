@@ -120,6 +120,7 @@
       if(librarySource && !/^\/(artist|album|playlist)\//.test(p) && p!=="/collection/tracks")continue;
       const row=librarySource?(a.closest?.(libraryRows)||enclosingCard(a,p,root)):enclosingCard(a,p,root);
       const trackRow=row?.matches?.(trackRows) || a.closest?.(trackRows);
+      if(librarySource){const type=localKind(row,"");if(type && p!=="/collection/tracks" && !p.startsWith("/"+type+"/"))continue;}
       // Artist/album links inside a song row are metadata, not extra cards.
       if(trackRow&&!p.startsWith("/track/"))continue;
       if(row&&represented.has(row)&&!out.has(p))continue;
@@ -145,7 +146,8 @@
       const subtitle=subtitleFor(row,idPath,title);
       const id=localId(realKind,title,subtitle,source);
       if(out.has(id))continue;
-      localRows.set(id,{row,source,kind:realKind,title,subtitle});
+      const resolved=localRows.get(id)?.resolved;
+      localRows.set(id,{row,source,kind:realKind,title,subtitle,resolved});
       if(localRows.size>500) localRows.delete(localRows.keys().next().value);
       out.set(id,{path:id,title,subtitle,source,...visual(row,null,id,source)});positions.set(id,row);
     }
@@ -401,7 +403,11 @@
       }
       if(request.action==="queueSnapshot"){
         const panel=queuePanel();
-        if(!panel)return {ok:false};
+        if(!panel){
+          if(request.allowScroll!==true)return {ok:false};
+          const items=await queueBrowse(true);
+          return {ok:items.length>0 || queueEmpty(queuePanel()),items};
+        }
         const items=await collect(panel,"track","queue",false,null,request.allowScroll===true);
         return {ok:items.length>0 || queueEmpty(panel),items};
       }
