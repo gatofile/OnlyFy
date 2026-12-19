@@ -746,8 +746,20 @@
         const rows=await settledRows(p,6000);
         let selected=rows?.[0];
         if(request.shuffle===true&&selected){
-          const tracks=await collectDetail(p,null);
-          const choices=tracks.filter(x=>x.path!==selected.path);
+          // Include later batches too (e.g. a 419-track saved playlist),
+          // without letting a slow or infinitely growing page block playback.
+          const all=new Map(), seenCursors=new Set(), deadline=Date.now()+24000;
+          let cursor=null;
+          do{
+            const tracks=await collectDetail(p,cursor);
+            for(const track of tracks)all.set(track.path,track);
+            cursor=nextCursor;
+            if(!cursor)break;
+            const key=JSON.stringify(cursor);
+            if(seenCursors.has(key))break;
+            seenCursors.add(key);
+          }while(!currentToken?.cancelled&&Date.now()<deadline&&all.size<10000);
+          const choices=[...all.values()].filter(x=>x.path!==selected.path);
           if(choices.length)selected=choices[Math.floor(Math.random()*choices.length)];
         }
         return {ok:!!selected,listPath:p,firstPath:selected?.path,firstTitle:selected?.title,firstArtist:selected?.subtitle,selected};
