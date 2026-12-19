@@ -223,7 +223,8 @@
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
-    const wanted=0;
+    // Play starts at track one in order; Shuffle starts track one with shuffle enabled.
+    const wanted=data.shuffle===true?1:0;
     // A cold or paused web player may not have a shuffle control yet.
     // Configure it if it is available, but never block the explicit Play tap.
     let contextApplied=await setContextShuffle(wanted,token);
