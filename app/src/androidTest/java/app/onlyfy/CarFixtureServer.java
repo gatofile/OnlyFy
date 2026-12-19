@@ -62,8 +62,8 @@ final class CarFixtureServer implements AutoCloseable {
           if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://i.scdn.co/image/fixture-art">Car playlist</a></section>';
           else if(location.pathname==='/artist/testartist')main.innerHTML='<h2>Popular</h2><div data-testid="tracklist-row"><a href="/track/artisttrack">Artist song</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a><button data-testid="play-track-button">Play</button></div><section><a href="/album/otheralbum">Other album</a></section>';
           else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';
-          else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div>';
-          main.querySelectorAll('button').forEach(b=>b.onclick=()=>play('Car song'));
+          else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div><div data-testid="tracklist-row"><a href="/track/shuffletrack">Shuffle song</a><button data-testid="play-track-button" aria-label="Play Shuffle song">Play</button></div>';
+          main.querySelectorAll('button').forEach(b=>b.onclick=()=>play(b.closest('[data-testid=tracklist-row]')?.querySelector('a')?.textContent||'Car song'));
         }
         document.querySelector('[data-testid=control-button-queue]').onclick=()=>{
           if(document.querySelector('#queue-panel'))return;
@@ -79,3 +79,4 @@ final class CarFixtureServer implements AutoCloseable {
         </script></body></html>
         """;
 }
+

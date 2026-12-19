@@ -25,7 +25,7 @@ layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main
 assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.5.14'
+    assert ext['version'] == '1.5.15'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Car API 8 templates')
@@ -38,7 +38,7 @@ print('PASS: no Player folder; custom actions ordered shuffle then loop')
 
 assert 'requestLatestBrowse' in template
 assert 'MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK' in template
-assert 'playbackAction(getCarContext(),session::player,session.equalizerFrame())' in template
+assert 'playbackAction(getCarContext(),session::player,session.currentArtwork())' in template
 assert '.setBackgroundColor(CarColor.BLUE)' in template
 assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
@@ -54,17 +54,17 @@ assert 'setActiveTabContentId(tabs?target:session.root.target)' in template
 activity = Path('app/src/main/java/app/onlyfy/MainActivity.java').read_text()
 assert 'version.setText("Version " + installedVersion())' in activity
 assert 'getPackageInfo(getPackageName(), 0).versionName' in activity
-assert 'refreshEqualizer' in template and 'scheduleEqualizer' in template
+assert 'onMetadataChanged' in template and 'playingIcon' in template
 assert 'if(id.equals(target)){if(!loading)load();return;}' not in template
 assert 'button("Shuffle",R.drawable.ic_car_shuffle' in template
 assert 'row.addText(kind)' in template
-assert '330L' in template and '350L' in template
+assert 'lastSearch' not in template and 'cancelInteractiveBrowse' in template
 assert 'playList(String list,boolean shuffled)' in template
 assert 'requestFromList("playList",list,target,shuffled' in template
 catalog = Path('app/src/main/assets/appearance/car-catalog.js').read_text()
 assert 'for(let i=0;i<80' in catalog and 'nextCursor={scroll:' in catalog
 assert 'function searchSectionKind(row)' in catalog
-print('PASS: live queue polling, list play actions, animated shortcut and refreshed navigation')
+print('PASS: live queue polling, list play actions, artwork shortcut and refreshed navigation')
 
 # Installed extensions must be compared against the packaged manifest, not a stale Java literal.
 fyapp = Path('app/src/main/java/app/onlyfy/FyApp.java').read_text()
@@ -74,4 +74,5 @@ assert 'bundledExtensionVersion("ublock")' in fyapp
 assert 'expectedVersion.equals(extension.metaData.version)' in fyapp
 assert not re.search(r'reuseOrInstall\(installed,\s*"appearance",\s*"[^"]+",\s*"\d', fyapp)
 print('PASS: cached extension versions follow bundled manifests')
+
 

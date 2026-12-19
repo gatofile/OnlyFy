@@ -223,14 +223,18 @@
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
-    // Play starts at track one in order; Shuffle starts track one with shuffle enabled.
+    // Play starts at track one; Shuffle selects a random non-first rendered track.
     const wanted=data.shuffle===true?1:0;
-    // A cold or paused web player may not have a shuffle control yet.
-    // Configure it if it is available, but never block the explicit Play tap.
+    // Normal Play can work while the transport is still mounting.
+    // Shuffle, however, must be confirmed BEFORE selecting a song.
     let contextApplied=await setContextShuffle(wanted,token);
-    if(mode("shuffle")>=0)await setShuffle(wanted,token);
+    let globalBefore=null;
+    if(mode("shuffle")>=0)globalBefore=await setShuffle(wanted,token);
+    else if(wanted===1&&contextApplied!==true)globalBefore=await setShuffle(wanted,token,true);
     if(token.cancelled)return {ok:false};
-    const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath},token);
+    if(wanted===1&&(contextApplied===false||(contextApplied!==true&&globalBefore!==true)||(globalBefore===false&&mode("shuffle")>=0)))
+      return {ok:false,reason:"shuffle_not_ready"};
+    const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath,selected:prepared.selected},token);
     if(!result.ok||token.cancelled)return result;
     if(!await confirmList({...prepared,...result},token))return {ok:false,requested:true,reason:"playback_not_confirmed"};
     // Context changes can replace or reset the transport controls.
@@ -309,4 +313,5 @@
     document.addEventListener("DOMContentLoaded",startBridge,{once:true});
   else startBridge();
 })();
+
 

@@ -11,8 +11,8 @@ android {
         applicationId 'app.onlyfi'
         minSdk 26
         targetSdk 35
-        versionCode 71
-        versionName '1.5.14b'
+        versionCode 72
+        versionName '1.5.15b'
         if (project.findProperty('onlyfyAbi') == 'arm64-v8a') { ndk { abiFilters 'arm64-v8a' } }
         testInstrumentationRunner 'app.onlyfy.SmokeInstrumentation'
     }
@@ -41,4 +41,5 @@ dependencies {
     implementation 'androidx.car.app:app-projected:1.8.0'
     implementation 'androidx.annotation:annotation-experimental:1.6.0'
 }
+
 

@@ -246,6 +246,8 @@
       if(librarySource && !/^\/(artist|album|playlist)\//.test(p) && p!=="/collection/tracks")continue;
       const row=librarySource?(a.closest?.(libraryRows)||enclosingCard(a,p,root)):enclosingCard(a,p,root);
       const trackRow=isTrackRow(row) || a.closest?.(trackRows) || plain.some(el=>el.contains?.(a));
+      const sectionKind=source.startsWith("/search/")?searchSectionKind(row||a):"";
+      if(sectionKind&& !p.startsWith("/"+sectionKind+"/"))continue;
       // A linked music entity carries its own type; do not reject it based on a title containing "playlist" or "artist".
       // Artist/album links inside a song row are metadata, not extra cards.
       if(trackRow&&!p.startsWith("/track/"))continue;
@@ -290,7 +292,11 @@
     }
     // Linked and linkless rows should share their original document order.
     const ordered=[...out.values()].sort((a,b)=>{const x=positions.get(a.path),y=positions.get(b.path);if(x===y||!x?.compareDocumentPosition)return 0;const pos=x.compareDocumentPosition(y);return pos&4?-1:pos&2?1:0;});
-    if(source.startsWith("/search/"))ordered.sort((a,b)=>(a.group==="Artists"?0:1)-(b.group==="Artists"?0:1));
+    if(source.startsWith("/search/")){
+      let term="";try{term=decodeURIComponent(source.slice(8)).toLowerCase();}catch(_){}
+      const score=x=>x.title.toLowerCase()===term?0:x.group==="Artists"?1:2;
+      ordered.sort((a,b)=>score(a)-score(b));
+    }
     return kind==="track"&&/^\/(album|artist|playlist|collection)\//.test(source)?ordered:ordered.slice(0,100);
   }
   async function waitFor(fn,max=6500) {
@@ -349,17 +355,21 @@
     const ancestry=[];for(let el=root;el&&ancestry.length<9;el=el.parentElement)ancestry.push(el);
     const rows=[...root.querySelectorAll(trackRows)];
     const all=[...new Set([...ancestry,...root.querySelectorAll('div,[data-overlayscrollbars-viewport],[data-onlyfy-scroll-owner]')])];
-    return all.filter(el=>el.clientHeight>70&&el.scrollHeight>el.clientHeight+20&&/auto|scroll|overlay/.test(getComputedStyle(el).overflowY)
-      &&(!rows.length||rows.some(row=>el.contains?.(row))))
-      .sort((a,b)=>(b.scrollHeight-b.clientHeight)-(a.scrollHeight-a.clientHeight))[0]||null;
+    const owners=all.filter(el=>el.clientHeight>70&&el.scrollHeight>el.clientHeight+20&&/auto|scroll|overlay|hidden/.test(getComputedStyle(el).overflowY)
+      &&(!rows.length||rows.some(row=>el.contains?.(row))));
+    // Prefer the actual nested viewport over an outer page with unrelated shelves.
+    return owners.find(el=>el.matches?.('[data-overlayscrollbars-viewport],[data-onlyfy-scroll-owner]'))||
+      owners.find(el=>/auto|scroll|overlay/.test(getComputedStyle(el).overflowY))||owners[0]||null;
   }
   function detailRoot(p){
     const root=main();
     if(!root?.querySelectorAll)return root;
     // Keep recommendation and merch shelves out of an album or playlist's
     // own track list when the page exposes a dedicated list container.
-    const lists=root.querySelectorAll('[data-testid="playlist-tracklist"],[data-testid="album-tracklist"],[data-testid="tracklist"],[data-testid="track-list"],[data-testid="artist-popular-tracks"],[role="grid"]');
-    for(const list of lists)if(list!==root&&list.querySelector?.(trackRows))return list;
+    const dedicated=[...root.querySelectorAll('[data-testid="playlist-tracklist"],[data-testid="album-tracklist"],[data-testid="tracklist"],[data-testid="track-list"],[data-testid="artist-popular-tracks"]')].filter(list=>list.querySelector?.(trackRows));
+    if(dedicated.length)return dedicated.sort((a,b)=>b.querySelectorAll(trackRows).length-a.querySelectorAll(trackRows).length)[0];
+    const grids=[...root.querySelectorAll('[role="grid"]')].filter(list=>list.querySelector?.(trackRows));
+    if(grids.length===1)return grids[0];
     return root;
   }
   async function settledRows(p,timeout=14000){
@@ -377,7 +387,10 @@
   // Read virtualised lists in bounded batches. The next cursor is an actual
   // scroll position, not a guessed song ID; static lists use the skip index.
   async function collectDetail(p,cursor){
-    const root=detailRoot(p), scroll=scrollOwner(root), old=scroll?.scrollTop||0;
+    const root=detailRoot(p);
+    let scroll=scrollOwner(root), old=scroll?.scrollTop||0;
+    // Some lists mount their scroll viewport only after the first rows appear.
+    if(!scroll){await sleep(550);scroll=scrollOwner(detailRoot(p));old=scroll?.scrollTop||0;}
     const start=Math.max(0,Math.min(10000000,Number(cursor?.scroll)||0));
     let skip=Math.max(0,Math.min(100000,Number(cursor?.skip)||0));
     const out=new Map(), deadline=Date.now()+14000;
@@ -396,13 +409,15 @@
           if(out.size>=320){nextCursor={scroll:top,skip:j};return [...out.values()];}
           if(!out.has(entry.path))out.set(entry.path,{...entry,source:p,scrollTop:top});
         }
-        skip=0;
-        if(!scroll)break;
+        if(!scroll){
+          if(++endChecks>=3)break;
+          await sleep(350);scroll=scrollOwner(detailRoot(p));old=scroll?.scrollTop||0;continue;
+        }
         const end=Math.max(0,scroll.scrollHeight-scroll.clientHeight);
         if(top>=end-4){
           await sleep(350);
           if(scroll.scrollHeight-scroll.clientHeight<=top+4 && ++endChecks>=2)break;
-          if(Date.now()>deadline){nextCursor={scroll:top,skip:0};break;}
+          if(Date.now()>deadline){nextCursor={scroll:top,skip};break;}
           continue;
         }
         endChecks=0;
@@ -410,7 +425,7 @@
         if(next<=top+1)break;
         if(Date.now()>deadline){nextCursor={scroll:next,skip:0};break;}
         scroll.scrollTop=next;await sleep(260);
-        if(scroll.scrollTop<=top+1){if(++stalled>=3)break;}else stalled=0;
+        if(scroll.scrollTop<=top+1){if(++stalled>=3)break;}else{stalled=0;skip=0;}
       }
       if(scroll&&!nextCursor&&Date.now()>deadline)nextCursor={scroll:scroll.scrollTop,skip:0};
     }finally{if(scroll)scroll.scrollTop=old;}
@@ -637,16 +652,26 @@
     if(!await navigate(target))return [];
     // The top-result card often loads before songs. Give the song section
     // a chance to mount and avoid returning the previous search's content.
-    const initial=await waitFor(()=>surfaceReady(target)&&(entries(main(),null,target).length||explicitNoResults()),5000);
-    // Artist-only searches should not spend nine seconds waiting for songs.
-    if(initial&&!explicitNoResults()&&!entries(main(),"track",target).length)
-      await waitFor(()=>entries(main(),"track",target).length,1200);
+    const initial=await waitFor(()=>surfaceReady(target)&&(entries(main(),null,target).length||explicitNoResults()),6000);
+    if(!initial||currentToken?.cancelled)return [];
+    const started=Date.now(), latest=new Map();let signature="", changed=started;
+    // Search sections arrive independently. Accumulate all rendered entity
+    // types and wait for a quiet interval, not merely the first song.
+    await waitFor(()=>{
+      if(!surfaceReady(target))return null;
+      const rows=entries(main(),null,target);
+      for(const row of rows)latest.set(row.path,row);
+      const next=rows.map(x=>x.path+"|"+x.title).join("\n");
+      if(next!==signature){signature=next;changed=Date.now();}
+      return Date.now()-started>=2600&&Date.now()-changed>=1000;
+    },6500);
     if(currentToken?.cancelled)return [];
     if(!surfaceReady(target))throw new NavigationNeeded(target);
-    const results=await collect(main(),null,target,false,null,false);
+    for(const row of entries(main(),null,target))latest.set(row.path,row);
+    const results=[...latest.values()];
     if(!results.length&&!explicitNoResults())throw new NavigationNeeded(target);
     const normalized=wanted.toLocaleLowerCase();
-    const priority=x=>x.title.toLocaleLowerCase()===normalized?0:x.group==="Artists"?1:x.group==="Songs"?2:3;
+    const priority=x=>{const title=x.title.toLocaleLowerCase();return title===normalized?0:title.startsWith(normalized)?1:x.group==="Artists"?2:x.path.includes("/album/")?3:x.group==="Songs"?4:5;};
     return results.sort((a,b)=>priority(a)-priority(b));
   }
   async function search(query) {
@@ -719,19 +744,25 @@
         const scroll=scrollOwner(detailRoot(p));
         if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
         const rows=await settledRows(p,6000);
-        const first=rows?.[0];
-        return {ok:!!first,listPath:p,firstPath:first?.path,firstTitle:first?.title,firstArtist:first?.subtitle};
+        let selected=rows?.[0];
+        if(request.shuffle===true&&selected){
+          const tracks=await collectDetail(p,null);
+          const choices=tracks.filter(x=>x.path!==selected.path);
+          if(choices.length)selected=choices[Math.floor(Math.random()*choices.length)];
+        }
+        return {ok:!!selected,listPath:p,firstPath:selected?.path,firstTitle:selected?.title,firstArtist:selected?.subtitle,selected};
       }
       if(request.action==="playList"){
         const p=path(target);
         if(!p||!detailPath(p)||!surfaceReady(p))return {ok:false};
         const scroll=scrollOwner(detailRoot(p));if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
         const first=(await settledRows(p,6000))?.[0];
-        if(!first || (request.firstPath&&request.firstPath!==first.path))return {ok:false};
-        // Explicitly choose the first track in the list. The header Play
-        // button can resume a previous song, so never use it for this action.
-        const ok=await play(first.path,{...first,source:p,scrollTop:0});
-        return {ok,requested:ok,firstPath:first.path,firstTitle:first.title,firstArtist:first.subtitle};
+        const selected=request.shuffle===true&&request.selected?.path===request.firstPath&&request.selected?.source===p?request.selected:first;
+        if(!selected || (request.firstPath&&request.firstPath!==selected.path))return {ok:false};
+        // Select the requested row in the original context: first for Play,
+        // a random non-first track for Shuffle when the list has >1 track.
+        const ok=await play(selected.path,{...selected,source:p,scrollTop:selected.scrollTop||0});
+        return {ok,requested:ok,firstPath:selected.path,firstTitle:selected.title,firstArtist:selected.subtitle};
       }
       if(request.action==="browse"||request.action==="browsePage"){
         const listed=path(target);
@@ -746,7 +777,7 @@
       }
       if(request.action==="searchBrowse"){
         const items=await searchBrowse(target,request.allowScroll===true);
-        return {ok:items.length>0||explicitNoResults(),items,needsRefresh:items.length>0&&!items.some(x=>x.path.includes("/track/"))};
+        return {ok:items.length>0||explicitNoResults(),items,needsRefresh:items.length===0||!items.some(x=>x.path.includes("/track/"))};
       }
       if(request.action==="play"){
         const ok=await play(target,request.entry);
@@ -758,3 +789,4 @@
     finally{currentToken=null;}
   };
 })();
+

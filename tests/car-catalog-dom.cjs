@@ -138,6 +138,14 @@ const {chromium}=require("playwright-core");
    setTimeout(()=>{document.querySelector("main").insertAdjacentHTML("beforeend",'<div role="row"><span data-testid="track-title">Delayed song</span><a href="/artist/juice">Juice WRLD</a><button data-testid="play-track-button">Play</button></div>');},500);
  });
  const delayed=await req("searchBrowse","Delayed song");assert.ok(delayed.items.some(x=>x.title==="Delayed song"));
+ // Songs arrive first; the exact album result arrives considerably later,
+ // with an artist metadata link preceding the actual album link.
+ await page.evaluate(()=>{
+   history.pushState({},"","/search/2093");
+   document.querySelector("main").innerHTML='<section><h2>Songs</h2><div data-testid="tracklist-row"><a href="/track/early">Early song</a></div></section>';
+   setTimeout(()=>document.querySelector("main").insertAdjacentHTML("beforeend",'<section><h2>Albums</h2><article data-testid="card"><a href="/artist/yeat">Yeat</a><a href="/album/album2093">2093</a></article></section>'),1700);
+ });
+ const albumSearch=await req("searchBrowse","2093");assert.equal(albumSearch.items[0].path,"/album/album2093");
  // The header can appear immediately while the actual list is still blank.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/longlist");
@@ -155,6 +163,10 @@ const {chromium}=require("playwright-core");
  assert.equal(await page.evaluate(()=>window.lastPlayed),7);
  assert.equal((await req("playList","/playlist/longlist")).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),0);
+ const shuffled=await req("prepareList","/playlist/longlist",{shuffle:true});
+ assert.ok(shuffled.ok && shuffled.firstPath!=="/track/long0");
+ assert.equal((await req("playList","/playlist/longlist",{shuffle:true,firstPath:shuffled.firstPath,selected:shuffled.selected})).ok,true);
+ assert.notEqual(await page.evaluate(()=>window.lastPlayed),0);
  assert.equal(await page.evaluate(()=>window.listPlays),0);
  // Virtualized lists swap actual rows as the viewport scrolls.
  await page.evaluate(()=>{
@@ -178,4 +190,5 @@ const {chromium}=require("playwright-core");
  console.log("PASS: real DOM shelf order, sibling artwork, unchanged library filters, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 

@@ -348,6 +348,14 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->listResult.get()!=null,"Play list did not return");
             check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Play list did not start normally");
             await(()->app.carBrowse.shuffleMode()==0 && app.playing,"Normal Play did not clear shuffle");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.requestFromList("playList","/playlist/testplaylist","/playlist/testplaylist",true,listResult::set));
+            await(()->listResult.get()!=null,"Shuffle list did not return");
+            check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Shuffle list did not start");
+            await(()->app.carBrowse.shuffleMode()==1 && carHasTitle("Shuffle song"),"Shuffle must start a non-first song");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
+            await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==0 && carHasTitle("Car song"),"Normal Play must restore first song and clear shuffle");
 
             await(()->hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"library","Library",false),"Missing native Library tab");
             await(()->carController.getPlaybackState().getCustomActions().size()==2,"Missing shuffle and loop buttons");
@@ -409,10 +417,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(getTargetContext(),()->{});
             check(!androidx.car.app.model.CarColor.DEFAULT.equals(action.getBackgroundColor()),"Playback FAB background missing");
             check(action.getIcon()!=null && action.getOnClickDelegate()!=null,"Playback FAB must have icon and callback");
-            for(int frame=1;frame<=3;frame++){
-                androidx.car.app.model.Action animated=CarPlaybackTemplateService.playbackAction(getTargetContext(),()->{},frame);
-                check(animated.getIcon()!=null && animated.getOnClickDelegate()!=null,"Equalizer frame must have icon and callback");
-            }
+            android.graphics.Bitmap cover=android.graphics.Bitmap.createBitmap(128,128,android.graphics.Bitmap.Config.ARGB_8888);
+            androidx.car.app.model.Action artwork=CarPlaybackTemplateService.playbackAction(getTargetContext(),()->{},cover);
+            check(artwork.getIcon()!=null && artwork.getOnClickDelegate()!=null,"Artwork shortcut must have icon and callback");
             androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
@@ -706,4 +713,5 @@ public final class SmokeInstrumentation extends Instrumentation {
         }
     }
 }
+
 
