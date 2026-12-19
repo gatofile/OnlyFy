@@ -154,6 +154,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     void requestFromList(String action,String target,String source,Consumer<JSONObject> callback){
         requestInternal(action,target,callback,false,source,null);
     }
+    void requestFromList(String action,String target,String source,boolean shuffle,Consumer<JSONObject> callback){
+        requestInternal(action,target,callback,false,source,null,shuffle);
+    }
     void requestNextPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
         requestInternal("browsePage",target,callback,true,target,cursor);
     }
@@ -161,12 +164,16 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         requestInternal(action,target,callback,interactiveBrowse,null,null);
     }
     private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor){
+        requestInternal(action,target,callback,interactiveBrowse,preferredSource,cursor,false);
+    }
+    private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor,boolean shuffle){
         if(app.closing||waiting.size()>=4||target==null||
             !((("browse".equals(action)||"browsePage".equals(action))&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
               (("play".equals(action)||"playList".equals(action))&&path(target))||("queueSnapshot".equals(action)&&"queue".equals(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
         try{
             JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
+            if("playList".equals(action))message.put("shuffle",shuffle);
             if(cursor!=null)message.put("cursor",cursor);
             if(target.startsWith("/onlyfy-local/")||"play".equals(action)||("browse".equals(action)&&path(target))){
                 String resolved=resolvedPaths.get(target);
