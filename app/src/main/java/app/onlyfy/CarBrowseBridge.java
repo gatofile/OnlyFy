@@ -232,6 +232,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         String action=request.message.optString("action");
         if(("browse".equals(action)||"searchBrowse".equals(action)) && data.optBoolean("ok")){
             browseCache.put(request.message.optString("target"),data);
+            JSONArray libraryItems=data.optJSONArray("libraryItems");
+            if("home".equals(request.message.optString("target")) && libraryItems!=null && libraryItems.length()>0) {
+                try {browseCache.put("library",new JSONObject().put("ok",true).put("items",libraryItems));} catch(Exception ignored){}
+            }
             while(browseCache.size()>35)browseCache.remove(browseCache.keySet().iterator().next());
         }
         request.callback.accept(data);ui.post(this::runNext);

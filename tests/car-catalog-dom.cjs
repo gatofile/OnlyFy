@@ -4,7 +4,7 @@ const {chromium}=require("playwright-core");
  const browser=await chromium.launch({executablePath:process.env.CHROME||"/usr/bin/chromium",headless:true,args:["--no-sandbox"]});
  try {
  const page=await browser.newPage({viewport:{width:430,height:900}});
- await page.route("https://open.spotify.com/**",route=>route.fulfill({contentType:"text/html",body:`<!doctype html>
+ await page.route("https://open.spotify.com/**",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html>
  <aside id="Desktop_LeftSidebar_Id"><button aria-pressed="true" onclick="window.filterClicks++">Playlists</button>
  <div data-testid="your-library-item" role="button" onclick="openEntity('/playlist/music')">
  <img src="https://mosaic.scdn.co/300/music"><span data-encore-id="text">Music</span><small>Playlist · gato_file</small></div></aside>
@@ -36,6 +36,7 @@ const {chromium}=require("playwright-core");
  let home=await req("browse","home");
  assert.deepEqual(home.items.map(x=>x.title),["Juice WRLD","Na Zona","UM DIA VAIS PERCEBER","tá calor e a culpa é tua","Mix"]);
  assert.equal(home.items[0].artwork,"https://i.scdn.co/image/juice");
+ assert.deepEqual(home.libraryItems.map(x=>x.title),["Music"]);
  assert.equal(home.items[2].group,"Albums featuring songs you like");
  assert.equal(home.items[3].artwork,"https://i.scdn.co/image/van");
  let lib=await req("browse","library");

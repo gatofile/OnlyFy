@@ -371,7 +371,9 @@
       }
       if(request.action==="browse"){
         const items=await browse(target,null,request.allowScroll===true);
-        return {ok:items.length>0 || target==="library",items};
+        // Read the already-mounted library while Home is fresh, without navigating or changing filters.
+        const libraryItems=target==="home"?entries(library(),null,"library"):[];
+        return {ok:items.length>0 || target==="library",items,...(libraryItems.length?{libraryItems}:{})};
       }
       if(request.action==="searchBrowse"){
         const items=await searchBrowse(target,request.allowScroll===true);
