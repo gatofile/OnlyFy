@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.28b";
+  const APP_VERSION = "1.5.29b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -155,9 +155,11 @@
       if (!menuVisible(input)) continue;
       for (let panel = input.parentElement; panel && panel !== document.body; panel = panel.parentElement) {
         if (panel.matches('#main-view,#global-nav-bar,[data-testid="now-playing-bar"]')) break;
-        const cancel = [...panel.querySelectorAll('button,[role="button"]')].find(button =>
-          cancelLabel.test(normalized(button.getAttribute("aria-label") || button.textContent)));
-        if (cancel) return {input,panel,cancel};
+        const action = [...panel.querySelectorAll('button,[role="button"]')].find(button => {
+          const label = normalized(button.getAttribute("aria-label") || button.textContent);
+          return cancelLabel.test(label) || /^(done|concluído|concluir|fertig|terminé|listo)$/i.test(label);
+        });
+        if (action) return {input,panel,action};
       }
     }
     return null;
@@ -165,25 +167,26 @@
 
   function fitPlaylistPicker() {
     const next = enabled ? findPlaylistPicker() : null;
-    if (playlistPicker && next?.panel === playlistPicker.panel && next.cancel === playlistPicker.cancel)
+    if (playlistPicker && next?.panel === playlistPicker.panel && next.action === playlistPicker.action)
       return playlistPicker;
     if (playlistPicker) {
       const {panel,reserve,footer} = playlistPicker;
       lowerMenu(panel,playlistPicker);
       panel.removeAttribute("data-onlyfy-playlist-picker");
+      panel.removeAttribute("data-onlyfy-playlist-limited");
       footer.removeAttribute("data-onlyfy-playlist-footer");
       for (const key of ["left","width","height","bottom"]) panel.style.removeProperty("--of-menu-" + key);
       reserve.remove();
     }
     playlistPicker = next;
     if (!next) return null;
-    const {panel,cancel} = next;
+    const {panel,action} = next;
     panel.setAttribute("data-onlyfy-playlist-picker","");
     // Reserve room in the native panel for a list rendered in a separate portal.
     const reserve = document.createElement("div");
     reserve.setAttribute("data-onlyfy-playlist-space","");
     reserve.setAttribute("aria-hidden","true");
-    let footer = cancel;
+    let footer = action;
     while (footer.parentElement !== panel && !footer.parentElement.contains(next.input))
       footer = footer.parentElement;
     footer.before(reserve);
@@ -297,17 +300,25 @@
     }
     if (picker) {
       const detached = playlistList && !picker.panel.contains(playlistList);
-      if (detached) {
-        const previous = picker.reserve.getBoundingClientRect().height;
-        const available = height-picker.panel.getBoundingClientRect().height+previous;
-        const listHeight = Math.max(32, Math.min(playlistList.scrollHeight,available));
-        set(picker.reserve,"height",listHeight);
-        const rect = picker.reserve.getBoundingClientRect();
-        set(playlistList,"width",rect.width);
-        set(playlistList,"height",listHeight);
-        set(playlistList,"left",rect.left);
-        set(playlistList,"top",rect.top);
-      } else picker.reserve.style.removeProperty("--of-menu-height");
+      if (!detached) picker.reserve.style.removeProperty("--of-menu-space");
+      picker.panel.toggleAttribute("data-onlyfy-playlist-limited",!!playlistList);
+      if (playlistList) {
+        const slot = detached ? picker.reserve : playlistList;
+        // Measure the list separately so header and footer always fit, even
+        // when the viewport shrinks as the phone keyboard opens.
+        const panel = picker.panel;
+        const chrome = panel.scrollHeight + panel.offsetHeight - panel.clientHeight - slot.offsetHeight;
+        const available = Math.max(0,height-chrome);
+        if (detached) {
+          const listHeight = Math.min(playlistList.scrollHeight,available);
+          set(picker.reserve,"space",listHeight);
+          const rect = picker.reserve.getBoundingClientRect();
+          set(playlistList,"width",rect.width);
+          set(playlistList,"height",listHeight);
+          set(playlistList,"left",rect.left);
+          set(playlistList,"top",rect.top);
+        } else set(playlistList,"height",available);
+      }
     }
     for (const el of surfaces) el.toggleAttribute("data-onlyfy-menu-covered",covered.has(el));
   }
@@ -739,16 +750,17 @@
   const SONG_ROW='[data-testid="tracklist-row"],[data-testid="queue-track"],[data-testid="queue-track-row"],[data-testid="track-row"],.main-trackList-trackListRow,[data-testid="search-track-row"]';
   const SONG_CARD='[data-encore-id="card"],[data-testid="card"],.main-card-card';
   const SONG_LINK='a[href*="/track/"],a[href^="spotify:track:"],a[href*="/episode/"],[data-uri^="spotify:track:"],[data-track-uri^="spotify:track:"]';
-  const MORE_BUTTON='button[data-testid="more-button"],button[data-testid="context-menu-button"],[data-testid="context-menu-button"] button,button[aria-label^="More options" i],button[aria-label^="Mais opções" i],button[aria-label^="Weitere Optionen" i],button[aria-haspopup="menu"],[role="button"][data-testid="more-button"]';
+  const SONG_MORE='button[data-testid="more-button"],button[data-testid="context-menu-button"],[data-testid="context-menu-button"] button,button[aria-label^="More options" i],button[aria-label^="Mais opções" i],button[aria-label^="Weitere Optionen" i],[role="button"][data-testid="more-button"]';
+  const MORE_BUTTON=SONG_MORE + ',button[aria-haspopup="menu"]';
   const songRows=new Set(), songMenuNodes=new Set();
-  function findNativeSongMenu(row) {
-    const valid=el=>!el.hasAttribute("data-onlyfy-song-fallback") && !el.closest('[role="menu"],[role="dialog"]');
-    const buttons=[...row.querySelectorAll(MORE_BUTTON)].filter(valid);
+  function findNativeSongMenu(row, selector = MORE_BUTTON) {
+    const valid=el=>!el.matches('[data-onlyfy-song-fallback],[data-onlyfy-player-song-menu]') && !el.closest('[role="menu"],[role="dialog"]');
+    const buttons=[...row.querySelectorAll(selector)].filter(valid);
     return buttons.find(el=>el.matches('[data-testid="more-button"],[data-testid="context-menu-button"],[data-testid="context-menu-button"] button')) || buttons[0] || null;
   }
-  function showSongContext(row,button,event) {
+  function showSongContext(row,button,event,selector) {
     event.preventDefault(); event.stopPropagation();
-    const existing=findNativeSongMenu(row);
+    const existing=findNativeSongMenu(row,selector);
     if(existing) { existing.click(); return; }
     const rect=button.getBoundingClientRect();
     const point={bubbles:true,cancelable:true,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2};
@@ -757,7 +769,7 @@
     row.dispatchEvent(new MouseEvent("mouseover",point));
     requestAnimationFrame(()=>{
       if(!row.isConnected) return;
-      const native=findNativeSongMenu(row);
+      const native=findNativeSongMenu(row,selector);
       if(native) { native.click(); return; }
       // A song row without a hover action can expose its original right-click menu.
       const target=row.querySelector(SONG_LINK) || row;
@@ -765,12 +777,38 @@
       setTimeout(()=>{
         if(!row.isConnected || activeMenu()) return;
         // Don't invent menu actions or share a guessed song.
-        const native=findNativeSongMenu(row);
+        const native=findNativeSongMenu(row,selector);
         if(native) native.click();
       },180);
     });
   }
+  function songMenuButton(attribute,label) {
+    const button=document.createElement("button");
+    button.type="button";
+    button.setAttribute(attribute,"");
+    button.setAttribute("aria-label",label);
+    button.setAttribute("aria-haspopup","menu");
+    button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+    button.addEventListener("pointerdown",event=>event.stopPropagation());
+    return button;
+  }
+  let playerSongMenu = null;
+  function syncPlayerSongMenu() {
+    const player = enabled && document.querySelector(PLAYER);
+    const widget = player?.querySelector?.('[data-testid="now-playing-widget"]');
+    const utilities = player?.querySelector?.(PLAYER_BUTTONS.queue)?.parentElement;
+    const host = widget?.querySelector(SONG_LINK) && (utilities || widget);
+    if (playerSongMenu && playerSongMenu.parentElement !== host) {
+      playerSongMenu.remove();
+      playerSongMenu = null;
+    }
+    if (!host || playerSongMenu) return;
+    playerSongMenu = songMenuButton("data-onlyfy-player-song-menu","More options for current song");
+    playerSongMenu.addEventListener("click",event=>showSongContext(player, event.currentTarget, event, SONG_MORE));
+    host.appendChild(playerSongMenu);
+  }
   function syncSongMenus() {
+    syncPlayerSongMenu();
     const nextRows=new Set(), nextNodes=new Set();
     { // Permanent options are independent of the mobile layout preference.
       for(const row of document.querySelectorAll(SONG_ROW)) if(!row.querySelector('[role="columnheader"]') && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
@@ -839,11 +877,7 @@
         if(relative) mark(row,"data-onlyfy-song-relative");
         if(row.matches(SONG_CARD)) mark(row,"data-onlyfy-song-card");
         if(!fallback) {
-          fallback=document.createElement("button"); fallback.type="button";
-          fallback.setAttribute("data-onlyfy-song-fallback","");
-          fallback.setAttribute("aria-label","More song options");
-          fallback.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
-          fallback.addEventListener("pointerdown",e=>e.stopPropagation());
+          fallback=songMenuButton("data-onlyfy-song-fallback","More song options");
           fallback.addEventListener("click",e=>showSongContext(row,fallback,e)); row.appendChild(fallback);
         }
       }

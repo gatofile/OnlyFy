@@ -570,10 +570,44 @@ async function test(browser) {
     assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link','Playlist 20']);
     await page.evaluate(()=>document.querySelector('#menu-fixture').remove());
   }
+  await page.setViewportSize({width:320,height:620});
+  const nowPlayingDots=page.getByRole('button',{name:'More options for current song'});
+  await nowPlayingDots.waitFor();
+  assert.ok(await nowPlayingDots.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return r.width>=44 && r.height>=44 && r.right<=innerWidth &&
+      el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  }));
+  await page.evaluate(()=>{
+    const widget=document.querySelector('[data-testid="now-playing-widget"]');
+    const plus=document.createElement('button');
+    plus.setAttribute('aria-haspopup','menu');
+    plus.onclick=()=>{window.openedWrongMenu=true};
+    widget.append(plus);
+    widget.addEventListener('contextmenu',event=>{
+      event.preventDefault();
+      window.currentSongContext=event.target.getAttribute('href');
+    },{once:true});
+  });
+  await nowPlayingDots.tap();
+  await page.waitForFunction(()=>window.currentSongContext?.startsWith('/track/'));
+  assert.equal(await page.evaluate(()=>window.openedWrongMenu),undefined);
+  await page.evaluate(()=>{
+    const widget=document.querySelector('[data-testid="now-playing-widget"]');
+    widget.querySelector('button[aria-haspopup="menu"]').remove();
+    const more=document.createElement('button');
+    more.setAttribute('data-testid','more-button');
+    more.hidden=true;
+    more.onclick=()=>{window.openedNativeCurrentSongMenu=true};
+    widget.append(more);
+  });
+  await nowPlayingDots.tap();
+  assert.equal(await page.evaluate(()=>window.openedNativeCurrentSongMenu),true);
+  await page.evaluate(()=>document.querySelector('[data-testid="now-playing-widget"] [data-testid="more-button"]').remove());
   // The now-playing picker can place its results inside the popup or use
   // a separate positioner. Both must fit between the native search and footer.
   for (const detached of [false,true]) {
-    await page.setViewportSize({width:360,height:620});
+    await page.setViewportSize({width:360,height:360});
     await page.evaluate(detached=>{
       document.body.insertAdjacentHTML('beforeend',`<div id="picker-fixture" style="transform:translateX(0)">
         <section id="picker" role="dialog" style="position:absolute;top:400px;left:100px;width:292px">
@@ -583,6 +617,7 @@ async function test(browser) {
       const fixture=document.querySelector('#picker-fixture');
       const list=`<div role="menu" id="picker-list" style="position:absolute;top:-180px;left:-80px;width:340px">
         <button role="menuitem">New playlist</button><button role="menuitemcheckbox" aria-checked="true">Liked Songs</button>
+        ${Array.from({length:24},(_,i)=>`<button role="menuitem">Mix ${i+1}</button>`).join('')}
         <button role="menuitemcheckbox" aria-checked="false">My Playlist #2</button></div>`;
       if(detached) fixture.insertAdjacentHTML('beforeend',list);
       else fixture.querySelector('footer').insertAdjacentHTML('beforebegin',list);
@@ -605,12 +640,26 @@ async function test(browser) {
         nodes.map(el=>[el.tagName,el.id,el.getBoundingClientRect().toJSON()]));
       throw new Error(`Playlist picker bounds (detached=${detached}): ${JSON.stringify(bounds)}`,{cause:error});
     });
+    const done=page.getByRole('button',{name:'Done'});
+    const footer=await done.boundingBox();
+    assert.ok(footer.y>=0 && footer.y+footer.height<=360,
+      JSON.stringify(await page.locator('#picker, #picker-list, #picker-done').evaluateAll(nodes=>nodes.map(el=>({
+        id:el.id, rect:el.getBoundingClientRect().toJSON(), scrollHeight:el.scrollHeight,
+        clientHeight:el.clientHeight, cap:el.style.getPropertyValue('--of-menu-height'),
+        limited:el.hasAttribute('data-onlyfy-playlist-limited')
+      })))));
+    const list=page.locator('#picker-list');
+    assert.equal(await list.evaluate(el=>{
+      el.scrollTop=el.scrollHeight;
+      return el.scrollTop>0 && document.querySelector('#picker').scrollTop===0;
+    }),true);
+    assert.deepEqual(await done.boundingBox(),footer);
     const filter=page.getByPlaceholder('Find a playlist');
     await filter.fill('other');
     await page.getByRole('menuitemcheckbox',{name:'My Playlist #2'}).waitFor({state:'hidden'});
     await filter.fill('my playlist');
     await page.getByRole('menuitemcheckbox',{name:'My Playlist #2'}).tap();
-    await page.getByRole('button',{name:'Done'}).tap();
+    await done.tap();
     assert.equal(await page.evaluate(()=>window.playlistSaved),true);
   }
   await page.setViewportSize({width:320,height:780});

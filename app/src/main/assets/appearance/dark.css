@@ -214,6 +214,9 @@ html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] :is(div,section,form,hea
 html.onlyfy-mobile-layout [data-onlyfy-playlist-footer] {
   margin: 0 !important;
 }
+html.onlyfy-mobile-layout [data-onlyfy-playlist-limited] {
+  overflow: clip !important;
+}
 html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] :is(input,button),
 html.onlyfy-mobile-layout [data-onlyfy-playlist-list] :is(button,[role="option"]) {
   min-height: var(--of-hit) !important;
@@ -223,16 +226,18 @@ html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] input {
   font-size: 16px !important;
 }
 html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] [data-onlyfy-playlist-list] {
+  box-sizing: border-box !important;
   position: static !important;
   inset: auto !important;
   transform: none !important;
   width: 100% !important;
-  max-height: none !important;
-  overflow: visible !important;
+  max-height: var(--of-menu-height, none) !important;
+  overflow: hidden auto !important;
+  overscroll-behavior: contain;
 }
 html.onlyfy-mobile-layout [data-onlyfy-playlist-space] {
   width: 100%;
-  height: var(--of-menu-height, 0px);
+  height: var(--of-menu-space, 0px);
   flex: none;
 }
 html.onlyfy-mobile-layout [data-onlyfy-playlist-list][data-onlyfy-floating-menu] {
@@ -482,6 +487,9 @@ html.onlyfy-mobile-layout [data-testid="now-playing-bar"] div:has(> [data-testid
   min-width: 0 !important;
   scrollbar-width: none;
 }
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"] div:has(> [data-testid="player-controls"]) + div:has([data-onlyfy-player-song-menu]) {
+  max-width: max(38vw, calc(3 * var(--of-hit))) !important;
+}
 html.onlyfy-mobile-layout [data-testid="now-playing-bar"] div:has(> [data-testid="player-controls"]) + div > div {
   max-width: 100% !important;
   width: auto !important;
@@ -517,6 +525,23 @@ html.onlyfy-mobile-layout [data-testid="now-playing-widget"] :is([data-testid="c
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-song-menu] {
+  display: inline-grid !important;
+  place-items: center;
+  flex: 0 0 var(--of-hit);
+  min-width: var(--of-hit);
+  min-height: var(--of-hit);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-subdued, #b3b3b3);
+  touch-action: manipulation;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-song-menu] svg {
+  width: 20px;
+  height: 20px;
 }
 @media (min-width: 700px) and (max-height: 520px) {
   html.onlyfy-mobile-layout [data-testid="now-playing-bar"] div:has(> div:nth-child(2) > [data-testid="player-controls"]) {
