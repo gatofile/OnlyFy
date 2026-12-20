@@ -362,12 +362,12 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } else if(!trusted(sender))return GeckoResult.fromValue(null);
         if("result".equals(data.optString("type"))){response(data);return GeckoResult.fromValue(null);}
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
-        if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(wireMessage(cancellation()));
+        if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return pollReply(cancellation());
         MainActivity phone=app.activity.get();
         if(pendingPhoneLayout!=0&&phone!=null&&phone.isPhoneVisible()){
             if(data.optInt("phoneLayoutRevision")==pendingPhoneLayout)pendingPhoneLayout=0;
             else try{
-                return GeckoResult.fromValue(new JSONObject().put("phoneLayoutRevision",pendingPhoneLayout)
+                return pollReply(new JSONObject().put("phoneLayoutRevision",pendingPhoneLayout)
                     .put("mobileLayout",app.savedMobileLayout()).put("pollDelay",450));
             }catch(org.json.JSONException ignored){}
         }
@@ -392,13 +392,16 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>1200)){
             markSent(request);
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+request.message.optString("action")+" id="+request.message.optInt("id"));
-            return GeckoResult.fromValue(wireMessage(request.message));
+            return pollReply(request.message);
         }
         return idlePoll();
     }
     private GeckoResult<Object> idlePoll(){
-        try{return GeckoResult.fromValue(new JSONObject().put("pollDelay",app.carRequested?(pending!=null?250:550):2500));}
+        try{return pollReply(new JSONObject().put("pollDelay",app.carRequested?(pending!=null?250:550):2500));}
         catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}
+    }
+    private GeckoResult<Object> pollReply(JSONObject reply) {
+        return GeckoResult.fromValue(reply == null ? null : reply.toString());
     }
     @Override public void onDisconnect(WebExtension.Port from) {
         if(from!=port)return;
