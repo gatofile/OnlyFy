@@ -1,9 +1,9 @@
 package app.onlyfy;
 
-/** The template reserves rows for paging controls; the remaining rows display tracks. */
+/** Android Auto reports the end of the visible range as an exclusive index. */
 final class CatalogPagination {
     private CatalogPagination() {}
-    static int pageSize(int availableRows,boolean hasMore){
-        return Math.max(0,availableRows-(hasMore?1:0));
+    static boolean reachedTail(int first,int last,int controls,int tracks){
+        return tracks>0&&last>=tracks+controls&&(first>0||tracks<3);
     }
 }

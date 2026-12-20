@@ -7,16 +7,17 @@ public final class CatalogPaginationTest {
             int total=420, next=0;
             boolean[] seen=new boolean[total];
             while(next<total){
-                boolean more=total-next>budget;
-                int end=Math.min(total,next+CatalogPagination.pageSize(budget,more));
-                int rows=2+(end-next)+(more?1:0);
+                int end=Math.min(total,next+budget);
+                int rows=2+(end-next);
                 if(rows>hostLimit||end<=next)throw new AssertionError("Invalid page size");
+                if(CatalogPagination.reachedTail(0,rows-1,2,end-next))throw new AssertionError("Advanced early");
+                if(!CatalogPagination.reachedTail(1,rows,2,end-next))throw new AssertionError("Tail did not advance");
                 for(int i=next;i<end;i++)seen[i]=true;
                 next=end;
             }
             for(boolean value:seen)if(!value)throw new AssertionError("Missing track");
         }
-        System.out.println("PASS: all 420 tracks reachable with More within each host row budget");
+        System.out.println("PASS: all 420 tracks reachable as the visible range reaches the end");
     }
 }
 

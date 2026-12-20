@@ -3,6 +3,7 @@ package app.onlyfy;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.media.ThumbnailUtils;
 import android.net.Uri;
 import android.os.Build;
@@ -183,8 +184,20 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
     }
 
-    static Action playbackAction(Runnable callback) {
-        return new Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener(callback::run).build();
+    static Action playbackAction(Runnable callback,Bitmap cover) {
+        if(cover==null)return new Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener(callback::run).build();
+        int red=0,green=0,blue=0;
+        int edge=cover.getWidth()-1;
+        for(int i=0;i<8;i++){
+            int offset=i*edge/7;
+            for(int pixel:new int[]{cover.getPixel(offset,0),cover.getPixel(offset,edge),
+                cover.getPixel(0,offset),cover.getPixel(edge,offset)}){
+                red+=Color.red(pixel);green+=Color.green(pixel);blue+=Color.blue(pixel);
+            }
+        }
+        int border=Color.rgb(red/32,green/32,blue/32);
+        return new Action.Builder().setIcon(new CarIcon.Builder(IconCompat.createWithBitmap(cover)).build())
+            .setBackgroundColor(CarColor.createCustom(border,border)).setOnClickListener(callback::run).build();
     }
 
     private static CarIcon icon(CarContext c,int res) {
@@ -255,12 +268,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
 
             generation++;lateRefreshes=0;nextCursor=null;loadingMore=false;playPending=false;target=id;title=CarBrowseBridge.SECTIONS.get(id);
             resetPages();
-            query="";items=Collections.emptyList();loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
-            // Switch the selected tab on the first tap, before its catalog request.
-            invalidate();scheduleQueue();
-            final int selectedGeneration=generation;
-            session.app.carBrowse.cancelInteractiveBrowse();
-            session.ui.post(()->{if(!destroyed&&id.equals(target)&&selectedGeneration==generation)load();});
+            query="";items=CarBrowseBridge.items(session.app.carBrowse.cached(id));
+            loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
+            if("search".equals(id))session.app.carBrowse.cancelInteractiveBrowse();
+            load();invalidate();scheduleQueue();
         }
         void scheduleQueue(){
             session.ui.removeCallbacks(refreshQueue);
@@ -359,13 +370,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     if(destroyed||session.closed||token!=generation)return;
                     boolean ok=response!=null&&response.optBoolean("ok");
                     if(ok){items=CarBrowseBridge.items(response);nextCursor=response.optJSONObject("nextCursor");listSignature=String.valueOf(response.optJSONArray("items"));session.loadArtwork(items);}
-                    else {items=Collections.emptyList();nextCursor=null;}
-                    loading=false;failed=!ok;
+                    loading=false;failed=!ok&&items.isEmpty();
                     if(ok)prefetchTracks();
                     invalidate();
                     // A header can mount before the song rows; keep Play available
                     // and refresh the details once more without another tap.
-                    if(ok && ((depth>0 && items.size()==1 && items.get(0).getMediaId().startsWith(CarBrowseBridge.PLAY)) || (search && items.isEmpty() && response.optBoolean("needsRefresh"))) && lateRefreshes++<2)
+                    if((!ok&&tabs&&!search || ok&&((depth>0 && items.size()==1 && items.get(0).getMediaId().startsWith(CarBrowseBridge.PLAY)) || (search && items.isEmpty() && response.optBoolean("needsRefresh")))) && lateRefreshes++<2)
                         session.ui.postDelayed(()->{if(visible&&!destroyed&&token==generation&&!loading)load();},1200L);
                 });
             });
@@ -422,9 +432,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         private SectionedItemTemplate.Builder sectionTemplate() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
-            // API 9 hosts supply the playback surface alongside the catalog.
-            if(session.controller!=null&&getCarContext().getCarAppApiLevel()<9)
-                b.addAction(playbackAction(session::player));
+            Bitmap cover=session.currentArtwork();
+            // API 9 supplies its own playback entry when we have no cover.
+            if(session.controller!=null&&(cover!=null||getCarContext().getCarAppApiLevel()<9))
+                b.addAction(playbackAction(session::player,cover));
             return b;
         }
         private List<MediaBrowser.MediaItem> catalogRows(){
@@ -440,7 +451,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 else b.setLoading(true);
                 return b.build();
             }
-            if(loading||playPending)return b.setLoading(true).build();
+            if((loading&&items.isEmpty())||playPending)return b.setLoading(true).build();
             // The library, queue and entity detail screens are plain lists.
             // Home alone uses the original shelf order with image tiles.
             final boolean home="home".equals(target);
@@ -459,7 +470,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 resetScroll=false;
                 int start=listStart;
                 boolean overflow=display.size()-start>budget||nextCursor!=null;
-                int end=Math.min(display.size(),start+CatalogPagination.pageSize(budget,overflow));
+                int end=Math.min(display.size(),start+budget);
                 int controls=listControls?2:0;
                 int token=generation;
                 if(!tabs)section.setTitle(title);
@@ -468,14 +479,15 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
                 }
                 for(int i=start;i<end;i++)section.addItem(row(display.get(i)));
-                if(overflow)section.addItem(requestedPage>=0
-                    ?new Row.Builder().setTitle("Loading more tracks…").build()
-                    :button("More",R.drawable.ic_car_queue,()->more(end)));
-                if(end>start||controls>0||overflow){
+                if(end>start||controls>0){
                     section.setOnItemVisibilityChangedListener((first,last)->{
                         if(!visible||destroyed||token!=generation||start!=listStart)return;
                         int from=start+Math.max(0,first-controls),to=Math.min(end,start+last-controls+4);
                         if(from<to)session.loadArtwork(display.subList(from,to));
+                        if(overflow&&requestedPage<0&&CatalogPagination.reachedTail(first,last,controls,end-start))
+                            session.ui.post(()->{
+                                if(visible&&!destroyed&&token==generation&&start==listStart&&!playPending&&requestedPage<0)more(end);
+                            });
                     });
                     b.addSection(section.build());
                 }

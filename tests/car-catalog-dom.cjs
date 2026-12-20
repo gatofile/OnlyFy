@@ -206,6 +206,23 @@ const {chromium}=require("playwright-core");
  });
  const stalled=await req("searchBrowse","Stalled");
  assert.equal(stalled.redirect,"/search/Stalled");
+ await page.evaluate(()=>{
+   const root=document.querySelector("main");
+   root.innerHTML='<a href="/track/old">Previous search result</a>';
+   const home=document.createElement("button");
+   home.dataset.testid="home-button";
+   document.body.prepend(home);
+   window.homeClicks=0;
+   home.onclick=()=>{
+     window.homeClicks++;
+     history.pushState({},"","/");
+     root.prepend("Home");
+     setTimeout(()=>root.innerHTML='<a href="/collection/tracks">Liked Songs</a>',650);
+   };
+ });
+ const returnedHome=await req("browse","home",{refresh:true});
+ assert.deepEqual(returnedHome.items.map(x=>[x.title,x.artwork]),[["Liked Songs","https://misc.scdn.co/liked-songs/liked-songs-640.png"]]);
+ assert.equal(await page.evaluate(()=>window.homeClicks),1);
  // The header can appear immediately while the actual list is still blank.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/longlist");

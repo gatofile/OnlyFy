@@ -417,16 +417,22 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     private void checkCarTemplateModels() {
         runOnMainSync(()->{
-            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{});
+            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{},null);
             check(action.getType()==androidx.car.app.model.Action.TYPE_MEDIA_PLAYBACK && action.getOnClickDelegate()!=null,
                 "Use the host media playback action with the app callback");
             androidx.car.app.model.CarIcon icon=new androidx.car.app.model.CarIcon.Builder(
                 androidx.core.graphics.drawable.IconCompat.createWithResource(getTargetContext(),R.drawable.ic_car_now_playing)).build();
+            android.graphics.Bitmap cover=android.graphics.Bitmap.createBitmap(16,16,android.graphics.Bitmap.Config.ARGB_8888);
+            int edge=android.graphics.Color.rgb(90,60,30);
+            cover.eraseColor(edge);
+            androidx.car.app.model.Action withCover=CarPlaybackTemplateService.playbackAction(()->{},cover);
+            check(withCover.getIcon()!=null&&withCover.getBackgroundColor().equals(androidx.car.app.model.CarColor.createCustom(edge,edge)),
+                "Playback shortcut must use the cover and matching edge color");
             androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
             androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
-                .addAction(action).setScrollStatePersistenceStrategy(androidx.car.app.model.SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP)
+                .addAction(withCover).setScrollStatePersistenceStrategy(androidx.car.app.model.SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP)
                 .addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
             androidx.car.app.model.Row largeCover=new androidx.car.app.model.Row.Builder().setTitle("Now playing")
                 .setImage(icon,androidx.car.app.model.Row.IMAGE_TYPE_LARGE).setOnClickListener(()->{}).build();

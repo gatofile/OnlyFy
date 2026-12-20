@@ -28,7 +28,8 @@ public final class CarArtworkProvider extends ContentProvider {
         if(!"https".equals(uri.getScheme()) || host==null || uri.getUserInfo()!=null ||
             (uri.getPort()!=-1 && uri.getPort()!=443) ||
             !(host.equals("i.scdn.co")||host.equals("mosaic.scdn.co")||host.equals("image-cdn-ak.spotifycdn.com")||
-              host.equals("image-cdn-fa.spotifycdn.com")||host.equals("wrapped-images.spotifycdn.com"))) return null;
+              host.equals("image-cdn-fa.spotifycdn.com")||host.equals("wrapped-images.spotifycdn.com")||
+              (host.equals("misc.scdn.co")&&uri.getPath()!=null&&uri.getPath().matches("/liked-songs/liked-songs-[0-9]+\\.png")))) return null;
         try {
             byte[] digest=MessageDigest.getInstance("SHA-256").digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             StringBuilder id=new StringBuilder();for(byte b:digest)id.append(String.format(Locale.ROOT,"%02x",b&255));

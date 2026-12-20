@@ -100,7 +100,9 @@
   function artworkUrl(value) {
     try {
       const url=new URL(value,location.origin);
-      if(url.protocol==="https:"&&/^(i|mosaic)\.scdn\.co$|^(image-cdn-ak|image-cdn-fa|wrapped-images)\.spotifycdn\.com$/.test(url.hostname))return url.href;
+      if(url.protocol!=="https:"||url.username||url.password||url.port)return "";
+      if(/^(i|mosaic)\.scdn\.co$|^(image-cdn-ak|image-cdn-fa|wrapped-images)\.spotifycdn\.com$/.test(url.hostname)||
+         url.hostname==="misc.scdn.co"&&/^\/liked-songs\/liked-songs-\d+\.png$/.test(url.pathname))return url.href;
     } catch(_) {}
     return "";
   }
@@ -109,7 +111,7 @@
     const images=[...(el.matches?.("img")?[el]:[]),...(el.querySelectorAll?.("img,source")||[])];
     for(const img of images) {
       for(const src of [img.currentSrc,img.getAttribute?.("src"),img.getAttribute?.("data-src"),
-          ...(img.getAttribute?.("srcset")||"").split(",").map(x=>x.trim().split(/\s+/)[0])]) {
+          ...(img.getAttribute?.("srcset")||img.getAttribute?.("data-srcset")||"").split(",").map(x=>x.trim().split(/\s+/)[0])]) {
         const url=artworkUrl(src);if(url)return url;
       }
     }
@@ -135,7 +137,16 @@
     return candidate;
   }
   function visual(row,link,p,source) {
-    const artwork=imageFrom(row)||imageFrom(link);
+    let artwork=imageFrom(row)||imageFrom(link);
+    if(!artwork&&p==="/collection/tracks"){
+      for(const node of [row,...(row?.querySelectorAll?.('div,span,figure')||[])]){
+        const background=node?.nodeType===1?getComputedStyle(node).backgroundImage:"";
+        const match=/url\(\s*["']?([^)"']+)["']?\s*\)/i.exec(background||"");
+        artwork=artworkUrl(match?.[1]);
+        if(artwork)break;
+      }
+      artwork ||= "https://misc.scdn.co/liked-songs/liked-songs-640.png";
+    }
     const kind=p.includes("/onlyfy-local/")?p.split("/")[2]:p.split("/")[1];
     let section=(row||link)?.closest?.("section,[data-testid=home-shelf],[data-testid=content-section]");
     let heading=section?.querySelector?.("h2,h3,[data-testid=section-title]");
@@ -670,6 +681,8 @@
     if(["library","playlists","artists","albums"].includes(target)) return libraryBrowse(target,progress,allowScroll);
     if(target==="queue")return queueBrowse(allowScroll);
     let p=target==="home"?"/":target==="search"?"/search":target==="songs"?"/collection/tracks":path(target);
+    const oldHomePaths=target==="home"&&!sameRoute(route(),"/")
+      ?entries(main(),null,route()).map(row=>row.path).join("|"):"";
     if(target.startsWith("/onlyfy-local/") && !target.startsWith("/onlyfy-local/track/")) {
       p=await openRenderedEntity(target);
       if(!p)return [];
@@ -683,8 +696,13 @@
       if(!items.length&&!cursor)throw new NavigationNeeded(p);
       return [{path:p,title:"Play all",subtitle:"",playAll:true},...items];
     }
-    await waitFor(()=>surfaceReady(p)&&entries(main(),kind,p).length,8500);
-    if(!surfaceReady(p))throw new NavigationNeeded(p);
+    const ready=await waitFor(()=>{
+      if(!surfaceReady(p))return false;
+      const signature=entries(main(),kind,p).map(row=>row.path).join("|");
+      return signature&&signature!==oldHomePaths;
+    },8500);
+    if(currentToken?.cancelled)return [];
+    if(!ready)throw new NavigationNeeded(p);
     return (await collect(main(),kind,p,false,progress,allowScroll)).filter(x=>x.path!==p||x.playAll);
   }
   function clickPlay(button) {
