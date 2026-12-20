@@ -41,7 +41,7 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 <div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button data-testid="search-icon">⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button data-testid="friend-activity-button" aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
 <div id="Desktop_LeftSidebar_Id"><nav style="width:72px"><div id="library-body" class="compact" style="width:72px;overflow:auto;height:100%">
 <header><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button></header>
-<div role="tablist"><button>Playlists</button><button>Artists</button></div>
+<button data-testid="expand-button" aria-label="Expand library sidebar">↗</button><div role="tablist"><button>Playlists</button><button>Artists</button></div>
 <div class="list-scroll"><div role="grid" style="min-width:500px"><div role="row"><div role="gridcell">
 <a href="#mix" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none"></i>
 <div style="min-width:0"><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div>
@@ -49,7 +49,7 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 <div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px"><div class="h1AjDPMDbQn9UTUl6owY" style="background:linear-gradient(red,black)">Playlist</div></div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
-<div><div id="track" data-testid="now-playing-widget"><div id="art"></div><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><small>Artist name</small></div></div></div>
+<div><div id="track" data-testid="now-playing-widget"><img id="art" data-testid="cover-art-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><small>Artist name</small></div></div></div>
 <div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button data-testid="control-button-repeat">↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div><div data-testid="connect-bar" style="min-height:18px"> </div></aside></footer>
@@ -204,6 +204,11 @@ async function test(browser) {
       }
     }
     assert.equal(await page.locator("#onlyfy-share-track").count(),0);
+    assert.ok(await page.locator('#play').evaluate((el,portrait)=>{
+      const {x,width}=el.getBoundingClientRect();
+      const row=el.parentElement.getBoundingClientRect();
+      return Math.abs(x+width/2-(portrait?innerWidth/2:row.x+row.width/2))<3;
+    },height>width));
     // Home has a single vertical scroll owner. Navigation and play controls
     // must not move when the page itself scrolls.
     const mainScroll=page.locator('#home-scroll');
@@ -348,6 +353,7 @@ async function test(browser) {
     const clicks=await page.evaluate(()=>window.libraryToggles);
     await page.locator('#onlyfy-library').tap();
     await page.locator('#library-title').waitFor();
+    assert.equal(await page.getByRole('button',{name:'Expand library sidebar',includeHidden:true}).isVisible(),false);
     assert.equal(await page.evaluate(()=>window.libraryToggles),clicks+1);
     assert.equal(await libraryControl.getAttribute('aria-label'),'Library');
     assert.equal(await libraryControl.getAttribute('aria-expanded'),'true');
@@ -581,6 +587,30 @@ async function test(browser) {
       r.left>=repeat.right-1 && Math.abs(r.y-repeat.y)<2 && r.bottom<=seek.top+2 &&
       el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
   }));
+  const cover=page.getByRole('button',{name:'Open Now Playing'});
+  const expanded=page.locator('[data-onlyfy-now-playing]');
+  const fullCover=expanded.locator('[data-onlyfy-now-playing-art]');
+  await page.evaluate(()=>{
+    window.expandedPlayClicks=0;
+    window.originalPlay=document.querySelector('#play');
+    window.originalPlay.addEventListener('click',()=>window.expandedPlayClicks++);
+  });
+  await cover.tap();
+  await expanded.getByRole('heading',{name:'Now playing'}).waitFor();
+  assert.ok(await fullCover.evaluate(el=>el.getBoundingClientRect().width>innerWidth*.7 && el.src===document.querySelector('#art').src));
+  assert.ok(await expanded.getByText('Artist name',{exact:true}).isVisible());
+  await expanded.locator('#play').tap();
+  assert.equal(await page.evaluate(()=>window.expandedPlayClicks),1);
+  assert.ok(await expanded.locator('#play').evaluate(el=>el===window.originalPlay));
+  await page.evaluate(()=>document.querySelector('#art').src+='#next-cover');
+  await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-art]')?.src.endsWith('#next-cover'));
+  await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
+  await expanded.waitFor({state:'detached'});
+  assert.equal(await cover.getAttribute('aria-expanded'),'false');
+  await cover.press('Enter');
+  await expanded.waitFor();
+  await page.keyboard.press('Escape');
+  await expanded.waitFor({state:'detached'});
   await page.evaluate(()=>{
     const widget=document.querySelector('[data-testid="now-playing-widget"]');
     const plus=document.createElement('button');

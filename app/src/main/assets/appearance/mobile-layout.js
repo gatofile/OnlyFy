@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.30b";
+  const APP_VERSION = "1.5.31b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -819,9 +819,82 @@
     const widget = player.querySelector('[data-testid="now-playing-widget"]') || player;
     return widget.querySelector(PLAYER_TRACK) || widget.querySelector('[data-testid="context-item-info-title"]');
   }
+  const PLAYER_ART = 'img[data-testid="cover-art-image"],[data-testid="cover-art"] img';
+  let coverTrigger = null;
+  let expandedPlayer = null;
+
+  function closeExpandedPlayer(restoreFocus = true) {
+    if (!expandedPlayer) return;
+    const {player,header,art} = expandedPlayer;
+    lowerMenu(player,expandedPlayer);
+    player.removeAttribute("data-onlyfy-now-playing");
+    header.remove();
+    art.remove();
+    expandedPlayer = null;
+    coverTrigger?.control.setAttribute("aria-expanded","false");
+    if (restoreFocus) coverTrigger?.control.focus({preventScroll:true});
+  }
+
+  function openExpandedPlayer() {
+    if (expandedPlayer || !coverTrigger) return;
+    const {player,image,control} = coverTrigger;
+    const header = document.createElement("header");
+    header.setAttribute("data-onlyfy-now-playing-header","");
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "‹ Back";
+    close.setAttribute("aria-label","Close Now Playing");
+    close.addEventListener("click",()=>closeExpandedPlayer());
+    const heading = document.createElement("h2");
+    heading.textContent = "Now playing";
+    header.append(close,heading);
+    const art = document.createElement("img");
+    art.setAttribute("data-onlyfy-now-playing-art","");
+    art.alt = "";
+    art.src = image.currentSrc || image.src;
+    player.prepend(header,art);
+    expandedPlayer = {player,header,art};
+    player.setAttribute("data-onlyfy-now-playing","");
+    control.setAttribute("aria-expanded","true");
+    liftMenu(player,expandedPlayer);
+    close.focus({preventScroll:true});
+  }
+
+  function syncPlayerCover(player) {
+    const widget = player?.querySelector('[data-testid="now-playing-widget"]');
+    const image = player?.querySelector(PLAYER_ART) || widget?.querySelector("img");
+    const hasSource = image && (image.getAttribute("src") || image.getAttribute("srcset"));
+    const control = hasSource && (image.closest("button,a[href]") || image);
+    if (coverTrigger && coverTrigger.control !== control) {
+      for (const [name,value] of coverTrigger.attributes) {
+        if (value === null) coverTrigger.control.removeAttribute(name);
+        else coverTrigger.control.setAttribute(name,value);
+      }
+      coverTrigger.control.removeAttribute("data-onlyfy-open-player");
+      coverTrigger = null;
+    }
+    if (expandedPlayer && (expandedPlayer.player !== player || !control)) closeExpandedPlayer(false);
+    if (!control) return;
+    if (!coverTrigger) {
+      const attributes = new Map(["role","tabindex","aria-label","aria-expanded"].map(name=>[name,control.getAttribute(name)]));
+      coverTrigger = {player,image,control,attributes};
+      control.setAttribute("data-onlyfy-open-player","");
+      if (!control.matches("button,a[href]")) {
+        control.setAttribute("role","button");
+        control.tabIndex = 0;
+      }
+      control.setAttribute("aria-label","Open Now Playing");
+      control.setAttribute("aria-expanded",String(!!expandedPlayer));
+    }
+    coverTrigger.image = image;
+    const src = image.currentSrc || image.src;
+    if (expandedPlayer && expandedPlayer.art.src !== src) expandedPlayer.art.src = src;
+  }
+
   let playerSongMenu = null;
   function syncPlayerSongMenu() {
     const player = enabled ? document.querySelector(PLAYER) : null;
+    syncPlayerCover(player);
     const host = player && currentSong(player) &&
       (player.querySelector('[data-testid="general-controls"]') ||
        player.querySelector('[data-testid="control-button-repeat"]')?.parentElement);
@@ -1269,6 +1342,7 @@
       if (route !== paneRoute) {
         const previous = paneRoute;
         paneRoute = route;
+        closeExpandedPlayer(false);
         // A native SPA navigation may not emit popstate. Dismiss overlays
         // after content navigation, not when merely changing a queue item.
         if (enabled && route !== "/lyrics" && previous !== "/lyrics") dismissPlayerPanesForSearch();
@@ -1375,8 +1449,11 @@
     });
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset", "aria-describedby", "aria-controls", "src"]
+      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset", "aria-describedby", "aria-controls", "src", "srcset"]
     });
+    document.addEventListener("load",event=>{
+      if (expandedPlayer && event.target === coverTrigger?.image) syncPlayerCover(expandedPlayer.player);
+    },true);
     forceMaximumVolume();
     document.addEventListener("pointerdown", event => {
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
@@ -1441,6 +1518,12 @@
       if (event.target.closest(SEARCH_TRACK) && !event.target.closest('button,a')) closeSearchAfterPlayback();
     }, true);
     document.addEventListener("click", event => {
+      if (enabled && coverTrigger?.control.contains(event.target)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        openExpandedPlayer();
+        return;
+      }
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
       else if (!event.target.closest("#" + ITEM_ID)) accountMenu = false;
       if (enabled && event.isTrusted && libraryOpen) {
@@ -1455,6 +1538,7 @@
       if (enabled && event.target.closest(PLAYER)) {
         for (const [kind, selector] of Object.entries(PLAYER_BUTTONS)) {
           if (!event.target.closest(selector)) continue;
+          closeExpandedPlayer(false);
           preferredPane = kind;
           if (libraryOpen) showLibrary(false);
           if (kind === "queue") {
@@ -1515,9 +1599,20 @@
       const rail=document.querySelector(LIBRARY);
       if(rail){previousLocation=location.pathname;showLibrary(true);expandLibrary(rail);scheduleScan();}
     });
-    window.addEventListener("popstate", () => { showLibrary(false); syncSearchVisibility(); scheduleScan(); });
+    window.addEventListener("popstate", () => { closeExpandedPlayer(false); showLibrary(false); syncSearchVisibility(); scheduleScan(); });
     document.addEventListener("keydown", event => {
+      if (enabled && event.target === coverTrigger?.control && ["Enter"," "].includes(event.key)) {
+        event.preventDefault();
+        openExpandedPlayer();
+        return;
+      }
       if (event.key === "Escape") {
+        if (expandedPlayer && !playlistPicker && !confirmations.size && !fittedDialogs.size &&
+            ![...positionedMenus.keys()].some(visible)) {
+          event.preventDefault();
+          closeExpandedPlayer();
+          return;
+        }
         if (libraryOpen) {
           showLibrary(false);
           document.getElementById(LIBRARY_BUTTON)?.focus();
