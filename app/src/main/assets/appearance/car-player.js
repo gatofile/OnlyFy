@@ -271,8 +271,12 @@
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();
         else document.querySelectorAll("audio").forEach(a=>a.pause());
       }
-    } else { lastResult={id:token.id,...result,documentId,modes:modes()}; send(lastResult); }
-    active=null;
+      active=null;
+    } else {
+      active=null;
+      lastResult={id:token.id,...result,documentId,modes:modes()};
+      send(lastResult);
+    }
   }
   let started=false;
   function startBridge(){

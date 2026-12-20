@@ -972,7 +972,9 @@
         if(listed&&detailPath(listed)&&["library","playlists","albums","artists"].includes(request.entry?.source)&&!sameRoute(route(),listed))
           throw new NavigationNeeded(listed);
         nextCursor=null;
-        const items=await browse(target,null,request.allowScroll===true,request.refresh===true,request.cursor);
+        const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
+          ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
+        const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor);
         const libraryItems=target==="home"?entries(library(),null,"library"):[];
         return {ok:items.length>0 || (target==="library" && !!library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]')) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(libraryItems.length?{libraryItems}:{})};
       }

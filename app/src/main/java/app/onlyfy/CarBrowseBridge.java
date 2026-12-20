@@ -186,7 +186,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         try{
             JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
             if("playList".equals(action))message.put("shuffle",shuffle);
-            if(cursor!=null)message.put("cursor",cursor);
+            if(cursor!=null){
+                message.put("cursorScroll",cursor.optInt("scroll"));
+                message.put("cursorSkip",cursor.optInt("skip"));
+            }
             if(target.startsWith("/onlyfy-local/")||"play".equals(action)||("browse".equals(action)&&path(target))){
                 String resolved=resolvedPaths.get(target);
                 if(resolved!=null)message.put("resolvedRoute",resolved);
@@ -272,7 +275,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(!ready||port==null||pending==null||pending.sentAt!=0)return;
         if(!pending.previousDocument.isEmpty()&&pending.previousDocument.equals(portDocument))return;
         if(!pending.expectedRoute.isEmpty()&&!sameRoute(pending.expectedRoute,route(port)))return;
-        try{markSent(pending);port.postMessage(wireMessage(pending.message));}
+        try{
+            markSent(pending);port.postMessage(wireMessage(pending.message));
+            if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+pending.message.optString("action")+" on port");
+        }
         catch(RuntimeException ignored){pending.sentAt=0;}
     }
     @Override public void onPortMessage(Object msg,WebExtension.Port from) {
@@ -373,18 +379,19 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
         if(pending==null || !("shuffle".equals(pending.message.optString("action"))||"repeat".equals(pending.message.optString("action"))))updateModes(data);
         Pending request=pending;
-        if(request==null){
-            try{return GeckoResult.fromValue(new JSONObject().put("pollDelay",app.carRequested?450:2500));}catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}
-        }
-        if(!request.previousDocument.isEmpty()&&request.previousDocument.equals(data.optString("documentId")))return GeckoResult.fromValue(null);
-        if(!request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return GeckoResult.fromValue(null);
+        if(request==null || !request.previousDocument.isEmpty()&&request.previousDocument.equals(data.optString("documentId")) ||
+            !request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return idlePoll();
         long now=SystemClock.elapsedRealtime();
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>4500)){
             markSent(request);
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+request.message.optString("action")+" id="+request.message.optInt("id"));
             return GeckoResult.fromValue(wireMessage(request.message));
         }
-        return GeckoResult.fromValue(null);
+        return idlePoll();
+    }
+    private GeckoResult<Object> idlePoll(){
+        try{return GeckoResult.fromValue(new JSONObject().put("pollDelay",app.carRequested?450:2500));}
+        catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}
     }
     @Override public void onDisconnect(WebExtension.Port from) {
         if(from!=port)return;
