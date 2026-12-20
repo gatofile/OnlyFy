@@ -521,6 +521,19 @@ html.onlyfy-mobile-layout [data-onlyfy-playback-controls] {
   padding-inline: var(--of-hit) !important;
   gap: 0 !important;
 }
+html.onlyfy-mobile-layout [data-onlyfy-playback-controls] [data-onlyfy-transport-path] {
+  display: contents !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playback-controls] [data-onlyfy-transport-slot] {
+  grid-row: 1;
+  justify-self: center;
+  margin-inline: 0 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="1"] { grid-column: 1; }
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="2"] { grid-column: 2; }
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="3"] { grid-column: 3; }
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="4"] { grid-column: 4; }
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="5"] { grid-column: 5; }
 @media (max-width: 330px) {
   html.onlyfy-mobile-layout [data-testid="now-playing-bar"] div:has(> div:nth-child(2) > [data-testid="player-controls"]) {
     padding-inline: 6px !important;

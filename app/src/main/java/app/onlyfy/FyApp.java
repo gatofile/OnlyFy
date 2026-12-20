@@ -21,6 +21,7 @@ public final class FyApp extends Application {
     private CarBrowserDisplay carDisplay;
     boolean carRequested, restorePhoneLayout;
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
+    final PhoneUiBridge phoneUi = new PhoneUiBridge(this);
     private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
     String title = "Spotify", artist = "", error;
@@ -56,8 +57,7 @@ public final class FyApp extends Application {
         network.speculativeConnect("https://open.spotify.com/");
         network.speculativeConnect("https://accounts.spotify.com/");
         network.speculativeConnect("https://i.scdn.co/");
-        // Match the original 1.1.7 desktop edition exactly. Responsive styling is opt-in
-        // through the appearance extension; the browser viewport must remain desktop by default.
+        // Keep the desktop site and choose its viewport from the phone layout preference.
         session = new GeckoSession(new GeckoSessionSettings.Builder()
             .usePrivateMode(false).suspendMediaWhenInactive(false)
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
@@ -73,12 +73,14 @@ public final class FyApp extends Application {
             }
             @Override public void onPlay(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (closing) return;
+                boolean started = !playing || media != m;
                 ui.removeCallbacks(transitionEnd);
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 PlaybackService.playing(FyApp.this);
                 session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
                 MainActivity current = activity.get();
                 if (current != null) { ui.post(current::updateMiniPlayer); ui.post(current::showSpotifyConflictWarning); }
+                if (started) notifyPhonePlaybackStarted();
             }
             @Override public void onPause(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
@@ -99,9 +101,12 @@ public final class FyApp extends Application {
             }
             @Override public void onMetadata(GeckoSession s, org.mozilla.geckoview.MediaSession m, org.mozilla.geckoview.MediaSession.Metadata data) {
                 String nextTitle = data.title == null ? "Spotify" : data.title;
+                String nextArtist = data.artist == null ? "" : data.artist;
+                boolean trackChanged = data.title != null && (!title.equals(nextTitle) || !artist.equals(nextArtist));
                 if (!title.equals(nextTitle)) artwork = null;
                 title = nextTitle;
-                artist = data.artist == null ? "" : data.artist;
+                artist = nextArtist;
+                if (playing && trackChanged) notifyPhonePlaybackStarted();
                 PlaybackService.refresh();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 long request = ++artworkGeneration;
@@ -132,6 +137,14 @@ public final class FyApp extends Application {
         session.open(runtime);
         session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
         installExtensions();
+    }
+
+    private void notifyPhonePlaybackStarted() {
+        MainActivity phone = activity.get();
+        if (phone != null && phone.isPhoneVisible() &&
+                phone.getWindowManager().getDefaultDisplay().getDisplayId() == android.view.Display.DEFAULT_DISPLAY) {
+            phoneUi.playbackStarted();
+        }
     }
 
     /** Android Auto has no phone window. Use an ordinary GeckoView on a
@@ -244,6 +257,7 @@ public final class FyApp extends Application {
                 (extension.metaData == null ? "" : " " + extension.metaData.version));
         if ("appearance".equals(folder)) {
             session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy_car");
+            session.getWebExtensionController().setMessageDelegate(extension, phoneUi, "onlyfy_phone");
             extension.setMessageDelegate(carBrowse,"onlyfy_car_bg");
         }
         extension.setTabDelegate(new WebExtension.TabDelegate() {});

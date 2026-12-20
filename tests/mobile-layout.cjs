@@ -50,7 +50,7 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
 <div><div id="track" data-testid="now-playing-widget"><img id="art" data-testid="cover-art-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><small>Artist name</small></div></div></div>
-<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button data-testid="control-button-repeat">↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
+<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><div><button data-testid="control-button-shuffle">⤨</button></div><div id="transport-middle" style="display:flex;gap:12px"><button data-testid="control-button-skip-back">◀</button><div><button id="play" data-testid="control-button-playpause">▶</button></div><button data-testid="control-button-skip-forward">▶</button></div><button data-testid="control-button-repeat">↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div><div data-testid="connect-bar" style="min-height:18px"> </div></aside></footer>
 <div id="expanded-panel-portal" style="grid-area:right-sidebar"><section><h2>Now Playing</h2><ol><li>Related song</li></ol></section></div>
@@ -68,6 +68,14 @@ async function test(browser) {
       window.mode=mode;
     };
     window.browser={storage:{local:{get:async()=>window.setting===undefined?{}:{onlyfyMobileLayout:window.setting},set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
+    window.browser.runtime={connectNative:name=>{
+      if(name!=="onlyfy_phone") throw new Error("Unexpected native port");
+      return {
+        onMessage:{addListener:listener=>window.receivePhoneMessage=listener},
+        onDisconnect:{addListener:()=>{}},
+        postMessage:state=>window.reportedPhoneMenu=state.menuOpen
+      };
+    }};
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>window.mode==="mobile"&&document.getElementById("onlyfy-library"));
@@ -206,7 +214,7 @@ async function test(browser) {
     assert.equal(await page.locator("#onlyfy-share-track").count(),0);
     assert.ok(await page.locator('#play').evaluate((el,portrait)=>{
       const {x,width}=el.getBoundingClientRect();
-      const row=el.parentElement.getBoundingClientRect();
+      const row=el.closest('[data-testid="general-controls"]').getBoundingClientRect();
       return Math.abs(x+width/2-(portrait?innerWidth/2:row.x+row.width/2))<3;
     },height>width));
     // Home has a single vertical scroll owner. Navigation and play controls
@@ -318,7 +326,8 @@ async function test(browser) {
       assert.deepEqual(await page.locator('footer').boundingBox(),playerBefore);
       assert.equal(await page.evaluate(()=>!!document.fullscreenElement), false);
       if (width===390) {
-        await page.getByRole('button',{name:'Open Now Playing'}).tap();
+        if (kind==='queue') await page.evaluate(()=>window.receivePhoneMessage({type:'playback-started'}));
+        else await page.getByRole('button',{name:'Open Now Playing'}).tap();
         const expanded=page.locator('[data-onlyfy-now-playing]');
         await expanded.waitFor();
         assert.ok(await expanded.evaluate(el=>{
@@ -327,7 +336,12 @@ async function test(browser) {
           return getComputedStyle(el).display==='grid' && art.width>innerWidth*.7 &&
             art.bottom<=controls.top && controls.bottom<=innerHeight;
         }));
-        await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
+        assert.equal(await button.getAttribute('aria-pressed'),'false');
+        await page.waitForFunction(()=>window.reportedPhoneMenu===true);
+        await page.evaluate(()=>window.receivePhoneMessage({type:'back'}));
+        await expanded.waitFor({state:'detached'});
+        await panel.waitFor({state:'detached'});
+        await button.tap();
         await panel.waitFor();
       }
       if(process.env.SHOTS) await page.screenshot({path:'phone-screens/'+kind+width+'.jpg',quality:80});
@@ -622,12 +636,24 @@ async function test(browser) {
     document.querySelector('[data-testid="now-playing-widget"]').addEventListener('contextmenu', event=>{
       event.preventDefault();
       window.expandedSongMenuOpened=event.target.getAttribute('href');
+      document.body.insertAdjacentHTML('beforeend','<div role="menu" id="expanded-song-actions"><button role="menuitem">Go to album</button></div>');
+      const menu=document.querySelector('#expanded-song-actions');
+      menu.onkeydown=key=>{if(key.key==='Escape') menu.remove()};
     },{once:true});
   });
   await nowPlayingDots.tap();
   await page.waitForFunction(()=>window.expandedSongMenuOpened?.startsWith('/track/'));
+  const songActions=page.locator('#expanded-song-actions');
+  await page.waitForFunction(()=>document.querySelector('#expanded-song-actions')?.hasAttribute('data-onlyfy-floating-menu'));
+  await page.evaluate(()=>window.receivePhoneMessage({type:'back'}));
+  await songActions.waitFor({state:'detached'});
+  assert.ok(await expanded.isVisible());
   assert.ok(await fullCover.evaluate(el=>el.getBoundingClientRect().width>innerWidth*.7 && el.src===document.querySelector('#art').src));
   assert.ok(await expanded.getByText('Artist name',{exact:true}).isVisible());
+  assert.ok(await expanded.locator('#play').evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return Math.abs(r.x+r.width/2-innerWidth/2)<2;
+  }));
   await expanded.locator('#play').tap();
   assert.equal(await page.evaluate(()=>window.expandedPlayClicks),1);
   assert.ok(await expanded.locator('#play').evaluate(el=>el===window.originalPlay));

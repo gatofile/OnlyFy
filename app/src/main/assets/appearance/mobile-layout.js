@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.32b";
+  const APP_VERSION = "1.5.33b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -228,7 +228,7 @@
     const parent = item?.closest(MENU_SELECTOR);
     menuTrigger = parent ? {item,parent} : null;
     for (const state of positionedMenus.values())
-      if (item && item === state.trigger) state.dismissed = false;
+      if ((item && item === state.trigger) || (!parent && !state.parent)) state.dismissed = false;
   }
 
   function fitMenus(picker,modal) {
@@ -849,6 +849,38 @@
   const PLAYER_ART = 'img[data-testid="cover-art-image"],[data-testid="cover-art"] img';
   let coverTrigger = null;
   let expandedPlayer = null;
+  let expandRequest = null;
+
+  function requestExpandedPlayer(automatic = false) {
+    if (!enabled || expandedPlayer || expandRequest || document.hidden) return;
+    expandRequest = {automatic, expires:performance.now()+3000, dismissUntil:0};
+    setTimeout(scheduleScan, 3000);
+    scheduleScan();
+  }
+
+  function finishExpandRequest(modal) {
+    if (!expandRequest) return;
+    const now = performance.now();
+    if (!enabled || document.hidden || now >= expandRequest.expires) {
+      expandRequest = null;
+      return;
+    }
+    if (!coverTrigger || modal || playlistPicker || (expandRequest.automatic && activeMenu())) return;
+    const {player} = coverTrigger;
+    const panes = Object.entries(PLAYER_BUTTONS).map(([kind,selector])=>[kind,player.querySelector(selector)]);
+    const selected = panes.filter(([kind,button])=>button &&
+      (isPanelActive(button) || (kind==="lyrics" && location.pathname==="/lyrics")));
+    if (selected.length && !expandRequest.dismissUntil) {
+      expandRequest.dismissUntil = now+1000;
+      for (const [,button] of selected) button.click();
+      setTimeout(scheduleScan, 1000);
+      return;
+    }
+    if (selected.length && now < expandRequest.dismissUntil) return;
+    const focus = !expandRequest.automatic;
+    expandRequest = null;
+    openExpandedPlayer(focus);
+  }
 
   function closeExpandedPlayer(restoreFocus = true) {
     if (!expandedPlayer) return;
@@ -861,9 +893,10 @@
     art.remove();
     coverTrigger?.control.setAttribute("aria-expanded","false");
     if (restoreFocus) coverTrigger?.control.focus({preventScroll:true});
+    syncPhoneMenuState();
   }
 
-  function openExpandedPlayer() {
+  function openExpandedPlayer(focus) {
     if (expandedPlayer || !coverTrigger) return;
     const {player,image,control} = coverTrigger;
     const header = document.createElement("header");
@@ -884,7 +917,8 @@
     control.setAttribute("aria-expanded","true");
     syncPlayerSongMenu(player);
     liftMenu(player,expandedPlayer);
-    close.focus({preventScroll:true});
+    if (focus) close.focus({preventScroll:true});
+    syncPhoneMenuState();
   }
 
   function syncPlayerCover(player) {
@@ -919,10 +953,41 @@
   }
 
   let playerSongMenu = null;
+  const TRANSPORT_CONTROLS = [
+    '[data-testid="control-button-shuffle"],[data-testid="shuffle-button"],[aria-label*="shuffle" i]',
+    '[data-testid="control-button-skip-back"],[data-testid="control-button-previous"],[aria-label^="previous" i]',
+    '[data-testid="control-button-playpause"],[data-testid="play-pause-button"],button[aria-label="Play" i],button[aria-label="Pause" i]',
+    '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],[aria-label^="next" i]',
+    '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i]'
+  ];
+  let transportSlots = new Map(), transportPaths = new Set();
+  function syncTransportSlots(transport) {
+    const slots = new Map(), paths = new Set();
+    if (transport) {
+      const buttons = TRANSPORT_CONTROLS.map(selector=>transport.querySelector(selector));
+      if (buttons.every(Boolean) && new Set(buttons).size===buttons.length) {
+        buttons.forEach((button,index)=>{
+          slots.set(button,String(index+1));
+          for (let wrapper=button.parentElement;wrapper && wrapper!==transport;wrapper=wrapper.parentElement)
+            paths.add(wrapper);
+        });
+      }
+    }
+    for (const button of transportSlots.keys())
+      if (!slots.has(button)) button.removeAttribute("data-onlyfy-transport-slot");
+    for (const [button,slot] of slots)
+      if (button.getAttribute("data-onlyfy-transport-slot") !== slot) button.setAttribute("data-onlyfy-transport-slot",slot);
+    for (const wrapper of transportPaths)
+      if (!paths.has(wrapper)) wrapper.removeAttribute("data-onlyfy-transport-path");
+    for (const wrapper of paths) mark(wrapper,"data-onlyfy-transport-path");
+    transportSlots=slots;
+    transportPaths=paths;
+  }
   function syncPlayerSongMenu(player) {
     const transport = player &&
       (player.querySelector('[data-testid="general-controls"]') ||
        player.querySelector('[data-testid="control-button-repeat"]')?.parentElement);
+    syncTransportSlots(transport);
     const host = transport && currentSong(player) && (expandedPlayer?.header || transport);
     if (!host) {
       playerSongMenu?.remove();
@@ -1402,6 +1467,8 @@
       const modal = confirmation || [...fittedDialogs.values()].map(({root})=>root)
         .findLast(root=>root.matches('dialog[open],[aria-modal="true"],[role="alertdialog"]'));
       fitMenus(picker,modal);
+      finishExpandRequest(modal);
+      syncPhoneMenuState();
       restoreTitles();
       forceMaximumVolume();
     });
@@ -1458,6 +1525,82 @@
     });
   }
 
+  let phonePort = null;
+  let reportedMenuOpen = null;
+  function phoneMenu() {
+    if (!enabled) return null;
+    const confirmation = [...confirmations.values()].findLast(({cancel})=>visible(cancel));
+    if (confirmation) return ()=>confirmation.cancel.click();
+    const modal = [...fittedDialogs.values()].findLast(({root})=>
+      root.matches('dialog[open],[aria-modal="true"],[role="alertdialog"]') && visible(root));
+    if (modal) return ()=>dismissNativePopup(modal.root);
+    if (playlistPicker && visible(playlistPicker.panel)) return ()=>dismissNativePopup(playlistPicker.panel);
+    const floating = [...positionedMenus.entries()].findLast(([el])=>visible(el));
+    if (floating) {
+      const [el,state] = floating;
+      return () => {
+        if (state.parent?.isConnected) showParentMenu(el,state);
+        else {
+          dismissNativePopup(el);
+          if (visible(el)) {
+            state.dismissed = true;
+            el.setAttribute("data-onlyfy-menu-covered","");
+          }
+        }
+      };
+    }
+    if (expandedPlayer) return ()=>closeExpandedPlayer();
+    if (libraryOpen) return ()=>showLibrary(false);
+    const player = document.querySelector(PLAYER);
+    const selected = player && Object.values(PLAYER_BUTTONS)
+      .map(selector=>player.querySelector(selector)).find(isPanelActive);
+    return selected ? ()=>selected.click() : null;
+  }
+
+  function dismissNativePopup(el) {
+    const cancel = [...el.querySelectorAll(buttonSelector)].find(button => visible(button) &&
+      cancelLabel.test(normalized(button.getAttribute("aria-label") || button.textContent)));
+    if (cancel) {
+      cancel.click();
+      return;
+    }
+    if (el.matches("dialog[open]") && typeof el.requestClose === "function") {
+      el.requestClose();
+      return;
+    }
+    const target = el.contains(document.activeElement) ? document.activeElement : el.querySelector(MENU_ITEM) || el;
+    target.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",code:"Escape",bubbles:true,cancelable:true}));
+    if (visible(el)) document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,pointerType:"touch"}));
+  }
+
+  function syncPhoneMenuState() {
+    if (!phonePort) return;
+    const menuOpen = !!phoneMenu();
+    if (menuOpen === reportedMenuOpen) return;
+    try {
+      phonePort.postMessage({menuOpen});
+      reportedMenuOpen = menuOpen;
+    } catch (_) {
+      phonePort = null;
+    }
+  }
+
+  function connectPhoneUi() {
+    try {
+      phonePort = browser.runtime?.connectNative?.("onlyfy_phone") || null;
+      if (!phonePort) return;
+      phonePort.onMessage.addListener(message=>{
+        if (message?.type === "playback-started") requestExpandedPlayer(true);
+        if (message?.type === "back") {
+          phoneMenu()?.();
+          scheduleScan();
+        }
+      });
+      phonePort.onDisconnect.addListener(()=>{ phonePort = null; reportedMenuOpen = null; });
+      syncPhoneMenuState();
+    } catch (_) { phonePort = null; }
+  }
+
   function closeSearchAfterPlayback(fromSuggestion = false) {
     if (!enabled || (!fromSuggestion && !isSearchPage())) return;
     setTimeout(() => {
@@ -1474,6 +1617,7 @@
 
   function start() {
     loadSetting();
+    connectPhoneUi();
     syncSearchVisibility();
     scheduleScan();
     const observer = new MutationObserver(records => {
@@ -1554,7 +1698,7 @@
       if (enabled && coverTrigger?.control.contains(event.target)) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        openExpandedPlayer();
+        requestExpandedPlayer();
         return;
       }
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
@@ -1636,7 +1780,7 @@
     document.addEventListener("keydown", event => {
       if (enabled && event.target === coverTrigger?.control && ["Enter"," "].includes(event.key)) {
         event.preventDefault();
-        openExpandedPlayer();
+        requestExpandedPlayer();
         return;
       }
       if (event.key === "Escape") {

@@ -28,11 +28,17 @@ public final class MainActivity extends Activity {
     private String optionsUrl;
     UpdateChecker updates;
     private AlertDialog onlyFySettingsDialog;
+    private android.window.OnBackInvokedCallback backCallback;
     AlertDialog linkSetupDialog;
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCallback = this::onBackPressed;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
         updates = new UpdateChecker(this);
         app = (FyApp)getApplication();
         app.activity = new WeakReference<>(this);
@@ -556,6 +562,7 @@ public final class MainActivity extends Activity {
             showingOptions = false; app.session.loadUri("https://open.spotify.com/"); return;
         }
         if (fullscreen) { app.session.exitFullScreen(); return; }
+        if (app.phoneUi.dismissMenu()) return;
         if (app.canGoBack) app.session.goBack(); else moveTaskToBack(true);
     }
 
@@ -627,6 +634,8 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backCallback != null)
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
         if (onlyFySettingsDialog != null) onlyFySettingsDialog.dismiss();
         updates.close();
         if (linkSetupDialog != null) linkSetupDialog.dismiss();

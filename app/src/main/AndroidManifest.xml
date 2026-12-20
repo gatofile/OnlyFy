@@ -29,6 +29,7 @@
             <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
         </service>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:enableOnBackInvokedCallback="true"
             android:resizeableActivity="true" android:supportsPictureInPicture="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize">
