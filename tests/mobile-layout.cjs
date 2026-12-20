@@ -50,7 +50,7 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
 <div><div id="track" data-testid="now-playing-widget"><div id="art"></div><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><small>Artist name</small></div></div></div>
-<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button>↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
+<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button data-testid="control-button-repeat">↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div><div data-testid="connect-bar" style="min-height:18px"> </div></aside></footer>
 <div id="expanded-panel-portal" style="grid-area:right-sidebar"><section><h2>Now Playing</h2><ol><li>Related song</li></ol></section></div>
@@ -575,7 +575,10 @@ async function test(browser) {
   await nowPlayingDots.waitFor();
   assert.ok(await nowPlayingDots.evaluate(el=>{
     const r=el.getBoundingClientRect();
+    const repeat=document.querySelector('[data-testid="control-button-repeat"]').getBoundingClientRect();
+    const seek=document.querySelector('[data-testid="playback-progressbar"]').getBoundingClientRect();
     return r.width>=44 && r.height>=44 && r.right<=innerWidth &&
+      r.left>=repeat.right-1 && Math.abs(r.y-repeat.y)<2 && r.bottom<=seek.top+2 &&
       el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
   }));
   await page.evaluate(()=>{
@@ -604,6 +607,16 @@ async function test(browser) {
   await nowPlayingDots.tap();
   assert.equal(await page.evaluate(()=>window.openedNativeCurrentSongMenu),true);
   await page.evaluate(()=>document.querySelector('[data-testid="now-playing-widget"] [data-testid="more-button"]').remove());
+  await page.evaluate(()=>{
+    const title=document.querySelector('[data-testid="context-item-info-title"]');
+    const track=title.firstElementChild;
+    title.textContent=track.textContent;
+    title.addEventListener('contextmenu',()=>{window.openedPlainTitleMenu=true},{once:true});
+    window.restoreTrackLink=()=>title.replaceChildren(track);
+  });
+  await nowPlayingDots.tap();
+  await page.waitForFunction(()=>window.openedPlainTitleMenu);
+  await page.evaluate(()=>window.restoreTrackLink());
   // The now-playing picker can place its results inside the popup or use
   // a separate positioner. Both must fit between the native search and footer.
   for (const detached of [false,true]) {
@@ -662,6 +675,61 @@ async function test(browser) {
     await done.tap();
     assert.equal(await page.evaluate(()=>window.playlistSaved),true);
   }
+  // Library sort popups can be positioned listboxes with wide desktop rows.
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend',`<div id="sort-fixture" style="position:fixed;inset:0;transform:translateX(0);overflow:hidden;pointer-events:none">
+      <button style="pointer-events:auto" aria-controls="sort-list" aria-expanded="true">Sort by</button>
+      <div role="listbox" id="sort-list" style="position:absolute;left:290px;top:380px;width:420px;pointer-events:auto">
+        <button role="option" style="min-width:500px">Recently added</button><button role="option">Alphabetical</button>
+      </div></div>`);
+    const sort=document.querySelector('#sort-list');
+    sort.onclick=event=>{window.sortSelected=event.target.textContent;sort.remove()};
+  });
+  const sort=page.locator('#sort-list');
+  await page.waitForFunction(()=>document.querySelector('#sort-list')?.hasAttribute('data-onlyfy-menu-sheet'));
+  assert.ok(await sort.evaluate(el=>el.getBoundingClientRect().right<=innerWidth-7 && el.scrollWidth<=el.clientWidth+1));
+  await sort.getByRole('option',{name:'Alphabetical'}).tap();
+  assert.equal(await page.evaluate(()=>window.sortSelected),'Alphabetical');
+  await page.evaluate(()=>document.querySelector('#sort-fixture').remove());
+
+  // A duplicate warning can open while the song's menu is still mounted.
+  for (const action of ["Don't add","Add anyway"]) {
+    await page.setViewportSize({width:320,height:480});
+    await page.evaluate(fromPicker=>{
+      document.body.insertAdjacentHTML('beforeend',fromPicker ?
+        '<div role="dialog" id="duplicate-source"><input placeholder="Find a playlist"><button>Add to playlist</button><button>Cancel</button></div>' :
+        '<div role="menu" id="duplicate-source"><button role="menuitem">Add to playlist</button></div>');
+      document.querySelector('#duplicate-source button').onclick=()=>{
+        document.body.insertAdjacentHTML('beforeend',`<div id="duplicate-overlay" role="alertdialog" aria-modal="true"
+          style="position:fixed;inset:0;display:grid;place-items:center;background:#0009;z-index:99">
+          <section id="duplicate-panel" style="width:520px;min-width:520px;padding:32px;background:white;color:black">
+            <header><h2>Already added</h2><p>This is already in your 'My Playlist #2' playlist.</p></header>
+            <footer style="display:flex;flex-direction:column;align-items:flex-end;width:460px">
+              <button style="min-width:170px"><span>Add anyway</span></button>
+              <button style="min-width:170px"><span>Don't add</span></button>
+            </footer></section></div>`);
+        document.querySelectorAll('#duplicate-panel button').forEach(button=>button.onclick=()=>{
+          window.duplicateChoice=button.textContent;
+          document.querySelector('#duplicate-overlay').remove();
+        });
+      };
+    }, action==="Add anyway");
+    await page.locator('#duplicate-source button').first().tap();
+    await page.waitForFunction(()=>document.querySelector('#duplicate-panel')?.getAttribute('data-onlyfy-confirmation')==='duplicate' &&
+      document.querySelector('#duplicate-source')?.hasAttribute('data-onlyfy-menu-covered'));
+    const panel=page.locator('#duplicate-panel');
+    assert.ok(await panel.evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      const buttons=[...el.querySelectorAll('button')].map(btn=>btn.getBoundingClientRect());
+      return getComputedStyle(el).backgroundColor==='rgb(38, 38, 38)' &&
+        rect.left>=8 && rect.right<=innerWidth-8 && rect.bottom<=innerHeight-8 &&
+        buttons.every(btn=>btn.height>=44 && btn.right<=rect.right) && Math.abs(buttons[0].y-buttons[1].y)<1;
+    }));
+    await panel.getByRole('button',{name:action}).tap();
+    assert.equal(await page.evaluate(()=>window.duplicateChoice),action);
+    await page.locator('#duplicate-source').waitFor();
+    await page.evaluate(()=>document.querySelector('#duplicate-source').remove());
+  }
   await page.setViewportSize({width:320,height:780});
   await page.evaluate(()=>{
     document.body.insertAdjacentHTML('beforeend','<div id="playlist-modal" role="dialog" aria-modal="true" style="position:fixed;top:80px;left:8px;min-width:500px;width:500px;z-index:99;background:#222;padding:12px"><label for="playlist-name">Name</label><input id="playlist-name" style="min-width:400px"><button id="save-playlist">Save</button></div>');
@@ -699,7 +767,7 @@ async function test(browser) {
       document.querySelector('#confirm-fixture').style.cssText='position:fixed;top:66px;left:8px;z-index:50;background:#222';
     },{anonymous:width===390||width===480,localized:width===480});
     const checkDialog=async()=>{
-      await page.waitForFunction(()=>document.querySelector('#confirm-panel')?.hasAttribute('data-onlyfy-queue-confirm'));
+      await page.waitForFunction(()=>document.querySelector('#confirm-panel')?.hasAttribute('data-onlyfy-confirmation'));
       const measured=await page.locator('#confirm-panel').evaluate(panel=>{
         const r=panel.getBoundingClientRect();
         const actions=[...panel.querySelectorAll('button')].map(button=>{const b=button.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height,hit:button.contains(document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2))}});

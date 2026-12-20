@@ -2,13 +2,15 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.29b";
+  const APP_VERSION = "1.5.30b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
-  const FLOAT_SELECTOR = MENU_SELECTOR + "," + INTERACTIVE_TIP + ",[data-testid=connect-device-picker],[data-testid=device-picker-popover],[data-testid=device-picker]";
+  const OPTION_POPUP = '[role="listbox"]:not(#search-dropdown,[data-testid="search-dropdown"])';
+  const DEVICE_PICKER = '[data-testid=connect-device-picker],[data-testid=device-picker-popover],[data-testid=device-picker]';
+  const FLOAT_SELECTOR = [MENU_SELECTOR,INTERACTIVE_TIP,DEVICE_PICKER,OPTION_POPUP].join(",");
   let enabled = false;
   let scanQueued = false;
   let scanTimer = null;
@@ -118,7 +120,14 @@
 
   function menuSurfaces() {
     return [...document.querySelectorAll(FLOAT_SELECTOR)].filter(el =>
-      el.matches('[role="menu"]') || !el.querySelector('[role="menu"]'));
+      el.matches('[role="menu"],[role="listbox"]') || !el.querySelector('[role="menu"]'));
+  }
+  function isOptionPopup(el) {
+    if (el.closest(SEARCH_DROPDOWN) || el.parentElement?.closest(MENU_SELECTOR + "," + DEVICE_PICKER)) return false;
+    if (el.closest('[data-popper-placement],[data-tippy-root]')) return true;
+    if (el.id && [...document.querySelectorAll('[aria-expanded="true"][aria-controls],[aria-expanded="true"][aria-owns]')].some(control =>
+      (control.getAttribute("aria-controls") || control.getAttribute("aria-owns")).split(/\s+/).includes(el.id))) return true;
+    return ["absolute","fixed"].includes(getComputedStyle(el).position);
   }
   function menuVisible(el) {
     if (el.closest('[hidden],[aria-hidden="true"]')) return false;
@@ -152,7 +161,9 @@
 
   function findPlaylistPicker() {
     for (const input of document.querySelectorAll(PLAYLIST_SEARCH)) {
-      if (!menuVisible(input)) continue;
+      if (!menuVisible(input) && !(playlistPicker?.panel.contains(input) &&
+          playlistPicker.panel.hasAttribute("data-onlyfy-menu-covered") && input.getClientRects().length &&
+          !input.closest('[hidden],[aria-hidden="true"]'))) continue;
       for (let panel = input.parentElement; panel && panel !== document.body; panel = panel.parentElement) {
         if (panel.matches('#main-view,#global-nav-bar,[data-testid="now-playing-bar"]')) break;
         const action = [...panel.querySelectorAll('button,[role="button"]')].find(button => {
@@ -174,6 +185,7 @@
       lowerMenu(panel,playlistPicker);
       panel.removeAttribute("data-onlyfy-playlist-picker");
       panel.removeAttribute("data-onlyfy-playlist-limited");
+      panel.removeAttribute("data-onlyfy-menu-covered");
       footer.removeAttribute("data-onlyfy-playlist-footer");
       for (const key of ["left","width","height","bottom"]) panel.style.removeProperty("--of-menu-" + key);
       reserve.remove();
@@ -218,12 +230,11 @@
       if (item && item === state.trigger) state.dismissed = false;
   }
 
-  function fitMenus() {
-    const picker = fitPlaylistPicker();
+  function fitMenus(picker,modal) {
     for (const [el, state] of positionedMenus) {
-      if (!enabled || !menuVisible(el) || (!el.matches(FLOAT_SELECTOR) &&
+      if (!enabled || !menuVisible(el) || (modal && el.contains(modal)) || (!el.matches(FLOAT_SELECTOR) &&
           el.id !== picker?.input.getAttribute("aria-controls")) || (picker && el.contains(picker.panel)) ||
-          el.closest('[data-onlyfy-queue-confirm]')) clearMenu(el, state);
+          el.closest('[data-onlyfy-confirmation]')) clearMenu(el, state);
     }
     if (!enabled) return;
     const viewport = window.visualViewport;
@@ -241,12 +252,15 @@
     const options = linkedList && document.getElementById(linkedList);
     if (options?.matches('[role="listbox"]') && !candidates.includes(options)) candidates.push(options);
     const surfaces = candidates.filter(el => (!picker || !el.contains(picker.panel)) &&
-      menuVisible(el) && !el.closest('[data-onlyfy-queue-confirm]'));
-    const playlistList = picker && (surfaces.find(el => picker.panel.contains(el) || el === options) ||
+      menuVisible(el) && !el.closest('[data-onlyfy-confirmation]') && (!modal || !el.contains(modal)) &&
+      (!el.matches(OPTION_POPUP) || picker?.panel.contains(el) || el === options || isOptionPopup(el)));
+    const playlistList = picker && (surfaces.find(el => el === options) ||
+      surfaces.find(el => picker.panel.contains(el)) ||
       surfaces.find(el => el.matches(MENU_SELECTOR) && [...el.querySelectorAll(MENU_ITEM)].some(item =>
         /^(new playlist|liked songs|nova playlist|músicas curtidas)$/i.test(item.textContent.trim()))));
     const covered = new Set();
     if (picker) {
+      picker.panel.toggleAttribute("data-onlyfy-menu-covered",Boolean(modal && !modal.contains(picker.panel)));
       set(picker.panel,"width",width);
       set(picker.panel,"height",height);
       set(picker.panel,"left",vx+(vw-width)/2);
@@ -264,7 +278,7 @@
         positionedMenus.set(el, state);
       }
       const inline = el === playlistList && picker.panel.contains(el);
-      const sheet = el.matches(MENU_SELECTOR) && el !== playlistList;
+      const sheet = el.matches(MENU_SELECTOR + "," + OPTION_POPUP) && el !== playlistList;
       el.toggleAttribute("data-onlyfy-floating-menu", !inline);
       el.toggleAttribute("data-onlyfy-menu-sheet", sheet);
       el.toggleAttribute("data-onlyfy-playlist-list", el === playlistList);
@@ -286,6 +300,7 @@
       if (state.dismissed) covered.add(el);
       else if (parent) covered.add(parent);
       if (picker && (sheet || el.matches(INTERACTIVE_TIP)) && el !== playlistList) covered.add(el);
+      if (modal && !modal.contains(el)) covered.add(el);
       if (inline || el === playlistList) continue;
       const menuWidth = sheet ? width : Math.min(340,width);
       set(el,"width",menuWidth);
@@ -325,72 +340,78 @@
 
   // Match a confirmation heading plus BOTH native actions, not the queue button.
   // Some Spotify confirmations are anonymous portal cards with no dialog role.
-  const queueConfirmations = new Map();
+  const confirmations = new Map();
   const normalized = value => String(value || "").trim().replace(/\s+/g," ").toLowerCase();
   const clearHeading = /^(clear queue|clear the queue|limpar (?:a )?(?:fila|lista de espera)|esvaziar (?:a )?fila|borrar (?:la )?cola|vaciar (?:la )?cola|vider (?:la )?file d.attente|warteschlange leeren)\s*[?？]$/i;
   const cancelLabel = /^(cancel|cancelar|annuler|abbrechen|anuluj|annulla|not now)$/i;
   const clearLabel = /^(clear|clear queue|clear queue permanently|limpar|limpar fila|limpar a fila|esvaziar|borrar|vaciar|vider|leeren|löschen)$/i;
+  const alreadyAdded = /^(already added|já (?:foi )?adicionad[oa])$/i;
+  const dontAdd = /^(don['’]t add|do not add|não adicionar)$/i;
+  const addAnyway = /^(add anyway|adicionar (?:mesmo assim|na mesma))$/i;
   const buttonSelector = 'button,[role="button"]';
-  function findQueueConfirmations() {
+  function findConfirmations() {
     const found = new Map();
     const headings = document.querySelectorAll('h1,h2,h3,h4,[role="heading"],[data-encore-id="type"],[data-encore-id="text"],p,span,div:not(:has(*)),#modal-root div,#generic-modal div');
     for (const heading of headings) {
-      if (!clearHeading.test(normalized(heading.textContent)) || !visible(heading) ||
+      const label = normalized(heading.textContent);
+      const type = clearHeading.test(label) ? "queue" : alreadyAdded.test(label) ? "duplicate" : null;
+      if (!type || !visible(heading) ||
           heading.closest('[hidden],[aria-hidden="true"]')) continue;
       for (let panel = heading.parentElement, depth=0; panel && panel!==document.body && depth<8; panel=panel.parentElement,depth++) {
         const buttons = [...panel.querySelectorAll(buttonSelector)].filter(visible);
         const label = button => normalized(button.getAttribute("aria-label") || button.textContent);
-        const cancel = buttons.find(button => cancelLabel.test(label(button)));
-        const clear = buttons.find(button => clearLabel.test(label(button)));
+        const cancel = buttons.find(button => (type==="queue" ? cancelLabel : dontAdd).test(label(button)));
+        const clear = buttons.find(button => (type==="queue" ? clearLabel : addAnyway).test(label(button)));
         if (!cancel || !clear || cancel===clear) continue;
         if (buttons.length>8 || panel.matches('#main-view,[data-testid="now-playing-bar"]')) break;
         let row=cancel.parentElement;
         while (row && !row.contains(clear)) row=row.parentElement;
         if (!row || !panel.contains(row)) break;
-        found.set(panel,{row,cancel,clear});
+        found.set(panel,{row,cancel,clear,type});
         break;
       }
     }
     return found;
   }
-  function releaseQueueConfirmation(panel,state) {
+  function releaseConfirmation(panel,state) {
     if (state.ownedPopover) {
       try { if (panel.matches(":popover-open")) panel.hidePopover(); } catch (_) {}
       if (panel.getAttribute("popover")==="manual") panel.removeAttribute("popover");
     }
-    panel.removeAttribute("data-onlyfy-queue-confirm");
-    state.cancel.removeAttribute("data-onlyfy-clear-cancel");
-    state.clear.removeAttribute("data-onlyfy-clear-confirm");
-    state.row.removeAttribute("data-onlyfy-queue-actions");
+    panel.removeAttribute("data-onlyfy-confirmation");
+    state.cancel.removeAttribute("data-onlyfy-confirm-cancel");
+    state.clear.removeAttribute("data-onlyfy-confirm-action");
+    state.row.removeAttribute("data-onlyfy-confirmation-actions");
     for (const wrapper of state.wrappers || []) wrapper.removeAttribute("data-onlyfy-action-branch");
     panel.removeAttribute("data-onlyfy-direct-actions");
     panel.removeAttribute("data-onlyfy-long-actions");
     for (const key of ["width","height","left","top"]) panel.style.removeProperty("--of-confirm-"+key);
-    queueConfirmations.delete(panel);
+    confirmations.delete(panel);
   }
-  function fitQueueConfirmations() {
-    const found = enabled ? findQueueConfirmations() : new Map();
-    for (const [panel,state] of queueConfirmations) {
-      if (!found.has(panel) || (found.get(panel).row!==state.row || found.get(panel).clear!==state.clear || found.get(panel).cancel!==state.cancel)) releaseQueueConfirmation(panel,state);
+  function fitConfirmations() {
+    const found = enabled ? findConfirmations() : new Map();
+    for (const [panel,state] of confirmations) {
+      if (!found.has(panel) || (found.get(panel).row!==state.row || found.get(panel).clear!==state.clear ||
+          found.get(panel).cancel!==state.cancel || found.get(panel).type!==state.type)) releaseConfirmation(panel,state);
     }
     const viewport=window.visualViewport;
     const vw=viewport?.width || document.documentElement.clientWidth;
     const vh=viewport?.height || document.documentElement.clientHeight;
     const vx=viewport?.offsetLeft || 0, vy=viewport?.offsetTop || 0;
     for (const [panel,details] of found) {
-      let state=queueConfirmations.get(panel);
+      let state=confirmations.get(panel);
       if (!state) {
         state={...details,ownedPopover:false,wrappers:new Set()};
         for (const action of [details.cancel,details.clear]) for(let el=action.parentElement;el && el!==details.row;el=el.parentElement) {
           state.wrappers.add(el); el.setAttribute("data-onlyfy-action-branch","");
         }
-        queueConfirmations.set(panel,state);
-        panel.setAttribute("data-onlyfy-queue-confirm","");
-        details.cancel.setAttribute("data-onlyfy-clear-cancel","");
-        details.clear.setAttribute("data-onlyfy-clear-confirm","");
+        confirmations.set(panel,state);
+        panel.setAttribute("data-onlyfy-confirmation", details.type);
+        details.cancel.setAttribute("data-onlyfy-confirm-cancel","");
+        details.clear.setAttribute("data-onlyfy-confirm-action","");
         panel.toggleAttribute("data-onlyfy-long-actions", Math.max(normalized(details.cancel.textContent).length,normalized(details.clear.textContent).length)>15);
         if (details.row===panel) panel.setAttribute("data-onlyfy-direct-actions","");
-        else details.row.setAttribute("data-onlyfy-queue-actions","");
+        else details.row.setAttribute("data-onlyfy-confirmation-actions","");
         // Keep native modal focus management; no reparenting or replacement of
         // Spotify's actions. Escape desktop portal clipping when possible.
         if (!panel.closest("dialog[open]") && !panel.hasAttribute("popover") && typeof panel.showPopover==="function") {
@@ -409,6 +430,7 @@
         if (panel.style.getPropertyValue(property)!==pixels) panel.style.setProperty(property,pixels);
       }
     }
+    return [...found.keys()].at(-1);
   }
 
   // React modals often put role=dialog on a full-screen overlay and impose
@@ -449,7 +471,7 @@
     if (enabled) for (const root of document.querySelectorAll(DIALOG_SELECTOR)) {
       if (!visible(root) || root.closest('[hidden],[aria-hidden="true"]')) continue;
       if (playlistPicker && root.contains(playlistPicker.panel)) continue;
-      if (root.closest("[data-onlyfy-queue-confirm]") || root.querySelector("[data-onlyfy-queue-confirm]")) continue;
+      if (root.closest("[data-onlyfy-confirmation]") || root.querySelector("[data-onlyfy-confirmation]")) continue;
       if (root.parentElement?.closest(DIALOG_SELECTOR)) continue;
       let panel = [...fittedDialogs].find(([,state]) => state.root === root)?.[0];
       if (!panel?.isConnected || !root.contains(panel) || !visible(panel))
@@ -758,7 +780,7 @@
     const buttons=[...row.querySelectorAll(selector)].filter(valid);
     return buttons.find(el=>el.matches('[data-testid="more-button"],[data-testid="context-menu-button"],[data-testid="context-menu-button"] button')) || buttons[0] || null;
   }
-  function showSongContext(row,button,event,selector) {
+  function showSongContext(row,button,event,selector,contextTarget) {
     event.preventDefault(); event.stopPropagation();
     const existing=findNativeSongMenu(row,selector);
     if(existing) { existing.click(); return; }
@@ -772,7 +794,7 @@
       const native=findNativeSongMenu(row,selector);
       if(native) { native.click(); return; }
       // A song row without a hover action can expose its original right-click menu.
-      const target=row.querySelector(SONG_LINK) || row;
+      const target=contextTarget?.isConnected ? contextTarget : row.querySelector(SONG_LINK) || row;
       target.dispatchEvent(new MouseEvent("contextmenu",{...point,button:2,buttons:2}));
       setTimeout(()=>{
         if(!row.isConnected || activeMenu()) return;
@@ -792,19 +814,24 @@
     button.addEventListener("pointerdown",event=>event.stopPropagation());
     return button;
   }
+  const PLAYER_TRACK = '[data-testid="now-playing-track-link"],[data-testid="context-item-link"],' + SONG_LINK;
+  function currentSong(player) {
+    const widget = player.querySelector('[data-testid="now-playing-widget"]') || player;
+    return widget.querySelector(PLAYER_TRACK) || widget.querySelector('[data-testid="context-item-info-title"]');
+  }
   let playerSongMenu = null;
   function syncPlayerSongMenu() {
-    const player = enabled && document.querySelector(PLAYER);
-    const widget = player?.querySelector?.('[data-testid="now-playing-widget"]');
-    const utilities = player?.querySelector?.(PLAYER_BUTTONS.queue)?.parentElement;
-    const host = widget?.querySelector(SONG_LINK) && (utilities || widget);
+    const player = enabled ? document.querySelector(PLAYER) : null;
+    const host = player && currentSong(player) &&
+      (player.querySelector('[data-testid="general-controls"]') ||
+       player.querySelector('[data-testid="control-button-repeat"]')?.parentElement);
     if (playerSongMenu && playerSongMenu.parentElement !== host) {
       playerSongMenu.remove();
       playerSongMenu = null;
     }
     if (!host || playerSongMenu) return;
     playerSongMenu = songMenuButton("data-onlyfy-player-song-menu","More options for current song");
-    playerSongMenu.addEventListener("click",event=>showSongContext(player, event.currentTarget, event, SONG_MORE));
+    playerSongMenu.addEventListener("click",event=>showSongContext(player, event.currentTarget, event, SONG_MORE,currentSong(player)));
     host.appendChild(playerSongMenu);
   }
   function syncSongMenus() {
@@ -1262,9 +1289,12 @@
       syncQueueHeader(pane);
       syncScrollOwner(pane, passive !== true);
       addToActiveMenu();
-      fitQueueConfirmations();
-      fitMenus();
+      const confirmation = fitConfirmations();
+      const picker = fitPlaylistPicker();
       fitDialogs();
+      const modal = confirmation || [...fittedDialogs.values()].map(({root})=>root)
+        .findLast(root=>root.matches('dialog[open],[aria-modal="true"],[role="alertdialog"]'));
+      fitMenus(picker,modal);
       restoreTitles();
       forceMaximumVolume();
     });
