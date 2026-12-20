@@ -5,7 +5,6 @@ import android.content.*;
 import android.net.Uri;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.net.ConnectivityManager;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import java.util.Arrays;
@@ -32,7 +31,7 @@ final class UpdateChecker {
     private boolean running, foreground, closed;
     private long lastAttempt = -1, promptedCode;
     private UpdateInfo pending, ready;
-    private boolean waitingForPermission, pendingManual, readyAutomatic;
+    private boolean waitingForPermission, pendingManual;
     private Future<?> download;
     private int downloadId;
     private int downloadPercent;
@@ -53,7 +52,7 @@ final class UpdateChecker {
             else Toast.makeText(activity,"Installation cancelled. Check for updates to try again.",Toast.LENGTH_LONG).show();
         } else if (download!=null && allowed(downloadingRelease)) {
             showDownloadProgress();
-        } else if (allowed(ready) && promptedCode!=ready.versionCode && (!readyAutomatic || automaticUpdatesEnabled())) {
+        } else if (allowed(ready) && promptedCode!=ready.versionCode) {
             readyDialog();
         } else if (pending!=null) {
             UpdateInfo release=pending; boolean manual=pendingManual; pending=null;
@@ -87,7 +86,7 @@ final class UpdateChecker {
     }
     boolean hasStartedCheck() { return lastAttempt>=0; }
     void preferences() {
-        dialog=new OnlyFyDialog.Builder(activity).setTitle("Automatic updates")
+        dialog=new OnlyFyDialog.Builder(activity).setTitle("Automatically check for updates")
             .setSingleChoiceItems(new String[]{"Off","On"},automaticUpdatesEnabled()?1:0,(d,index)->{
                 setAutomaticUpdates(index==1);
                 d.dismiss();
@@ -99,7 +98,7 @@ final class UpdateChecker {
     void check(boolean manual) {
         long now=SystemClock.elapsedRealtime();
         if (closed || (!manual && !automaticUpdatesEnabled())) return;
-        if (manual && allowed(ready) && apk(ready).isFile()) { readyAutomatic=false; readyDialog(); return; }
+        if (manual && allowed(ready) && apk(ready).isFile()) { readyDialog(); return; }
         if (download!=null) {
             if (manual && foreground) showDownloadProgress();
             return;
@@ -154,16 +153,11 @@ final class UpdateChecker {
             if (!f.equals(keep) && (f.getName().endsWith(".apk") || f.getName().endsWith(".part"))) f.delete();
     }
 
-    private void offer(UpdateInfo release, boolean manual) {
-        if (!allowed(release) || (!manual && !automaticUpdatesEnabled()) || release.versionCode==promptedCode || (dialog!=null && dialog.isShowing())) return;
+    UpdatePrompt offer(UpdateInfo release, boolean manual) {
+        if (!allowed(release) || (!manual && (!automaticUpdatesEnabled() || release.versionCode==promptedCode)) ||
+                (dialog!=null && dialog.isShowing())) return null;
         promptedCode=release.versionCode;
-        ConnectivityManager network=activity.getSystemService(ConnectivityManager.class);
-        if (!manual && automaticUpdatesEnabled() &&
-                network!=null && !network.isActiveNetworkMetered()) {
-            download(release,true);
-            return;
-        }
-        showPrompt(UpdatePrompt.Stage.AVAILABLE, release, () -> download(release,false), null);
+        return showPrompt(UpdatePrompt.Stage.AVAILABLE, release, () -> download(release), null);
     }
 
     private UpdatePrompt showPrompt(UpdatePrompt.Stage stage, UpdateInfo release, Runnable primary, Runnable cancel) {
@@ -194,7 +188,7 @@ final class UpdateChecker {
         downloadPrompt.setDownloadProgress(downloadPercent);
     }
 
-    private void download(UpdateInfo release, boolean automatic) {
+    private void download(UpdateInfo release) {
         if (!allowed(release) || download!=null || closed) return;
         downloadingRelease=release;
         final int request=++downloadId;
@@ -213,8 +207,6 @@ final class UpdateChecker {
                     try (InputStream input=connection.getInputStream(); OutputStream out=new FileOutputStream(tmp)) {
                         UpdateDownload.copy(input,out,connection.getContentLengthLong(),release.sha256,percent->{
                             if (!allowed(release)) throw new CancellationException();
-                            if (automatic && (!automaticUpdatesEnabled() || activity.getSystemService(ConnectivityManager.class).isActiveNetworkMetered()))
-                                throw new CancellationException();
                             ui.post(() -> {
                                 if (closed || request!=downloadId) return;
                                 downloadPercent=percent;
@@ -249,12 +241,12 @@ final class UpdateChecker {
                 download=null; downloadingRelease=null;
                 dismissDownloadProgress();
                 if (verified && allowed(release)) {
-                    ready=release; readyAutomatic=automatic;
-                    if (foreground && (!automatic || automaticUpdatesEnabled())) readyDialog(); else promptedCode=0;
+                    ready=release;
+                    if (foreground) readyDialog(); else promptedCode=0;
                 } else {
                     promptedCode=0;
-                    if (foreground && !automatic && allowed(release)) {
-                        showPrompt(UpdatePrompt.Stage.FAILED, release, () -> download(release,false), null);
+                    if (foreground && allowed(release)) {
+                        showPrompt(UpdatePrompt.Stage.FAILED, release, () -> download(release), null);
                     }
                 }
             });

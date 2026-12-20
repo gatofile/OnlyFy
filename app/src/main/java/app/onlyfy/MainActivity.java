@@ -370,7 +370,7 @@ public final class MainActivity extends Activity {
         layout.setMinHeight(dp(56));
         styleSettingsSwitch(layout); addSettingsRow(content,layout);
         Switch automatic = new Switch(this);
-        automatic.setText("Automatic updates");
+        automatic.setText("Automatically check for updates");
         automatic.setTag("onlyfy-automatic");
         automatic.setChecked(updates.automaticUpdatesEnabled());
         automatic.setMinHeight(dp(56));
@@ -417,7 +417,7 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates", "Open Spotify links", "Android Auto", "Free up space", "Reload player"};
+        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatically check for updates", "Open Spotify links", "Android Auto", "Free up space", "Reload player"};
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20),dp(12),dp(20),dp(8));
@@ -451,7 +451,7 @@ public final class MainActivity extends Activity {
                 .setMessage("Android Auto now provides a minimal native music player. Press Play to resume the last track or start music from your signed-in Spotify home page. Album art, title, playback controls, shuffle, loop and seek are shown by the car when supported. Sign in on the phone once while parked. No browser projection, Player folder or library tabs.")
                 .setPositiveButton("Close", null).show();
             if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
-                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         };
         for (int i=0; i<entries.length; i++) {

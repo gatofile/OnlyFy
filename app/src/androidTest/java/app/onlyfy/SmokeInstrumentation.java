@@ -139,6 +139,24 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(clicked::get, "Shared popup button failed");
     }
 
+    private void checkUpdateConsent(MainActivity activity) throws java.io.IOException {
+        UpdateInfo update=UpdateInfo.validate("app.onlyfi","OnlyFy","app.onlyfi",1,1000,"99.0.0",
+            "https://github.com/gatofile/OnlyFy/releases/download/v99.0.0/OnlyFy-99.0.0.apk","0".repeat(64));
+        runOnMainSync(()->{
+            activity.updates.setAutomaticUpdates(true);
+            UpdatePrompt prompt=activity.updates.offer(update,false);
+            check(prompt!=null&&prompt.isShowing(),"An automatic check must offer the update before downloading");
+            check(prompt.findViewById(R.id.update_progress_group).getVisibility()!=View.VISIBLE,
+                "Download progress appeared before consent");
+            prompt.findViewById(R.id.update_secondary).performClick();
+            check(activity.updates.offer(update,false)==null,"Later must dismiss the automatic offer");
+            UpdatePrompt manual=activity.updates.offer(update,true);
+            check(manual!=null&&manual.isShowing(),"A manual check should offer a previously declined update");
+            manual.dismiss();
+            activity.updates.setAutomaticUpdates(false);
+        });
+    }
+
     private void checkUpdatePrompts(Activity activity) {
         for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values()) {
             AtomicBoolean actionCalled = new AtomicBoolean();
@@ -511,6 +529,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             if (updatePromptTest) {
                 checkLinkSetupPrompt(activity);
                 checkUpdatePrompts(activity);
+                checkUpdateConsent(activity);
                 checkSharedDialogs(activity);
                 checkOnlyFySettings(activity);
                 result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\n");
