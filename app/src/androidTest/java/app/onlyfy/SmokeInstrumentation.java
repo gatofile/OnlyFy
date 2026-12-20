@@ -105,6 +105,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(()->betas.setChecked(false));
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
+
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
         String installedVersion = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
         check(version != null && ("Version " + installedVersion).contentEquals(version.getText()),
@@ -117,6 +118,19 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(layout.get() && !activity.updates.automaticUpdatesEnabled(), "Settings did not persist selected state");
         runOnMainSync(() -> { activity.updates.pause(); activity.updates.resume(); });
         check(!activity.updates.hasStartedCheck(), "Resuming with automatic updates off initiated a check");
+        android.app.AlertDialog[] more = new android.app.AlertDialog[1];
+        runOnMainSync(() -> more[0] = activity.settings());
+        waitForIdleSync();
+        android.widget.Switch yeat = more[0].getWindow().getDecorView().findViewWithTag("onlyfy-yeat-fy");
+        check(yeat != null && !yeat.isChecked(), "YeatFy should default off");
+        checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
+        try {
+            runOnMainSync(() -> yeat.setChecked(true));
+            checkLauncherBrand(activity, "YeatFy", ".YeatFyLauncher");
+        } finally {
+            runOnMainSync(() -> { yeat.setChecked(false); more[0].dismiss(); });
+        }
+        checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-links").performClick());
@@ -126,6 +140,18 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-check").performClick());
         await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
+    }
+
+    private void checkLauncherBrand(MainActivity activity, String label, String alias) {
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(activity.getPackageName());
+        var pm = activity.getPackageManager();
+        var entries = pm.queryIntentActivities(launcher, 0);
+        check(entries.size() == 1, "Expected exactly one enabled launcher");
+        var entry = entries.get(0);
+        check(entry.activityInfo.name.endsWith(alias) && label.contentEquals(entry.loadLabel(pm)),
+            "Wrong launcher branding for " + label);
+        if ("YeatFy".equals(label)) check(entry.getIconResource() == R.drawable.yeat_photo, "Missing YeatFy photo");
     }
 
     private void checkBetaIndex() {

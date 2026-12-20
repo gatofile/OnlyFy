@@ -15,11 +15,14 @@ import org.mozilla.geckoview.*;
 
 public final class MainActivity extends Activity {
     private static final int STARTUP_COLOR = 0xff0f0f0f;
+    private static final String YEAT_FY = "yeat_fy";
     private FyApp app;
     private GeckoView view;
     private FrameLayout root;
     private LinearLayout startup;
     private TextView startupStatus;
+    private ImageView startupLogo, startupWordmark;
+    private TextView startupBrandName;
     private boolean fullscreen, showingOptions, mobileLayout;
     private boolean phoneVisible, viewAttached, startupSlow;
     private final Runnable startupWatchdog=()->{if(!isFinishing() && app!=null && !app.phonePageReady){startupSlow=true;showStartupState();}};
@@ -57,17 +60,24 @@ public final class MainActivity extends Activity {
         startup.setGravity(Gravity.CENTER);
         startup.setPadding(dp(24), dp(24), dp(24), dp(24));
         startup.setBackgroundColor(STARTUP_COLOR);
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.loading_logo);
-        logo.setContentDescription("OnlyFy Spotify logo");
+        startupLogo = new ImageView(this);
+        startupLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams logoSize = new LinearLayout.LayoutParams(dp(96), dp(96));
         logoSize.bottomMargin = dp(20);
-        startup.addView(logo, logoSize);
-        ImageView wordmark = new ImageView(this);
-        wordmark.setImageResource(R.drawable.onlyfy_wordmark);
-        wordmark.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        wordmark.setContentDescription("OnlyFy");
-        startup.addView(wordmark, new LinearLayout.LayoutParams(dp(240), dp(64)));
+        startup.addView(startupLogo, logoSize);
+        startupWordmark = new ImageView(this);
+        startupWordmark.setImageResource(R.drawable.onlyfy_wordmark);
+        startupWordmark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        startupWordmark.setContentDescription("OnlyFy");
+        startup.addView(startupWordmark, new LinearLayout.LayoutParams(dp(240), dp(64)));
+        startupBrandName = new TextView(this);
+        startupBrandName.setText("YeatFy");
+        startupBrandName.setTextColor(Color.WHITE);
+        startupBrandName.setTextSize(34);
+        startupBrandName.setGravity(Gravity.CENTER);
+        startupBrandName.setTypeface(null, android.graphics.Typeface.BOLD);
+        startup.addView(startupBrandName, new LinearLayout.LayoutParams(-1, dp(64)));
+        applyBranding(isYeatFy());
         startupStatus = new TextView(this);
         startupStatus.setTextColor(Color.rgb(148,158,168));
         startupStatus.setTextSize(14);
@@ -309,6 +319,42 @@ public final class MainActivity extends Activity {
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
+    private boolean isYeatFy() {
+        return getSharedPreferences("onlyfy", MODE_PRIVATE).getBoolean(YEAT_FY, false);
+    }
+
+    private void applyBranding(boolean yeat) {
+        String name = yeat ? "YeatFy" : "OnlyFy";
+        startupLogo.setImageResource(yeat ? R.drawable.yeat_photo : R.drawable.loading_logo);
+        startupLogo.setContentDescription(yeat ? "Photo of Yeat" : "OnlyFy logo");
+        startupBrandName.setVisibility(yeat ? View.VISIBLE : View.GONE);
+        startupWordmark.setVisibility(yeat ? View.GONE : View.VISIBLE);
+        setTitle(name);
+        if (Build.VERSION.SDK_INT >= 28) {
+            setTaskDescription(new android.app.ActivityManager.TaskDescription(
+                name, yeat ? R.drawable.yeat_photo : R.mipmap.ic_launcher, STARTUP_COLOR));
+        }
+    }
+
+    private void setYeatFy(boolean enabled) {
+        var manager = getPackageManager();
+        var onlyFy = new ComponentName(getPackageName(), MainActivity.class.getPackage().getName() + ".OnlyFyLauncher");
+        var yeatFy = new ComponentName(getPackageName(), MainActivity.class.getPackage().getName() + ".YeatFyLauncher");
+        var stateOn = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        var stateOff = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+        var keepProcess = android.content.pm.PackageManager.DONT_KILL_APP;
+        if (Build.VERSION.SDK_INT >= 33) {
+            manager.setComponentEnabledSettings(java.util.List.of(
+                new android.content.pm.PackageManager.ComponentEnabledSetting(onlyFy, enabled ? stateOff : stateOn, keepProcess),
+                new android.content.pm.PackageManager.ComponentEnabledSetting(yeatFy, enabled ? stateOn : stateOff, keepProcess)));
+        } else {
+            manager.setComponentEnabledSetting(enabled ? yeatFy : onlyFy, stateOn, keepProcess);
+            manager.setComponentEnabledSetting(enabled ? onlyFy : yeatFy, stateOff, keepProcess);
+        }
+        getSharedPreferences("onlyfy", MODE_PRIVATE).edit().putBoolean(YEAT_FY, enabled).apply();
+        applyBranding(enabled);
+    }
+
     void showStartupState() {
         if (startup == null) return;
         startup.setVisibility(app.navigationStarted && app.phonePageReady && app.error == null ? View.GONE : View.VISIBLE);
@@ -429,7 +475,7 @@ public final class MainActivity extends Activity {
         return dialog;
     }
 
-    private void settings() {
+    AlertDialog settings() {
         String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatically check for updates", "Open Spotify links", "Android Auto", "Free up space", "Reload player"};
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -474,8 +520,15 @@ public final class MainActivity extends Activity {
             row.setOnClickListener(v -> { menu.dismiss(); action.accept(index); });
             addSettingsRow(content,row);
         }
+        Switch yeatFy = new Switch(this);
+        yeatFy.setTag("onlyfy-yeat-fy");
+        yeatFy.setText("YeatFy");
+        yeatFy.setChecked(isYeatFy());
+        styleSettingsSwitch(yeatFy);
+        yeatFy.setOnCheckedChangeListener((button,enabled) -> setYeatFy(enabled));
+        addSettingsRow(content,yeatFy);
         menu.show();
-
+        return menu;
     }
 
 

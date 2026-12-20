@@ -50,7 +50,7 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
 <div><div id="track" data-testid="now-playing-widget"><img id="art" data-testid="cover-art-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><a id="native-artist" href="/artist/testartist">Artist name</a></div><button id="native-add-track" aria-label="Add to playlist">+</button></div></div>
-<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><div><button data-testid="control-button-shuffle">⤨</button></div><div id="transport-middle" style="display:flex;gap:12px"><button data-testid="control-button-skip-back">◀</button><div><button id="play" data-testid="control-button-playpause">▶</button></div><button data-testid="control-button-skip-forward">▶</button></div><button data-testid="control-button-repeat">↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
+<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><div><button data-testid="control-button-shuffle">⤨</button></div><div id="transport-middle" style="display:flex;gap:12px"><button data-testid="control-button-skip-back">◀</button><div><button id="play" style="position:relative;left:-14px;transform:translateX(-4px);margin-inline-end:14px" data-testid="control-button-playpause">▶</button></div><button data-testid="control-button-skip-forward">▶</button></div><button data-testid="control-button-repeat">↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div><div data-testid="connect-bar" style="min-height:18px"> </div></aside></footer>
 <div id="expanded-panel-portal" style="grid-area:right-sidebar"><section><h2>Now Playing</h2><ol><li>Related song</li></ol></section></div>
@@ -254,7 +254,11 @@ async function test(browser) {
     assert.ok(await page.locator('#play').evaluate((el,portrait)=>{
       const {x,width}=el.getBoundingClientRect();
       const row=el.closest('[data-testid="general-controls"]').getBoundingClientRect();
-      return Math.abs(x+width/2-(portrait?innerWidth/2:row.x+row.width/2))<3;
+      const [previous,next]=['skip-back','skip-forward'].map(id=>{
+        const rect=document.querySelector('[data-testid="control-button-'+id+'"]').getBoundingClientRect();
+        return rect.x+rect.width/2;
+      });
+      return Math.abs((x+width/2)-(previous+next)/2)<1 && Math.abs(x+width/2-(portrait?innerWidth/2:row.x+row.width/2))<3;
     },height>width));
     // Home has a single vertical scroll owner. Navigation and play controls
     // must not move when the page itself scrolls.
@@ -738,7 +742,11 @@ async function test(browser) {
     ['#native-add-track','[data-testid="context-item-link"]','#native-artist']);
   assert.ok(await expanded.locator('#play').evaluate(el=>{
     const r=el.getBoundingClientRect();
-    return Math.abs(r.x+r.width/2-innerWidth/2)<2;
+    const [previous,next]=['skip-back','skip-forward'].map(id=>{
+        const rect=document.querySelector('[data-testid="control-button-'+id+'"]').getBoundingClientRect();
+        return rect.x+rect.width/2;
+      });
+      return Math.abs((r.x+r.width/2)-(previous+next)/2)<1 && Math.abs(r.x+r.width/2-innerWidth/2)<2;
   }));
   await expanded.locator('#play').tap();
   assert.equal(await page.evaluate(()=>window.expandedPlayClicks),1);

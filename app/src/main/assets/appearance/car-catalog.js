@@ -359,7 +359,7 @@
   const searchInput='[data-testid="search-input"],input[role="searchbox"],input[type="search"]';
   async function navigate(target,refresh=false) {
     if(sameRoute(route(),target)) {
-      if(refresh&&target==="/")document.querySelector('[data-testid=home-button]')?.click();
+      if(refresh&&target==="/"&&!entries(main(),null,"/").length)document.querySelector('[data-testid=home-button]')?.click();
       return true;
     }
     const before=main()?.textContent;
@@ -1007,10 +1007,14 @@
         if(target.startsWith("/onlyfy-local/"))p=await openRenderedEntity(target);
         else if(p&&!await navigate(p))p="";
         if(!p||!detailPath(p))return {ok:false};
-        if(!await settledRows(p))throw new NavigationNeeded(p);
+        let rows=await settledRows(p);
+        if(!rows)throw new NavigationNeeded(p);
         const scroll=scrollOwner(detailRoot(p));
-        if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
-        const rows=await settledRows(p,6000);
+        if(scroll&&scroll.scrollTop>0){
+          scroll.scrollTop=0;
+          await sleep(350);
+          rows=await settledRows(p,6000);
+        }
         const selected=rows?.[0];
         return {ok:!!selected,listPath:p,firstPath:selected?.path,firstTitle:selected?.title,firstArtist:selected?.subtitle,selected};
       }

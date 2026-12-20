@@ -65,7 +65,13 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final LruCache<Uri,Bitmap> art = new LruCache<>(96);
         final Set<Uri> artPending = new HashSet<>();
         final ExecutorService artWorkers = Executors.newFixedThreadPool(3);
-        final Runnable refreshArt=()->{if(!this.closed&&controller!=null){Screen top=getCarContext().getCarService(ScreenManager.class).getTop();if(top instanceof CatalogScreen)top.invalidate();}};
+        boolean artRefreshQueued;
+        final Runnable refreshArt = () -> {
+            artRefreshQueued = false;
+            if (this.closed || controller == null) return;
+            Screen top = getCarContext().getCarService(ScreenManager.class).getTop();
+            if (top instanceof CatalogScreen) top.invalidate();
+        };
         int lastShuffle=-2,lastRepeat=-2;
         Bitmap artworkSource, artworkIcon;
         Bitmap currentArtwork(){
@@ -170,7 +176,16 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(art.get(uri)!=null||!artPending.add(uri))continue;
                 artWorkers.execute(()->{
                     Bitmap bitmap=CarArtworkProvider.thumbnail(app,uri);
-                    ui.post(()->{if(closed)return;artPending.remove(uri);if(bitmap!=null){art.put(uri,bitmap);ui.removeCallbacks(refreshArt);ui.postDelayed(refreshArt,180);}});
+                    ui.post(() -> {
+                        if (closed) return;
+                        artPending.remove(uri);
+                        if (bitmap == null) return;
+                        art.put(uri, bitmap);
+                        if (!artRefreshQueued) {
+                            artRefreshQueued = true;
+                            ui.postDelayed(refreshArt, 90);
+                        }
+                    });
                 });
             }
         }
