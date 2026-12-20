@@ -31,6 +31,7 @@
   const libraryFilterControls=()=>[...new Set(libraryRoots().flatMap(root=>[...root.querySelectorAll('button,[role=tab],[role=button]')]))];
   const activeLibraryFilter=el=>["aria-pressed","aria-selected","data-selected"].some(name=>el.getAttribute(name)==="true");
   const selectedLibraryFilters=()=>libraryFilterControls().filter(el=>activeLibraryFilter(el)&&Object.values(libraryFilters).some(re=>re.test(label(el))));
+  const isArtistEntry=row=>/^\/(?:artist|onlyfy-local\/artist)\//.test(row.path);
   const path = value => {
     try {
       if (!value) return "";
@@ -618,6 +619,27 @@
         if(rail===primary||rail.getClientRects&&!rail.getClientRects().length)continue;
         for(const entry of entries(rail,null,target))if(!all.has(entry.path))all.set(entry.path,entry);
       }
+      if(![...all.values()].some(isArtistEntry)&&!currentToken?.cancelled){
+        const filter=libraryFilterControls().find(el=>libraryFilters.artists.test(label(el)));
+        if(filter){
+          const wasActive=activeLibraryFilter(filter);
+          const before=entries(library(),null,target).map(row=>row.title).join("|");
+          if(!wasActive)filter.click();
+          try{
+            const artistRail=await waitFor(()=>{
+              const rail=library();
+              const artists=entries(rail,"artist","artists",true);
+              const changed=entries(rail,null,target).map(row=>row.title).join("|")!==before;
+              return artists.length&&(wasActive||changed||artists.some(row=>row.path.startsWith("/artist/")))?rail:null;
+            },2200);
+            for(const artist of await collect(artistRail,"artist","artists",true,null,allowScroll))
+              if(!all.has(artist.path))all.set(artist.path,artist);
+          }finally{
+            if(!wasActive&&!currentToken?.cancelled)
+              selectedLibraryFilters().find(el=>libraryFilters.artists.test(label(el)))?.click();
+          }
+        }
+      }
       return [...all.values()];
     }
     for(const element of root.querySelectorAll(filterSelector)) {
@@ -653,7 +675,16 @@
       const button=queueButton();
       if(button && !currentToken?.cancelled && button.getAttribute?.("aria-pressed")!=="true" && button.getAttribute?.("aria-expanded")!=="true")button.click();
     }
-    const root=await waitFor(()=>{const panel=queuePanel();return panel&&(entries(panel,"track","queue").length||queueEmpty(panel))?panel:null;},6500);
+    let signature,since=0;
+    const root=await waitFor(()=>{
+      const panel=queuePanel();
+      if(!panel||panel.getAttribute?.("aria-busy")==="true"||panel.querySelector?.('[data-testid="queue-skeleton"],[data-testid="tracklist-skeleton"]'))return null;
+      const rows=entries(panel,"track","queue"),empty=queueEmpty(panel);
+      if(!rows.length&&!empty)return null;
+      const next=empty?"empty":rows.map(row=>row.path).join("|");
+      if(next!==signature){signature=next;since=Date.now();return null;}
+      return Date.now()-since>=650?panel:null;
+    },6500);
     return root?collect(root,"track","queue",false,null,allowScroll):[];
   }
   // Non-invasive snapshot of the library already rendered on the phone.

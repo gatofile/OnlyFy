@@ -227,7 +227,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         JSONObject nextCursor;
         int listStart, requestedPage=-1;
         boolean resetScroll, loadMoreFailed;
-        boolean reopenSearchKeyboard;
+        boolean reopenSearchKeyboard, resetSearchTemplate;
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed(){
@@ -273,15 +273,16 @@ public final class CarPlaybackTemplateService extends CarAppService {
 
             generation++;lateRefreshes=0;nextCursor=null;loadingMore=false;playPending=false;target=id;title=CarBrowseBridge.SECTIONS.get(id);
             reopenSearchKeyboard=false;
+            resetSearchTemplate="search".equals(id);
             resetPages();
-            query="";items=CarBrowseBridge.items(session.app.carBrowse.cached(id));
+            query="";items="queue".equals(id)?Collections.emptyList():CarBrowseBridge.items(session.app.carBrowse.cached(id));
             loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
             if("search".equals(id))session.app.carBrowse.cancelInteractiveBrowse();
             load();invalidate();scheduleQueue();
         }
         void scheduleQueue(){
             session.ui.removeCallbacks(refreshQueue);
-            if(visible&&tabs&&!"search".equals(target))session.ui.postDelayed(refreshQueue,"queue".equals(target)?3000:6000);
+            if(visible&&tabs&&("queue".equals(target)||"home".equals(target)))session.ui.postDelayed(refreshQueue,"queue".equals(target)?3000:6000);
         }
         void refreshQueueSnapshot(){
             if(!visible||!tabs||loading||playPending||queueRefreshing||session.controller==null||session.closed)return;
@@ -295,8 +296,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(!visible||!section.equals(target)||response==null||!response.optBoolean("ok"))return;
                 String signature=String.valueOf(response.optJSONArray("items"));
                 List<MediaBrowser.MediaItem> refreshed=CarBrowseBridge.items(response);
-                // A passive home/library snapshot may contain only mounted rows.
-                if(!"queue".equals(section)&&!refreshed.isEmpty()&&refreshed.size()<items.size())return;
+                if("home".equals(section)&&refreshed.size()<items.size())return;
                 if(!signature.equals(listSignature)||failed){
                     listSignature=signature;items=refreshed;failed=false;
                     session.loadArtwork(items);invalidate();
@@ -364,6 +364,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
             nextCursor=null;loadingMore=false;resetPages();
+            if("queue".equals(target))items=Collections.emptyList();
             loading=true;failed=false;loaded=true;
             session.app.carBrowse.requestLatestBrowse(search?"searchBrowse":"browse",wanted,browseSource,response->{
                 session.ui.post(()->{
@@ -390,6 +391,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             load();invalidate();
         }
         void clearSearch(){
+            resetSearchTemplate=true;
             submit("",true);
         }
         void choose(MediaBrowser.MediaItem item) {
@@ -594,6 +596,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
         @Override @NonNull public Template onGetTemplate() {
             if(session.controller!=null&&!loaded&&!loading)session.ui.post(()->{if(!loaded&&!loading)load();});
             try {
+                if("search".equals(target)&&resetSearchTemplate){
+                    resetSearchTemplate=false;
+                    int token=generation;
+                    session.ui.post(()->{if(!destroyed&&generation==token)invalidate();});
+                    return withTabs(new SectionedItemTemplate.Builder().setLoading(true).build());
+                }
                 return withTabs("search".equals(target)?search():sections());
             } catch(RuntimeException invalidModel) {
                 android.util.Log.e("OnlyFyCar","Catalog template rejected; using recovery screen",invalidModel);

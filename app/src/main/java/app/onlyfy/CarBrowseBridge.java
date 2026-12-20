@@ -312,11 +312,15 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             app.openSpotifyLink("https://open.spotify.com"+redirect);return;
         }
         pending=null;updateModes(data);
-        if("browsePage".equals(action)&&data.optBoolean("ok")){
+        boolean extendLibrary="browse".equals(action)&&"library".equals(request.message.optString("target"))&&
+            data.optJSONArray("items")!=null&&data.optJSONArray("items").length()>0;
+        if(("browsePage".equals(action)||extendLibrary)&&data.optBoolean("ok")){
             JSONObject previous=browseCache.get(request.message.optString("target"));
             if(previous!=null){
                 JSONArray combined=new JSONArray();Set<String> seen=new HashSet<>();
-                for(JSONArray part:new JSONArray[]{previous.optJSONArray("items"),data.optJSONArray("items")}){
+                JSONArray first=extendLibrary?data.optJSONArray("items"):previous.optJSONArray("items");
+                JSONArray second=extendLibrary?previous.optJSONArray("items"):data.optJSONArray("items");
+                for(JSONArray part:new JSONArray[]{first,second}){
                     if(part==null)continue;
                     for(int i=0;i<part.length()&&combined.length()<10001;i++){
                         JSONObject row=part.optJSONObject(i);
@@ -337,7 +341,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                 }
             }
             JSONArray libraryItems=data.optJSONArray("libraryItems");
-            if("home".equals(request.message.optString("target")) && libraryItems!=null && libraryItems.length()>0) {
+            if("home".equals(request.message.optString("target")) && libraryItems!=null && libraryItems.length()>0&&!browseCache.containsKey("library")) {
                 try {browseCache.put("library",new JSONObject().put("ok",true).put("items",libraryItems));} catch(Exception ignored){}
             }
             while(browseCache.size()>35)browseCache.remove(browseCache.keySet().iterator().next());
@@ -369,7 +373,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             CarMediaService.bridgeReady();
         }
         JSONArray snapshot=data.optJSONArray("libraryItems");
-        if(snapshot!=null && snapshot.length()>0 && snapshot.length()<=100){
+        if(snapshot!=null && snapshot.length()>0 && snapshot.length()<=100&&!browseCache.containsKey("library")){
             try {
                 JSONObject candidate=new JSONObject().put("ok",true).put("items",snapshot);
                 if(!items(candidate).isEmpty())browseCache.put("library",candidate);

@@ -112,6 +112,24 @@ const {chromium}=require("playwright-core");
  });
  const mixedLibrary=await req("browse","library");
  assert.deepEqual(mixedLibrary.items.map(x=>x.path),["/playlist/music","/artist/juice","/album/album2093","/collection/tracks"]);
+ await page.evaluate(()=>{
+   const rail=document.querySelector('[data-testid="your-library-items"]');
+   rail.querySelector('[href="/artist/juice"]').remove();
+   const button=document.createElement("button");
+   button.textContent="Artists";
+   button.setAttribute("aria-pressed","false");
+   document.querySelector("#Desktop_LeftSidebar_Id").append(button);
+   button.onclick=()=>{
+     const active=button.getAttribute("aria-pressed")==="true";
+     button.setAttribute("aria-pressed",String(!active));
+     rail.querySelector('[href="/artist/juice"]')?.remove();
+     if(!active)setTimeout(()=>rail.insertAdjacentHTML("beforeend",'<a href="/artist/juice">Juice WRLD</a>'),250);
+   };
+ });
+ for(let i=0;i<2;i++){
+   const stable=await req("browse","library");
+   assert.ok(stable.items.some(row=>row.path==="/artist/juice"),"Artists remain available when reopening Library");
+ }
  await page.evaluate(()=>openEntity('/'));
  let artist=await req("browse","/artist/juice");
  assert.deepEqual(artist.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
@@ -141,6 +159,11 @@ const {chromium}=require("playwright-core");
  assert.deepEqual(queue.items.map(x=>[x.title,x.subtitle]),[["Upcoming song","Queue Artist"]]);
  assert.equal((await req("play",queue.items[0].path)).ok,true);
  assert.equal(await page.evaluate(()=>window.playCount),3);
+ await page.evaluate(()=>setTimeout(()=>{
+   document.querySelector('[data-testid="queue-track-title"]').textContent="Fresh queue after opening";
+ },250));
+ const reopenedQueue=await req("browse","queue");
+ assert.deepEqual(reopenedQueue.items.map(x=>x.title),["Fresh queue after opening"]);
  await page.evaluate(()=>document.querySelector('[data-testid="queue-track-title"]').textContent="Next song");
  const changed=await req("queueSnapshot","queue");
  assert.deepEqual(changed.items.map(x=>x.title),["Next song"]);
