@@ -349,6 +349,7 @@
   class NavigationNeeded extends Error { constructor(target){super(target);this.target=target;} }
   const sameRoute=(a,b)=>{try{return decodeURIComponent(a)===decodeURIComponent(b);}catch(_){return a===b;}};
   const searchFingerprint=rows=>rows.map(row=>[row.title,row.group,row.subtitle].join("|")).join("\n");
+  const searchInput='[data-testid="search-input"],input[role="searchbox"],input[type="search"]';
   async function navigate(target,refresh=false) {
     if(sameRoute(route(),target)) {
       if(refresh&&target==="/")document.querySelector('[data-testid=home-button]')?.click();
@@ -360,16 +361,23 @@
     if(target.startsWith("/search/")){
       // The URL must match the query and the SPA must finish rendering a fresh
       // surface. A route change alone can still show the previous results.
-      const searchBox=document.querySelector('[data-testid="search-input"],input[role="searchbox"],input[type="search"]');
       const oldRoute=route();
       const stale=oldRoute.startsWith("/search/")?searchFingerprint(entries(main(),null,oldRoute)):"";
+      let searchBox=document.querySelector(searchInput);
+      if(!searchBox){
+        document.querySelector('[data-testid="search-icon"],[data-testid="search-button"],button[aria-label="Search" i],a[href="/search"]')?.click();
+        searchBox=await waitFor(()=>document.querySelector(searchInput),1200);
+      }
       if(searchBox && typeof HTMLInputElement!=="undefined"){
         try{
           const wanted=decodeURIComponent(target.slice(8));
           const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set;
+          searchBox.focus();
           if(setter)setter.call(searchBox,wanted);else searchBox.value=wanted;
           searchBox.dispatchEvent(new Event("input",{bubbles:true}));
           searchBox.dispatchEvent(new Event("change",{bubbles:true}));
+          if(!await waitFor(()=>sameRoute(route(),target),650)&&!currentToken?.cancelled)
+            searchBox.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",bubbles:true}));
           if(await waitFor(()=>{
             if(!surfaceReady(target))return false;
             const rows=entries(main(),null,target);
@@ -681,8 +689,8 @@
     if(["library","playlists","artists","albums"].includes(target)) return libraryBrowse(target,progress,allowScroll);
     if(target==="queue")return queueBrowse(allowScroll);
     let p=target==="home"?"/":target==="search"?"/search":target==="songs"?"/collection/tracks":path(target);
-    const oldHomePaths=target==="home"&&!sameRoute(route(),"/")
-      ?entries(main(),null,route()).map(row=>row.path).join("|"):"";
+    const oldHomeLinks=target==="home"&&!sameRoute(route(),"/")
+      ?new Map(candidates(main()).map(node=>[node,itemPath(node)])):null;
     if(target.startsWith("/onlyfy-local/") && !target.startsWith("/onlyfy-local/track/")) {
       p=await openRenderedEntity(target);
       if(!p)return [];
@@ -698,11 +706,16 @@
     }
     const ready=await waitFor(()=>{
       if(!surfaceReady(p))return false;
-      const signature=entries(main(),kind,p).map(row=>row.path).join("|");
-      return signature&&signature!==oldHomePaths;
+      if(oldHomeLinks?.size&&!candidates(main()).some(node=>{
+        const href=itemPath(node);
+        return href&&href!==oldHomeLinks.get(node);
+      }))return false;
+      const rows=entries(main(),kind,p);
+      return rows.length?rows:null;
     },8500);
     if(currentToken?.cancelled)return [];
     if(!ready)throw new NavigationNeeded(p);
+    if(target==="home")return ready;
     return (await collect(main(),kind,p,false,progress,allowScroll)).filter(x=>x.path!==p||x.playAll);
   }
   function clickPlay(button) {
@@ -962,7 +975,14 @@
       }
       if(request.action==="search")return {ok:await search(target)};
       return {ok:false};
-    }catch(error){return error instanceof NavigationNeeded?{ok:false,redirect:error.target}:{ok:false};}
+    }catch(error){
+      if(!(error instanceof NavigationNeeded))return {ok:false};
+      const browsingSearch=request.action==="searchBrowse";
+      const browsingHome=request.action==="browse"&&request.target==="home";
+      // Reloading the document also tears down Spotify's active player.
+      if(token.preservePlayback&&(browsingSearch||browsingHome))return {ok:false,preservePlayback:true};
+      return {ok:false,redirect:error.target};
+    }
     finally{currentToken=null;}
   };
 })();

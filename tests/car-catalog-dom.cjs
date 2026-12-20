@@ -223,6 +223,34 @@ const {chromium}=require("playwright-core");
  const returnedHome=await req("browse","home",{refresh:true});
  assert.deepEqual(returnedHome.items.map(x=>[x.title,x.artwork]),[["Liked Songs","https://misc.scdn.co/liked-songs/liked-songs-640.png"]]);
  assert.equal(await page.evaluate(()=>window.homeClicks),1);
+ const searchWhilePlaying=await page.evaluate(async ()=>{
+   const root=document.querySelector("main");
+   const button=document.createElement("button");
+   button.dataset.testid="search-icon";
+   document.body.prepend(button);
+   button.onclick=()=>{
+     const input=document.createElement("input");
+     input.dataset.testid="search-input";
+     button.replaceWith(input);
+     input.addEventListener("keydown",event=>{
+       if(event.key!=="Enter")return;
+       history.pushState({},"","/search/"+encodeURIComponent(input.value));
+       root.innerHTML='<a href="/track/playingsearch">Search while playing</a>';
+     });
+   };
+   const before=document;
+   const result=await onlyfyCatalog({action:"searchBrowse",target:"Search while playing",allowScroll:false},{preservePlayback:true});
+   document.querySelector('[data-testid="search-input"]').remove();
+   return {sameDocument:document===before,result};
+ });
+ assert.equal(searchWhilePlaying.sameDocument,true);
+ assert.deepEqual(searchWhilePlaying.result.items.map(x=>x.path),["/track/playingsearch"]);
+ const noPlaybackReload=await page.evaluate(async ()=>{
+   history.pushState({},"","/search/Unresponsive");
+   document.querySelector("main").textContent="Loading…";
+   return onlyfyCatalog({action:"searchBrowse",target:"Unresponsive"},{preservePlayback:true});
+ });
+ assert.deepEqual(noPlaybackReload,{ok:false,preservePlayback:true});
  // The header can appear immediately while the actual list is still blank.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/longlist");

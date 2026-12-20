@@ -289,6 +289,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             android.util.Log.i("OnlyFyCarTest","Catalog "+request.message.optString("action")+" "+request.message.optString("target")+" ok="+data.optBoolean("ok")+" redirect="+data.optString("redirect")+" rows="+(rows==null?"none":rows.toString()));
         }
         String redirect=data.optString("redirect");
+        String action=request.message.optString("action");
+        boolean browsingWithoutPlayback="searchBrowse".equals(action)||
+            ("browse".equals(action)&&"home".equals(request.message.optString("target")));
+        if(app.playing&&browsingWithoutPlayback)redirect="";
         if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;
             request.previousDocument=data.optString("documentId");
@@ -302,7 +306,6 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             app.openSpotifyLink("https://open.spotify.com"+redirect);return;
         }
         pending=null;updateModes(data);
-        String action=request.message.optString("action");
         if("browsePage".equals(action)&&data.optBoolean("ok")){
             JSONObject previous=browseCache.get(request.message.optString("target"));
             if(previous!=null){

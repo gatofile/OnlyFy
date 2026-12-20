@@ -316,6 +316,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             JSONObject cursor=nextCursor;
             int token=generation;
             loadingMore=true;
+            invalidate();
             session.app.carBrowse.requestNextPage(target,cursor,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
                 loadingMore=false;
@@ -470,7 +471,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 resetScroll=false;
                 int start=listStart;
                 boolean overflow=display.size()-start>budget||nextCursor!=null;
-                int end=Math.min(display.size(),start+budget);
+                boolean showLoading=loadingMore||requestedPage>=0;
+                int trackBudget=nextCursor!=null&&budget>1?budget-1:budget;
+                int end=Math.min(display.size(),start+trackBudget);
                 int controls=listControls?2:0;
                 int token=generation;
                 if(!tabs)section.setTitle(title);
@@ -479,7 +482,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
                 }
                 for(int i=start;i<end;i++)section.addItem(row(display.get(i)));
-                if(end>start||controls>0){
+                if(showLoading&&budget>1)section.addItem(new Row.Builder().setTitle("Loading more songs…").build());
+                if(end>start||controls>0||showLoading&&budget>1){
                     section.setOnItemVisibilityChangedListener((first,last)->{
                         if(!visible||destroyed||token!=generation||start!=listStart)return;
                         int from=start+Math.max(0,first-controls),to=Math.min(end,start+last-controls+4);

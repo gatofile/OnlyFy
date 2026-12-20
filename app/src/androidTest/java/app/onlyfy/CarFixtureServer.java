@@ -38,7 +38,7 @@ final class CarFixtureServer implements AutoCloseable {
         <body><div id="Desktop_LeftSidebar_Id">
         <button aria-pressed="false">Playlists</button><button aria-pressed="false">Artists</button><button aria-pressed="false">Albums</button>
         <a href="/playlist/testplaylist">Car playlist</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a>
-        </div><main id="main-view"></main>
+        </div><button data-testid="home-button">Home</button><input data-testid="search-input"><main id="main-view"></main>
         <button data-testid="control-button-queue">Queue</button>
         <button data-testid="control-button-shuffle" aria-pressed="false">Shuffle</button>
         <button data-testid="control-button-repeat" aria-label="Enable repeat">Repeat</button>
@@ -66,6 +66,7 @@ final class CarFixtureServer implements AutoCloseable {
           else if(location.pathname==='/artist/testartist')main.innerHTML='<h2>Popular</h2><div data-testid="tracklist-row"><a href="/track/artisttrack">Artist song</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a><button data-testid="play-track-button">Play</button></div><section><a href="/album/otheralbum">Other album</a></section>';
           else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';
           else if(decodeURIComponent(location.pathname)==='/search/Retry album')main.innerHTML=SEARCH_READY?'<a href="/album/testalbum">Retry album</a>':'<p>Loading…</p>';
+          else if(decodeURIComponent(location.pathname)==='/search/While playing')main.innerHTML='<a href="/album/testalbum">While playing</a>';
           else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button><button data-testid="context-shuffle-button" aria-pressed="false">Shuffle</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div><div data-testid="tracklist-row"><a href="/track/shuffletrack">Shuffle song</a><button data-testid="play-track-button" aria-label="Play Shuffle song">Play</button></div>';
           const contextShuffle=main.querySelector('[data-testid=context-shuffle-button]');
           if(contextShuffle)contextShuffle.onclick=()=>contextShuffle.setAttribute('aria-pressed',contextShuffle.getAttribute('aria-pressed')==='false'?'true':'false');
@@ -84,6 +85,10 @@ final class CarFixtureServer implements AutoCloseable {
         let repeatMode=0;
         repeat.onclick=()=>{repeatMode=(repeatMode+1)%3;repeat.setAttribute('aria-label',['Enable repeat','Enable repeat one','Disable repeat'][repeatMode]);};
         render();document.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();history.pushState({},'',a.getAttribute('href'));render();}});
+        document.querySelector('[data-testid="home-button"]').onclick=()=>{history.pushState({},'','/');render();};
+        document.querySelector('[data-testid="search-input"]').oninput=event=>{
+          history.pushState({},'','/search/'+encodeURIComponent(event.target.value));render();
+        };
         document.querySelectorAll('#Desktop_LeftSidebar_Id button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
         </script></body></html>
         """;

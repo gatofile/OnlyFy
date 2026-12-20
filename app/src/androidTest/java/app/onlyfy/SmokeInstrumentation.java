@@ -385,6 +385,16 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->!app.playing,"Car pause did not reach selected track");
             carController.getTransportControls().play();
             await(()->app.playing,"Car resume did not reach selected track");
+            java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> browseDuringPlayback=new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(()->app.carBrowse.requestLatestBrowse("searchBrowse","While playing",browseDuringPlayback::set));
+            await(()->CarBrowseBridge.items(browseDuringPlayback.get()).stream().anyMatch(item->
+                "While playing".contentEquals(item.getDescription().getTitle())),"Search while playing did not return the album");
+            check(app.playing&&carHasTitle("Car song"),"Search interrupted the current song");
+            browseDuringPlayback.set(null);
+            runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","home",browseDuringPlayback::set));
+            await(()->CarBrowseBridge.items(browseDuringPlayback.get()).stream().anyMatch(item->
+                "Car playlist".contentEquals(item.getDescription().getTitle())),"First Home request did not return Home content");
+            check(app.playing&&carHasTitle("Car song"),"Returning Home interrupted the current song");
             carController.getTransportControls().stop();
             await(()->carController.getPlaybackState().getState()==android.media.session.PlaybackState.STATE_PAUSED,
                 "Stop did not return to available idle player");
