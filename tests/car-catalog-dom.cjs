@@ -155,21 +155,25 @@ const {chromium}=require("playwright-core");
  await page.evaluate(()=>{
    history.pushState({},"","/search/dont%20tap%20the%20glass");
    document.querySelector("main").innerHTML=`
-     <div data-testid="top-result-card">
+     <div data-testid="top-result-card" role="row">
        <img src="https://i.scdn.co/image/glass">
        <h2>DON'T TAP THE GLASS</h2>
-       <p>Album · <a href="/artist/tyler" data-testid="artist-name">Tyler, The Creator</a></p>
+       <div><span>Album</span><span aria-hidden="true">·</span><span><a href="/artist/tyler" data-testid="artist-name">Tyler, The Creator</a></span></div>
        <button aria-label="Play DON'T TAP THE GLASS">Play</button>
      </div>
      <section><h2>Songs</h2><div data-testid="tracklist-row"><a href="/track/glasstrack">Don't Tap That Glass</a></div></section>`;
+   document.querySelector('[data-testid="top-result-card"] h2').onclick=()=>openEntity('/album/glass');
  });
  const glassSearch=await req("searchBrowse","dont tap the glass");
  assert.deepEqual(glassSearch.items.map(x=>[x.title,x.group]),[["DON'T TAP THE GLASS","Albums"],["Don't Tap That Glass","Songs"]]);
  assert.match(glassSearch.items[0].path,/^\/onlyfy-local\/album\//);
+ const openedGlass=await req("browse",glassSearch.items[0].path);
+ assert.equal(new URL(page.url()).pathname,"/album/glass");
+ assert.ok(openedGlass.items.some(x=>x.path==="/track/lucid"),"The album result opens its track list");
  await page.evaluate(()=>{
    history.pushState({},"","/search/hidden%20album");
    const root=document.querySelector("main");
-   root.innerHTML='<button role="tab">Albums</button><section><h2>Songs</h2><div data-testid="tracklist-row"><a href="/track/related">Related song</a></div></section>';
+   root.innerHTML='<button role="tab">Albums</button><div data-testid="top-result-card" role="row"><h2>Hidden Album</h2><a href="/artist/tyler" data-testid="artist-name">Tyler</a><button aria-label="Play Hidden Album">Play</button></div><section><h2>Songs</h2><div data-testid="tracklist-row"><a href="/track/related">Hidden Album</a></div></section>';
    root.querySelector("button").onclick=()=>{
      history.pushState({},"","/search/hidden%20album/albums");
      setTimeout(()=>{
@@ -179,7 +183,7 @@ const {chromium}=require("playwright-core");
    };
  });
  const filteredSearch=await req("searchBrowse","hidden album");
- assert.deepEqual(filteredSearch.items.map(x=>x.path),["/album/hidden","/track/related"]);
+ assert.deepEqual(filteredSearch.items.map(x=>[x.path,x.title]),[["/album/hidden","Hidden Album"],["/track/related","Hidden Album"]]);
  assert.equal(new URL(page.url()).pathname,"/search/hidden%20album");
  await page.evaluate(()=>{
    const root=document.querySelector("main");

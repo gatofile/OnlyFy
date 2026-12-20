@@ -201,12 +201,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
             .setOnClickListener(callback::run).build();
     }
 
-    static GridSection nowPlayingTile(CarIcon image,Runnable callback) {
-        return new GridSection.Builder().setItemSize(GridSection.ITEM_SIZE_LARGE)
-            .addItem(new GridItem.Builder().setTitle("Now playing").setImage(image,GridItem.IMAGE_TYPE_LARGE)
-                .setOnClickListener(callback::run).build()).build();
-    }
-
     private static CarIcon icon(CarContext c,int res) {
         return new CarIcon.Builder(IconCompat.createWithResource(c,res)).build();
     }
@@ -466,10 +460,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     b.addSection(section.build());
                 }
             } else {
-                b.addSection(nowPlayingTile(session.playingIcon(getCarContext()),session::player));
-                gridBudget--;
                 // Consecutive groups preserve the page's actual section order.
-                int remaining=23;
+                int remaining=24;
                 for(int offset=0;offset<display.size()&&remaining>0;){
                     MediaBrowser.MediaItem first=display.get(offset);
                     String heading=group(first.getDescription(),"");
