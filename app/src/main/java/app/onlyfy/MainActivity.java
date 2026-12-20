@@ -14,6 +14,7 @@ import java.util.List;
 import org.mozilla.geckoview.*;
 
 public final class MainActivity extends Activity {
+    private static final int STARTUP_COLOR = 0xff0f0f0f;
     private FyApp app;
     private GeckoView view;
     private FrameLayout root;
@@ -43,9 +44,10 @@ public final class MainActivity extends Activity {
         app = (FyApp)getApplication();
         app.activity = new WeakReference<>(this);
         mobileLayout = false;
-        root = new FrameLayout(this); root.setBackgroundColor(Color.rgb(15,15,15));
+        root = new FrameLayout(this); root.setBackgroundColor(STARTUP_COLOR);
         view = new GeckoView(this);
-        view.setBackgroundColor(Color.rgb(15,15,15));
+        view.setBackgroundColor(STARTUP_COLOR);
+        view.coverUntilFirstPaint(STARTUP_COLOR);
         FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(-1,-1);
         
         root.addView(view, webParams);
@@ -54,7 +56,7 @@ public final class MainActivity extends Activity {
         startup.setOrientation(LinearLayout.VERTICAL);
         startup.setGravity(Gravity.CENTER);
         startup.setPadding(dp(24), dp(24), dp(24), dp(24));
-        startup.setBackgroundColor(Color.rgb(15,15,15));
+        startup.setBackgroundColor(STARTUP_COLOR);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.loading_logo);
         logo.setContentDescription("OnlyFy Spotify logo");
@@ -83,7 +85,6 @@ public final class MainActivity extends Activity {
         app.releaseCarDisplay();
         view.setSession(app.session);
         viewAttached=true;
-        // The dedicated startup overlay already covers the initial page; avoid a second cover that can remain after a warm reattach.
         app.session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override public void onLocationChange(GeckoSession s, String url, List<GeckoSession.PermissionDelegate.ContentPermission> permissions, Boolean hasGesture) {
                 if (url != null && allowed(url)) showingOptions = false;

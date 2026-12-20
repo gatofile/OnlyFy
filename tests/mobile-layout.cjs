@@ -62,6 +62,7 @@ async function test(browser) {
   await page.route('https://open.spotify.com/', route => route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
+  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(15, 15, 15)');
   await page.evaluate(()=>{
     window.prompt=(message,mode)=>{
       if(message==="__ONLYFY_SETTINGS__") {window.openedOnlyFySettings=mode; return window.nextOnlyFyMode||mode;}
@@ -609,6 +610,7 @@ async function test(browser) {
   await page.setViewportSize({width:320,height:620});
   const nowPlayingDots=page.getByRole('button',{name:'More options for current song'});
   assert.equal(await nowPlayingDots.count(),0);
+  const compactPlaySize=await page.locator('#play').boundingBox();
   const cover=page.getByRole('button',{name:'Open Now Playing'});
   const expanded=page.locator('[data-onlyfy-now-playing]');
   const fullCover=expanded.locator('[data-onlyfy-now-playing-art]');
@@ -629,6 +631,10 @@ async function test(browser) {
   const nativeTitle=page.locator('#track [data-testid="context-item-link"]');
   await nativeTitle.tap();
   await expanded.waitFor();
+  const back=expanded.getByRole('button',{name:'Close Now Playing'});
+  assert.equal(await back.textContent(),'←');
+  const expandedPlaySize=await expanded.locator('#play').boundingBox();
+  assert.ok(expandedPlaySize.width>compactPlaySize.width && expandedPlaySize.height>compactPlaySize.height);
   assert.deepEqual(await page.evaluate(()=>window.playerLinkClicks),['#native-add-track']);
   assert.equal(await expanded.getByRole('heading',{name:'Now playing'}).count(),0);
   assert.ok(await nowPlayingDots.evaluate(el=>{
@@ -709,6 +715,11 @@ async function test(browser) {
   await nowPlayingDots.tap();
   await page.waitForFunction(()=>window.currentSongContext?.startsWith('/track/'));
   assert.equal(await page.evaluate(()=>window.openedWrongMenu),undefined);
+  const fallbackOptions=page.getByRole('menu',{name:'Current song options'});
+  await fallbackOptions.waitFor();
+  await fallbackOptions.getByRole('menuitem',{name:'Add to playlist'}).tap();
+  assert.equal(await page.evaluate(()=>window.playerLinkClicks.at(-1)),'#native-add-track');
+  await fallbackOptions.waitFor({state:'detached'});
   await page.evaluate(()=>{
     const widget=document.querySelector('[data-testid="now-playing-widget"]');
     widget.querySelector('button[aria-haspopup="menu"]').remove();
@@ -720,6 +731,12 @@ async function test(browser) {
   });
   await nowPlayingDots.tap();
   assert.equal(await page.evaluate(()=>window.openedNativeCurrentSongMenu),true);
+  // A native trigger can accept a click without mounting a menu. The shared
+  // fallback must still provide the original artist action.
+  await fallbackOptions.waitFor();
+  await fallbackOptions.getByRole('menuitem',{name:'Go to Artist name'}).tap();
+  assert.equal(await page.evaluate(()=>window.playerLinkClicks.at(-1)),'#native-artist');
+  await fallbackOptions.waitFor({state:'detached'});
   await page.evaluate(()=>document.querySelector('[data-testid="now-playing-widget"] [data-testid="more-button"]').remove());
   await page.evaluate(()=>{
     const title=document.querySelector('[data-testid="context-item-info-title"]');
@@ -730,6 +747,9 @@ async function test(browser) {
   });
   await nowPlayingDots.tap();
   await page.waitForFunction(()=>window.openedPlainTitleMenu);
+  await fallbackOptions.waitFor();
+  await page.evaluate(()=>window.receivePhoneMessage({type:'back'}));
+  await fallbackOptions.waitFor({state:'detached'});
   await page.evaluate(()=>window.restoreTrackLink());
   await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
   await expanded.waitFor({state:'detached'});

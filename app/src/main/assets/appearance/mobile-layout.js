@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.34b";
+  const APP_VERSION = "1.5.35b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -888,6 +888,7 @@
   function closeExpandedPlayer(restoreFocus = true) {
     if (!expandedPlayer) return;
     const {player,header,feature} = expandedPlayer;
+    playerSongFallback?.remove();
     lowerMenu(player,expandedPlayer);
     player.removeAttribute("data-onlyfy-now-playing");
     expandedPlayer = null;
@@ -906,7 +907,7 @@
     header.setAttribute("data-onlyfy-now-playing-header","");
     const close = document.createElement("button");
     close.type = "button";
-    close.textContent = "‹ Back";
+    close.textContent = "←";
     close.setAttribute("aria-label","Close Now Playing");
     close.addEventListener("click",()=>closeExpandedPlayer());
     header.append(close);
@@ -1023,6 +1024,107 @@
   }
 
   let playerSongMenu = null;
+  let playerSongFallback = null;
+  let openingPlayerSongMenu = false;
+
+  function songPath(link) {
+    const href = link?.getAttribute("href");
+    if (!href || !URL.canParse(href,location.href)) return null;
+    const url = new URL(href,location.href);
+    if (url.origin !== location.origin) return null;
+    const path = url.pathname.replace(/^\/intl-[^/]+/,"");
+    return /^\/(?:track|episode)\/[a-z\d]+\/?$/i.test(path) ? path.replace(/\/$/,"") : null;
+  }
+
+  function showPlayerSongFallback(player) {
+    const menu = document.createElement("div");
+    menu.setAttribute("role","menu");
+    menu.setAttribute("aria-label","Current song options");
+    const add = player.querySelector('[data-testid="add-button"],[data-testid="add-to-playlist-button"],' +
+      'button[aria-label^="Add to playlist" i],button[aria-label^="Remove from playlist" i],button[aria-label^="Add to Liked Songs" i]');
+    const artists = playerMetadata.artist?.matches("a[href]") ? [playerMetadata.artist] :
+      [...(playerMetadata.artist?.querySelectorAll('a[href*="/artist/"]') || [])];
+    const actions = [
+      [add?.getAttribute("aria-label") || "Add to playlist",add],
+      ["Open song",playerMetadata.action],
+      ...artists.map(artist=>["Go to " + artist.textContent.trim(),artist])
+    ];
+    for (const [label,control] of actions) {
+      if (!control || control.disabled) continue;
+      const item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role","menuitem");
+      item.textContent = label;
+      item.addEventListener("click",()=>{
+        menu.remove();
+        control.click();
+      });
+      menu.append(item);
+    }
+    if (!menu.childElementCount) return;
+    menu.addEventListener("keydown",event=>{
+      if (event.key==="Escape") {
+        menu.remove();
+        playerSongMenu?.focus({preventScroll:true});
+      }
+    });
+    playerSongFallback = menu;
+    document.body.append(menu);
+    scheduleScan();
+    requestAnimationFrame(()=>menu.querySelector(MENU_ITEM)?.focus({preventScroll:true}));
+  }
+
+  async function showPlayerSongOptions(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (playerSongFallback?.isConnected) {
+      playerSongFallback.remove();
+      return;
+    }
+    const expanded = expandedPlayer;
+    if (openingPlayerSongMenu || !expanded) return;
+    const {player} = expanded;
+    const song = currentSong(player);
+    if (!song) return;
+    openingPlayerSongMenu = true;
+    playerSongMenu.setAttribute("aria-busy","true");
+    const originalMenus = new Set(menuSurfaces().filter(visible));
+    const rect = event.currentTarget.getBoundingClientRect();
+    const point = {bubbles:true,cancelable:true,button:2,buttons:2,
+      clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2};
+    const stillCurrent = ()=>expandedPlayer===expanded && currentSong(player)===song;
+    const context = target=>target.dispatchEvent(new MouseEvent("contextmenu",point));
+    const waitForMenu = async () => {
+      for (let i=0;i<6;i++) {
+        if (!stillCurrent() || menuSurfaces().some(menu=>!originalMenus.has(menu) && visible(menu))) return true;
+        await new Promise(resolve=>setTimeout(resolve,30));
+      }
+      return !stillCurrent() || menuSurfaces().some(menu=>!originalMenus.has(menu) && visible(menu));
+    };
+    try {
+      const native = findNativeSongMenu(player,SONG_MORE);
+      if (native && !native.disabled) {
+        native.click();
+        if (await waitForMenu()) return;
+      }
+      context(song);
+      if (await waitForMenu()) return;
+      const path = songPath(song);
+      const row = path && [...document.querySelectorAll(SONG_ROW)].find(row=>visible(row) &&
+        [...row.querySelectorAll('a[href]')].some(link=>songPath(link)===path));
+      if (row) {
+        const more = findNativeSongMenu(row,SONG_MORE);
+        if (more && !more.disabled) more.click();
+        else context(row);
+        if (await waitForMenu()) return;
+      }
+      if (stillCurrent()) showPlayerSongFallback(player);
+    } finally {
+      openingPlayerSongMenu = false;
+      playerSongMenu.removeAttribute("aria-busy");
+    }
+  }
+
   const TRANSPORT_CONTROLS = [
     '[data-testid="control-button-shuffle"],[data-testid="shuffle-button"],[aria-label*="shuffle" i]',
     '[data-testid="control-button-skip-back"],[data-testid="control-button-previous"],[aria-label^="previous" i]',
@@ -1066,10 +1168,7 @@
     }
     if (!playerSongMenu) {
       playerSongMenu = songMenuButton("data-onlyfy-player-song-menu","More options for current song");
-      playerSongMenu.addEventListener("click", event => {
-        const player = event.currentTarget.closest(PLAYER);
-        showSongContext(player,event.currentTarget,event,SONG_MORE,currentSong(player));
-      });
+      playerSongMenu.addEventListener("click",showPlayerSongOptions);
     }
     if (playerSongMenu.parentElement !== host) host.appendChild(playerSongMenu);
   }
@@ -1703,6 +1802,8 @@
     },true);
     forceMaximumVolume();
     document.addEventListener("pointerdown", event => {
+      if (playerSongFallback?.isConnected && !playerSongFallback.contains(event.target) &&
+          !playerSongMenu.contains(event.target)) playerSongFallback.remove();
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
       onTouch(event);
       rememberMenuTrigger(event);
