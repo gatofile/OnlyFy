@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.37b";
+  const APP_VERSION = "1.5.38b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1132,6 +1132,21 @@
     '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],[aria-label^="next" i]',
     '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i]'
   ];
+  let lastShuffleTap = null;
+  function guardShuffleTap(event) {
+    if (!enabled || !event.isTrusted) return;
+    const button = event.target.closest('button');
+    const player = button?.closest(PLAYER);
+    if (!player || !button.matches(TRANSPORT_CONTROLS[0]) ||
+        !button.closest('[data-onlyfy-playback-controls]') || button.disabled) return;
+    const now = performance.now();
+    if (lastShuffleTap?.player === player && now-lastShuffleTap.time < 300) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    lastShuffleTap = {player,time:now};
+  }
   let transportSlots = new Map(), transportPaths = new Set();
   function syncTransportSlots(transport) {
     const slots = new Map(), paths = new Set();
@@ -1281,9 +1296,45 @@
   }
 
   let lastScrollPane = null;
+  let homeEnd = null;
+  function trimHomeEnd(pane) {
+    const home = pane?.id === "main-view" && /^\/(?:intl-[^/]+\/?)?$/.test(location.pathname)
+      ? pane.querySelector('[data-testid="home-page"]') || pane.querySelector('main') : null;
+    const content = home?.closest('.main-view-container__scroll-node-child') || home;
+    if (homeEnd && homeEnd !== content) {
+      homeEnd.removeAttribute("data-onlyfy-home-end");
+      homeEnd.style.removeProperty("--of-home-end");
+    }
+    homeEnd = content || null;
+    if (!content) return;
+    const top = content.getBoundingClientRect().top;
+    let bottom = 0;
+    const items = home.querySelectorAll(
+      '[data-encore-id="card"],[data-testid="card"],a[href],video,img,h1,h2,h3,[role="heading"]');
+    for (const item of items) {
+      if (item.closest('[data-onlyfy-page-footer],[data-onlyfy-onboarding-hidden],[hidden],[aria-hidden="true"]')) continue;
+      const rect = item.getBoundingClientRect();
+      if (rect.height && rect.width && getComputedStyle(item).position !== "fixed")
+        bottom = Math.max(bottom,rect.bottom-top);
+    }
+    const cap = Math.ceil(bottom+24);
+    if (bottom && content.scrollHeight > cap+96 && !home.querySelector('[aria-busy="true"],[role="progressbar"]')) {
+      const value = cap+"px";
+      if (content.style.getPropertyValue("--of-home-end") !== value) content.style.setProperty("--of-home-end",value);
+      mark(content,"data-onlyfy-home-end");
+    } else if (content.hasAttribute("data-onlyfy-home-end")) {
+      // Clipping can reduce scrollHeight to the previously applied cap.
+      // Keep that cap until actual content or loading state changes.
+      if (bottom && content.style.getPropertyValue("--of-home-end") === cap+"px" &&
+          !home.querySelector('[aria-busy="true"],[role="progressbar"]')) return;
+      content.removeAttribute("data-onlyfy-home-end");
+      content.style.removeProperty("--of-home-end");
+    }
+  }
   function syncScrollOwner(panel, remeasure) {
     const pane = enabled && (libraryOpen ? document.querySelector(LIBRARY) :
       panel || document.querySelector("#main-view"));
+    trimHomeEnd(pane || null);
     let owner = null;
     if (pane && visible(pane)) {
       // Keep Spotify's scroll node for virtual lists and sticky headings.
@@ -1460,6 +1511,26 @@
           [action, ...action.querySelectorAll('span')].some(el=>updates.test(el.textContent.trim()) ||
             updates.test(el.getAttribute("aria-label") || ""))) {
         mark(action.closest('li,[role="menuitem"]') || action,"data-onlyfy-profile-updates");
+      }
+    }
+    const settings = document.getElementById(ITEM_ID);
+    const menu = settings?.parentElement;
+    if (!menu) return;
+    for (let scope=menu,depth=0;scope && scope!==document.body && depth<4;scope=scope.parentElement,depth++) {
+      for (const label of scope.querySelectorAll('h1,h2,h3,h4,[role="heading"],[data-encore-id="type"],p,span,div:not(:has(*))')) {
+        if (!updates.test(label.textContent.trim())) continue;
+        // The feed may be inside the menu or sit beside it in the same popup.
+        // Stop at the branch boundary so account actions remain available.
+        let feed = label;
+        while (feed.parentElement !== scope && feed.parentElement !== menu &&
+               !feed.parentElement.contains(settings)) {
+          feed = feed.parentElement;
+        }
+        mark(feed,"data-onlyfy-profile-updates");
+        for (let tail=feed.nextElementSibling; tail; tail=tail.nextElementSibling) {
+          if (tail.contains(settings) || tail.matches(MENU_ITEM) || tail.querySelector(MENU_ITEM)) break;
+          if (/your updates|followers|seguidores/i.test(tail.textContent)) mark(tail,"data-onlyfy-profile-updates");
+        }
       }
     }
   }
@@ -1660,10 +1731,10 @@
       const pane=syncPlayerPane();
       syncSongMenus();
       syncQueueHeader(pane);
-      syncScrollOwner(pane, passive !== true);
       addToActiveMenu();
       hideProfileUpdates();
       hidePageFooter();
+      syncScrollOwner(pane, passive !== true);
       const confirmation = fitConfirmations();
       const picker = fitPlaylistPicker();
       fitDialogs();
@@ -1886,6 +1957,7 @@
       rememberMenuTrigger(event);
     }, true);
     document.addEventListener("click", rememberMenuTrigger, true);
+    document.addEventListener("click", guardShuffleTap, true);
     function openDevices(event) {
       if (!enabled) return;
       const bar = event.target.closest?.("[data-onlyfy-connect-proxy]");

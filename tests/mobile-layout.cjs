@@ -100,6 +100,17 @@ async function test(browser) {
   assert.ok(await page.locator('footer.Root__now-playing-bar').isVisible());
   await page.evaluate(()=>document.querySelectorAll('#ready-heading,#footer-slot,#startup-track').forEach(el=>el.remove()));
   await page.evaluate(()=>{
+    document.querySelector('[data-testid="home-page"]').insertAdjacentHTML('beforeend',
+      '<section id="home-tail-fixture"><a href="/show/test" style="display:block;height:140px">Last show</a><div style="height:760px"></div></section>');
+  });
+  await page.waitForFunction(()=>document.querySelector('[data-onlyfy-home-end]'));
+  const clipped = page.locator('#home-scroll');
+  assert.ok(await clipped.evaluate(el=>el.scrollHeight>=1540 && el.scrollHeight<=1566));
+  await page.evaluate(()=>document.querySelector('#home-tail-fixture').insertAdjacentHTML('beforeend',
+    '<a href="/show/late" style="display:block;height:80px">Late loading show</a>'));
+  await page.waitForFunction(()=>document.querySelector('#home-scroll').scrollHeight>=2380);
+  await page.evaluate(()=>document.querySelector('#home-tail-fixture').remove());
+  await page.evaluate(()=>{
     window.dispatchEvent(new Event("onlyfy:car-library-open"));
     document.querySelector('meta[name=viewport]').content="width=1000, initial-scale=2";
   });
@@ -658,13 +669,18 @@ async function test(browser) {
   await shuffle.evaluate(el=>{
     const labels=['Enable shuffle','Enable Smart Shuffle','Disable Smart Shuffle'];
     let mode=0;
+    window.shuffleClicks=0;
     el.setAttribute('aria-label',labels[mode]);
-    el.onclick=()=>setTimeout(()=>{mode=(mode+1)%3;el.setAttribute('aria-label',labels[mode]);},70);
+    el.onclick=()=>{window.shuffleClicks++;setTimeout(()=>{mode=(mode+1)%3;el.setAttribute('aria-label',labels[mode]);},70)};
   });
   await shuffle.tap();
+  await shuffle.tap();
   await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Enable Smart Shuffle');
+  assert.equal(await page.evaluate(()=>window.shuffleClicks),1);
+  await page.waitForTimeout(305);
   await shuffle.tap();
   await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Disable Smart Shuffle');
+  await page.waitForTimeout(305);
   await shuffle.tap();
   await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Enable shuffle');
   const expandedPlaySize=await expanded.locator('#play').boundingBox();
@@ -998,7 +1014,7 @@ async function test(browser) {
   await page.waitForFunction(()=>!document.querySelector('#native-edit').hasAttribute('data-onlyfy-dialog-panel'));
   await page.evaluate(()=>document.querySelector('#native-edit').remove());
   await page.locator('[data-testid=user-widget-link]').tap();
-  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button><ul><li id="profile-updates"><button><span>Your updates</span><span>3 unread</span></button></li></ul></div>'));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button><section id="profile-updates"><h2><span>Your Updates</span></h2><div>Say hello to Your Updates. Check here for news on your followers.</div></section></div>'));
   const toggle=page.locator('#onlyfy-settings-button');
   await toggle.waitFor();
   assert.equal(await page.locator('#profile-updates').isVisible(),false);

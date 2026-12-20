@@ -994,6 +994,10 @@ html.onlyfy-mobile-layout #main-view:has([data-testid="home-page"]) :is(
   padding-bottom: 0 !important;
   margin-bottom: 0 !important;
 }
+html.onlyfy-mobile-layout #main-view [data-onlyfy-home-end] {
+  max-height: var(--of-home-end, none) !important;
+  overflow: clip !important;
+}
 
 /* Suppress competing native and library-generated scrollbar tracks, and
    expose only the measured active scroll viewport's native indicator. */
