@@ -155,6 +155,91 @@ html.onlyfy-mobile-layout [data-onlyfy-floating-menu] :is(svg,img,kbd) {
 html.onlyfy-mobile-layout [data-onlyfy-floating-menu] :is(kbd,[data-testid="keyboard-shortcut"]) {
   display: none !important;
 }
+html.onlyfy-mobile-layout :is([data-onlyfy-menu-sheet],[data-onlyfy-playlist-picker]) {
+  box-sizing: border-box !important;
+  position: fixed !important;
+  inset: auto !important;
+  left: var(--of-menu-left) !important;
+  top: var(--of-menu-bottom) !important;
+  transform: translateY(-100%) !important;
+  translate: none !important;
+  margin: 0 !important;
+  width: var(--of-menu-width) !important;
+  min-width: 0 !important;
+  max-width: var(--of-menu-width) !important;
+  height: auto !important;
+  max-height: var(--of-menu-height) !important;
+  padding: 8px !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: var(--background-elevated-base, #282828) !important;
+  color: var(--text-base, #fff) !important;
+  box-shadow: 0 8px 32px #0008;
+  overflow: hidden auto !important;
+  overscroll-behavior: contain;
+  z-index: 2147483000 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-menu-covered] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-menu-sheet]:not([data-onlyfy-menu-covered])::backdrop,
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker]::backdrop {
+  background: #0007;
+  pointer-events: none;
+}
+html.onlyfy-mobile-layout [data-onlyfy-menu-back] {
+  box-sizing: border-box;
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: var(--of-hit);
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid #ffffff30;
+  background: var(--background-elevated-base, #282828);
+  color: inherit;
+  text-align: start;
+  font: inherit;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] :is(div,section,form,header,footer,ul,input,button) {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-footer] {
+  margin: 0 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] :is(input,button),
+html.onlyfy-mobile-layout [data-onlyfy-playlist-list] :is(button,[role="option"]) {
+  min-height: var(--of-hit) !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] input {
+  width: 100% !important;
+  font-size: 16px !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] [data-onlyfy-playlist-list] {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-space] {
+  width: 100%;
+  height: var(--of-menu-height, 0px);
+  flex: none;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-list][data-onlyfy-floating-menu] {
+  height: var(--of-menu-height) !important;
+  border-radius: 4px;
+  visibility: visible;
+}
 /* Modal wrappers can be full-screen backdrops; bound the actual panel and
    every desktop-sized content/footer wrapper instead of clipping the dialog. */
 html.onlyfy-mobile-layout [data-onlyfy-dialog-panel] {

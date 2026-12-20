@@ -527,6 +527,12 @@ async function test(browser) {
         entry.setAttribute('aria-expanded','true');
         const host = nested ? entry.parentElement : document.querySelector('#menu-fixture');
         host.insertAdjacentHTML('beforeend', `<div id="child-menu" role="menu" style="position:absolute;left:-42px;top:90px;width:48px;max-width:48px;pointer-events:auto"><button role="menuitem" style="min-width:210px">Copy song link</button><button role="menuitem">Share to friends</button>${name==='playlist'?Array.from({length:20},(_,i)=>'<button role="menuitem">Playlist '+(i+1)+'</button>').join(''):''}</div>`);
+        document.querySelector('#child-menu').onkeydown=event=>{
+          if(event.key==='ArrowLeft') {
+            event.currentTarget.remove();
+            entry.setAttribute('aria-expanded','false');
+          }
+        };
         document.querySelector('#child-menu').querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
           window.nativeMenuActions.push(button.textContent);document.querySelector('#child-menu').remove();entry.setAttribute('aria-expanded','false');
         }));
@@ -545,17 +551,67 @@ async function test(browser) {
     await checkMenu('#track-menu');
     await page.locator('#share-entry').tap();
     await checkMenu('#child-menu');
+    assert.equal(await page.locator('#track-menu').evaluate(el=>getComputedStyle(el).visibility),'hidden');
+    await page.locator('#child-menu [data-onlyfy-menu-back]').tap();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#track-menu')).visibility==='visible');
+    assert.equal(await page.locator('#child-menu').count(),0);
+    await page.locator('#share-entry').tap();
+    await checkMenu('#child-menu');
     await assertDockInViewport();
     if(process.env.SHOTS && width===390) await page.screenshot({path:'phone-screens/share390.jpg',quality:80});
     await page.locator('#child-menu').getByRole('menuitem',{name:'Copy song link'}).tap();
     assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link']);
     await page.locator('#playlist-entry').tap();
     await checkMenu('#child-menu');
+    assert.equal(await page.locator('#track-menu').evaluate(el=>getComputedStyle(el).visibility),'hidden');
     const last=page.locator('#child-menu').getByRole('menuitem',{name:'Playlist 20',exact:true});
     await last.scrollIntoViewIfNeeded();
     await last.tap();
     assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link','Playlist 20']);
     await page.evaluate(()=>document.querySelector('#menu-fixture').remove());
+  }
+  // The now-playing picker can place its results inside the popup or use
+  // a separate positioner. Both must fit between the native search and footer.
+  for (const detached of [false,true]) {
+    await page.setViewportSize({width:360,height:620});
+    await page.evaluate(detached=>{
+      document.body.insertAdjacentHTML('beforeend',`<div id="picker-fixture" style="transform:translateX(0)">
+        <section id="picker" role="dialog" style="position:absolute;top:400px;left:100px;width:292px">
+          <h2>Add to playlist</h2><input placeholder="Find a playlist" aria-controls="picker-list">
+          <footer><button id="picker-cancel">Cancel</button><button id="picker-done">Done</button></footer>
+        </section></div>`);
+      const fixture=document.querySelector('#picker-fixture');
+      const list=`<div role="menu" id="picker-list" style="position:absolute;top:-180px;left:-80px;width:340px">
+        <button role="menuitem">New playlist</button><button role="menuitemcheckbox" aria-checked="true">Liked Songs</button>
+        <button role="menuitemcheckbox" aria-checked="false">My Playlist #2</button></div>`;
+      if(detached) fixture.insertAdjacentHTML('beforeend',list);
+      else fixture.querySelector('footer').insertAdjacentHTML('beforebegin',list);
+      const input=fixture.querySelector('input');
+      const target=fixture.querySelector('[aria-checked="false"]');
+      input.oninput=()=>{target.hidden=!target.textContent.toLowerCase().includes(input.value.toLowerCase())};
+      target.onclick=()=>target.setAttribute('aria-checked','true');
+      fixture.querySelector('#picker-done').onclick=()=>{
+        window.playlistSaved=target.getAttribute('aria-checked')==='true';
+        fixture.remove();
+      };
+    },detached);
+    await page.waitForFunction(()=>{
+      const list=document.querySelector('#picker-list')?.getBoundingClientRect();
+      const input=document.querySelector('#picker input')?.getBoundingClientRect();
+      const footer=document.querySelector('#picker footer')?.getBoundingClientRect();
+      return list && input && footer && list.top>=input.bottom-1 && list.bottom<=footer.top+1;
+    }).catch(async error=>{
+      const bounds=await page.locator('#picker, #picker-list, #picker input, #picker footer').evaluateAll(nodes=>
+        nodes.map(el=>[el.tagName,el.id,el.getBoundingClientRect().toJSON()]));
+      throw new Error(`Playlist picker bounds (detached=${detached}): ${JSON.stringify(bounds)}`,{cause:error});
+    });
+    const filter=page.getByPlaceholder('Find a playlist');
+    await filter.fill('other');
+    await page.getByRole('menuitemcheckbox',{name:'My Playlist #2'}).waitFor({state:'hidden'});
+    await filter.fill('my playlist');
+    await page.getByRole('menuitemcheckbox',{name:'My Playlist #2'}).tap();
+    await page.getByRole('button',{name:'Done'}).tap();
+    assert.equal(await page.evaluate(()=>window.playlistSaved),true);
   }
   await page.setViewportSize({width:320,height:780});
   await page.evaluate(()=>{

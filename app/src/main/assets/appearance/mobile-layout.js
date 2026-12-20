@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.27b";
+  const APP_VERSION = "1.5.28b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -111,60 +111,205 @@
   // escapes clipped/translated library, player and portal ancestors on phones.
   // Never reparent the React DOM or intercept the native menu action.
   const positionedMenus = new Map();
+  const MENU_ITEM = '[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]';
+  const PLAYLIST_SEARCH = 'input[data-testid*="playlist" i],input[placeholder*="find a playlist" i],input[aria-label*="find a playlist" i],input[placeholder*="procurar uma playlist" i],input[placeholder*="encontrar uma playlist" i]';
+  let menuTrigger = null;
+  let playlistPicker = null;
+
   function menuSurfaces() {
     return [...document.querySelectorAll(FLOAT_SELECTOR)].filter(el =>
       el.matches('[role="menu"]') || !el.querySelector('[role="menu"]'));
   }
   function menuVisible(el) {
-    return visible(el) && !el.closest('[hidden],[aria-hidden="true"]');
+    if (el.closest('[hidden],[aria-hidden="true"]')) return false;
+    if (!el.hasAttribute("data-onlyfy-menu-covered")) return visible(el);
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && Number(getComputedStyle(el).opacity) > 0;
   }
-  function clearMenu(el, state) {
+  function liftMenu(el, state) {
+    if (el.hasAttribute("popover") || el.closest("dialog[open]") || typeof el.showPopover !== "function") return;
+    try {
+      el.setAttribute("popover","manual");
+      el.showPopover();
+      state.ownedPopover = true;
+    } catch (_) { el.removeAttribute("popover"); }
+  }
+  function lowerMenu(el, state) {
     if (state.ownedPopover) {
       try { if (el.matches(":popover-open")) el.hidePopover(); } catch (_) {}
       if (el.getAttribute("popover") === "manual") el.removeAttribute("popover");
     }
-    el.removeAttribute("data-onlyfy-floating-menu");
-    for (const key of ["left","top","width","height"]) el.style.removeProperty("--of-menu-" + key);
+    state.ownedPopover = false;
+  }
+  function clearMenu(el, state) {
+    lowerMenu(el, state);
+    state.back?.remove();
+    for (const name of ["floating-menu","menu-sheet","menu-covered","playlist-list"])
+      el.removeAttribute("data-onlyfy-" + name);
+    for (const key of ["left","top","width","height","bottom"]) el.style.removeProperty("--of-menu-" + key);
     positionedMenus.delete(el);
   }
+
+  function findPlaylistPicker() {
+    for (const input of document.querySelectorAll(PLAYLIST_SEARCH)) {
+      if (!menuVisible(input)) continue;
+      for (let panel = input.parentElement; panel && panel !== document.body; panel = panel.parentElement) {
+        if (panel.matches('#main-view,#global-nav-bar,[data-testid="now-playing-bar"]')) break;
+        const cancel = [...panel.querySelectorAll('button,[role="button"]')].find(button =>
+          cancelLabel.test(normalized(button.getAttribute("aria-label") || button.textContent)));
+        if (cancel) return {input,panel,cancel};
+      }
+    }
+    return null;
+  }
+
+  function fitPlaylistPicker() {
+    const next = enabled ? findPlaylistPicker() : null;
+    if (playlistPicker && next?.panel === playlistPicker.panel && next.cancel === playlistPicker.cancel)
+      return playlistPicker;
+    if (playlistPicker) {
+      const {panel,reserve,footer} = playlistPicker;
+      lowerMenu(panel,playlistPicker);
+      panel.removeAttribute("data-onlyfy-playlist-picker");
+      footer.removeAttribute("data-onlyfy-playlist-footer");
+      for (const key of ["left","width","height","bottom"]) panel.style.removeProperty("--of-menu-" + key);
+      reserve.remove();
+    }
+    playlistPicker = next;
+    if (!next) return null;
+    const {panel,cancel} = next;
+    panel.setAttribute("data-onlyfy-playlist-picker","");
+    // Reserve room in the native panel for a list rendered in a separate portal.
+    const reserve = document.createElement("div");
+    reserve.setAttribute("data-onlyfy-playlist-space","");
+    reserve.setAttribute("aria-hidden","true");
+    let footer = cancel;
+    while (footer.parentElement !== panel && !footer.parentElement.contains(next.input))
+      footer = footer.parentElement;
+    footer.before(reserve);
+    footer.setAttribute("data-onlyfy-playlist-footer","");
+    next.footer = footer;
+    next.reserve = reserve;
+    liftMenu(panel,next);
+    return next;
+  }
+
+  function showParentMenu(el, state) {
+    const {parent,trigger} = state;
+    (el.querySelector(MENU_ITEM) || el).dispatchEvent(new KeyboardEvent("keydown", {
+      key:"ArrowLeft", code:"ArrowLeft", bubbles:true
+    }));
+    state.dismissed = true;
+    parent.removeAttribute("data-onlyfy-menu-covered");
+    el.setAttribute("data-onlyfy-menu-covered","");
+    trigger?.focus({preventScroll:true});
+    scheduleScan();
+  }
+
+  function rememberMenuTrigger(event) {
+    if (!enabled || event.target.closest("[data-onlyfy-menu-back]")) return;
+    const item = event.target.closest(MENU_ITEM + ',[data-onlyfy-floating-menu] button');
+    const parent = item?.closest(MENU_SELECTOR);
+    menuTrigger = parent ? {item,parent} : null;
+    for (const state of positionedMenus.values())
+      if (item && item === state.trigger) state.dismissed = false;
+  }
+
   function fitMenus() {
+    const picker = fitPlaylistPicker();
     for (const [el, state] of positionedMenus) {
-      if (!enabled || !menuVisible(el) || !el.matches(FLOAT_SELECTOR) || el.closest('[data-onlyfy-queue-confirm]')) clearMenu(el, state);
+      if (!enabled || !menuVisible(el) || (!el.matches(FLOAT_SELECTOR) &&
+          el.id !== picker?.input.getAttribute("aria-controls")) || (picker && el.contains(picker.panel)) ||
+          el.closest('[data-onlyfy-queue-confirm]')) clearMenu(el, state);
     }
     if (!enabled) return;
     const viewport = window.visualViewport;
     const vw = viewport?.width || document.documentElement.clientWidth;
     const vh = viewport?.height || document.documentElement.clientHeight;
     const vx = viewport?.offsetLeft || 0, vy = viewport?.offsetTop || 0;
-    const width = Math.max(1, Math.min(340, Math.floor(vw - 16)));
+    const width = Math.max(1, Math.min(440, Math.floor(vw - 16)));
     const height = Math.max(1, Math.floor(vh - 16));
     const set = (el, key, value) => {
       const property = "--of-menu-" + key, pixels = Math.round(value) + "px";
       if (el.style.getPropertyValue(property) !== pixels) el.style.setProperty(property, pixels);
     };
-    for (const el of menuSurfaces()) {
-      if (!menuVisible(el) || el.closest('[data-onlyfy-queue-confirm]')) continue;
+    const candidates = menuSurfaces();
+    const linkedList = picker?.input.getAttribute("aria-controls");
+    const options = linkedList && document.getElementById(linkedList);
+    if (options?.matches('[role="listbox"]') && !candidates.includes(options)) candidates.push(options);
+    const surfaces = candidates.filter(el => (!picker || !el.contains(picker.panel)) &&
+      menuVisible(el) && !el.closest('[data-onlyfy-queue-confirm]'));
+    const playlistList = picker && (surfaces.find(el => picker.panel.contains(el) || el === options) ||
+      surfaces.find(el => el.matches(MENU_SELECTOR) && [...el.querySelectorAll(MENU_ITEM)].some(item =>
+        /^(new playlist|liked songs|nova playlist|músicas curtidas)$/i.test(item.textContent.trim()))));
+    const covered = new Set();
+    if (picker) {
+      set(picker.panel,"width",width);
+      set(picker.panel,"height",height);
+      set(picker.panel,"left",vx+(vw-width)/2);
+      set(picker.panel,"bottom",vy+vh-8);
+    }
+    for (const el of surfaces) {
       let state = positionedMenus.get(el);
       if (!state) {
         const rect = el.getBoundingClientRect();
-        state = {left:rect.left, top:rect.top, ownedPopover:false};
+        const ancestor = el.parentElement?.closest("[data-onlyfy-menu-sheet]");
+        const parent = ancestor ||
+          (el.matches(MENU_SELECTOR) && menuTrigger?.parent);
+        const trigger = menuTrigger?.parent === parent ? menuTrigger?.item : null;
+        state = {left:rect.left, top:rect.top, parent:parent !== el ? parent : null, trigger};
         positionedMenus.set(el, state);
-        el.setAttribute("data-onlyfy-floating-menu", "");
-        // Existing native popovers must remain under Spotify's control.
-        if (!el.hasAttribute("popover") && typeof el.showPopover === "function") {
-          try {
-            el.setAttribute("popover","manual");
-            el.showPopover();
-            state.ownedPopover = true;
-          } catch (_) { el.removeAttribute("popover"); }
-        }
       }
-      set(el,"width",width);
+      const inline = el === playlistList && picker.panel.contains(el);
+      const sheet = el.matches(MENU_SELECTOR) && el !== playlistList;
+      el.toggleAttribute("data-onlyfy-floating-menu", !inline);
+      el.toggleAttribute("data-onlyfy-menu-sheet", sheet);
+      el.toggleAttribute("data-onlyfy-playlist-list", el === playlistList);
+      if (inline) lowerMenu(el,state);
+      else liftMenu(el,state);
+      const parent = state.parent?.isConnected && positionedMenus.has(state.parent) ? state.parent : null;
+      if (sheet && parent && !state.back) {
+        const back = document.createElement("button");
+        back.type = "button";
+        back.setAttribute("data-onlyfy-menu-back","");
+        back.textContent = "‹ Back";
+        back.addEventListener("click",event => {
+          event.stopPropagation();
+          showParentMenu(el,state);
+        });
+        el.prepend(back);
+        state.back = back;
+      }
+      if (state.dismissed) covered.add(el);
+      else if (parent) covered.add(parent);
+      if (picker && (sheet || el.matches(INTERACTIVE_TIP)) && el !== playlistList) covered.add(el);
+      if (inline || el === playlistList) continue;
+      const menuWidth = sheet ? width : Math.min(340,width);
+      set(el,"width",menuWidth);
       set(el,"height",height);
-      set(el,"left",Math.min(Math.max(state.left,vx+8),vx+vw-width-8));
+      set(el,"left",sheet ? vx+(vw-width)/2 : Math.min(Math.max(state.left,vx+8),vx+vw-menuWidth-8));
+      if (sheet) {
+        set(el,"bottom",vy+vh-8);
+        continue;
+      }
       const size = el.getBoundingClientRect();
       set(el,"top",Math.min(Math.max(state.top,vy+8),Math.max(vy+8,vy+vh-size.height-8)));
     }
+    if (picker) {
+      const detached = playlistList && !picker.panel.contains(playlistList);
+      if (detached) {
+        const previous = picker.reserve.getBoundingClientRect().height;
+        const available = height-picker.panel.getBoundingClientRect().height+previous;
+        const listHeight = Math.max(32, Math.min(playlistList.scrollHeight,available));
+        set(picker.reserve,"height",listHeight);
+        const rect = picker.reserve.getBoundingClientRect();
+        set(playlistList,"width",rect.width);
+        set(playlistList,"height",listHeight);
+        set(playlistList,"left",rect.left);
+        set(playlistList,"top",rect.top);
+      } else picker.reserve.style.removeProperty("--of-menu-height");
+    }
+    for (const el of surfaces) el.toggleAttribute("data-onlyfy-menu-covered",covered.has(el));
   }
 
   // Match a confirmation heading plus BOTH native actions, not the queue button.
@@ -292,6 +437,7 @@
     const active = new Set();
     if (enabled) for (const root of document.querySelectorAll(DIALOG_SELECTOR)) {
       if (!visible(root) || root.closest('[hidden],[aria-hidden="true"]')) continue;
+      if (playlistPicker && root.contains(playlistPicker.panel)) continue;
       if (root.closest("[data-onlyfy-queue-confirm]") || root.querySelector("[data-onlyfy-queue-confirm]")) continue;
       if (root.parentElement?.closest(DIALOG_SELECTOR)) continue;
       let panel = [...fittedDialogs].find(([,state]) => state.root === root)?.[0];
@@ -1171,7 +1317,9 @@
     document.addEventListener("pointerdown", event => {
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
       onTouch(event);
+      rememberMenuTrigger(event);
     }, true);
+    document.addEventListener("click", rememberMenuTrigger, true);
     function openDevices(event) {
       if (!enabled) return;
       const bar = event.target.closest?.("[data-onlyfy-connect-proxy]");
