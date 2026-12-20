@@ -213,8 +213,8 @@ public final class PlaybackService extends Service {
             int shuffle=app.carBrowse.shuffleMode(), repeat=app.carBrowse.repeatMode();
             // The host lays out native previous/play/next and inserts these
             // additional actions in this order, if it has enough space.
-            state.addCustomAction(CAR_SHUFFLE,shuffle<0?"Shuffle":shuffle==0?"Shuffle off":"Shuffle on",
-                shuffle<=0?R.drawable.ic_car_shuffle:R.drawable.ic_car_shuffle_on);
+            state.addCustomAction(CAR_SHUFFLE,shuffle<0?"Shuffle":shuffle==0?"Shuffle off":shuffle==1?"Shuffle on":"Smart Shuffle",
+                shuffle<=0?R.drawable.ic_car_shuffle:shuffle==1?R.drawable.ic_car_shuffle_on:R.drawable.ic_car_shuffle_smart);
             state.addCustomAction(CAR_REPEAT,repeat<0?"Loop":repeat==0?"Loop off":repeat==1?"Loop all":"Loop one",
                 repeat<=0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
         }

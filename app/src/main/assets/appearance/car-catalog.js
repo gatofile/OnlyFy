@@ -571,7 +571,7 @@
     if(!scroll)return [...out.values()].slice(0,100);
     try {
       if(scroll && out.size && progress)progress([...out.values()].slice(0,100));
-      if(scroll && old>0) {scroll.scrollTop=0;out.clear();}
+      if(scroll && old>0) scroll.scrollTop=0;
       for(let i=0;i<8 && !currentToken?.cancelled;i++) {
         if(scroll && (i>0||old>0)) await sleep(125);
         for(const entry of entries(root,kind,source,filtered)) out.set(entry.path,entry);
@@ -582,13 +582,12 @@
     return [...out.values()].slice(0,100);
   }
   async function libraryBrowse(target,progress=null,allowScroll=true) {
-    const shortcut=()=>document.querySelector("#onlyfy-library");
-    if(shortcut()?.getAttribute("aria-expanded")==="false"){shortcut().click();await sleep(350);}
-    if(typeof Event!=="undefined"){
+    const shortcut=document.querySelector("#onlyfy-library");
+    if(shortcut?.getAttribute("aria-expanded")==="false")shortcut.click();
+    else if(typeof Event!=="undefined"){
       // The responsive layout can keep the virtualized library hidden until
       // its own navigation state is open, even when the shortcut is absent.
       window.dispatchEvent(new Event("onlyfy:car-library-open"));
-      await sleep(350);
     }
     if(!await waitFor(library,4500)) return [];
     if(currentToken?.cancelled)return [];
@@ -598,7 +597,7 @@
       const button=toggle();
       const description=(button?.getAttribute("aria-label")||button?.getAttribute("title")||"");
       if(button && (button.getAttribute("aria-expanded")==="false" || /expand|open|expandir|abrir/i.test(description) ||
-          (!description && button.getAttribute("aria-expanded")!=="true"))){button.click();await sleep(450);}
+          (!description && button.getAttribute("aria-expanded")!=="true")))button.click();
     }
     const kind={playlists:"playlist",artists:"artist",albums:"album"}[target];
     const filterSelector='button,[role=tab],[role=button]';
@@ -620,7 +619,7 @@
         for(const entry of entries(rail,null,target))if(!all.has(entry.path))all.set(entry.path,entry);
       }
       if(![...all.values()].some(isArtistEntry)&&!currentToken?.cancelled){
-        const filter=libraryFilterControls().find(el=>libraryFilters.artists.test(label(el)));
+        const filter=await waitFor(()=>libraryFilterControls().find(el=>libraryFilters.artists.test(label(el))),700);
         if(filter){
           const wasActive=activeLibraryFilter(filter);
           const before=entries(library(),null,target).map(row=>row.title).join("|");
@@ -631,7 +630,7 @@
               const artists=entries(rail,"artist","artists",true);
               const changed=entries(rail,null,target).map(row=>row.title).join("|")!==before;
               return artists.length&&(wasActive||changed||artists.some(row=>row.path.startsWith("/artist/")))?rail:null;
-            },2200);
+            },4000);
             for(const artist of await collect(artistRail,"artist","artists",true,null,allowScroll))
               if(!all.has(artist.path))all.set(artist.path,artist);
           }finally{

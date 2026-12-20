@@ -124,7 +124,7 @@
     if(/^(disable|desativar|turn off|desligar|deactivate)/.test(label))return 1;
     return -1;
   }
-  const modes=()=>({shuffle:Math.min(1,mode("shuffle")),repeat:mode("repeat")});
+  const modes=()=>({shuffle:mode("shuffle"),repeat:mode("repeat")});
   async function toggleMode(name,token){
     const button=modeButton(name), before=mode(name);
     if(!button || token.cancelled)return {ok:false};
@@ -136,7 +136,7 @@
       const after=mode(name);
       if(after>=0 && after!==before)return {ok:true};
       if(signature(modeButton(name))!==prior && after>=0)return {ok:true};
-      await sleep(100);
+      await sleep(65);
     }
     return {ok:false};
   }
@@ -190,11 +190,6 @@
       if(mode("shuffle",contextShuffleButton())===previous)return false;
     }
     return mode("shuffle",contextShuffleButton())===wanted;
-  }
-  async function toggleShuffle(token){
-    const before=mode("shuffle");
-    if(before<0)return toggleMode("shuffle",token);
-    return {ok:await setShuffle(before>0?0:1,token)};
   }
   function mediaSignature(){
     const metadata=navigator.mediaSession?.metadata;
@@ -265,7 +260,7 @@
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false,preservePlayback:playing()};
     let result={ok:false};
-    try { result=await (data.action==="resume" ? resume(token):data.action==="shuffle"?toggleShuffle(token):data.action==="repeat"?toggleMode(data.action,token):data.action==="playList"?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
+    try { result=await (data.action==="resume" ? resume(token):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):data.action==="playList"?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
     if (token.cancelled) {
       if (token.clicked && playing()) {
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();
@@ -279,19 +274,25 @@
     }
   }
   let started=false;
-  function startBridge(){
-    if(started)return;started=true;
+  let nextConnect=0;
+  function connectPort(){
+    if(port || Date.now()<nextConnect)return;
+    nextConnect=Date.now()+4000;
     try {
       port=browser.runtime.connectNative("onlyfy_car");
       port.onMessage.addListener(command);
       port.onDisconnect.addListener(()=>{port=null;});
       port.postMessage({ready:true,documentId,modes:modes()});
     } catch (_) { port=null; }
+  }
+  function startBridge(){
+    if(started)return;started=true;
     poll();
   }
   // GeckoView versions without a content native port use the background relay.
   let lastLibrarySnapshot=0,phoneLayoutRevision=0;
   async function poll() {
+    connectPort();
     let delay=port?1000:350;
     try {
       {

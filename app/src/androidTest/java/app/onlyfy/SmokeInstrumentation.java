@@ -359,6 +359,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(!app.playing,"Browsing unexpectedly started music");
             var library=subscribeCar(CarBrowseBridge.SECTION+"library");
             await(()->hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/album/testalbum","Car album",false),"Missing rendered library album");
+            await(()->hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/artist/testartist","Car artist",false),"Missing artist loaded through the Library filter");
             var queue=subscribeCar(CarBrowseBridge.SECTION+"queue");
             await(()->hasCarItem(queue.get(),CarBrowseBridge.PREFIX+"/track/queuedtrack","Queued song",true),"Missing asynchronously rendered queue track");
             var artist=subscribeCar(CarBrowseBridge.PREFIX+"/artist/testartist");
@@ -398,6 +399,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "Wrong custom action order");
             carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
             await(()->app.carBrowse.shuffleMode()==1 && carController.getPlaybackState().getCustomActions().get(0).getIcon()==R.drawable.ic_car_shuffle_on,"Shuffle did not really switch on");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
+            await(()->app.carBrowse.shuffleMode()==2 && carController.getPlaybackState().getCustomActions().get(0).getIcon()==R.drawable.ic_car_shuffle_smart,"Smart Shuffle did not switch on");
             carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
             await(()->app.carBrowse.shuffleMode()==0,"Shuffle did not really switch off");
             carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
@@ -497,7 +500,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                     new androidx.car.app.model.Action.Builder().setTitle("Clear").setOnClickListener(()->{}).build()).build())
                 .setItemList(new androidx.car.app.model.ItemList.Builder().addItem(row).addItem(largeCover)
                     .setOnItemsVisibilityChangedListener((first,last)->{}).build()).build();
-            for(int shuffle=-1;shuffle<=1;shuffle++)for(int repeat=-1;repeat<=2;repeat++){
+            for(int shuffle=-1;shuffle<=2;shuffle++)for(int repeat=-1;repeat<=2;repeat++){
                 androidx.car.app.media.model.MediaPlaybackTemplate player=CarPlaybackTemplateService.playbackTemplate();
                 check(player.getHeader()!=null,"Now Playing header missing");
                 check(player.getHeader().getEndHeaderActions().isEmpty(),"Now Playing must not show redundant playback options");

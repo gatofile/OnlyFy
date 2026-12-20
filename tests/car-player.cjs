@@ -9,7 +9,7 @@ async function fixture(path,kind) {
   let shuffle=kind==='list'?1:0,repeat=0,toggles=0,contextShuffle=kind==='contextList'?1:0,contextToggles=0;
   const headerShuffle={disabled:false,matches:s=>s.includes("button")&&!s.includes("control-button"),closest:()=>null,getAttribute:n=>n==="aria-pressed"?String(!!contextShuffle):null,click:()=>{contextShuffle=1-contextShuffle;contextToggles++}};
   if(kind==="contextList"||kind==="shuffleAfter")main.querySelectorAll=()=>[headerShuffle];
-  const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?String(!!shuffle):null,click:()=>{shuffle=1-shuffle;toggles++}},
+  const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?(shuffle===2?'mixed':String(!!shuffle)):null,click:()=>{shuffle=(shuffle+1)%3;toggles++}},
     repeat:{getAttribute:n=>n==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,click:()=>{repeat=(repeat+1)%3;toggles++}}};
   const document={querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):
     s.includes('control-button-shuffle')?((['modes','list','contextList','shuffleAfter','noHeaderShuffle'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.shuffle:null):
@@ -86,14 +86,14 @@ async function fixture(path,kind) {
     assert.equal(results.at(-1).ok,true);assert.equal(shuffle,0);assert.equal(clicks,2);return;
   }
   if(kind==='modes'){
-    for(const [id,action,expected] of [[1,'shuffle',1],[2,'shuffle',0],[3,'repeat',1],[4,'repeat',2],[5,'repeat',0]]){
+    for(const [id,action,expected] of [[1,'shuffle',1],[2,'shuffle',2],[3,'shuffle',0],[4,'repeat',1],[5,'repeat',2],[6,'repeat',0]]){
       await receiver({id,action});
       assert.equal(results.at(-1).ok,true);
       assert.equal(results.at(-1).modes[action],expected);
       await receiver({id,action}); // duplicated transport message must not double-toggle
       assert.equal(toggles,id);
     }
-    await receiver({id:3,action:'repeat'});assert.equal(toggles,5);
+    await receiver({id:4,action:'repeat'});assert.equal(toggles,6);
     assert.equal(clicks,0,'mode action must not start audio');
     return;
   }

@@ -37,7 +37,7 @@ final class CarFixtureServer implements AutoCloseable {
         <!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Car browse fixture</title></head>
         <body><div id="Desktop_LeftSidebar_Id">
         <button aria-pressed="false">Playlists</button><button aria-pressed="false">Artists</button><button aria-pressed="false">Albums</button>
-        <a href="/playlist/testplaylist">Car playlist</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a>
+        <a href="/playlist/testplaylist">Car playlist</a><a href="/album/testalbum">Car album</a>
         </div><button data-testid="home-button">Home</button><input data-testid="search-input"><main id="main-view"></main>
         <button data-testid="control-button-queue">Queue</button>
         <button data-testid="control-button-shuffle" aria-pressed="false">Shuffle</button>
@@ -83,7 +83,8 @@ final class CarFixtureServer implements AutoCloseable {
           setTimeout(()=>panel.innerHTML='<div data-testid="queue-track"><a href="/track/queuedtrack">Queued song</a></div>',350);
         };
         const shuffle=document.querySelector('[data-testid=control-button-shuffle]'),repeat=document.querySelector('[data-testid=control-button-repeat]');
-        shuffle.onclick=()=>shuffle.setAttribute('aria-pressed',shuffle.getAttribute('aria-pressed')==='false'?'true':'false');
+        let shuffleMode=0;
+        shuffle.onclick=()=>{shuffleMode=(shuffleMode+1)%3;shuffle.setAttribute('aria-pressed',['false','true','mixed'][shuffleMode]);};
         let repeatMode=0;
         repeat.onclick=()=>{repeatMode=(repeatMode+1)%3;repeat.setAttribute('aria-label',['Enable repeat','Enable repeat one','Disable repeat'][repeatMode]);};
         render();document.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();history.pushState({},'',a.getAttribute('href'));render();}});
@@ -92,6 +93,16 @@ final class CarFixtureServer implements AutoCloseable {
           history.pushState({},'','/search/'+encodeURIComponent(event.target.value));render();
         };
         document.querySelectorAll('#Desktop_LeftSidebar_Id button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
+        const artistFilter=[...document.querySelectorAll('#Desktop_LeftSidebar_Id button')].find(button=>button.textContent==='Artists');
+        artistFilter.onclick=()=>{
+          const active=artistFilter.getAttribute('aria-pressed')==='true';
+          artistFilter.setAttribute('aria-pressed',String(!active));
+          if(active)document.querySelector('#library-artist')?.remove();
+          else setTimeout(()=>{
+            if(artistFilter.getAttribute('aria-pressed')==='true')
+              artistFilter.parentElement.insertAdjacentHTML('beforeend','<a id="library-artist" href="/artist/testartist">Car artist</a>');
+          },500);
+        };
         </script></body></html>
         """;
 }

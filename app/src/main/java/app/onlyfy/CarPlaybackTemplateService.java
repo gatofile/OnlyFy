@@ -361,6 +361,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(destroyed||session.closed||session.controller==null||loading)return;
             final boolean search="search".equals(target);
             final String wanted=search?query:target;
+            if(!search && !"queue".equals(target) && items.isEmpty()){
+                items=CarBrowseBridge.items(session.app.carBrowse.cached(wanted));
+                if(!items.isEmpty())session.loadArtwork(items);
+            }
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
             nextCursor=null;loadingMore=false;resetPages();
@@ -395,7 +399,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             submit("",true);
         }
         void choose(MediaBrowser.MediaItem item) {
-            if(session.controller==null||loading||failed||playPending||!loaded)return;
+            if(session.controller==null||failed||playPending||!loaded||!items.contains(item))return;
             if(item.isPlayable()){
                 if(item.getMediaId().startsWith(CarBrowseBridge.PLAY)){playList(item.getMediaId().substring(CarBrowseBridge.PLAY.length()));return;}
                 if(!item.getMediaId().startsWith(CarBrowseBridge.PREFIX))return;

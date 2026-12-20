@@ -83,6 +83,14 @@ async function test(browser) {
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>window.mode==="mobile"&&document.getElementById("onlyfy-library"));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend',
+    '<div aria-live="polite"><div role="status" id="smart-added"><span>Added Smart Shuffle recommendations to Queue.</span></div>' +
+    '<div role="status" id="smart-removed">Removed Smart Shuffle recommendations.</div>' +
+    '<div role="status" id="normal-toast">Added to playlist.</div></div>'));
+  await page.locator('#smart-added').waitFor({state:'hidden'});
+  await page.locator('#smart-removed').waitFor({state:'hidden'});
+  assert.ok(await page.locator('#normal-toast').isVisible());
+  await page.locator('#normal-toast').evaluate(el=>el.parentElement.remove());
   assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
   await page.evaluate(()=>{
     document.querySelector('main').insertAdjacentHTML('beforeend',

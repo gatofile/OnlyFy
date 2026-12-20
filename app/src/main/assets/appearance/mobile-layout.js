@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.38b";
+  const APP_VERSION = "1.5.39b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1535,6 +1535,23 @@
     }
   }
 
+  function hideSmartShuffleNotices(root) {
+    const notice = /^(?:(?:added|removed) smart shuffle recommendations(?: (?:to|from) (?:the )?queue)?|(?:adicionadas|removidas) recomendações (?:da |do )?(?:reprodução aleatória inteligente|smart shuffle)(?: (?:à|da) fila)?)[.!]?$/i;
+    if (!/smart shuffle|aleatória inteligente/i.test(root?.textContent || "")) return;
+    for (const label of [root, ...root.querySelectorAll('div,p,span,[role="status"],[role="alert"],[aria-live]')]) {
+      if (!notice.test(normalized(label.textContent))) continue;
+      if (label.closest('#main-view,' + MENU_SELECTOR + ',' + PLAYER)) continue;
+      let toast = label;
+      for (let depth=0;depth<4 && toast.parentElement && toast.parentElement!==document.body;depth++) {
+        const parent = toast.parentElement;
+        if (!notice.test(normalized(parent.textContent))) break;
+        toast = parent;
+        if (toast.matches('[role="status"],[role="alert"],[data-testid*="toast" i],[class*="snackbar" i]')) break;
+      }
+      mark(toast,"data-onlyfy-smart-shuffle-notice");
+    }
+  }
+
   function hidePageFooter() {
     const main = document.querySelector("#main-view");
     if (!main) return;
@@ -1933,7 +1950,12 @@
     window.addEventListener("load",scheduleScan,{once:true});
     syncSearchVisibility();
     scheduleScan();
+    hideSmartShuffleNotices(document.body);
     const observer = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === "characterData") hideSmartShuffleNotices(record.target.parentElement);
+        for (const node of record.addedNodes) hideSmartShuffleNotices(node.nodeType===1 ? node : node.parentElement);
+      }
       if (location.pathname !== paneRoute || records.some(record => !playbackTick(record)))
         scheduleScan(true);
     });

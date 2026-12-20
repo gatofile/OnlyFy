@@ -109,7 +109,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         JSONObject modes=data.optJSONObject("modes");
         if(modes==null)return;
         int nextShuffle=modes.optInt("shuffle",-1), nextRepeat=modes.optInt("repeat",-1);
-        if(nextShuffle<0||nextShuffle>1)nextShuffle=-1;
+        if(nextShuffle<0||nextShuffle>2)nextShuffle=-1;
         if(nextRepeat<0||nextRepeat>2)nextRepeat=-1;
         if(nextShuffle!=shuffle||nextRepeat!=repeat){
             shuffle=nextShuffle;repeat=nextRepeat;
@@ -143,8 +143,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         request.sentAt=SystemClock.elapsedRealtime();
         if(request.firstSentAt==0){
             request.firstSentAt=request.sentAt;
-            if(!"resume".equals(request.message.optString("action")))
-                ui.postDelayed(()->{if(pending==request)cancel();},65_000L);
+            long budget="resume".equals(request.message.optString("action"))?45_000L:65_000L;
+            ui.postDelayed(()->{if(pending==request)cancel();},budget);
         }
     }
     void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){requestLatestBrowse(action,target,null,callback);}
@@ -223,13 +223,16 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(pending!=null&&pending.interactiveBrowse)cancel();
     }
     void resume(Consumer<JSONObject> callback) {
-        if(app.closing || pending!=null){callback.accept(null);return;}
+        if(app.closing || waiting.size()>=4 || (pending!=null&&"resume".equals(pending.message.optString("action"))) ||
+            waiting.stream().anyMatch(request->"resume".equals(request.message.optString("action")))){
+            callback.accept(null);return;
+        }
         try {
-            JSONObject message=new JSONObject().put("id",++sequence).put("action","resume");
-            Pending request=new Pending(message,callback);pending=request;
-            ui.postDelayed(()->{if(pending==request){cancel();}},45_000L);
-            app.ensureCarDisplay();flush();
-        } catch(Exception error){pending=null;callback.accept(null);}
+            JSONObject message=new JSONObject().put("action","resume");
+            waiting.addFirst(new Pending(message,callback));
+            if(pending!=null&&pending.interactiveBrowse)cancel();
+            runNext();
+        } catch(org.json.JSONException error){callback.accept(null);}
     }
     void toggleMode(String mode,Consumer<JSONObject> callback) {
         if(!"shuffle".equals(mode)&&!"repeat".equals(mode)){callback.accept(null);return;}
@@ -386,7 +389,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(request==null || !request.previousDocument.isEmpty()&&request.previousDocument.equals(data.optString("documentId")) ||
             !request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return idlePoll();
         long now=SystemClock.elapsedRealtime();
-        if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>4500)){
+        if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>1200)){
             markSent(request);
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+request.message.optString("action")+" id="+request.message.optInt("id"));
             return GeckoResult.fromValue(wireMessage(request.message));
@@ -394,7 +397,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         return idlePoll();
     }
     private GeckoResult<Object> idlePoll(){
-        try{return GeckoResult.fromValue(new JSONObject().put("pollDelay",app.carRequested?450:2500));}
+        try{return GeckoResult.fromValue(new JSONObject().put("pollDelay",app.carRequested?(pending!=null?250:550):2500));}
         catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}
     }
     @Override public void onDisconnect(WebExtension.Port from) {
