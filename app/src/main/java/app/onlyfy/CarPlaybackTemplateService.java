@@ -3,7 +3,10 @@ package app.onlyfy;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.media.ThumbnailUtils;
 import android.net.Uri;
+import android.os.Build;
 import android.util.LruCache;
 import java.util.HashSet;
 import java.util.Set;
@@ -70,7 +73,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
             Bitmap bitmap=metadata==null?null:metadata.getBitmap(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM_ART);
             if(bitmap!=artworkSource){
                 artworkSource=bitmap;
-                artworkIcon=bitmap==null?null:Bitmap.createScaledBitmap(bitmap,224,224,true);
+                Bitmap cover=bitmap;
+                if(Build.VERSION.SDK_INT>=26&&bitmap!=null&&bitmap.getConfig()==Bitmap.Config.HARDWARE)
+                    cover=bitmap.copy(Bitmap.Config.ARGB_8888,false);
+                artworkIcon=cover==null?null:ThumbnailUtils.extractThumbnail(cover,352,352);
             }
             return artworkIcon;
         }
@@ -182,9 +188,16 @@ public final class CarPlaybackTemplateService extends CarAppService {
     static Action playbackAction(android.content.Context context,Runnable callback) {return playbackAction(context,callback,(Bitmap)null);}
     static Action playbackAction(android.content.Context context,Runnable callback,Bitmap artwork) {
         CarIcon image=new CarIcon.Builder(artwork==null?IconCompat.createWithResource(context,R.drawable.ic_car_now_playing):IconCompat.createWithBitmap(artwork)).build();
+        CarColor background=CarColor.BLUE;
+        if(artwork!=null){
+            // Blend the host's surrounding button surface into the cover's edge.
+            int edge=artwork.getPixel(artwork.getWidth()/2,0);
+            int opaque=Color.rgb(Color.red(edge),Color.green(edge),Color.blue(edge));
+            background=CarColor.createCustom(opaque,opaque);
+        }
         return new Action.Builder()
             .setIcon(image)
-            .setBackgroundColor(CarColor.BLUE)
+            .setBackgroundColor(background)
             .setOnClickListener(callback::run).build();
     }
 
@@ -211,7 +224,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final boolean tabs;
         final int depth;
         String target,title,query="",browseSource;
-        boolean loading, loaded, failed, destroyed, visible, queueRefreshing, playPending;
+        boolean loading, loaded, failed, destroyed, visible, queueRefreshing, playPending, loadingMore;
         int pageOffset=0; JSONObject nextCursor;
         String listSignature="";
         final Runnable refreshQueue=new Runnable(){@Override public void run(){
@@ -234,14 +247,14 @@ public final class CarPlaybackTemplateService extends CarAppService {
             });
         }
         void connectionChanged(){
-            if(session.controller==null){generation++;loading=false;loaded=false;failed=true;}
+            if(session.controller==null){generation++;loading=false;loadingMore=false;loaded=false;failed=true;}
             else if(!loaded && !loading)load();
             invalidate();
         }
         void select(String id) {
             if(!CarBrowseBridge.SECTIONS.containsKey(id))return;
 
-            generation++;lateRefreshes=0;pageOffset=0;nextCursor=null;playPending=false;target=id;title=CarBrowseBridge.SECTIONS.get(id);
+            generation++;lateRefreshes=0;pageOffset=0;nextCursor=null;loadingMore=false;playPending=false;target=id;title=CarBrowseBridge.SECTIONS.get(id);
             query="";items=Collections.emptyList();loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
             // Switch the selected tab on the first tap, before its catalog request.
             invalidate();scheduleQueue();
@@ -287,20 +300,20 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 } else androidx.car.app.CarToast.makeText(getCarContext(),response!=null&&"shuffle_not_ready".equals(response.optString("reason"))?"Shuffle is not ready. Tap Shuffle again.":response!=null&&response.optBoolean("requested")?"Playback requested; waiting for music":"Could not start list",androidx.car.app.CarToast.LENGTH_SHORT).show();
             }));
         }
-        void morePage(int nextOffset){
-            if(loading||playPending||nextCursor==null)return;
+        void loadMoreSongs(){
+            if(loading||loadingMore||playPending||nextCursor==null)return;
             JSONObject cursor=nextCursor;
-            int token=++generation;
-            loading=true;invalidate();
+            int token=generation;
+            loadingMore=true;
             session.app.carBrowse.requestNextPage(target,cursor,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
-                loading=false;
+                loadingMore=false;
                 if(response!=null&&response.optBoolean("ok")){
-                    int oldSize=items.size();items=CarBrowseBridge.items(response);
-                    nextCursor=response.optJSONObject("nextCursor");
-                    if(items.size()>oldSize)pageOffset=nextOffset;
+                    items=CarBrowseBridge.items(response);
+                    JSONObject continuation=response.optJSONObject("nextCursor");
+                    nextCursor=continuation!=null&&!cursor.toString().equals(continuation.toString())?continuation:null;
                     invalidate();
-                }else{invalidate();androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more songs. Tap Next to retry.",androidx.car.app.CarToast.LENGTH_SHORT).show();}
+                }
             }));
         }
         void load() {
@@ -309,7 +322,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             final String wanted=search?query:target;
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
-            pageOffset=0;nextCursor=null;
+            pageOffset=0;nextCursor=null;loadingMore=false;
             loading=true;failed=false;loaded=true;
             session.app.carBrowse.requestLatestBrowse(search?"searchBrowse":"browse",wanted,browseSource,response->{
                 session.ui.post(()->{
@@ -389,9 +402,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             // The library, queue and entity detail screens are plain lists.
             // Home alone uses the original shelf order with image tiles.
             final boolean home="home".equals(target);
-            // Some projected hosts render fewer rows than their advertised
-            // cap. Keep detail navigation within the first seven rows.
-            int budget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,tabs?24:7);
+            int budget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,home?24:Integer.MAX_VALUE);
             int gridBudget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID,18);
             String list=null;
             for(MediaBrowser.MediaItem item:items)if(item.getMediaId().startsWith(CarBrowseBridge.PLAY)){list=item.getMediaId().substring(CarBrowseBridge.PLAY.length());break;}
@@ -407,23 +418,25 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }
             if(!home){
                 RowSection.Builder section=new RowSection.Builder();
-                // Android Auto hosts limit rows per template. Pages stay on
-                // this same screen so the entire list is reachable without
-                // increasing the driving-time navigation stack.
-                boolean paged=display.size()>budget || nextCursor!=null || pageOffset>0;
-                int pageSize=CatalogPagination.pageSize(budget,paged);
-                if(pageOffset>=display.size())pageOffset=Math.max(0,display.size()-pageSize);
-                int start=pageOffset,end=Math.min(display.size(),start+pageSize);
-                if(!tabs)section.setTitle(paged&&!display.isEmpty()?title+" · "+(start+1)+"–"+end+(nextCursor==null?" of "+display.size():""):title);
+                int count=Math.min(display.size(),budget);
+                int controls=listControls?2:0;
+                int token=generation;
+                boolean canAppend=count<budget&&nextCursor!=null;
+                if(!tabs)section.setTitle(title);
                 if(listControls){
                     section.addItem(button("Play",R.drawable.ic_play,()->playList(playableList,false)));
                     section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
                 }
-                if(paged&&start>0&&budget>=3)section.addItem(button("Previous songs",R.drawable.ic_car_queue,()->{pageOffset=Math.max(0,start-pageSize);invalidate();}));
-                if(paged&&budget>=2&&(end<display.size()||nextCursor!=null))
-                    section.addItem(button("Next songs",R.drawable.ic_car_queue,()->{if(end<display.size()){pageOffset=end;invalidate();}else morePage(end);}));
-                for(int i=start;i<end;i++)section.addItem(row(display.get(i)));
-                if(!display.isEmpty()||listControls){b.addSection(section.build());session.loadArtwork(display.subList(start,end));}
+                for(int i=0;i<count;i++)section.addItem(row(display.get(i)));
+                if(count>0||listControls){
+                    section.setOnItemVisibilityChangedListener((first,last)->{
+                        if(!visible||destroyed||token!=generation)return;
+                        int from=Math.max(0,first-controls),to=Math.min(count,last-controls+4);
+                        if(from<to)session.loadArtwork(display.subList(from,to));
+                        if(canAppend&&last>=count+controls-3)loadMoreSongs();
+                    });
+                    b.addSection(section.build());
+                }
             } else {
                 // Consecutive groups preserve the page's actual section order.
                 int remaining=24;

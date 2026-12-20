@@ -418,13 +418,16 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(!androidx.car.app.model.CarColor.DEFAULT.equals(action.getBackgroundColor()),"Playback FAB background missing");
             check(action.getIcon()!=null && action.getOnClickDelegate()!=null,"Playback FAB must have icon and callback");
             android.graphics.Bitmap cover=android.graphics.Bitmap.createBitmap(128,128,android.graphics.Bitmap.Config.ARGB_8888);
+            int coverColor=android.graphics.Color.rgb(182,108,58);
+            cover.eraseColor(coverColor);
             androidx.car.app.model.Action artwork=CarPlaybackTemplateService.playbackAction(getTargetContext(),()->{},cover);
             check(artwork.getIcon()!=null && artwork.getOnClickDelegate()!=null,"Artwork shortcut must have icon and callback");
+            check(artwork.getBackgroundColor().equals(androidx.car.app.model.CarColor.createCustom(coverColor,coverColor)),"Playback FAB background must match the artwork");
             androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
             androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
-                .addAction(action).addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
+                .addAction(artwork).addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
             for(int shuffle=-1;shuffle<=1;shuffle++)for(int repeat=-1;repeat<=2;repeat++){
                 androidx.car.app.media.model.MediaPlaybackTemplate player=CarPlaybackTemplateService.playbackTemplate();
                 check(player.getHeader()!=null,"Now Playing header missing");

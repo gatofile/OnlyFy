@@ -40,7 +40,8 @@
   const rowSelector = '[data-testid=tracklist-row],[data-testid=card],[data-encore-id=card],[data-testid=entity-card],[data-testid=top-result-card],[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=shortcuts-item],[role=row],[role=listitem]';
   const trackRows='[data-testid=tracklist-row],[data-testid^="tracklist-row-"][role="row"],[data-testid=queue-track],[data-testid=queue-track-row],[data-testid=queue-item],[data-testid=track-row],.main-trackList-trackListRow,[data-testid=search-track-row]';
   const libraryRows='[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=library-item-row],[data-testid=library-item-list-row],[data-testid=library-row],[data-testid=your-library-item-row],[role=listitem],[role=row],[role=button][tabindex],li[tabindex],[data-testid="library-list-item"],[data-testid="your-library-list-item"],[data-testid="list-row"],[role="button"][aria-label],button[aria-label]';
-  const cards='[data-testid=card],[data-encore-id=card],[data-testid=entity-card],[data-testid=top-result-card]';
+  const topResultCards='[data-testid=top-result-card],[data-testid=top-result]';
+  const cards='[data-testid=card],[data-encore-id=card],[data-testid=entity-card],'+topResultCards;
   const titleSelector='[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-testid=list-row-title],[data-testid=library-item-title],[data-testid=queue-track-title],[data-testid=track-title],[data-encore-id=text]';
   const playSelector='[data-testid=play-button],[data-testid=play-track-button],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i],button[aria-label^="Pause " i],button[aria-label^="Pausar " i]';
   const actionPlay='[data-testid=action-bar] [data-testid=play-button],[data-testid=action-bar] button[aria-label^="Play" i],[data-testid=action-bar] button[aria-label^="Reproduzir" i],[data-testid=action-bar] button[aria-label^="Pause" i],[data-testid=action-bar] button[aria-label^="Pausar" i]';
@@ -62,11 +63,16 @@
     for(const c of kind+"|"+title+"|"+subtitle+"|"+source) hash=Math.imul(hash^c.charCodeAt(0),16777619);
     return "/onlyfy-local/"+kind+"/"+(hash>>>0).toString(36);
   }
-  function localKind(row, fallback) {
+  function metadataKind(row) {
     const metadata=libraryMetadata(row);
     if(/^(?:playlist|lista de reprodu[çc][ãa]o)/i.test(metadata))return "playlist";
     if(/^(?:album|álbum)/i.test(metadata))return "album";
     if(/^(?:artist|artista)/i.test(metadata))return "artist";
+    return "";
+  }
+  function localKind(row, fallback) {
+    const declared=metadataKind(row);
+    if(declared)return declared;
     const value=clean([row.getAttribute("aria-label"),row.getAttribute("data-testid"),row.textContent,
       ...[...row.querySelectorAll("[data-encore-id=text],small")].slice(0,3).map(label)].join(" "));
     if (/\b(?:playlist|lista de reprodu[çc][ãa]o|lista de reproducci[oó]n)\b/i.test(value)) return "playlist";
@@ -141,7 +147,8 @@
     return "";
   }
   function leafTexts(row){
-    return [...(row.querySelectorAll?.('span,p,strong,small,[data-encore-id="text"],[role="heading"]')||[])].filter(el=>!el.querySelector?.('span,p,strong,small,[data-encore-id="text"],[role="heading"]')).map(el=>({el,text:label(el)})).filter(x=>x.text);
+    const fields='span,p,strong,small,h1,h2,h3,[data-encore-id="text"],[role="heading"]';
+    return [...(row.querySelectorAll?.(fields)||[])].filter(el=>!el.querySelector?.(fields)).map(el=>({el,text:label(el)})).filter(x=>x.text);
   }
   function libraryMetadata(row){
     return leafTexts(row).find(x=>libraryType.test(x.text) && !/^(?:playlist|artist|album)s?$/i.test(x.text))?.text||"";
@@ -234,19 +241,23 @@
   }
   function entries(root, kind, source="", filtered=false) {
     if (!root) return [];
+    const search=source.startsWith("/search/");
     const librarySource=["library","playlists","artists","albums"].includes(source);
     // Scan the full native rail; its first grid may be a filter/header, not the list.
     const libraryFilter=librarySource?[...new Set([root,...libraryRoots()].flatMap(r=>[...(r.querySelectorAll?.('button,[role=tab],[role=button]')||[])]))].find(el=>(el.getAttribute("aria-pressed")==="true"||el.getAttribute("aria-selected")==="true") && /^(playlists|artists|artistas|albums|álbuns|listas de reprodução)$/i.test(label(el))):null;
     const visibleKind=libraryFilter?(/^(playlists|listas)/i.test(label(libraryFilter))?"playlist":/^(artists|artistas)/i.test(label(libraryFilter))?"artist":"album"):"";
     const out = new Map(), represented=new Set(), positions=new Map();
-    const plain=(!librarySource&&(kind==="track"||source.startsWith("/search/")))?plainTrackRows(root):[];
+    const typedSearchRows=search?metadataRows(root).filter(row=>!row.closest?.(trackRows)):[];
+    const hasEntityType=row=>search&&(metadataKind(row)||typedSearchRows.some(entity=>entity.contains?.(row)));
+    const plain=(!librarySource&&(kind==="track"||search))?plainTrackRows(root).filter(row=>!hasEntityType(row)):[];
     for (const a of candidates(root)) {
       const p=itemPath(a);
       if (!p || (kind && !p.startsWith("/"+kind+"/"))) continue;
       if(librarySource && !/^\/(artist|album|playlist)\//.test(p) && p!=="/collection/tracks")continue;
-      const row=librarySource?(a.closest?.(libraryRows)||enclosingCard(a,p,root)):enclosingCard(a,p,root);
-      const trackRow=isTrackRow(row) || a.closest?.(trackRows) || plain.some(el=>el.contains?.(a));
-      const sectionKind=source.startsWith("/search/")?searchSectionKind(row||a):"";
+      const searchCard=search&&(a.closest?.(cards)||typedSearchRows.find(entity=>entity.contains?.(a)));
+      const row=searchCard||(librarySource?(a.closest?.(libraryRows)||enclosingCard(a,p,root)):enclosingCard(a,p,root));
+      const trackRow=a.closest?.(trackRows) || (!hasEntityType(row)&&(isTrackRow(row)||plain.some(el=>el.contains?.(a))));
+      const sectionKind=search?(searchSectionKind(row)||(!trackRow&&metadataKind(row))):"";
       if(sectionKind&& !p.startsWith("/"+sectionKind+"/"))continue;
       // A linked music entity carries its own type; do not reject it based on a title containing "playlist" or "artist".
       // Artist/album links inside a song row are metadata, not extra cards.
@@ -255,25 +266,27 @@
       const title=p.startsWith("/track/")?((a.getAttribute("href")&&label(a))||rowTitle(row||a,"track")||label(a)):(librarySource?rowTitle(row||a):"") || label(a.querySelector?.(titleSelector)) || (a===row?label(row?.querySelector?.(titleSelector)):"") || label(a) || label(row?.querySelector?.(titleSelector)) || clean(a.querySelector?.("img")?.alt) || rowTitle(row||a);
       if (!title) continue;
       const prior=out.get(p);
-      const entry={path:p,title,subtitle:subtitleFor(row,p,title),source,...visual(row,a,p,source)};
+      const entry={path:p,title,subtitle:subtitleFor(row,p,title),source,...visual(row,a,p,source),topResult:!!(search&&row.closest?.(topResultCards))};
       if(!prior){out.set(p,entry);positions.set(p,row||a);}
       else if(!prior.artwork&&entry.artwork)prior.artwork=entry.artwork;
       if(row)represented.add(row);
     }
     // Virtualized pages may use clickable rows rather than links.
-    const rowCandidates=[...new Set([...root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows+","+looseTrackRows : trackRows+","+cards+","+libraryRows),...(librarySource?metadataRows(root):[]),...plain])];
+    const rowCandidates=[...new Set([...root.querySelectorAll(kind && kind!=="track" ? libraryRows : kind==="track" ? trackRows+","+looseTrackRows : trackRows+","+cards+","+libraryRows),...(librarySource?metadataRows(root):typedSearchRows),...plain])];
     // Nested Spotify rows often put title, type and artwork on different elements.
     // Prefer outer rows with actual metadata; keep one logical entity per row.
     for(const row of rowCandidates) {
-      const track=isTrackRow(row)||plain.includes(row);
-      if(represented.has(row)||candidates(row).some(a=>{const p=itemPath(a);return out.has(p)&&(!track||p.startsWith("/track/"));})) continue;
+      const track=row.matches?.(trackRows)||(!hasEntityType(row)&&(isTrackRow(row)||plain.includes(row)));
+      const declared=search&&!track?metadataKind(row):"";
+      if(represented.has(row)||candidates(row).some(a=>{const p=itemPath(a);return out.has(p)&&(track?p.startsWith("/track/"):!declared||p.startsWith("/"+declared+"/"));})) continue;
+      if(declared&&[...represented].some(el=>el.contains?.(row)&&metadataKind(el)===declared))continue;
       if(librarySource && [...represented].some(el=>el.contains?.(row)||row.contains?.(el)))continue;
       if(librarySource && rowCandidates.filter(other=>other!==row&&row.contains?.(other)&&other.matches?.("[role=row],[role=listitem]")&&!other.querySelector?.("[role=row],[role=listitem]")).length>1)continue;
       const actualRow=librarySource && (row.querySelector?.("img")||row.querySelector?.(titleSelector)||row.matches?.('[data-testid="your-library-item"],[data-testid="library-item"],[data-encore-id="listRow"]'));
       const fallback=actualRow?visibleKind:"";
       if(kind==="track" && !track && source!=="queue")continue;
       if(!librarySource && track && [...represented].some(el=>el.contains?.(row)||row.contains?.(el)))continue;
-      const searchKind=source.startsWith("/search/")?searchSectionKind(row):"";
+      const searchKind=search?searchSectionKind(row):"";
       const realKind=kind==="track"||(!kind&&track)?"track":searchKind || localKind(row,filtered?kind:fallback);
       if(!realKind || (kind && kind!==realKind)) continue;
       if(source==="queue" && row.querySelector?.(trackRows+",[role=listitem],[role=row]"))continue;
@@ -288,15 +301,10 @@
       const resolved=ancestor||localRows.get(id)?.resolved;
       localRows.set(id,{row,source,kind:realKind,title,subtitle,resolved});
       if(localRows.size>500) localRows.delete(localRows.keys().next().value);
-      out.set(id,{path:id,title,subtitle,source,...(resolved?{resolvedRoute:resolved}:{}),...visual(row,null,id,source)});positions.set(id,row);if(librarySource||track)represented.add(row);
+      out.set(id,{path:id,title,subtitle,source,...(resolved?{resolvedRoute:resolved}:{}),...visual(row,null,id,source),topResult:!!(search&&row.closest?.(topResultCards))});positions.set(id,row);if(librarySource||track||declared)represented.add(row);
     }
     // Linked and linkless rows should share their original document order.
     const ordered=[...out.values()].sort((a,b)=>{const x=positions.get(a.path),y=positions.get(b.path);if(x===y||!x?.compareDocumentPosition)return 0;const pos=x.compareDocumentPosition(y);return pos&4?-1:pos&2?1:0;});
-    if(source.startsWith("/search/")){
-      let term="";try{term=decodeURIComponent(source.slice(8)).toLowerCase();}catch(_){}
-      const score=x=>x.title.toLowerCase()===term?0:x.group==="Artists"?1:2;
-      ordered.sort((a,b)=>score(a)-score(b));
-    }
     return kind==="track"&&/^\/(album|artist|playlist|collection)\//.test(source)?ordered:ordered.slice(0,100);
   }
   async function waitFor(fn,max=6500) {
@@ -399,7 +407,7 @@
     try{
       if(scroll){scroll.scrollTop=start;await sleep(240);}
       // Virtualized Spotify rows only exist after scrolling them into view.
-      // Let Next songs resume from the last real scroll position when needed.
+      // Keep a continuation at the last real scroll position when needed.
       for(let i=0;i<80&&!currentToken?.cancelled;i++){
         if(!surfaceReady(p))break;
         const top=scroll?.scrollTop||0;
@@ -668,10 +676,21 @@
     if(currentToken?.cancelled)return [];
     if(!surfaceReady(target))throw new NavigationNeeded(target);
     for(const row of entries(main(),null,target))latest.set(row.path,row);
+    if(allowScroll&&latest.size&&![...latest.values()].some(row=>row.group==="Albums")){
+      for(const row of await collect(main(),null,target))latest.set(row.path,row);
+    }
     const results=[...latest.values()];
     if(!results.length&&!explicitNoResults())throw new NavigationNeeded(target);
-    const normalized=wanted.toLocaleLowerCase();
-    const priority=x=>{const title=x.title.toLocaleLowerCase();return title===normalized?0:title.startsWith(normalized)?1:x.group==="Artists"?2:x.path.includes("/album/")?3:x.group==="Songs"?4:5;};
+    const normalize=value=>value.normalize("NFKD").toLowerCase().replace(/\p{M}|['’]/gu,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    const normalized=normalize(wanted);
+    const priority=x=>{
+      const title=normalize(x.title);
+      const album=x.group==="Albums";
+      if(title===normalized)return album?0:1;
+      if(x.topResult)return 2;
+      if(normalized&&title.startsWith(normalized+" "))return 3;
+      return x.group==="Artists"?4:album?5:x.group==="Songs"?6:7;
+    };
     return results.sort((a,b)=>priority(a)-priority(b));
   }
   async function search(query) {

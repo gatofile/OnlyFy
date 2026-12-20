@@ -152,6 +152,20 @@ const {chromium}=require("playwright-core");
    setTimeout(()=>document.querySelector("main").insertAdjacentHTML("beforeend",'<section><h2>Albums</h2><article data-testid="card"><a href="/artist/yeat">Yeat</a><a href="/album/album2093">2093</a></article></section>'),1700);
  });
  const albumSearch=await req("searchBrowse","2093");assert.equal(albumSearch.items[0].path,"/album/album2093");
+ await page.evaluate(()=>{
+   history.pushState({},"","/search/dont%20tap%20the%20glass");
+   document.querySelector("main").innerHTML=`
+     <div data-testid="top-result-card">
+       <img src="https://i.scdn.co/image/glass">
+       <h2>DON'T TAP THE GLASS</h2>
+       <p>Album · <a href="/artist/tyler" data-testid="artist-name">Tyler, The Creator</a></p>
+       <button aria-label="Play DON'T TAP THE GLASS">Play</button>
+     </div>
+     <section><h2>Songs</h2><div data-testid="tracklist-row"><a href="/track/glasstrack">Don't Tap That Glass</a></div></section>`;
+ });
+ const glassSearch=await req("searchBrowse","dont tap the glass");
+ assert.deepEqual(glassSearch.items.map(x=>[x.title,x.group]),[["DON'T TAP THE GLASS","Albums"],["Don't Tap That Glass","Songs"]]);
+ assert.match(glassSearch.items[0].path,/^\/onlyfy-local\/album\//);
  // The header can appear immediately while the actual list is still blank.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/longlist");

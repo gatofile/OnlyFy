@@ -25,7 +25,7 @@ layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main
 assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.5.16'
+    assert ext['version'] == gradle_version.rstrip('b')
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Car API 8 templates')
@@ -39,7 +39,7 @@ print('PASS: no Player folder; custom actions ordered shuffle then loop')
 assert 'requestLatestBrowse' in template
 assert 'MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK' in template
 assert 'playbackAction(getCarContext(),session::player,session.currentArtwork())' in template
-assert '.setBackgroundColor(CarColor.BLUE)' in template
+assert '.setBackgroundColor(background)' in template
 assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
 assert 'CarBrowseBridge.LIBRARY_FILTERS' not in template
@@ -47,7 +47,8 @@ print('PASS: direct library list, template artwork and latest navigation')
 
 assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' not in template and 'button("Play"' in template
-assert 'Next songs' in template and 'Previous songs' in template and 'requestNextPage' in template
+assert 'Next songs' not in template and 'Previous songs' not in template
+assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in template
 assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in template
 assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template
 assert 'setActiveTabContentId(tabs?target:session.root.target)' in template
