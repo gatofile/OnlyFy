@@ -40,7 +40,7 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 <div id="main"><div data-testid="root"><div id="shell">
 <div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button data-testid="search-icon">⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button data-testid="friend-activity-button" aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
 <div id="Desktop_LeftSidebar_Id"><nav style="width:72px"><div id="library-body" class="compact" style="width:72px;overflow:auto;height:100%">
-<header><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button></header>
+<header style="display:flex;align-items:center;gap:6px"><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button><button id="native-resize-library" aria-label="Show more"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path stroke="white" d="M2 14l4-4m4-4l4-4"/></svg></button></header>
 <button data-testid="expand-button" aria-label="Expand library sidebar">↗</button><div role="tablist"><button>Playlists</button><button>Artists</button></div>
 <div class="list-scroll"><div role="grid" style="min-width:500px"><div role="row"><div role="gridcell">
 <a href="#mix" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none"></i>
@@ -67,7 +67,7 @@ async function test(browser) {
       if(message==="__ONLYFY_SETTINGS__") {window.openedOnlyFySettings=mode; return window.nextOnlyFyMode||mode;}
       window.mode=mode;
     };
-    window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
+    window.browser={storage:{local:{get:async()=>window.setting===undefined?{}:{onlyfyMobileLayout:window.setting},set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>window.mode==="mobile"&&document.getElementById("onlyfy-library"));
@@ -317,6 +317,19 @@ async function test(browser) {
       assert.deepEqual(await page.locator('#global-nav-bar').boundingBox(),navBefore);
       assert.deepEqual(await page.locator('footer').boundingBox(),playerBefore);
       assert.equal(await page.evaluate(()=>!!document.fullscreenElement), false);
+      if (width===390) {
+        await page.getByRole('button',{name:'Open Now Playing'}).tap();
+        const expanded=page.locator('[data-onlyfy-now-playing]');
+        await expanded.waitFor();
+        assert.ok(await expanded.evaluate(el=>{
+          const art=el.querySelector('[data-onlyfy-now-playing-art]').getBoundingClientRect();
+          const controls=el.querySelector('[data-testid="player-controls"]').getBoundingClientRect();
+          return getComputedStyle(el).display==='grid' && art.width>innerWidth*.7 &&
+            art.bottom<=controls.top && controls.bottom<=innerHeight;
+        }));
+        await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
+        await panel.waitFor();
+      }
       if(process.env.SHOTS) await page.screenshot({path:'phone-screens/'+kind+width+'.jpg',quality:80});
       assert.ok(await panel.evaluate(el=>{el.scrollTop=180;return el.scrollTop>0}));
       if (kind === 'lyrics') {
@@ -354,6 +367,8 @@ async function test(browser) {
     await page.locator('#onlyfy-library').tap();
     await page.locator('#library-title').waitFor();
     assert.equal(await page.getByRole('button',{name:'Expand library sidebar',includeHidden:true}).isVisible(),false);
+    await page.locator('#native-resize-library').waitFor({state:'hidden'});
+    assert.ok(await page.getByRole('button',{name:'Create'}).isVisible());
     assert.equal(await page.evaluate(()=>window.libraryToggles),clicks+1);
     assert.equal(await libraryControl.getAttribute('aria-label'),'Library');
     assert.equal(await libraryControl.getAttribute('aria-expanded'),'true');
@@ -596,7 +611,21 @@ async function test(browser) {
     window.originalPlay.addEventListener('click',()=>window.expandedPlayClicks++);
   });
   await cover.tap();
-  await expanded.getByRole('heading',{name:'Now playing'}).waitFor();
+  await expanded.waitFor();
+  assert.equal(await expanded.getByRole('heading',{name:'Now playing'}).count(),0);
+  assert.ok(await nowPlayingDots.evaluate(el=>{
+    const header=el.closest('[data-onlyfy-now-playing-header]');
+    const bounds=el.getBoundingClientRect();
+    return header && bounds.right>=header.getBoundingClientRect().right-8 && bounds.top<innerHeight*.15;
+  }));
+  await page.evaluate(()=>{
+    document.querySelector('[data-testid="now-playing-widget"]').addEventListener('contextmenu', event=>{
+      event.preventDefault();
+      window.expandedSongMenuOpened=event.target.getAttribute('href');
+    },{once:true});
+  });
+  await nowPlayingDots.tap();
+  await page.waitForFunction(()=>window.expandedSongMenuOpened?.startsWith('/track/'));
   assert.ok(await fullCover.evaluate(el=>el.getBoundingClientRect().width>innerWidth*.7 && el.src===document.querySelector('#art').src));
   assert.ok(await expanded.getByText('Artist name',{exact:true}).isVisible());
   await expanded.locator('#play').tap();

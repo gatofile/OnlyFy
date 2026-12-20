@@ -33,7 +33,7 @@ public final class FyApp extends Application {
     int pending;
     private int extensionAttempt;
     private boolean startupRetried;
-    boolean savedMobileLayout(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("mobile_viewport",false);}
+    boolean savedMobileLayout(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("mobile_viewport",true);}
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
     private String pendingSpotifyLink;
     // Accessible only to instrumentation of a debuggable APK; a release can

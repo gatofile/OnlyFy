@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.31b";
+  const APP_VERSION = "1.5.32b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -50,6 +50,7 @@
   const CONNECT_BAR = '[data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar,.EgAo7_ZXuNWqXBv5I4ag';
   const CONNECT_BUTTON = '[data-testid=connect-device-button],[data-testid=device-picker-button],button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]';
   let libraryOpen = false;
+  let libraryResizeButton = null;
   let previousLocation = "";
   let expansion = null;
   let scrollOwner = null;
@@ -578,7 +579,33 @@
       }
     }
     if (home.nextElementSibling !== shortcut) home.after(shortcut);
-    if (libraryOpen) expandLibrary(library);
+    if (libraryOpen) {
+      expandLibrary(library);
+      hideLibraryResizeButton(library);
+    }
+  }
+
+  function hideLibraryResizeButton(library) {
+    const buttons = [...library.querySelectorAll('button,[role="button"]')];
+    const create = buttons.find(button => button.matches('[data-testid="library-create-button"],[data-testid="create-library-item"]') ||
+      [button.textContent,button.getAttribute("aria-label")].some(label =>
+        /^(create|criar|crear|créer|erstellen)$/i.test((label || "").trim())));
+    const rect = create?.getBoundingClientRect();
+    const rtl = getComputedStyle(library).direction === "rtl";
+    const resize = rect?.width && buttons.find(button => {
+      if (button === create || !button.querySelector("svg") || button.textContent.trim() ||
+          button.hasAttribute("aria-haspopup")) return false;
+      if (button === libraryResizeButton) return true;
+      const box = button.getBoundingClientRect();
+      const gap = rtl ? rect.left-box.right : box.left-rect.right;
+      return box.width > 0 && gap >= -2 && gap < 32 &&
+        Math.abs(box.top+box.height/2-rect.top-rect.height/2) < Math.min(rect.height,box.height)/2;
+    });
+    if (resize !== libraryResizeButton) {
+      libraryResizeButton?.removeAttribute("data-onlyfy-library-resize");
+      libraryResizeButton = resize || null;
+      libraryResizeButton?.setAttribute("data-onlyfy-library-resize","");
+    }
   }
 
   function libraryToggle(library) {
@@ -828,9 +855,10 @@
     const {player,header,art} = expandedPlayer;
     lowerMenu(player,expandedPlayer);
     player.removeAttribute("data-onlyfy-now-playing");
+    expandedPlayer = null;
+    syncPlayerSongMenu(player);
     header.remove();
     art.remove();
-    expandedPlayer = null;
     coverTrigger?.control.setAttribute("aria-expanded","false");
     if (restoreFocus) coverTrigger?.control.focus({preventScroll:true});
   }
@@ -845,9 +873,7 @@
     close.textContent = "‹ Back";
     close.setAttribute("aria-label","Close Now Playing");
     close.addEventListener("click",()=>closeExpandedPlayer());
-    const heading = document.createElement("h2");
-    heading.textContent = "Now playing";
-    header.append(close,heading);
+    header.append(close);
     const art = document.createElement("img");
     art.setAttribute("data-onlyfy-now-playing-art","");
     art.alt = "";
@@ -856,6 +882,7 @@
     expandedPlayer = {player,header,art};
     player.setAttribute("data-onlyfy-now-playing","");
     control.setAttribute("aria-expanded","true");
+    syncPlayerSongMenu(player);
     liftMenu(player,expandedPlayer);
     close.focus({preventScroll:true});
   }
@@ -892,23 +919,29 @@
   }
 
   let playerSongMenu = null;
-  function syncPlayerSongMenu() {
-    const player = enabled ? document.querySelector(PLAYER) : null;
-    syncPlayerCover(player);
-    const host = player && currentSong(player) &&
+  function syncPlayerSongMenu(player) {
+    const transport = player &&
       (player.querySelector('[data-testid="general-controls"]') ||
        player.querySelector('[data-testid="control-button-repeat"]')?.parentElement);
-    if (playerSongMenu && playerSongMenu.parentElement !== host) {
-      playerSongMenu.remove();
-      playerSongMenu = null;
+    const host = transport && currentSong(player) && (expandedPlayer?.header || transport);
+    if (!host) {
+      playerSongMenu?.remove();
+      return;
     }
-    if (!host || playerSongMenu) return;
-    playerSongMenu = songMenuButton("data-onlyfy-player-song-menu","More options for current song");
-    playerSongMenu.addEventListener("click",event=>showSongContext(player, event.currentTarget, event, SONG_MORE,currentSong(player)));
-    host.appendChild(playerSongMenu);
+    mark(transport,"data-onlyfy-playback-controls");
+    if (!playerSongMenu) {
+      playerSongMenu = songMenuButton("data-onlyfy-player-song-menu","More options for current song");
+      playerSongMenu.addEventListener("click", event => {
+        const player = event.currentTarget.closest(PLAYER);
+        showSongContext(player,event.currentTarget,event,SONG_MORE,currentSong(player));
+      });
+    }
+    if (playerSongMenu.parentElement !== host) host.appendChild(playerSongMenu);
   }
   function syncSongMenus() {
-    syncPlayerSongMenu();
+    const player = enabled ? document.querySelector(PLAYER) : null;
+    syncPlayerCover(player);
+    syncPlayerSongMenu(player);
     const nextRows=new Set(), nextNodes=new Set();
     { // Permanent options are independent of the mobile layout preference.
       for(const row of document.querySelectorAll(SONG_ROW)) if(!row.querySelector('[role="columnheader"]') && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
@@ -1088,7 +1121,7 @@
     try {
       browser.storage.local.get(KEY).then(result => {
         if(revision!==settingRevision)return;
-        enabled = result[KEY] === true;
+        enabled = result[KEY] !== false;
         apply();
         requestNativeMode();
       }).catch(()=>{if(attempt<2)setTimeout(()=>{if(revision===settingRevision)loadSetting(attempt+1);},400*(attempt+1));});

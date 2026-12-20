@@ -60,7 +60,7 @@ final class UpdateChecker {
         } else if (automaticUpdatesEnabled()) check(false);
     }
 
-    boolean automaticUpdatesEnabled() { return preferences.getBoolean("autoDownload",false); }
+    boolean automaticUpdatesEnabled() { return preferences.getBoolean("autoDownload",true); }
     void setAutomaticUpdates(boolean enabled) {
         preferences.edit().putBoolean("autoDownload",enabled).apply();
         if (!enabled && pending!=null && !pendingManual) pending=null;

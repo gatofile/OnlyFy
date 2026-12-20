@@ -52,6 +52,8 @@ async function checkExpandedPlayer(){
   const rect=art.getBoundingClientRect();
   check(rect.width>cover.width && rect.right<=visualViewport.width,"expanded artwork bounds");
   check(player.matches(":popover-open"),"expanded player not on top layer");
+  check(player.querySelector("[data-onlyfy-now-playing-header] [data-onlyfy-player-song-menu]"),
+    "song options missing from expanded player header");
   play.click();
   check(plays===1,"original Play action didn't run");
   player.querySelector("[data-onlyfy-now-playing-header] button").click();

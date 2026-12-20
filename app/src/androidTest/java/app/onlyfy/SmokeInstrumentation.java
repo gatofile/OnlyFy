@@ -75,6 +75,22 @@ public final class SmokeInstrumentation extends Instrumentation {
         AtomicBoolean layout = new AtomicBoolean(false);
         check(!activity.updates.automaticUpdatesEnabled(), "Automatic updates should be off");
         check(!activity.updates.hasStartedCheck(), "Opening the app while automatic updates are off started a check");
+        runOnMainSync(() -> {
+            FyApp app = (FyApp)activity.getApplication();
+            var prefs = activity.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE);
+            boolean hadLayout = prefs.contains("mobile_viewport");
+            boolean previousLayout = app.savedMobileLayout();
+            prefs.edit().remove("mobile_viewport").remove("autoDownload").apply();
+            try {
+                check(app.savedMobileLayout(), "Mobile layout should default on");
+                check(activity.updates.automaticUpdatesEnabled(), "Automatic updates should default on");
+                check(!activity.updates.betaUpdatesEnabled(), "Beta updates should default off");
+            } finally {
+                var restore = prefs.edit().putBoolean("autoDownload", false);
+                if (hadLayout) restore.putBoolean("mobile_viewport", previousLayout);
+                restore.apply();
+            }
+        });
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(false,layout::set));
         waitForIdleSync();
         View content = dialog[0].getWindow().getDecorView();
