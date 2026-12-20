@@ -40,7 +40,7 @@
   const rowSelector = '[data-testid=tracklist-row],[data-testid=card],[data-encore-id=card],[data-testid=entity-card],[data-testid=top-result-card],[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=shortcuts-item],[role=row],[role=listitem]';
   const trackRows='[data-testid=tracklist-row],[data-testid^="tracklist-row-"][role="row"],[data-testid=queue-track],[data-testid=queue-track-row],[data-testid=queue-item],[data-testid=track-row],.main-trackList-trackListRow,[data-testid=search-track-row]';
   const libraryRows='[data-testid=your-library-item],[data-encore-id=listRow],[data-testid=library-item],[data-testid=your-library-item-container],[data-testid=library-item-row],[data-testid=library-item-list-row],[data-testid=library-row],[data-testid=your-library-item-row],[role=listitem],[role=row],[role=button][tabindex],li[tabindex],[data-testid="library-list-item"],[data-testid="your-library-list-item"],[data-testid="list-row"],[role="button"][aria-label],button[aria-label]';
-  const topResultCards='[data-testid=top-result-card],[data-testid=top-result]';
+  const topResultCards='[data-testid=top-result-card],[data-testid=top-result],[data-testid=search-category-top-result]';
   const cards='[data-testid=card],[data-encore-id=card],[data-testid=entity-card],'+topResultCards;
   const titleSelector='[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-testid=list-row-title],[data-testid=library-item-title],[data-testid=queue-track-title],[data-testid=track-title],[data-encore-id=text]';
   const playSelector='[data-testid=play-button],[data-testid=play-track-button],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i],button[aria-label^="Pause " i],button[aria-label^="Pausar " i]';
@@ -257,7 +257,7 @@
       const searchCard=search&&(a.closest?.(cards)||typedSearchRows.find(entity=>entity.contains?.(a)));
       const row=searchCard||(librarySource?(a.closest?.(libraryRows)||enclosingCard(a,p,root)):enclosingCard(a,p,root));
       const trackRow=a.closest?.(trackRows) || (!hasEntityType(row)&&(isTrackRow(row)||plain.some(el=>el.contains?.(a))));
-      const sectionKind=search?(searchSectionKind(row)||(!trackRow&&metadataKind(row))):"";
+      const sectionKind=search?((!trackRow&&metadataKind(row))||(filtered?kind:searchSectionKind(row))):"";
       if(sectionKind&& !p.startsWith("/"+sectionKind+"/"))continue;
       // A linked music entity carries its own type; do not reject it based on a title containing "playlist" or "artist".
       // Artist/album links inside a song row are metadata, not extra cards.
@@ -286,12 +286,13 @@
       const fallback=actualRow?visibleKind:"";
       if(kind==="track" && !track && source!=="queue")continue;
       if(!librarySource && track && [...represented].some(el=>el.contains?.(row)||row.contains?.(el)))continue;
-      const searchKind=search?searchSectionKind(row):"";
-      const realKind=kind==="track"||(!kind&&track)?"track":searchKind || localKind(row,filtered?kind:fallback);
+      const searchKind=search?(filtered?kind:searchSectionKind(row)):"";
+      const realKind=kind==="track"||(!kind&&track)?"track":declared||searchKind||localKind(row,filtered?kind:fallback);
       if(!realKind || (kind && kind!==realKind)) continue;
       if(source==="queue" && row.querySelector?.(trackRows+",[role=listitem],[role=row]"))continue;
       if(source==="queue" && !row.matches?.(trackRows) && !row.querySelector?.(titleSelector) && !row.querySelector?.(playSelector))continue;
       const title=rowTitle(row,realKind);
+      if(search&&filtered&&!declared&&!row.matches?.(cards)&&!imageFrom(row))continue;
       if(!title || (librarySource && /^(?:playlists|artists|albums|liked songs|your library|create|search|recently played|recents|preferences|expand|collapse)$/i.test(title) && !row.querySelector?.("img"))) continue;
       const idPath="/onlyfy-local/"+realKind+"/";
       const subtitle=subtitleFor(row,idPath,title);
@@ -424,12 +425,13 @@
         const end=Math.max(0,scroll.scrollHeight-scroll.clientHeight);
         if(top>=end-4){
           await sleep(350);
-          if(scroll.scrollHeight-scroll.clientHeight<=top+4 && ++endChecks>=2)break;
+          // Spotify can append more rows after the visible end has settled.
+          if(scroll.scrollHeight-scroll.clientHeight<=top+4 && ++endChecks>=5)break;
           if(Date.now()>deadline){nextCursor={scroll:top,skip};break;}
           continue;
         }
         endChecks=0;
-        const next=Math.min(end,top+Math.max(120,Math.floor(scroll.clientHeight*0.8)));
+        const next=Math.min(end,top+Math.floor(scroll.clientHeight*0.8));
         if(next<=top+1)break;
         if(Date.now()>deadline){nextCursor={scroll:next,skip:0};break;}
         scroll.scrollTop=next;await sleep(260);
@@ -541,6 +543,11 @@
       const found=[...localRows.values()].filter(x=>x.source===saved.source&&x.kind===saved.kind&&x.title===saved.title&&matches(x.row));
       if(found.length===1){localRows.set(id,{...found[0],resolved:saved.resolved||found[0].resolved});return found[0].row;}
     }
+    else if(/^\/search\/[^/]+\/albums$/.test(saved.source||"")&&!sameRoute(route(),saved.source)){
+      const base=saved.source.slice(0,-7);
+      await navigate(base);
+      await searchAlbums(base,false);
+    }
     else if(saved.source && !saved.source.startsWith("/onlyfy-local/")) {await navigate(saved.source);if(detailPath(saved.source))await settledRows(saved.source,10000);}
     const root=librarySource?library():main();
     if(!root) return null;
@@ -548,7 +555,7 @@
     if(scroll) scroll.scrollTop=Number(saved.scrollTop)||0;
     for(let i=0;i<24 && !currentToken?.cancelled;i++) {
       if(scroll) await sleep(220);
-      entries(root,saved.kind,saved.source,librarySource);
+      entries(root,saved.kind,saved.source,librarySource||/^\/search\/[^/]+\/albums$/.test(saved.source||""));
       const row=localRows.get(id)?.row;
       if(matches(row)) return row;
       if(!scroll||scroll.scrollTop+scroll.clientHeight>=scroll.scrollHeight-4) break;
@@ -653,6 +660,33 @@
     const root=main();
     return !!root?.querySelector?.('[data-testid="search-no-results"],[data-testid="no-results"],[data-testid="empty-search"]') || /(?:no results found|no results for|no matching results|nenhum resultado|sem resultados)/i.test(root?.innerText||"");
   }
+  const normalizeSearch=value=>value.normalize("NFKD").toLowerCase().replace(/\p{M}|['’]/gu,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  function albumsFilter() {
+    const root=main();
+    return [...(root?.querySelectorAll?.('a[href],button,[role="tab"],[role="button"]')||[])]
+      .find(node=>/^(?:filter by )?(?:albums|álbuns|albuns)$/i.test(label(node))
+        &&!node.disabled&&(!node.getClientRects||node.getClientRects().length));
+  }
+  async function searchAlbums(target,allowScroll) {
+    const filter=albumsFilter();
+    if(!filter||currentToken?.cancelled)return [];
+    const before=main()?.textContent;
+    filter.click();
+    const rows=await waitFor(()=>{
+      if(currentToken?.cancelled)return null;
+      const source=route();
+      if(source!==target&&!source.startsWith(target+"/"))return null;
+      const root=main();
+      if(root?.getAttribute("aria-busy")==="true"||source===target&&root?.textContent===before)return null;
+      const albums=entries(root,"album",source,true);
+      return albums.length?albums:null;
+    },4500);
+    const source=route();
+    const more=rows&&allowScroll?await collect(main(),"album",source,true):[];
+    // Keep an Albums link's real destination so a result can open directly.
+    // A card without a link can be reopened from its rendered search surface.
+    return [...(rows||[]),...more];
+  }
   async function searchBrowse(query,allowScroll=true) {
     const wanted=clean(query);
     if(!wanted)return [];
@@ -660,7 +694,7 @@
     if(!await navigate(target))return [];
     // The top-result card often loads before songs. Give the song section
     // a chance to mount and avoid returning the previous search's content.
-    const initial=await waitFor(()=>surfaceReady(target)&&(entries(main(),null,target).length||explicitNoResults()),6000);
+    const initial=await waitFor(()=>surfaceReady(target)&&(entries(main(),null,target).length||albumsFilter()||explicitNoResults()),6000);
     if(!initial||currentToken?.cancelled)return [];
     const started=Date.now(), latest=new Map();let signature="", changed=started;
     // Search sections arrive independently. Accumulate all rendered entity
@@ -679,17 +713,20 @@
     if(allowScroll&&latest.size&&![...latest.values()].some(row=>row.group==="Albums")){
       for(const row of await collect(main(),null,target))latest.set(row.path,row);
     }
+    const normalized=normalizeSearch(wanted);
+    if(![...latest.values()].some(row=>row.group==="Albums"&&normalizeSearch(row.title)===normalized)){
+      for(const row of await searchAlbums(target,allowScroll))latest.set(row.path,row);
+    }
+    if(currentToken?.cancelled)return [];
     const results=[...latest.values()];
     if(!results.length&&!explicitNoResults())throw new NavigationNeeded(target);
-    const normalize=value=>value.normalize("NFKD").toLowerCase().replace(/\p{M}|['’]/gu,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
-    const normalized=normalize(wanted);
     const priority=x=>{
-      const title=normalize(x.title);
+      const title=normalizeSearch(x.title);
       const album=x.group==="Albums";
       if(title===normalized)return album?0:1;
       if(x.topResult)return 2;
       if(normalized&&title.startsWith(normalized+" "))return 3;
-      return x.group==="Artists"?4:album?5:x.group==="Songs"?6:7;
+      return album?4:x.group==="Artists"?5:x.group==="Songs"?6:7;
     };
     return results.sort((a,b)=>priority(a)-priority(b));
   }
@@ -729,7 +766,7 @@
       if(local&&!localRows.has(target)&&request.entry){
         const {source,title,subtitle}=request.entry;
         if(typeof source==="string"&&typeof title==="string"&&typeof subtitle==="string"&&
-          (["library","playlists","artists","albums","/","/search","queue"].includes(source)||path(source)||/^\/search\/[^/?#]{1,600}$/.test(source))&&
+          (["library","playlists","artists","albums","/","/search","queue"].includes(source)||path(source)||/^\/search\/[^/?#]{1,600}(?:\/albums)?$/.test(source))&&
           localId(local[1],clean(title),clean(subtitle),source)===target)
           localRows.set(target,{row:null,source,kind:local[1],title:clean(title),subtitle:clean(subtitle),resolved:path(request.resolvedRoute)||path(request.entry.resolvedRoute),scrollTop:request.entry.scrollTop});
       }

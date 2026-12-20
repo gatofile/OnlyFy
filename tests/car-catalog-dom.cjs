@@ -166,19 +166,30 @@ const {chromium}=require("playwright-core");
  const glassSearch=await req("searchBrowse","dont tap the glass");
  assert.deepEqual(glassSearch.items.map(x=>[x.title,x.group]),[["DON'T TAP THE GLASS","Albums"],["Don't Tap That Glass","Songs"]]);
  assert.match(glassSearch.items[0].path,/^\/onlyfy-local\/album\//);
+ await page.evaluate(()=>{
+   history.pushState({},"","/search/hidden%20album");
+   const root=document.querySelector("main");
+   root.innerHTML='<button role="tab">Albums</button><section><h2>Songs</h2><div data-testid="tracklist-row"><a href="/track/related">Related song</a></div></section>';
+   root.querySelector("button").onclick=()=>{
+     history.pushState({},"","/search/hidden%20album/albums");
+     setTimeout(()=>root.innerHTML='<article data-testid="card"><a href="/album/hidden">Hidden Album</a></article>',750);
+   };
+ });
+ const filteredSearch=await req("searchBrowse","hidden album");
+ assert.deepEqual(filteredSearch.items.map(x=>x.path),["/album/hidden","/track/related"]);
  // The header can appear immediately while the actual list is still blank.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/longlist");
    document.querySelector("main").innerHTML='<div data-testid="action-bar"><button data-testid="play-button" onclick="window.listPlays++">Play all</button></div><div data-testid="tracklist-skeleton">Loading</div>';
    setTimeout(()=>{
-     document.querySelector('[data-testid="tracklist-skeleton"]').outerHTML='<div data-testid="playlist-tracklist">'+Array.from({length:350},(_,i)=>'<div data-testid="tracklist-row"><a href="/track/long'+i+'">Song '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>').join("")+'</div>';
+     document.querySelector('[data-testid="tracklist-skeleton"]').outerHTML='<div data-testid="playlist-tracklist">'+Array.from({length:420},(_,i)=>'<div data-testid="tracklist-row"><a href="/track/long'+i+'">Song '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>').join("")+'</div>';
    },900);
  });
  const long=await req("browse","/playlist/longlist");
  assert.equal(long.ok,true);assert.equal(long.items[1].title,"Song 1");assert.equal(long.items[8].title,"Song 8");
  assert.equal(long.items.length,321);assert.ok(long.nextCursor);
  const continuation=await req("browsePage","/playlist/longlist",{cursor:long.nextCursor});
- assert.equal(continuation.items[1].title,"Song 321");assert.equal(continuation.items.at(-1).title,"Song 350");assert.equal(continuation.nextCursor,undefined);
+ assert.equal(continuation.items[1].title,"Song 321");assert.equal(continuation.items.at(-1).title,"Song 420");assert.equal(continuation.nextCursor,undefined);
  assert.equal((await req("play","/track/long7",{entry:long.items[8]})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),7);
  assert.equal((await req("playList","/playlist/longlist")).ok,true);
@@ -194,11 +205,16 @@ const {chromium}=require("playwright-core");
  await page.evaluate(()=>{
    history.pushState({},"","/album/virtual");
    const root=document.querySelector("main");
-   root.innerHTML='<div id="virtual" style="height:300px;overflow:auto"><div id="spacer" style="height:2400px;position:relative"></div></div>';
+   root.innerHTML='<div id="virtual" style="height:300px;overflow:auto"><div id="spacer" style="height:1350px;position:relative"></div></div>';
    const scroller=document.querySelector("#virtual"),space=document.querySelector("#spacer");
+   let count=27,loading=false;
    function rows(){
      const start=Math.floor(scroller.scrollTop/50);
-     space.innerHTML=Array.from({length:Math.min(10,48-start)},(_,k)=>{const i=start+k;return '<div data-testid="tracklist-row" style="position:absolute;top:'+(i*50)+'px;height:50px"><a href="/track/virtual'+i+'">Virtual '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>'}).join("");
+     space.innerHTML=Array.from({length:Math.min(10,count-start)},(_,k)=>{const i=start+k;return '<div data-testid="tracklist-row" style="position:absolute;top:'+(i*50)+'px;height:50px"><a href="/track/virtual'+i+'">Virtual '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>'}).join("");
+     if(!loading&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight){
+       loading=true;
+       setTimeout(()=>{count=48;space.style.height="2400px";rows();},1150);
+     }
    }
    scroller.addEventListener("scroll",rows);rows();
  });
@@ -207,7 +223,7 @@ const {chromium}=require("playwright-core");
  const far=virtual.items.find(x=>x.title==="Virtual 34");assert.ok(far.scrollTop>0);
  assert.equal((await req("play",far.path,{entry:far})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),33);
- console.log("PASS: delayed playlist readiness, 350-song continuation, first-track Play and virtualized late-track playback");
+ console.log("PASS: 420-song continuation, delayed loading past 27 tracks and late-track playback");
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  console.log("PASS: real DOM shelf order, sibling artwork, unchanged library filters, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}

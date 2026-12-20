@@ -225,7 +225,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final int depth;
         String target,title,query="",browseSource;
         boolean loading, loaded, failed, destroyed, visible, queueRefreshing, playPending, loadingMore;
-        int pageOffset=0; JSONObject nextCursor;
+        JSONObject nextCursor;
+        boolean continuationFailed;
         String listSignature="";
         final Runnable refreshQueue=new Runnable(){@Override public void run(){
             if(!visible||destroyed||!tabs||"search".equals(target))return;
@@ -254,7 +255,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         void select(String id) {
             if(!CarBrowseBridge.SECTIONS.containsKey(id))return;
 
-            generation++;lateRefreshes=0;pageOffset=0;nextCursor=null;loadingMore=false;playPending=false;target=id;title=CarBrowseBridge.SECTIONS.get(id);
+            generation++;lateRefreshes=0;nextCursor=null;loadingMore=false;playPending=false;target=id;title=CarBrowseBridge.SECTIONS.get(id);
             query="";items=Collections.emptyList();loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
             // Switch the selected tab on the first tap, before its catalog request.
             invalidate();scheduleQueue();
@@ -301,19 +302,23 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }));
         }
         void loadMoreSongs(){
-            if(loading||loadingMore||playPending||nextCursor==null)return;
+            if(loading||loadingMore||playPending||nextCursor==null||session.controller==null)return;
             JSONObject cursor=nextCursor;
             int token=generation;
             loadingMore=true;
+            continuationFailed=false;
             session.app.carBrowse.requestNextPage(target,cursor,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
                 loadingMore=false;
-                if(response!=null&&response.optBoolean("ok")){
+                continuationFailed=response==null||!response.optBoolean("ok");
+                if(!continuationFailed){
                     items=CarBrowseBridge.items(response);
                     JSONObject continuation=response.optJSONObject("nextCursor");
                     nextCursor=continuation!=null&&!cursor.toString().equals(continuation.toString())?continuation:null;
-                    invalidate();
                 }
+                invalidate();
+                Screen top=getScreenManager().getTop();
+                if(top instanceof TrackRangesScreen)top.invalidate();
             }));
         }
         void load() {
@@ -322,7 +327,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             final String wanted=search?query:target;
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
-            pageOffset=0;nextCursor=null;loadingMore=false;
+            nextCursor=null;loadingMore=false;continuationFailed=false;
             loading=true;failed=false;loaded=true;
             session.app.carBrowse.requestLatestBrowse(search?"searchBrowse":"browse",wanted,browseSource,response->{
                 session.ui.post(()->{
@@ -342,7 +347,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         void submit(String value) {
             String trimmed=value==null?"":value.trim();
             if(trimmed.length()>160)trimmed=trimmed.substring(0,160);
-            generation++;lateRefreshes=0;pageOffset=0;nextCursor=null;playPending=false;query=trimmed;items=Collections.emptyList();loading=false;loaded=false;failed=false;
+            generation++;lateRefreshes=0;nextCursor=null;playPending=false;query=trimmed;items=Collections.emptyList();loading=false;loaded=false;failed=false;
             load();invalidate();
         }
         void choose(MediaBrowser.MediaItem item) {
@@ -387,12 +392,23 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         int limit(int type,int cap) {
             try{return Math.max(1,Math.min(cap,getCarContext().getCarService(ConstraintManager.class).getContentLimit(type)));}
-            catch(RuntimeException ignored){return cap;}
+            catch(RuntimeException ignored){return Math.min(cap,30);}
+        }
+        private SectionedItemTemplate.Builder sectionTemplate() {
+            SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
+            // API 9 hosts supply the playback surface alongside the catalog.
+            if(session.controller!=null&&getCarContext().getCarAppApiLevel()<9)
+                b.addAction(playbackAction(getCarContext(),session::player,session.currentArtwork()));
+            return b;
+        }
+        private List<MediaBrowser.MediaItem> catalogRows(){
+            List<MediaBrowser.MediaItem> rows=new ArrayList<>();
+            for(MediaBrowser.MediaItem item:items)
+                if(!item.getMediaId().startsWith(CarBrowseBridge.PLAY))rows.add(item);
+            return rows;
         }
         SectionedItemTemplate sections() {
-            SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
-            if(session.controller!=null)
-                b.addAction(playbackAction(getCarContext(),session::player,session.currentArtwork()));
+            SectionedItemTemplate.Builder b=sectionTemplate();
             if(session.controller==null) {
                 if(session.failed)b.addSection(new RowSection.Builder().addItem(button("Reconnect",R.drawable.ic_car_home,session::connect)).build());
                 else b.setLoading(true);
@@ -409,31 +425,26 @@ public final class CarPlaybackTemplateService extends CarAppService {
             final String playableList=list;
             final boolean listControls=!tabs && playableList!=null && budget>=2;
             if(listControls)budget=Math.max(1,budget-2);
-            List<MediaBrowser.MediaItem> display=new ArrayList<>();
-            for(MediaBrowser.MediaItem item:items) {
-                if(item.getMediaId().startsWith(CarBrowseBridge.PLAY))continue;
-                // Nested albums and artists remain browsable instead of being filtered out.
-                
-                display.add(item);
-            }
+            List<MediaBrowser.MediaItem> display=catalogRows();
             if(!home){
                 RowSection.Builder section=new RowSection.Builder();
-                int count=Math.min(display.size(),budget);
-                int controls=listControls?2:0;
+                boolean overflow=display.size()>budget||nextCursor!=null;
+                int count=Math.min(display.size(),budget-(overflow?1:0));
+                int controls=(listControls?2:0)+(overflow?1:0);
                 int token=generation;
-                boolean canAppend=count<budget&&nextCursor!=null;
                 if(!tabs)section.setTitle(title);
                 if(listControls){
                     section.addItem(button("Play",R.drawable.ic_play,()->playList(playableList,false)));
                     section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
                 }
+                if(overflow)section.addItem(button("Browse all tracks",R.drawable.ic_car_queue,()->
+                    getScreenManager().push(new TrackRangesScreen(0,-1))));
                 for(int i=0;i<count;i++)section.addItem(row(display.get(i)));
-                if(count>0||listControls){
+                if(count>0||controls>0){
                     section.setOnItemVisibilityChangedListener((first,last)->{
                         if(!visible||destroyed||token!=generation)return;
                         int from=Math.max(0,first-controls),to=Math.min(count,last-controls+4);
                         if(from<to)session.loadArtwork(display.subList(from,to));
-                        if(canAppend&&last>=count+controls-3)loadMoreSongs();
                     });
                     b.addSection(section.build());
                 }
@@ -474,13 +485,57 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     remaining-=count;offset+=count;
                 }
             }
-            if(display.isEmpty() && !listControls) {
+            if(display.isEmpty() && !listControls && nextCursor==null) {
                 Row.Builder status=new Row.Builder().setTitle(failed?"Could not load music":"No music found");
                 if(failed)status.addText(!tabs?"Page or song list did not finish loading. Tap to retry.":"library".equals(target)?"Could not read the library. Tap to retry.":"Check your connection and sign in on your phone");
                 status.setOnClickListener(()->{loaded=false;load();invalidate();});
                 b.addSection(new RowSection.Builder().addItem(status.build()).build());
             }
             return b.build();
+        }
+        private final class TrackRangesScreen extends Screen {
+            final int from, to;
+
+            TrackRangesScreen(int from,int to){
+                super(CatalogScreen.this.getCarContext());
+                this.from=from;this.to=to;
+            }
+
+            @Override @NonNull public Template onGetTemplate() {
+                List<MediaBrowser.MediaItem> tracks=catalogRows();
+                int end=to<0?tracks.size():Math.min(to,tracks.size());
+                int limit=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,Integer.MAX_VALUE);
+                boolean fetchMore=to<0&&nextCursor!=null;
+                int rowsAvailable=limit-(fetchMore?1:0);
+                RowSection.Builder section=new RowSection.Builder().setTitle(title);
+                if(end-from<=rowsAvailable){
+                    for(int i=from;i<end;i++)section.addItem(row(tracks.get(i)));
+                    section.setOnItemVisibilityChangedListener((first,last)->{
+                        int start=from+Math.max(0,first),stop=Math.min(end,from+last+4);
+                        if(start<stop)session.loadArtwork(tracks.subList(start,stop));
+                    });
+                    if(from<end)session.loadArtwork(tracks.subList(from,Math.min(end,from+8)));
+                }else if(rowsAvailable>0){
+                    int rangeSize=Math.max(limit,(end-from+rowsAvailable-1)/rowsAvailable);
+                    for(int i=from;i<end;i+=rangeSize){
+                        int first=i,last=Math.min(i+rangeSize,end);
+                        section.addItem(button("Tracks "+(first+1)+"–"+last,R.drawable.ic_car_queue,()->
+                            getScreenManager().push(new TrackRangesScreen(first,last))));
+                    }
+                }
+                if(fetchMore){
+                    if(continuationFailed)section.addItem(button("Retry loading tracks",R.drawable.ic_car_queue,()->{
+                        loadMoreSongs();invalidate();
+                    }));
+                    else{
+                        section.addItem(new Row.Builder().setTitle("Loading more tracks…").build());
+                        if(!loadingMore)session.ui.post(()->{
+                            if(getScreenManager().getTop()==this)loadMoreSongs();
+                        });
+                    }
+                }
+                return withTabs(sectionTemplate().addSection(section.build()).build());
+            }
         }
         SearchTemplate search() {
             SearchTemplate.Builder b=new SearchTemplate.Builder(new SearchTemplate.SearchCallback(){
@@ -491,16 +546,17 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }).setSearchHint("Songs, artists, albums").setInitialSearchText(query).setShowKeyboardByDefault(false);
             if(loading||playPending)return b.setLoading(true).build();
             ItemList.Builder list=new ItemList.Builder();
-            if(session.controller!=null)list.addItem(new Row.Builder().setTitle("Now playing").setImage(session.playingIcon(getCarContext()),Row.IMAGE_TYPE_MEDIUM).setOnClickListener(session::player).build());
-            else if(session.failed)list.addItem(button("Reconnect",R.drawable.ic_car_home,session::connect));
-            int searchBudget=Math.max(1,limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,7)-1);
-            final int resultBudget=searchBudget;
-            boolean paged=items.size()>resultBudget||pageOffset>0;
-            int size=CatalogPagination.pageSize(resultBudget,paged);
-            int start=Math.min(pageOffset,Math.max(0,items.size()-1)),end=Math.min(items.size(),start+size);
-            if(start>0&&resultBudget>=3)list.addItem(button("Previous results",R.drawable.ic_car_queue,()->{pageOffset=Math.max(0,start-size);invalidate();}));
-            if(end<items.size()&&resultBudget>=2)list.addItem(button("Next results",R.drawable.ic_car_queue,()->{pageOffset=end;invalidate();}));
-            for(int i=start;i<end;i++)list.addItem(row(items.get(i)));
+            int budget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,Integer.MAX_VALUE);
+            List<MediaBrowser.MediaItem> results=items;
+            int count=Math.min(results.size(),budget);
+            for(int i=0;i<count;i++)list.addItem(row(results.get(i)));
+            if(count<budget&&session.controller!=null&&(query.isEmpty()||count>0))
+                list.addItem(new Row.Builder().setTitle("Now playing").setImage(session.playingIcon(getCarContext()),Row.IMAGE_TYPE_LARGE).setOnClickListener(session::player).build());
+            else if(session.failed&&count<budget)list.addItem(button("Reconnect",R.drawable.ic_car_home,session::connect));
+            list.setOnItemsVisibilityChangedListener((first,last)->{
+                int start=Math.max(0,first),end=Math.min(count,last+4);
+                if(start<end&&visible&&items==results)session.loadArtwork(results.subList(start,end));
+            });
             if(!query.isEmpty()&&items.isEmpty()&&session.controller!=null)
                 list.addItem(new Row.Builder().setTitle(failed?"Search failed — submit again":"No results").build());
             return b.setItemList(list.build()).build();

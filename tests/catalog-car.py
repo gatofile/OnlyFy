@@ -49,6 +49,8 @@ assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' not in template and 'button("Play"' in template
 assert 'Next songs' not in template and 'Previous songs' not in template
 assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in template
+assert 'Browse all tracks' in template
+assert 'Next results' not in template and 'Previous results' not in template
 assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in template
 assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template
 assert 'setActiveTabContentId(tabs?target:session.root.target)' in template

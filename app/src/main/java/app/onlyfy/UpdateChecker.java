@@ -35,6 +35,8 @@ final class UpdateChecker {
     private boolean waitingForPermission, pendingManual, readyAutomatic;
     private Future<?> download;
     private int downloadId;
+    private int downloadPercent;
+    private UpdatePrompt downloadPrompt;
     private final SharedPreferences preferences;
     private Dialog dialog;
 
@@ -49,6 +51,8 @@ final class UpdateChecker {
             waitingForPermission=false;
             if (activity.getPackageManager().canRequestPackageInstalls()) install();
             else Toast.makeText(activity,"Installation cancelled. Check for updates to try again.",Toast.LENGTH_LONG).show();
+        } else if (download!=null && allowed(downloadingRelease)) {
+            showDownloadProgress();
         } else if (allowed(ready) && promptedCode!=ready.versionCode && (!readyAutomatic || automaticUpdatesEnabled())) {
             readyDialog();
         } else if (pending!=null) {
@@ -76,9 +80,7 @@ final class UpdateChecker {
             if (pending!=null && pending.prerelease) pending=null;
             if (ready!=null && ready.prerelease) { ready=null; waitingForPermission=false; }
             if (downloadingRelease!=null && downloadingRelease.prerelease) {
-                downloadId++;
-                if (download!=null) download.cancel(true);
-                download=null; downloadingRelease=null;
+                cancelDownload();
             }
             if (dialogRelease!=null && dialogRelease.prerelease && dialog!=null) dialog.dismiss();
         }
@@ -91,7 +93,7 @@ final class UpdateChecker {
                 d.dismiss();
             }).setNegativeButton("Cancel",null).show();
     }
-    void pause() { foreground=false; }
+    void pause() { foreground=false; dismissDownloadProgress(); }
     void close() { closed=true; network.shutdownNow(); ui.removeCallbacksAndMessages(null); if (dialog!=null) dialog.dismiss(); }
 
     void check(boolean manual) {
@@ -99,7 +101,7 @@ final class UpdateChecker {
         if (closed || (!manual && !automaticUpdatesEnabled())) return;
         if (manual && allowed(ready) && apk(ready).isFile()) { readyAutomatic=false; readyDialog(); return; }
         if (download!=null) {
-            if (manual) Toast.makeText(activity,"An update is downloading.",Toast.LENGTH_SHORT).show();
+            if (manual && foreground) showDownloadProgress();
             return;
         }
         if (running && manual) Toast.makeText(activity,"Already checking for updates…",Toast.LENGTH_SHORT).show();
@@ -172,15 +174,32 @@ final class UpdateChecker {
         return prompt;
     }
 
+    private void dismissDownloadProgress() {
+        if (downloadPrompt!=null) downloadPrompt.dismiss();
+        downloadPrompt=null;
+    }
+
+    private void cancelDownload() {
+        downloadId++;
+        if (download!=null) download.cancel(true);
+        download=null;
+        downloadingRelease=null;
+        promptedCode=0;
+        dismissDownloadProgress();
+    }
+
+    private void showDownloadProgress() {
+        if (downloadPrompt!=null && downloadPrompt.isShowing()) return;
+        downloadPrompt=showPrompt(UpdatePrompt.Stage.DOWNLOADING, downloadingRelease, null, this::cancelDownload);
+        downloadPrompt.setDownloadProgress(downloadPercent);
+    }
+
     private void download(UpdateInfo release, boolean automatic) {
         if (!allowed(release) || download!=null || closed) return;
         downloadingRelease=release;
         final int request=++downloadId;
-        UpdatePrompt progress = automatic ? null : showPrompt(UpdatePrompt.Stage.DOWNLOADING, release, null, () -> {
-            downloadId++;
-            if (download!=null) download.cancel(true);
-            download=null; downloadingRelease=null;
-        });
+        downloadPercent=-1;
+        if (foreground) showDownloadProgress();
         download=network.submit(()->{
             File destination=apk(release);
             File tmp=null;
@@ -196,9 +215,10 @@ final class UpdateChecker {
                             if (!allowed(release)) throw new CancellationException();
                             if (automatic && (!automaticUpdatesEnabled() || activity.getSystemService(ConnectivityManager.class).isActiveNetworkMetered()))
                                 throw new CancellationException();
-                            if (progress!=null) ui.post(() -> {
-                                if (!closed && request==downloadId && progress.isShowing())
-                                    progress.setDownloadProgress(percent);
+                            ui.post(() -> {
+                                if (closed || request!=downloadId) return;
+                                downloadPercent=percent;
+                                if (downloadPrompt!=null) downloadPrompt.setDownloadProgress(percent);
                             });
                         });
                     } finally { connection.disconnect(); }
@@ -227,7 +247,7 @@ final class UpdateChecker {
             ui.post(()->{
                 if (closed || download==null || request!=downloadId) return;
                 download=null; downloadingRelease=null;
-                if (progress!=null) progress.dismiss();
+                dismissDownloadProgress();
                 if (verified && allowed(release)) {
                     ready=release; readyAutomatic=automatic;
                     if (foreground && (!automatic || automaticUpdatesEnabled())) readyDialog(); else promptedCode=0;

@@ -428,6 +428,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
             androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(artwork).addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
+            androidx.car.app.model.Row largeCover=new androidx.car.app.model.Row.Builder().setTitle("Now playing")
+                .setImage(artwork.getIcon(),androidx.car.app.model.Row.IMAGE_TYPE_LARGE).setOnClickListener(()->{}).build();
+            new androidx.car.app.model.SearchTemplate.Builder(new androidx.car.app.model.SearchTemplate.SearchCallback(){})
+                .setItemList(new androidx.car.app.model.ItemList.Builder().addItem(row).addItem(largeCover)
+                    .setOnItemsVisibilityChangedListener((first,last)->{}).build()).build();
             for(int shuffle=-1;shuffle<=1;shuffle++)for(int repeat=-1;repeat<=2;repeat++){
                 androidx.car.app.media.model.MediaPlaybackTemplate player=CarPlaybackTemplateService.playbackTemplate();
                 check(player.getHeader()!=null,"Now Playing header missing");
