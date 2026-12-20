@@ -716,6 +716,19 @@
       }
       if(local&&localRows.has(target)&&request.entry?.scrollTop!=null)localRows.get(target).scrollTop=request.entry.scrollTop;
       if(local&&request.resolvedRoute&&localRows.has(target)) localRows.get(target).resolved=path(request.resolvedRoute)||localRows.get(target).resolved;
+      if(request.action==="tabSnapshot"){
+        // Read the already mounted surface only. Never navigate, scroll or
+        // expose the phone's library sidebar merely for a background refresh.
+        if(target==="home"&&surfaceReady("/")){
+          const items=entries(main(),null,"/");
+          return {ok:items.length>0,items};
+        }
+        if(target==="library"){
+          const root=library(),items=entries(root,null,"library");
+          return {ok:items.length>0||!!root?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]'),items};
+        }
+        return {ok:false};
+      }
       if(request.action==="queueSnapshot"){
         const panel=queuePanel();
         if(!panel){
@@ -744,24 +757,7 @@
         const scroll=scrollOwner(detailRoot(p));
         if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
         const rows=await settledRows(p,6000);
-        let selected=rows?.[0];
-        if(request.shuffle===true&&selected){
-          // Include later batches too (e.g. a 419-track saved playlist),
-          // without letting a slow or infinitely growing page block playback.
-          const all=new Map(), seenCursors=new Set(), deadline=Date.now()+24000;
-          let cursor=null;
-          do{
-            const tracks=await collectDetail(p,cursor);
-            for(const track of tracks)all.set(track.path,track);
-            cursor=nextCursor;
-            if(!cursor)break;
-            const key=JSON.stringify(cursor);
-            if(seenCursors.has(key))break;
-            seenCursors.add(key);
-          }while(!currentToken?.cancelled&&Date.now()<deadline&&all.size<10000);
-          const choices=[...all.values()].filter(x=>x.path!==selected.path);
-          if(choices.length)selected=choices[Math.floor(Math.random()*choices.length)];
-        }
+        const selected=rows?.[0];
         return {ok:!!selected,listPath:p,firstPath:selected?.path,firstTitle:selected?.title,firstArtist:selected?.subtitle,selected};
       }
       if(request.action==="playList"){
@@ -769,12 +765,11 @@
         if(!p||!detailPath(p)||!surfaceReady(p))return {ok:false};
         const scroll=scrollOwner(detailRoot(p));if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
         const first=(await settledRows(p,6000))?.[0];
-        const selected=request.shuffle===true&&request.selected?.path===request.firstPath&&request.selected?.source===p?request.selected:first;
-        if(!selected || (request.firstPath&&request.firstPath!==selected.path))return {ok:false};
-        // Select the requested row in the original context: first for Play,
-        // a random non-first track for Shuffle when the list has >1 track.
-        const ok=await play(selected.path,{...selected,source:p,scrollTop:selected.scrollTop||0});
-        return {ok,requested:ok,firstPath:selected.path,firstTitle:selected.title,firstArtist:selected.subtitle};
+        if(!first || (request.firstPath&&request.firstPath!==first.path))return {ok:false};
+        // Both list actions explicitly start the first song. Shuffle is
+        // configured after playback is confirmed by the player bridge.
+        const ok=await play(first.path,{...first,source:p,scrollTop:0});
+        return {ok,requested:ok,firstPath:first.path,firstTitle:first.title,firstArtist:first.subtitle};
       }
       if(request.action==="browse"||request.action==="browsePage"){
         const listed=path(target);

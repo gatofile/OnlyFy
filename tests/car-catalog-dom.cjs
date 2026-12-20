@@ -47,9 +47,15 @@ const {chromium}=require("playwright-core");
  assert.deepEqual(home.libraryItems.map(x=>x.title),["Music"]);
  assert.equal(home.items[2].group,"Albums featuring songs you like");
  assert.equal(home.items[3].artwork,"https://i.scdn.co/image/van");
+ const liveHome=await req("tabSnapshot","home");
+ assert.deepEqual(liveHome.items.map(x=>x.title),home.items.map(x=>x.title));
+ assert.equal(await page.evaluate(()=>location.pathname),"/");
  let lib=await req("browse","library");
  assert.deepEqual(lib.items.map(x=>x.title),["Music"]);
  assert.equal(lib.items[0].artwork,"https://mosaic.scdn.co/300/music");
+ const liveLibrary=await req("tabSnapshot","library");
+ assert.deepEqual(liveLibrary.items.map(x=>x.title),["Music"]);
+ assert.equal(await page.evaluate(()=>location.pathname),"/");
  assert.equal(await page.evaluate(()=>window.filterClicks),0);
  let detail=await req("browse",lib.items[0].path);
  assert.deepEqual(detail.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
@@ -166,9 +172,9 @@ const {chromium}=require("playwright-core");
  await page.evaluate(()=>{window.originalRandom=Math.random;Math.random=()=>0.999999;});
  const shuffled=await req("prepareList","/playlist/longlist",{shuffle:true});
  await page.evaluate(()=>{Math.random=window.originalRandom;});
- assert.equal(shuffled.firstPath,"/track/long349","Shuffle can select past the first 320 tracks");
+ assert.equal(shuffled.firstPath,"/track/long0","Shuffle Play must select the first track");
  assert.equal((await req("playList","/playlist/longlist",{shuffle:true,firstPath:shuffled.firstPath,selected:shuffled.selected})).ok,true);
- assert.notEqual(await page.evaluate(()=>window.lastPlayed),0);
+ assert.equal(await page.evaluate(()=>window.lastPlayed),0);
  assert.equal(await page.evaluate(()=>window.listPlays),0);
  // Virtualized lists swap actual rows as the viewport scrolls.
  await page.evaluate(()=>{

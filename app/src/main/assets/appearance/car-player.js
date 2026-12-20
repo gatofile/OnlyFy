@@ -223,25 +223,20 @@
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
-    // Play starts at track one; Shuffle selects a random non-first rendered track.
     const wanted=data.shuffle===true?1:0;
-    // List buttons control the selected page's header only, never the
-    // bottom now-playing shuffle switch. Wait for the header to mount.
-    if(wanted===1){
-      const until=Date.now()+3500;
-      while(!token.cancelled&&!contextShuffleButton()&&Date.now()<until)await sleep(150);
-    }
-    let contextApplied=await setContextShuffle(wanted,token);
+    // Do not wait for shuffle controls to mount before starting the list.
+    // The catalog always selects the first song, even for Shuffle Play.
+    if(!wanted)await setContextShuffle(0,token);
     if(token.cancelled)return {ok:false};
-    if(wanted===1&&contextApplied!==true)return {ok:false,reason:"shuffle_not_ready"};
-    const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath,selected:prepared.selected},token);
+    const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath},token);
     if(!result.ok||token.cancelled)return result;
     if(!await confirmList({...prepared,...result},token))return {ok:false,requested:true,reason:"playback_not_confirmed"};
-    // The site can recreate its header after playback changes. Recheck
-    // only that context switch; do not touch global transport shuffle.
-    const finalContext=await setContextShuffle(wanted,token);
-    if(finalContext!==null)contextApplied=finalContext;
-    const modeApplied=contextApplied===true||(wanted===0&&contextApplied===null);
+    // Once playback exists, the selected page and transport controls can
+    // be configured reliably. Use the actual active transport as fallback
+    // when the page header has no usable shuffle switch.
+    const contextApplied=await setContextShuffle(wanted,token);
+    const globalApplied=mode("shuffle")>=0||wanted===1?await setShuffle(wanted,token,true):null;
+    const modeApplied=(contextApplied===true||globalApplied===true||(wanted===0&&contextApplied===null&&globalApplied===null))&&globalApplied!==false;
     return {...result,modeApplied,contextApplied:contextApplied===true};
   }
   function decodeMessage(raw) {
@@ -264,7 +259,7 @@
       }
       return;
     }
-    if (!["resume","shuffle","repeat","browse","searchBrowse","queueSnapshot","browsePage","play","playList","search"].includes(data.action) || active) return;
+    if (!["resume","shuffle","repeat","browse","searchBrowse","queueSnapshot","tabSnapshot","browsePage","play","playList","search"].includes(data.action) || active) return;
     if (lastResult?.id===data.id) { send(lastResult); return; }
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false};

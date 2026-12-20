@@ -25,7 +25,7 @@ layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main
 assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == '1.5.15'
+    assert ext['version'] == '1.5.16'
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Car API 8 templates')
@@ -76,3 +76,6 @@ assert not re.search(r'reuseOrInstall\(installed,\s*"appearance",\s*"[^"]+",\s*"
 print('PASS: cached extension versions follow bundled manifests')
 
 
+
+assert 'requestVisibleSnapshot' in template
+assert 'button("Refresh"' not in template and 'button("Clear search"' not in template

@@ -154,6 +154,11 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(pending!=null && pending.interactiveBrowse)cancel();
     }
     void request(String action,String target,Consumer<JSONObject> callback){requestInternal(action,target,callback,false);}
+    void requestVisibleSnapshot(String action,String target,Consumer<JSONObject> callback){
+        // Passive refresh must never displace a selected tab or playback command.
+        if(pending!=null||!waiting.isEmpty()){callback.accept(null);return;}
+        requestInternal(action,target,callback,true);
+    }
     void requestFromList(String action,String target,String source,Consumer<JSONObject> callback){
         requestInternal(action,target,callback,false,source,null);
     }
@@ -173,7 +178,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(app.closing||waiting.size()>=4||target==null||
             !((("browse".equals(action)||"browsePage".equals(action))&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
-              (("play".equals(action)||"playList".equals(action))&&path(target))||("queueSnapshot".equals(action)&&"queue".equals(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
+              (("play".equals(action)||"playList".equals(action))&&path(target))||("queueSnapshot".equals(action)&&"queue".equals(target))||("tabSnapshot".equals(action)&&("home".equals(target)||"library".equals(target)))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
         try{
             JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
             if("playList".equals(action))message.put("shuffle",shuffle);

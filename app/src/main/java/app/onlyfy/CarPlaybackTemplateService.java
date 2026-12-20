@@ -70,7 +70,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             Bitmap bitmap=metadata==null?null:metadata.getBitmap(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM_ART);
             if(bitmap!=artworkSource){
                 artworkSource=bitmap;
-                artworkIcon=bitmap==null?null:Bitmap.createScaledBitmap(bitmap,128,128,true);
+                artworkIcon=bitmap==null?null:Bitmap.createScaledBitmap(bitmap,224,224,true);
             }
             return artworkIcon;
         }
@@ -215,9 +215,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
         int pageOffset=0; JSONObject nextCursor;
         String listSignature="";
         final Runnable refreshQueue=new Runnable(){@Override public void run(){
-            if(!visible||destroyed||!"queue".equals(target))return;
+            if(!visible||destroyed||!tabs||"search".equals(target))return;
             refreshQueueSnapshot();
-            session.ui.postDelayed(this,3000);
+            session.ui.postDelayed(this,"queue".equals(target)?3000:6000);
         }};
         int generation=0, lateRefreshes=0;
         List<MediaBrowser.MediaItem> items=Collections.emptyList();
@@ -246,25 +246,29 @@ public final class CarPlaybackTemplateService extends CarAppService {
             // Switch the selected tab on the first tap, before its catalog request.
             invalidate();scheduleQueue();
             final int selectedGeneration=generation;
-            if("search".equals(id))session.app.carBrowse.cancelInteractiveBrowse();
+            session.app.carBrowse.cancelInteractiveBrowse();
             session.ui.post(()->{if(!destroyed&&id.equals(target)&&selectedGeneration==generation)load();});
         }
         void scheduleQueue(){
             session.ui.removeCallbacks(refreshQueue);
-            if(visible && "queue".equals(target))session.ui.postDelayed(refreshQueue,3000);
+            if(visible&&tabs&&!"search".equals(target))session.ui.postDelayed(refreshQueue,"queue".equals(target)?3000:6000);
         }
         void refreshQueueSnapshot(){
-            if(!visible||loading||queueRefreshing||session.controller==null||session.closed)return;
+            if(!visible||!tabs||loading||playPending||queueRefreshing||session.controller==null||session.closed)return;
             if(failed && items.isEmpty()){load();return;}
             final int token=generation;
+            final String section=target;
             queueRefreshing=true;
-            session.app.carBrowse.requestLatestBrowse("queueSnapshot","queue",response->session.ui.post(()->{
+            session.app.carBrowse.requestVisibleSnapshot("queue".equals(section)?"queueSnapshot":"tabSnapshot",section,response->session.ui.post(()->{
                 if(token!=generation||destroyed||session.closed)return;
                 queueRefreshing=false;
-                if(!visible||!"queue".equals(target)||response==null||!response.optBoolean("ok"))return;
+                if(!visible||!section.equals(target)||response==null||!response.optBoolean("ok"))return;
                 String signature=String.valueOf(response.optJSONArray("items"));
+                List<MediaBrowser.MediaItem> refreshed=CarBrowseBridge.items(response);
+                // A passive home/library snapshot may contain only mounted rows.
+                if(!"queue".equals(section)&&!refreshed.isEmpty()&&refreshed.size()<items.size())return;
                 if(!signature.equals(listSignature)||failed){
-                    listSignature=signature;items=CarBrowseBridge.items(response);failed=false;
+                    listSignature=signature;items=refreshed;failed=false;
                     session.loadArtwork(items);invalidate();
                 }
             }));
@@ -401,10 +405,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 
                 display.add(item);
             }
-            if(tabs&&budget>=2){
-                b.addSection(new RowSection.Builder().addItem(button("Refresh",R.drawable.ic_car_home,()->select(target))).build());
-                budget--;
-            }
             if(!home){
                 RowSection.Builder section=new RowSection.Builder();
                 // Android Auto hosts limit rows per template. Pages stay on
@@ -426,7 +426,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(!display.isEmpty()||listControls){b.addSection(section.build());session.loadArtwork(display.subList(start,end));}
             } else {
                 // Consecutive groups preserve the page's actual section order.
-                int remaining=23;
+                int remaining=24;
                 for(int offset=0;offset<display.size()&&remaining>0;){
                     MediaBrowser.MediaItem first=display.get(offset);
                     String heading=group(first.getDescription(),"");
@@ -478,13 +478,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
             }).setSearchHint("Songs, artists, albums").setInitialSearchText(query).setShowKeyboardByDefault(false);
             if(loading||playPending)return b.setLoading(true).build();
             ItemList.Builder list=new ItemList.Builder();
-            if(session.controller!=null)list.addItem(new Row.Builder().setTitle("Now playing").setImage(session.playingIcon(getCarContext()),Row.IMAGE_TYPE_SMALL).setOnClickListener(session::player).build());
+            if(session.controller!=null)list.addItem(new Row.Builder().setTitle("Now playing").setImage(session.playingIcon(getCarContext()),Row.IMAGE_TYPE_MEDIUM).setOnClickListener(session::player).build());
             else if(session.failed)list.addItem(button("Reconnect",R.drawable.ic_car_home,session::connect));
             int searchBudget=Math.max(1,limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,7)-1);
-            if(!query.isEmpty()&&searchBudget>=4){
-                list.addItem(button("Clear search",R.drawable.ic_car_search,()->submit("")));
-                searchBudget--;
-            }
             final int resultBudget=searchBudget;
             boolean paged=items.size()>resultBudget||pageOffset>0;
             int size=CatalogPagination.pageSize(resultBudget,paged);
