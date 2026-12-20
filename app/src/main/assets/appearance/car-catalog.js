@@ -619,18 +619,19 @@
         for(const entry of entries(rail,null,target))if(!all.has(entry.path))all.set(entry.path,entry);
       }
       if(![...all.values()].some(isArtistEntry)&&!currentToken?.cancelled){
-        const filter=await waitFor(()=>libraryFilterControls().find(el=>libraryFilters.artists.test(label(el))),700);
+        const filter=await waitFor(()=>libraryFilterControls().find(el=>libraryFilters.artists.test(label(el))),2200);
         if(filter){
           const wasActive=activeLibraryFilter(filter);
           const before=entries(library(),null,target).map(row=>row.title).join("|");
           if(!wasActive)filter.click();
           try{
             const artistRail=await waitFor(()=>{
-              const rail=library();
-              const artists=entries(rail,"artist","artists",true);
-              const changed=entries(rail,null,target).map(row=>row.title).join("|")!==before;
-              return artists.length&&(wasActive||changed||artists.some(row=>row.path.startsWith("/artist/")))?rail:null;
-            },4000);
+              return libraryRoots().filter(rail=>!rail.getClientRects||rail.getClientRects().length).find(rail=>{
+                const artists=entries(rail,"artist","artists",true);
+                const changed=entries(rail,null,target).map(row=>row.title).join("|")!==before;
+                return artists.length&&(wasActive||changed||artists.some(row=>row.path.startsWith("/artist/")));
+              });
+            },5500);
             for(const artist of await collect(artistRail,"artist","artists",true,null,allowScroll))
               if(!all.has(artist.path))all.set(artist.path,artist);
           }finally{

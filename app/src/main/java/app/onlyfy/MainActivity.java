@@ -330,6 +330,9 @@ public final class MainActivity extends Activity {
         startupBrandName.setVisibility(yeat ? View.VISIBLE : View.GONE);
         startupWordmark.setVisibility(yeat ? View.GONE : View.VISIBLE);
         setTitle(name);
+        if (Build.VERSION.SDK_INT >= 31) {
+            getSplashScreen().setSplashScreenTheme(yeat ? R.style.YeatFySplashTheme : 0);
+        }
         if (Build.VERSION.SDK_INT >= 28) {
             setTaskDescription(new android.app.ActivityManager.TaskDescription(
                 name, yeat ? R.drawable.yeat_photo : R.mipmap.ic_launcher, STARTUP_COLOR));
@@ -706,7 +709,8 @@ public final class MainActivity extends Activity {
 
         }
         super.onDestroy();
-        if (isFinishing() && !isChangingConfigurations()) app.dismissPhoneTask();
+        if (app.carRequested && !app.closing && app.activity.get() == null) app.ensureCarDisplay();
+        else if (isFinishing() && !isChangingConfigurations()) app.dismissPhoneTask();
     }
 }
 

@@ -401,6 +401,12 @@ public final class SmokeInstrumentation extends Instrumentation {
             carController.getTransportControls().playFromMediaId(CarBrowseBridge.PREFIX+"/track/testtrack",null);
             await(()->app.playing && carHasTitle("Car song"),"Selecting track did not start playback");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
+            Activity phone = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            await(() -> !app.hasCarDisplay(),"Phone did not take over the car browser");
+            runOnMainSync(phone::finish);
+            await(() -> app.activity.get()==null && app.hasCarDisplay(),"Car browser did not reattach after phone exit");
+            check(app.playing && carHasTitle("Car song"),"Closing the phone interrupted Android Auto playback");
             java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> listResult=new java.util.concurrent.atomic.AtomicReference<>();
             runOnMainSync(()->app.carBrowse.toggleMode("shuffle",listResult::set));
             await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==1,"Shuffle setting did not turn on");

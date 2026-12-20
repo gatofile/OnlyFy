@@ -130,14 +130,20 @@ public final class PlaybackService extends Service {
     }
     private void requestResume() {
         if (starting || app.playing) return;
-        if (CarMediaService.connected() && !hasTrack()) { startFromCar(); return; }
+        if (CarMediaService.connected()) {
+            app.ensureCarDisplay();
+            if (!hasTrack()) { startFromCar(); return; }
+            app.media.play();
+            ui.removeCallbacks(resumeFallback);
+            ui.postDelayed(resumeFallback, 2500L);
+            return;
+        }
         if (!canResume()) { unavailable(); return; }
         try {
             startForegroundService(new Intent(this, PlaybackService.class).setAction("play"));
-            if (CarMediaService.connected()) { ui.removeCallbacks(resumeFallback); ui.postDelayed(resumeFallback, 5_000L); }
         } catch (RuntimeException error) {
             android.util.Log.w("OnlyFy", "Media resume service start restricted", error);
-            if (CarMediaService.connected()) startFromCar(); else unavailable();
+            unavailable();
         }
     }
 

@@ -115,6 +115,9 @@ const {chromium}=require("playwright-core");
  await page.evaluate(()=>{
    const rail=document.querySelector('[data-testid="your-library-items"]');
    rail.querySelector('[href="/artist/juice"]').remove();
+   const artists=document.createElement("div");
+   artists.setAttribute("data-testid","library-list");
+   document.body.append(artists);
    const button=document.createElement("button");
    button.textContent="Artists";
    button.setAttribute("aria-pressed","false");
@@ -122,8 +125,8 @@ const {chromium}=require("playwright-core");
    button.onclick=()=>{
      const active=button.getAttribute("aria-pressed")==="true";
      button.setAttribute("aria-pressed",String(!active));
-     rail.querySelector('[href="/artist/juice"]')?.remove();
-     if(!active)setTimeout(()=>rail.insertAdjacentHTML("beforeend",'<a href="/artist/juice">Juice WRLD</a>'),250);
+     artists.replaceChildren();
+     if(!active)setTimeout(()=>artists.insertAdjacentHTML("beforeend",'<a href="/artist/juice">Juice WRLD</a>'),250);
    };
  });
  for(let i=0;i<2;i++){

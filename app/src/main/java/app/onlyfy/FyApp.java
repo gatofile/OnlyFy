@@ -142,11 +142,11 @@ public final class FyApp extends Application {
         initialize();
         MainActivity phone = activity.get();
         if (phone != null && !phone.detachForCar()) {
-            session.setActive(true); return;
+            activateCarBrowser();
+            return;
         }
         if (carDisplay != null) {
-            session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
-            session.setActive(true);
+            activateCarBrowser();
             return;
         }
         if (carDisplay == null) {
@@ -158,9 +158,11 @@ public final class FyApp extends Application {
                 Log.e("OnlyFyCar","Cannot attach car display",error);
             }
         }
-        session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
-        session.setActive(true);
-        session.setFocused(true);
+        activateCarBrowser();
+        CarBrowserDisplay attached = carDisplay;
+        if (attached != null) ui.post(() -> {
+            if (carDisplay == attached && carRequested && !closing) activateCarBrowser();
+        });
         if (phone==null) session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession session,String url) {
                 Log.i("OnlyFyCar","Car page start host="+android.net.Uri.parse(url).getHost());
@@ -171,6 +173,13 @@ public final class FyApp extends Application {
                 session.setActive(true);
             }
         });
+    }
+
+    private void activateCarBrowser() {
+        session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
+        session.setActive(true);
+        session.setFocused(true);
+        if (navigationStarted) runtime.getWebExtensionController().setTabActive(session, true);
     }
 
     boolean hasCarDisplay() { return carDisplay != null; }

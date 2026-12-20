@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.40b";
+  const APP_VERSION = "1.5.41b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1151,7 +1151,9 @@
   function syncTransportSlots(transport) {
     const slots = new Map(), paths = new Set();
     if (transport) {
-      const buttons = TRANSPORT_CONTROLS.map(selector=>transport.querySelector(selector));
+      const buttons = TRANSPORT_CONTROLS.map(selector=>[...transport.querySelectorAll(selector)]
+        .filter(node=>node.matches("button,[role=button]"))
+        .sort((a,b)=>Number(visible(b))-Number(visible(a)) || Number(b.hasAttribute("data-testid"))-Number(a.hasAttribute("data-testid")))[0]);
       if (buttons.every(Boolean) && new Set(buttons).size===buttons.length) {
         buttons.forEach((button,index)=>{
           slots.set(button,String(index+1));
