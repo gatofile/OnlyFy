@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.36b";
+  const APP_VERSION = "1.5.37b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1132,60 +1132,6 @@
     '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],[aria-label^="next" i]',
     '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i]'
   ];
-  let shufflePending = false;
-  let shuffleQueued = false;
-  function shuffleMode(button) {
-    if (!button) return null;
-    const label = (button.getAttribute("aria-label") || button.title).toLowerCase();
-    const state = button.getAttribute("aria-checked") ?? button.getAttribute("aria-pressed") ??
-      button.getAttribute("data-active");
-    const smart = /smart shuffle|aleat.ria inteligente/.test(label);
-    if (state === "mixed" || (smart && /^(disable|turn off|desativar)/.test(label))) return "smart";
-    if (smart && /^(enable|turn on|ativar)/.test(label)) return "on";
-    if (state === "true" || /^(disable|turn off|desativar)/.test(label)) return "on";
-    if (state === "false" || /^(enable|turn on|ativar)/.test(label)) return "off";
-    return null;
-  }
-
-  async function toggleRegularShuffle(event) {
-    if (!enabled || !event.isTrusted) return false;
-    const player = event.target.closest(PLAYER);
-    const button = event.target.closest('button');
-    if (!player || !button?.matches(TRANSPORT_CONTROLS[0]) ||
-        !button.closest('[data-onlyfy-playback-controls]') || button.disabled) return false;
-    if (shufflePending) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      shuffleQueued = !shuffleQueued;
-      return true;
-    }
-    const before = shuffleMode(button);
-    if (!before) return false;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    shufflePending = true;
-    try {
-      const find = ()=>player.querySelector('[data-onlyfy-playback-controls]')?.querySelector(TRANSPORT_CONTROLS[0]);
-      do {
-        shuffleQueued = false;
-        let state = shuffleMode(find());
-        const desired = state === "off" ? "on" : "off";
-        for (let attempt=0;attempt<3 && state && state!==desired;attempt++) {
-          const current = find();
-          if (!current || current.disabled || !enabled) break;
-          current.click();
-          let next = state;
-          for (let i=0;i<20 && (!next || next===state);i++) {
-            await new Promise(resolve=>setTimeout(resolve,50));
-            next = shuffleMode(find());
-          }
-          if (!next || next===state) break;
-          state=next;
-        }
-      } while (shuffleQueued && enabled && player.isConnected);
-    } finally { shufflePending = false; }
-    return true;
-  }
   let transportSlots = new Map(), transportPaths = new Set();
   function syncTransportSlots(transport) {
     const slots = new Map(), paths = new Set();
@@ -1472,13 +1418,6 @@
       existing.forEach(item => item.remove());
       return;
     }
-    for (const action of menu.querySelectorAll(MENU_ITEM + ',a[href],button')) {
-      if ([action.textContent,action.getAttribute("aria-label")].some(label=>
-            /^(your updates|as tuas atualizações|suas atualizações)$/i.test((label || "").trim())) ||
-          action.matches('[data-testid="whats-new-feed-button"],[data-testid="your-updates-menu-item"],[data-testid="user-widget-dropdown-whats-new"]')) {
-        mark(action.closest(MENU_ITEM) || action,"data-onlyfy-profile-updates");
-      }
-    }
     let item = menu.querySelector("#" + ITEM_ID);
     existing.forEach(other => { if (other !== item) other.remove(); });
     if (item) return;
@@ -1508,6 +1447,37 @@
       requestNativeMode();
     });
     menu.appendChild(item);
+  }
+
+  function hideProfileUpdates() {
+    const updates = /^(?:your updates|as tuas atualizações|suas atualizações)(?:\s*\d+)?$/i;
+    for (const action of document.querySelectorAll(
+      '[data-testid="your-updates-menu-item"],[data-testid*="user-widget-dropdown-whats-new"],' +
+      '[data-testid="user-widget-dropdown"] li,' + MENU_SELECTOR.split(",").map(selector=>
+        selector.trim() + ' :is(li,a[href],button,[role="menuitem"])').join(","))) {
+      if (action.matches('[data-testid="your-updates-menu-item"],[data-testid*="user-widget-dropdown-whats-new"]') ||
+          /\/(?:whats-new|updates)\/?(?:[?#]|$)/i.test(action.getAttribute("href") || "") ||
+          [action, ...action.querySelectorAll('span')].some(el=>updates.test(el.textContent.trim()) ||
+            updates.test(el.getAttribute("aria-label") || ""))) {
+        mark(action.closest('li,[role="menuitem"]') || action,"data-onlyfy-profile-updates");
+      }
+    }
+  }
+
+  function hidePageFooter() {
+    const main = document.querySelector("#main-view");
+    if (!main) return;
+    for (const footer of main.querySelectorAll(
+      'footer,[role="contentinfo"],.main-footer-container,[data-testid*="footer"],' +
+      ':is(section,nav):has(a[href*="newsroom.spotify.com"]):has(a[href*="artists.spotify.com"])')) {
+      if (footer.closest(DIALOG_SELECTOR + "," + MENU_SELECTOR + "," + PLAYER)) continue;
+      let shell = footer;
+      while (shell.parentElement !== main && shell.parentElement.childElementCount === 1 &&
+             !shell.parentElement.matches('main,[role="main"],[data-testid="home-page"],.main-view-container__scroll-node-child')) {
+        shell = shell.parentElement;
+      }
+      mark(shell,"data-onlyfy-page-footer");
+    }
   }
 
   // New-account education is a presentation-only concern. Leave native
@@ -1692,6 +1662,8 @@
       syncQueueHeader(pane);
       syncScrollOwner(pane, passive !== true);
       addToActiveMenu();
+      hideProfileUpdates();
+      hidePageFooter();
       const confirmation = fitConfirmations();
       const picker = fitPlaylistPicker();
       fitDialogs();
@@ -1758,6 +1730,8 @@
 
   let phonePort = null;
   let reportedPhoneState = null;
+  let startupCandidate = null;
+  let startupSettled = false;
   function phoneMenu() {
     if (!enabled) return null;
     const confirmation = [...confirmations.values()].findLast(({cancel})=>visible(cancel));
@@ -1804,14 +1778,45 @@
     if (visible(el)) document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,pointerType:"touch"}));
   }
 
+  function startupPageReady() {
+    if (startupSettled) return true;
+    const main = document.querySelector('#main-view main,#main-view [role="main"],#main-view');
+    const login = document.querySelector('[data-testid="login-button"],input[type="password"]');
+    const home = /^\/(?:intl-[^/]+\/?)?$/.test(location.pathname);
+    const contentSelector = home
+      ? 'a[href*="/playlist/"],a[href*="/album/"],a[href*="/artist/"],a[href*="/track/"],[data-encore-id="card"]'
+      : 'h1,h2,[role="heading"],[data-testid="tracklist-row"],[data-testid="search-input"]';
+    const content = main && [...main.querySelectorAll(contentSelector)].find(visible);
+    const busy = main?.closest('[aria-busy="true"]') ||
+      (main && [...main.querySelectorAll('[role="progressbar"],[data-testid*="skeleton" i],[aria-busy="true"]')].some(visible));
+    const ready = document.readyState === "complete" && (visible(login) || (content && !busy));
+    if (!ready) {
+      startupCandidate = null;
+      return false;
+    }
+    const imagePending = !visible(login) && [...main.querySelectorAll('img:not([loading="lazy"])')].some(img=>{
+      if (img.complete || !img.getAttribute("src")) return false;
+      const rect = img.getBoundingClientRect();
+      return rect.width && rect.height && rect.bottom>0 && rect.top<innerHeight;
+    });
+    if (imagePending) {
+      startupCandidate = null;
+      return false;
+    }
+    const anchor = visible(login) ? login : content;
+    if (startupCandidate?.anchor !== anchor || startupCandidate.path !== location.pathname) {
+      startupCandidate = {anchor,path:location.pathname,since:performance.now()};
+      setTimeout(scheduleScan,550);
+      return false;
+    }
+    startupSettled = performance.now()-startupCandidate.since >= 500;
+    return startupSettled;
+  }
+
   function syncPhoneMenuState() {
     if (!phonePort) return;
     const menuOpen = !!phoneMenu();
-    const main = document.querySelector('#main-view main,#main-view [role="main"],#main-view');
-    const pageReady = document.readyState === "complete" && Boolean(
-      (main && !main.closest('[aria-busy="true"]') &&
-        main.querySelector('h1,h2,[role="heading"],a[href],button,[data-testid="tracklist-row"]')) ||
-      document.querySelector('[data-testid="login-button"],input[type="password"]'));
+    const pageReady = startupPageReady();
     const state = menuOpen + ":" + pageReady;
     if (state === reportedPhoneState) return;
     try {
@@ -1867,6 +1872,10 @@
     });
     document.addEventListener("load",event=>{
       if (expandedPlayer && event.target === coverTrigger?.image) syncPlayerCover(expandedPlayer.player);
+      if (!startupSettled && event.target instanceof HTMLImageElement) scheduleScan();
+    },true);
+    document.addEventListener("error",event=>{
+      if (!startupSettled && event.target instanceof HTMLImageElement) scheduleScan();
     },true);
     forceMaximumVolume();
     document.addEventListener("pointerdown", event => {
@@ -1877,7 +1886,6 @@
       rememberMenuTrigger(event);
     }, true);
     document.addEventListener("click", rememberMenuTrigger, true);
-    document.addEventListener("click", toggleRegularShuffle, true);
     function openDevices(event) {
       if (!enabled) return;
       const bar = event.target.closest?.("[data-onlyfy-connect-proxy]");

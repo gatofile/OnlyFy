@@ -148,13 +148,14 @@ public final class MainActivity extends Activity {
             }
         });
         app.session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
-            private boolean waitsForSpotify;
+            private boolean standaloneDocument;
             @Override public void onPageStart(GeckoSession s, String url) {
                 Uri uri = Uri.parse(url == null ? "" : url);
-                waitsForSpotify = "https".equals(uri.getScheme()) && "open.spotify.com".equals(uri.getHost());
+                standaloneDocument = showingOptions || "data".equals(uri.getScheme()) ||
+                    ("https".equals(uri.getScheme()) && "accounts.spotify.com".equals(uri.getHost()));
             }
             @Override public void onPageStop(GeckoSession s, boolean success) {
-                if (success && !waitsForSpotify) app.phonePageReady = true;
+                if (success && standaloneDocument) app.phonePageReady = true;
                 if (!success && !app.phonePageReady) startupSlow = true;
                 showStartupState();
             }

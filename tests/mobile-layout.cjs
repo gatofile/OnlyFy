@@ -46,7 +46,7 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 <a href="#mix" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none"></i>
 <div style="min-width:0"><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div>
 ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#mix'+i+'" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none;background:hsl('+i*43+',38%,37%)"></i><div style="min-width:0"><div data-encore-id="text">Playlist '+(i+1)+'</div><small data-encore-id="text">Playlist · Local account</small></div></a></div></div>').join('')}</div></div></div></nav></div>
-<div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px"><div class="h1AjDPMDbQn9UTUl6owY" style="background:linear-gradient(red,black)">Playlist</div></div></main></div></div></div></div>
+<div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="min-height:1800px;padding-bottom:200px"><div class="h1AjDPMDbQn9UTUl6owY" style="height:1400px;background:linear-gradient(red,black)">Playlist</div></div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
 <div><div id="track" data-testid="now-playing-widget"><img id="art" data-testid="cover-art-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><a id="native-artist" href="/artist/testartist">Artist name</a></div><button id="native-add-track" aria-label="Add to playlist">+</button></div></div>
@@ -62,7 +62,7 @@ async function test(browser) {
   await page.route('https://open.spotify.com/', route => route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
-  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)');
+  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(15, 15, 15)');
   await page.evaluate(()=>{
     window.prompt=(message,mode)=>{
       if(message==="__ONLYFY_SETTINGS__") {window.openedOnlyFySettings=mode; return window.nextOnlyFyMode||mode;}
@@ -86,12 +86,19 @@ async function test(browser) {
   assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
   await page.evaluate(()=>{
     document.querySelector('main').insertAdjacentHTML('beforeend',
-      '<h2 id="ready-heading">Home</h2><footer id="corporate-footer"><a href="https://newsroom.spotify.com/">Company</a></footer>');
+      '<h2 id="ready-heading">Home</h2><div id="footer-slot" style="min-height:180px;padding:24px"><footer id="corporate-footer"><a href="https://newsroom.spotify.com/">Company</a></footer></div>');
   });
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
+  await page.evaluate(()=>document.querySelector('#ready-heading').insertAdjacentHTML('afterend',
+    '<a id="startup-track" href="/track/fixture" aria-busy="true">Ready song</a>'));
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
+  await page.locator('#startup-track').evaluate(el=>el.removeAttribute('aria-busy'));
   await page.waitForFunction(()=>window.reportedPageReady);
-  assert.equal(await page.locator('#corporate-footer').isVisible(),false);
+  assert.equal(await page.locator('#footer-slot').isVisible(),false);
   assert.ok(await page.locator('footer.Root__now-playing-bar').isVisible());
-  await page.evaluate(()=>document.querySelectorAll('#ready-heading,#corporate-footer').forEach(el=>el.remove()));
+  await page.evaluate(()=>document.querySelectorAll('#ready-heading,#footer-slot,#startup-track').forEach(el=>el.remove()));
   await page.evaluate(()=>{
     window.dispatchEvent(new Event("onlyfy:car-library-open"));
     document.querySelector('meta[name=viewport]').content="width=1000, initial-scale=2";
@@ -234,6 +241,7 @@ async function test(browser) {
     // must not move when the page itself scrolls.
     const mainScroll=page.locator('#home-scroll');
     await page.waitForFunction(()=>document.querySelector('#home-scroll').hasAttribute('data-onlyfy-scroll-owner'));
+    assert.ok(await mainScroll.evaluate(el=>Math.abs(el.scrollHeight-1400)<=2));
     const scrollInfo=await mainScroll.evaluate(el=>{
       el.scrollTop=180;
       return [el.scrollTop,getComputedStyle(el).overflowY,getComputedStyle(el).scrollbarWidth,
@@ -381,7 +389,7 @@ async function test(browser) {
       assert.equal(await page.locator('#main-view').isVisible(),true);
       if (kind === 'lyrics') {
         const shell = page.locator('#shell');
-        assert.deepEqual(await shell.evaluate(el=>[el.classList.contains('lingering'),getComputedStyle(el).backgroundColor]),[true,'rgb(0, 0, 0)']);
+        assert.deepEqual(await shell.evaluate(el=>[el.classList.contains('lingering'),getComputedStyle(el).backgroundColor]),[true,'rgb(18, 18, 18)']);
         assert.equal(await page.locator('.h1AjDPMDbQn9UTUl6owY').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
       }
     }
@@ -655,6 +663,8 @@ async function test(browser) {
   });
   await shuffle.tap();
   await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Enable Smart Shuffle');
+  await shuffle.tap();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Disable Smart Shuffle');
   await shuffle.tap();
   await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Enable shuffle');
   const expandedPlaySize=await expanded.locator('#play').boundingBox();
@@ -988,7 +998,7 @@ async function test(browser) {
   await page.waitForFunction(()=>!document.querySelector('#native-edit').hasAttribute('data-onlyfy-dialog-panel'));
   await page.evaluate(()=>document.querySelector('#native-edit').remove());
   await page.locator('[data-testid=user-widget-link]').tap();
-  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button><button id="profile-updates" role="menuitem">Your updates</button></div>'));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button><ul><li id="profile-updates"><button><span>Your updates</span><span>3 unread</span></button></li></ul></div>'));
   const toggle=page.locator('#onlyfy-settings-button');
   await toggle.waitFor();
   assert.equal(await page.locator('#profile-updates').isVisible(),false);

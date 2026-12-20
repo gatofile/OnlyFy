@@ -1,19 +1,11 @@
 html {
   color-scheme: dark;
-  background-color: #000;
+  background-color: #0f0f0f;
 }
 
-:is(body,#main,[data-testid="root"],.Root__top-container,#main-view,.Root__main-view,
-    .main-view-container,.main-view-container__scroll-node,.main-view-container__scroll-node-child,
-    #Desktop_LeftSidebar_Id,.Root__nav-bar,[data-testid="left-sidebar"],
-    [data-onlyfy-player-pane="queue"],[data-onlyfy-player-pane="lyrics"]) {
-  background-color: #000 !important;
-}
 #main-view :is(
   [data-testid="footer"],[data-testid="page-footer"],[data-testid="content-footer"],
-  .main-home-homeFooter,.main-footer-container,
-  footer:has(a[href*="/company"],a[href*="newsroom.spotify.com"],a[href*="artists.spotify.com"]),
-  nav:has(a[href*="newsroom.spotify.com"]):has(a[href*="artists.spotify.com"])
+  .main-home-homeFooter,.main-footer-container,[data-onlyfy-page-footer]
 ),
 [data-onlyfy-profile-updates] {
   display: none !important;
@@ -45,7 +37,7 @@ html.onlyfy-mobile-layout :is([data-testid="root"] > div:has(> :is(#main-view,#l
   height: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
-  background: #000 !important;
+  background: #121212 !important;
   transition: none !important;
 }
 html.onlyfy-mobile-layout :is(#main-view, .Root__main-view, .main-view-container,
@@ -72,7 +64,7 @@ html.onlyfy-mobile-layout.onlyfy-library-open :is(#Desktop_LeftSidebar_Id, .Root
   max-width: none !important;
   overflow: hidden !important;
   z-index: 5 !important;
-  background: #000;
+  background: #121212;
 }
 html.onlyfy-mobile-layout.onlyfy-library-open :is(#main-view,.Root__main-view) {
   visibility: hidden !important;
@@ -94,7 +86,7 @@ html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) {
 html.onlyfy-mobile-layout #main-view :is(
     .h1AjDPMDbQn9UTUl6owY,.main-home-homeHeader,.main-home-filterChipsContainer,
     [data-testid="home-page"] [data-testid="background-color"]) {
-  background: #000 !important;
+  background: var(--background-base, #121212) !important;
   transition: none !important;
 }
 html.onlyfy-mobile-layout #global-nav-bar > div {
@@ -617,7 +609,7 @@ html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playin
   padding: max(8px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)) !important;
   border: 0 !important;
   transform: none !important;
-  background: #000 !important;
+  background: linear-gradient(160deg, #30333b, #121315 68%) !important;
   color: #fff !important;
   overflow: hidden auto !important;
   overscroll-behavior: contain;
@@ -993,6 +985,14 @@ html.onlyfy-mobile-layout #main-view :is(.main-view-container__scroll-node-child
 }
 html.onlyfy-mobile-layout #main-view [data-testid="home-page"] .contentSpacing {
   overflow: visible !important;
+}
+html.onlyfy-mobile-layout #main-view:has([data-testid="home-page"]) :is(
+  .main-view-container__scroll-node-child,main,[data-testid="home-page"]
+) {
+  height: auto !important;
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
 }
 
 /* Suppress competing native and library-generated scrollbar tracks, and
