@@ -26,9 +26,15 @@
   const route = () => location.pathname.replace(/^\/intl-[a-z-]+(?=\/)/i,"");
   const clean = value => String(value || "").trim().replace(/\s+/g," ").slice(0,200);
   const label = el => clean(el?.getAttribute("aria-label") || el?.textContent || el?.getAttribute("title"));
+  const libraryFilters={playlists:/^(?:playlists|listas de reprodu[çc][ãa]o)$/i,artists:/^(?:artists|artistas)$/i,albums:/^(?:albums|álbuns|albuns)$/i,
+    podcasts:/^(?:podcasts(?: & shows)?|podcasts e programas)$/i,audiobooks:/^(?:audiobooks|audiolivros)$/i};
+  const libraryFilterControls=()=>[...new Set(libraryRoots().flatMap(root=>[...root.querySelectorAll('button,[role=tab],[role=button]')]))];
+  const activeLibraryFilter=el=>["aria-pressed","aria-selected","data-selected"].some(name=>el.getAttribute(name)==="true");
+  const selectedLibraryFilters=()=>libraryFilterControls().filter(el=>activeLibraryFilter(el)&&Object.values(libraryFilters).some(re=>re.test(label(el))));
   const path = value => {
     try {
       if (!value) return "";
+      if(value==="spotify:collection:tracks"||/^spotify:user:[^:]+:collection$/.test(value))return "/collection/tracks";
       const uri = /^spotify:(track|artist|album|playlist):([A-Za-z0-9]{1,64})$/.exec(value);
       if (uri) return "/"+uri[1]+"/"+uri[2];
       const url = new URL(value,location.origin);
@@ -465,7 +471,7 @@
   }
   // Read virtualised lists in bounded batches. The next cursor is an actual
   // scroll position, not a guessed song ID; static lists use the skip index.
-  const TRACK_BATCH_SIZE=25;
+  const TRACK_BATCH_SIZE=50;
   async function collectDetail(p,cursor){
     let scroll;
     const restore=new Map();
@@ -582,23 +588,34 @@
           (!description && button.getAttribute("aria-expanded")!=="true"))){button.click();await sleep(450);}
     }
     const kind={playlists:"playlist",artists:"artist",albums:"album"}[target];
-    const filters={playlists:/^(playlists|listas de reprodução)$/i,artists:/^(artists|artistas)$/i,albums:/^(albums|álbuns|albuns)$/i};
     const filterSelector='button,[role=tab],[role=button]';
-    const active=el=>el.getAttribute("aria-pressed")==="true"||el.getAttribute("aria-selected")==="true";
-    // The main Library tab must reflect the actual visible list and never
-    // change the user's existing filter selection.
     if(target==="library"){
+      const selected=selectedLibraryFilters();
+      const clear=libraryFilterControls().find(el=>/^(clear|remove|reset) (all )?filters?$|^(limpar|remover) (os )?filtros?$/i.test(label(el)));
+      if(selected.length){
+        const before=entries(library(),null,target).map(row=>row.path).join("|");
+        if(clear)clear.click();
+        else for(const filter of selected)if(activeLibraryFilter(filter))filter.click();
+        await waitFor(()=>!selectedLibraryFilters().length&&
+          entries(library(),null,target).map(row=>row.path).join("|")!==before,1000);
+      }
       await waitFor(()=>entries(library(),null,target).length || library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]'),8500);
-      return collect(library(),null,target,false,progress,allowScroll);
+      const primary=library(),items=await collect(primary,null,target,false,progress,allowScroll);
+      const all=new Map(items.map(item=>[item.path,item]));
+      for(const rail of libraryRoots()){
+        if(rail===primary||rail.getClientRects&&!rail.getClientRects().length)continue;
+        for(const entry of entries(rail,null,target))if(!all.has(entry.path))all.set(entry.path,entry);
+      }
+      return [...all.values()];
     }
     for(const element of root.querySelectorAll(filterSelector)) {
-      if(active(element) && Object.entries(filters).some(([key,re])=>key!==target&&re.test(label(element)))) {
+      if(activeLibraryFilter(element) && Object.entries(libraryFilters).some(([key,re])=>key!==target&&re.test(label(element)))) {
         element.click(); await sleep(120);
       }
     }
-    const findFilter=()=>filters[target]&&[...(library()?.querySelectorAll(filterSelector)||[])].find(el=>filters[target].test(label(el)));
+    const findFilter=()=>libraryFilterControls().find(el=>libraryFilters[target]?.test(label(el)));
     const filter=findFilter() || (!entries(library(),kind,target).length?await waitFor(findFilter,1000):null);
-    if(filter&&!active(filter)) {filter.click();await sleep(120);}
+    if(filter&&!activeLibraryFilter(filter)) {filter.click();await sleep(120);}
     const filtered=!!filter;
     await waitFor(()=>entries(library(),kind,target,filtered).length,4200);
     return collect(library(),kind,target,filtered,progress,allowScroll);
@@ -629,7 +646,7 @@
   }
   // Non-invasive snapshot of the library already rendered on the phone.
   // It also warms opaque row references for browsing when the car connects.
-  globalThis.onlyfyLibrarySnapshot=()=>entries(library(),null,"library");
+  globalThis.onlyfyLibrarySnapshot=()=>selectedLibraryFilters().length?[]:entries(library(),null,"library");
   async function getLocal(id) {
     const saved=localRows.get(id);
     if (!saved) return null;
@@ -918,6 +935,7 @@
           return {ok:items.length>0,items};
         }
         if(target==="library"){
+          if(selectedLibraryFilters().length)return {ok:false};
           const root=library(),items=entries(root,null,"library");
           return {ok:items.length>0||!!root?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]'),items};
         }
@@ -975,7 +993,7 @@
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
         const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor);
-        const libraryItems=target==="home"?entries(library(),null,"library"):[];
+        const libraryItems=target==="home"?globalThis.onlyfyLibrarySnapshot():[];
         return {ok:items.length>0 || (target==="library" && !!library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]')) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(libraryItems.length?{libraryItems}:{})};
       }
       if(request.action==="searchBrowse"){

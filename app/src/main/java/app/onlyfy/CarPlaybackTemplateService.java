@@ -227,6 +227,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         JSONObject nextCursor;
         int listStart, requestedPage=-1;
         boolean resetScroll, loadMoreFailed;
+        boolean reopenSearchKeyboard;
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed(){
@@ -265,8 +266,13 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         void select(String id) {
             if(!CarBrowseBridge.SECTIONS.containsKey(id))return;
+            if("search".equals(id)&&"search".equals(target)){
+                clearSearch();
+                return;
+            }
 
             generation++;lateRefreshes=0;nextCursor=null;loadingMore=false;playPending=false;target=id;title=CarBrowseBridge.SECTIONS.get(id);
+            reopenSearchKeyboard=false;
             resetPages();
             query="";items=CarBrowseBridge.items(session.app.carBrowse.cached(id));
             loading=false;loaded=false;failed=false;listSignature="";queueRefreshing=false;
@@ -374,10 +380,17 @@ public final class CarPlaybackTemplateService extends CarAppService {
             });
         }
         void submit(String value) {
+            submit(value,false);
+        }
+        private void submit(String value,boolean openKeyboard) {
+            reopenSearchKeyboard=openKeyboard;
             String trimmed=value==null?"":value.trim();
             if(trimmed.length()>160)trimmed=trimmed.substring(0,160);
             generation++;lateRefreshes=0;nextCursor=null;playPending=false;query=trimmed;items=Collections.emptyList();loading=false;loaded=false;failed=false;
             load();invalidate();
+        }
+        void clearSearch(){
+            submit("",true);
         }
         void choose(MediaBrowser.MediaItem item) {
             if(session.controller==null||loading||failed||playPending||!loaded)return;
@@ -544,7 +557,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 @Override public void onSearchTextChanged(@NonNull String value){
                     if(value.isEmpty()&&!query.isEmpty())submit("");
                 }
-            }).setSearchHint("Songs, artists, albums").setInitialSearchText(query).setShowKeyboardByDefault(false);
+            }).setSearchHint("Songs, artists, albums").setInitialSearchText(query).setShowKeyboardByDefault(reopenSearchKeyboard);
+            if(!query.isEmpty())b.setActionStrip(new ActionStrip.Builder()
+                .addAction(new Action.Builder().setTitle("Clear").setOnClickListener(this::clearSearch).build()).build());
             if(loading||playPending)return b.setLoading(true).build();
             ItemList.Builder list=new ItemList.Builder();
             int budget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,Integer.MAX_VALUE);

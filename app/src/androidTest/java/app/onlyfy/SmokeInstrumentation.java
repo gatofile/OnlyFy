@@ -407,13 +407,13 @@ public final class SmokeInstrumentation extends Instrumentation {
             runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",searchResult::set));
             await(()->searchResult.get()!=null,"First playlist batch did not return");
             org.json.JSONObject cursor=searchResult.get().optJSONObject("nextCursor");
-            check(cursor!=null&&CarBrowseBridge.items(searchResult.get()).size()==26,"Expected 25 tracks and Play All in the initial batch");
+            check(cursor!=null&&CarBrowseBridge.items(searchResult.get()).size()==51,"Expected 50 tracks and Play All in the initial batch");
             searchResult.set(null);
             runOnMainSync(()->app.carBrowse.requestNextPage("/playlist/batchfixture",cursor,searchResult::set));
             await(()->searchResult.get()!=null,"Second playlist batch did not return");
             java.util.List<android.media.browse.MediaBrowser.MediaItem> allSongs=CarBrowseBridge.items(searchResult.get());
-            check(allSongs.size()==33&&"Batch song 1".contentEquals(allSongs.get(1).getDescription().getTitle())&&
-                "Batch song 32".contentEquals(allSongs.get(32).getDescription().getTitle()),
+            check(allSongs.size()==65&&"Batch song 1".contentEquals(allSongs.get(1).getDescription().getTitle())&&
+                "Batch song 64".contentEquals(allSongs.get(64).getDescription().getTitle()),
                 "Loading more songs must retain the first batch and append the remaining tracks");
             runOnMainSync(()->carBrowser.disconnect());
         }
@@ -459,6 +459,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             androidx.car.app.model.Row largeCover=new androidx.car.app.model.Row.Builder().setTitle("Now playing")
                 .setImage(icon,androidx.car.app.model.Row.IMAGE_TYPE_LARGE).setOnClickListener(()->{}).build();
             new androidx.car.app.model.SearchTemplate.Builder(new androidx.car.app.model.SearchTemplate.SearchCallback(){})
+                .setActionStrip(new androidx.car.app.model.ActionStrip.Builder().addAction(
+                    new androidx.car.app.model.Action.Builder().setTitle("Clear").setOnClickListener(()->{}).build()).build())
                 .setItemList(new androidx.car.app.model.ItemList.Builder().addItem(row).addItem(largeCover)
                     .setOnItemsVisibilityChangedListener((first,last)->{}).build()).build();
             for(int shuffle=-1;shuffle<=1;shuffle++)for(int repeat=-1;repeat<=2;repeat++){

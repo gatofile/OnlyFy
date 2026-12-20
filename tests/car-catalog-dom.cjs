@@ -5,7 +5,7 @@ const {chromium}=require("playwright-core");
  try {
  const page=await browser.newPage({viewport:{width:430,height:900}});
  await page.route("https://open.spotify.com/**",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html>
- <aside id="Desktop_LeftSidebar_Id"><button aria-pressed="true" onclick="window.filterClicks++">Playlists</button>
+ <aside id="Desktop_LeftSidebar_Id"><button aria-pressed="true" onclick="window.filterClicks++;this.setAttribute('aria-pressed','false')">Playlists</button>
  <div role="grid" aria-label="Filters"><button>Preferences</button></div><div role="grid" aria-label="Your Library"><div role="row" onclick="openEntity('/playlist/music')"><div role="gridcell"><div data-encore-id="listRow">
  <img src="https://mosaic.scdn.co/300/music"><span data-encore-id="text">Music</span><small>Playlist · gato_file</small></div></div></div></div></aside>
  <main id="main-view"></main><script>
@@ -44,7 +44,7 @@ const {chromium}=require("playwright-core");
  let home=await req("browse","home");
  assert.deepEqual(home.items.map(x=>x.title),["Juice WRLD","Na Zona","UM DIA VAIS PERCEBER","tá calor e a culpa é tua","Mix"]);
  assert.equal(home.items[0].artwork,"https://i.scdn.co/image/juice");
- assert.deepEqual(home.libraryItems.map(x=>x.title),["Music"]);
+ assert.equal(home.libraryItems,undefined,"Filtered snapshots must not replace the all-items library");
  assert.equal(home.items[2].group,"Albums featuring songs you like");
  assert.equal(home.items[3].artwork,"https://i.scdn.co/image/van");
  const liveHome=await req("tabSnapshot","home");
@@ -56,7 +56,7 @@ const {chromium}=require("playwright-core");
  const liveLibrary=await req("tabSnapshot","library");
  assert.deepEqual(liveLibrary.items.map(x=>x.title),["Music"]);
  assert.equal(await page.evaluate(()=>location.pathname),"/");
- assert.equal(await page.evaluate(()=>window.filterClicks),0);
+ assert.equal(await page.evaluate(()=>window.filterClicks),1);
  let detail=await req("browse",lib.items[0].path);
  assert.deepEqual(detail.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
  assert.equal((await req("prepareList","/playlist/music")).ok,true);
@@ -67,11 +67,11 @@ const {chromium}=require("playwright-core");
  // The compact rail can expose filters but mount the real list elsewhere.
  await page.evaluate(()=>{
    openEntity("/");
+   document.querySelector("#Desktop_LeftSidebar_Id button").setAttribute("aria-pressed","true");
    const row=document.querySelector('[aria-label="Your Library"]');
    const portal=document.createElement("div");
    portal.setAttribute("data-testid","your-library-items");
    portal.append(row);document.body.append(portal);
-   row.querySelector("small").remove();
  });
  const libAgain=await req("browse","library");
  assert.deepEqual(libAgain.items.map(x=>x.title),["Music"]);
@@ -96,6 +96,22 @@ const {chromium}=require("playwright-core");
  assert.deepEqual(plainLibrary.items.map(x=>[x.title,x.subtitle]),[["Music","Playlist • gato_file"]]);
  const plainDetail=await req("browse",plainLibrary.items[0].path);
  assert.equal(plainDetail.ok,true);assert.ok(plainDetail.items.some(x=>x.title==='Hate Me'));
+ await page.evaluate(()=>{
+   const filters=document.querySelector("#Desktop_LeftSidebar_Id");
+   const rail=document.querySelector('[data-testid="your-library-items"]');
+   filters.innerHTML='<button aria-selected="true">Playlists</button>';
+   rail.innerHTML='<a href="/playlist/music">Music</a>';
+   filters.querySelector("button").onclick=event=>{
+     event.currentTarget.setAttribute("aria-selected","false");
+     rail.insertAdjacentHTML("beforeend",'<a href="/artist/juice">Juice WRLD</a><a href="/album/album2093">2093</a>');
+     const pinned=document.createElement("aside");
+     pinned.dataset.testid="library-content";
+     pinned.innerHTML='<div data-uri="spotify:collection:tracks" aria-label="Liked Songs"></div>';
+     document.body.append(pinned);
+   };
+ });
+ const mixedLibrary=await req("browse","library");
+ assert.deepEqual(mixedLibrary.items.map(x=>x.path),["/playlist/music","/artist/juice","/album/album2093","/collection/tracks"]);
  await page.evaluate(()=>openEntity('/'));
  let artist=await req("browse","/artist/juice");
  assert.deepEqual(artist.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
@@ -261,12 +277,12 @@ const {chromium}=require("playwright-core");
  });
  const long=await req("browse","/playlist/longlist");
  assert.equal(long.ok,true);assert.equal(long.items[1].title,"Song 1");assert.equal(long.items[8].title,"Song 8");
- assert.equal(long.items.length,26);assert.ok(long.nextCursor);
+ assert.equal(long.items.length,51);assert.ok(long.nextCursor);
  const songs=long.items.slice(1);
  let batch=long;
  for(let i=0;batch.nextCursor&&i<20;i++){
    batch=await req("browsePage","/playlist/longlist",{cursor:batch.nextCursor});
-   assert.ok(batch.ok&&batch.items.length<=26);
+   assert.ok(batch.ok&&batch.items.length<=51);
    songs.push(...batch.items.slice(1));
  }
  assert.equal(batch.nextCursor,undefined);
@@ -288,8 +304,8 @@ const {chromium}=require("playwright-core");
    const root=document.querySelector("main");
    root.innerHTML='<div data-onlyfy-scroll-owner style="height:380px;overflow:auto"><div id="virtual" data-testid="playlist-tracklist" style="height:300px;overflow:auto"><div id="spacer" style="height:1350px;position:relative"></div></div><div style="height:1000px"></div></div>';
    let scroller=document.querySelector("#virtual"),space=document.querySelector("#spacer");
-   let count=35,loading=false;
-   space.style.height="1750px";
+   let count=65,loading=false;
+   space.style.height="3250px";
    window.requestedVirtualTail=false;
    function rows(){
      const start=Math.floor(scroller.scrollTop/50);
@@ -300,7 +316,7 @@ const {chromium}=require("playwright-core");
        setTimeout(()=>{
          const position=scroller.scrollTop,next=scroller.cloneNode(true);
          scroller.replaceWith(next);scroller=next;space=next.firstElementChild;
-         count=48;space.style.height="2400px";scroller.scrollTop=position;
+         count=78;space.style.height="3900px";scroller.scrollTop=position;
          scroller.addEventListener("scroll",rows);rows();
        },2400);
      }
@@ -308,23 +324,23 @@ const {chromium}=require("playwright-core");
    scroller.addEventListener("scroll",rows);rows();
  });
  const virtual=await req("browse","/playlist/virtual");
- assert.equal(virtual.items.length,26);assert.ok(virtual.nextCursor);
+ assert.equal(virtual.items.length,51);assert.ok(virtual.nextCursor);
  assert.equal(await page.evaluate(()=>window.requestedVirtualTail),false,"Opening should not reach Spotify's list end");
  const virtualSongs=new Map(virtual.items.slice(1).map(row=>[row.path,row]));
  batch=virtual;
  for(let i=0;batch.nextCursor&&i<5;i++){
    batch=await req("browsePage","/playlist/virtual",{cursor:batch.nextCursor});
-   assert.ok(batch.ok&&batch.items.length<=26);
+   assert.ok(batch.ok&&batch.items.length<=51);
    for(const row of batch.items.slice(1))virtualSongs.set(row.path,row);
  }
  assert.equal(batch.nextCursor,undefined);
- assert.deepEqual([...virtualSongs.values()].map(x=>x.title),Array.from({length:48},(_,i)=>"Virtual "+(i+1)));
- const far=[...virtualSongs.values()].find(x=>x.title==="Virtual 44");assert.ok(far.scrollTop>0);
+ assert.deepEqual([...virtualSongs.values()].map(x=>x.title),Array.from({length:78},(_,i)=>"Virtual "+(i+1)));
+ const far=[...virtualSongs.values()].find(x=>x.title==="Virtual 74");assert.ok(far.scrollTop>0);
  assert.equal((await req("play",far.path,{entry:far})).ok,true);
- assert.equal(await page.evaluate(()=>window.lastPlayed),43);
- console.log("PASS: 420 ordered tracks in batches of 25, deferred virtual loading and late-track playback");
+ assert.equal(await page.evaluate(()=>window.lastPlayed),73);
+ console.log("PASS: 420 ordered tracks in batches of 50, deferred virtual loading and late-track playback");
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
- console.log("PASS: real DOM shelf order, sibling artwork, unchanged library filters, playlist and artist song-only lists, track tap playback");
+ console.log("PASS: real DOM shelf order, sibling artwork, mixed library categories, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
 
