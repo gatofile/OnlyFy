@@ -26,7 +26,7 @@ const wait=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await 
 const check=(condition,msg)=>{if(!condition)throw Error(msg)};
 async function openAndCheck(){
   $("open").click();
-  await wait(()=>$("panel")?.hasAttribute("data-onlyfy-queue-confirm"));
+  await wait(()=>$("panel")?.getAttribute("data-onlyfy-confirmation")==="queue");
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const panel=$("panel"),r=panel.getBoundingClientRect(),width=visualViewport.width,height=visualViewport.height;
   check(width<550,"not a phone viewport "+width);
