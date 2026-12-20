@@ -73,14 +73,12 @@ public final class FyApp extends Application {
             }
             @Override public void onPlay(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (closing) return;
-                boolean started = !playing || media != m;
                 ui.removeCallbacks(transitionEnd);
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 PlaybackService.playing(FyApp.this);
                 session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
                 MainActivity current = activity.get();
                 if (current != null) { ui.post(current::updateMiniPlayer); ui.post(current::showSpotifyConflictWarning); }
-                if (started) notifyPhonePlaybackStarted();
             }
             @Override public void onPause(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
@@ -101,12 +99,9 @@ public final class FyApp extends Application {
             }
             @Override public void onMetadata(GeckoSession s, org.mozilla.geckoview.MediaSession m, org.mozilla.geckoview.MediaSession.Metadata data) {
                 String nextTitle = data.title == null ? "Spotify" : data.title;
-                String nextArtist = data.artist == null ? "" : data.artist;
-                boolean trackChanged = data.title != null && (!title.equals(nextTitle) || !artist.equals(nextArtist));
                 if (!title.equals(nextTitle)) artwork = null;
                 title = nextTitle;
-                artist = nextArtist;
-                if (playing && trackChanged) notifyPhonePlaybackStarted();
+                artist = data.artist == null ? "" : data.artist;
                 PlaybackService.refresh();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 long request = ++artworkGeneration;
@@ -137,14 +132,6 @@ public final class FyApp extends Application {
         session.open(runtime);
         session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
         installExtensions();
-    }
-
-    private void notifyPhonePlaybackStarted() {
-        MainActivity phone = activity.get();
-        if (phone != null && phone.isPhoneVisible() &&
-                phone.getWindowManager().getDefaultDisplay().getDisplayId() == android.view.Display.DEFAULT_DISPLAY) {
-            phoneUi.playbackStarted();
-        }
     }
 
     /** Android Auto has no phone window. Use an ordinary GeckoView on a

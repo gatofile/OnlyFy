@@ -49,7 +49,7 @@ ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#
 <div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px"><div class="h1AjDPMDbQn9UTUl6owY" style="background:linear-gradient(red,black)">Playlist</div></div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
-<div><div id="track" data-testid="now-playing-widget"><img id="art" data-testid="cover-art-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><small>Artist name</small></div></div></div>
+<div><div id="track" data-testid="now-playing-widget"><img id="art" data-testid="cover-art-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><a id="native-artist" href="/artist/testartist">Artist name</a></div><button id="native-add-track" aria-label="Add to playlist">+</button></div></div>
 <div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><div><button data-testid="control-button-shuffle">⤨</button></div><div id="transport-middle" style="display:flex;gap:12px"><button data-testid="control-button-skip-back">◀</button><div><button id="play" data-testid="control-button-playpause">▶</button></div><button data-testid="control-button-skip-forward">▶</button></div><button data-testid="control-button-repeat">↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div><div data-testid="connect-bar" style="min-height:18px"> </div></aside></footer>
@@ -326,8 +326,9 @@ async function test(browser) {
       assert.deepEqual(await page.locator('footer').boundingBox(),playerBefore);
       assert.equal(await page.evaluate(()=>!!document.fullscreenElement), false);
       if (width===390) {
-        if (kind==='queue') await page.evaluate(()=>window.receivePhoneMessage({type:'playback-started'}));
-        else await page.getByRole('button',{name:'Open Now Playing'}).tap();
+        await page.evaluate(()=>window.receivePhoneMessage({type:'playback-started'}));
+        assert.equal(await page.locator('[data-onlyfy-now-playing]').count(),0);
+        await page.getByRole('button',{name:'Open Now Playing'}).tap();
         const expanded=page.locator('[data-onlyfy-now-playing]');
         await expanded.waitFor();
         assert.ok(await expanded.evaluate(el=>{
@@ -607,25 +608,28 @@ async function test(browser) {
   }
   await page.setViewportSize({width:320,height:620});
   const nowPlayingDots=page.getByRole('button',{name:'More options for current song'});
-  await nowPlayingDots.waitFor();
-  assert.ok(await nowPlayingDots.evaluate(el=>{
-    const r=el.getBoundingClientRect();
-    const repeat=document.querySelector('[data-testid="control-button-repeat"]').getBoundingClientRect();
-    const seek=document.querySelector('[data-testid="playback-progressbar"]').getBoundingClientRect();
-    return r.width>=44 && r.height>=44 && r.right<=innerWidth &&
-      r.left>=repeat.right-1 && Math.abs(r.y-repeat.y)<2 && r.bottom<=seek.top+2 &&
-      el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-  }));
+  assert.equal(await nowPlayingDots.count(),0);
   const cover=page.getByRole('button',{name:'Open Now Playing'});
   const expanded=page.locator('[data-onlyfy-now-playing]');
   const fullCover=expanded.locator('[data-onlyfy-now-playing-art]');
   await page.evaluate(()=>{
     window.expandedPlayClicks=0;
+    window.playerLinkClicks=[];
     window.originalPlay=document.querySelector('#play');
     window.originalPlay.addEventListener('click',()=>window.expandedPlayClicks++);
+    for (const selector of ['[data-testid="context-item-link"]','#native-artist','#native-add-track']) {
+      document.querySelector(selector).addEventListener('click',event=>{
+        event.preventDefault();
+        window.playerLinkClicks.push(selector);
+      });
+    }
   });
-  await cover.tap();
+  await page.locator('#native-add-track').tap();
+  assert.equal(await expanded.count(),0);
+  const nativeTitle=page.locator('#track [data-testid="context-item-link"]');
+  await nativeTitle.tap();
   await expanded.waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.playerLinkClicks),['#native-add-track']);
   assert.equal(await expanded.getByRole('heading',{name:'Now playing'}).count(),0);
   assert.ok(await nowPlayingDots.evaluate(el=>{
     const header=el.closest('[data-onlyfy-now-playing-header]');
@@ -649,7 +653,25 @@ async function test(browser) {
   await songActions.waitFor({state:'detached'});
   assert.ok(await expanded.isVisible());
   assert.ok(await fullCover.evaluate(el=>el.getBoundingClientRect().width>innerWidth*.7 && el.src===document.querySelector('#art').src));
-  assert.ok(await expanded.getByText('Artist name',{exact:true}).isVisible());
+  const expandedTitle=expanded.locator('[data-onlyfy-now-playing-title]');
+  assert.ok(await expandedTitle.evaluate(el=>{
+    const art=el.previousElementSibling.getBoundingClientRect();
+    const rect=el.getBoundingClientRect();
+    return rect.top>art.bottom && Math.abs(rect.left+rect.width/2-innerWidth/2)<2 &&
+      parseFloat(getComputedStyle(el).fontSize)>=24;
+  }));
+  assert.equal(await nativeTitle.isVisible(),false);
+  const nativeArtist=page.locator('#native-artist');
+  assert.ok(await nativeArtist.evaluate(el=>{
+    const artist=el.getBoundingClientRect();
+    const add=document.querySelector('#native-add-track').getBoundingClientRect();
+    return Math.abs(artist.y+artist.height/2-add.y-add.height/2)<2 &&
+      parseFloat(getComputedStyle(el).fontSize)>=17;
+  }));
+  await expandedTitle.tap();
+  await nativeArtist.tap();
+  assert.deepEqual(await page.evaluate(()=>window.playerLinkClicks),
+    ['#native-add-track','[data-testid="context-item-link"]','#native-artist']);
   assert.ok(await expanded.locator('#play').evaluate(el=>{
     const r=el.getBoundingClientRect();
     return Math.abs(r.x+r.width/2-innerWidth/2)<2;
@@ -662,10 +684,17 @@ async function test(browser) {
   await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
   await expanded.waitFor({state:'detached'});
   assert.equal(await cover.getAttribute('aria-expanded'),'false');
+  await nativeArtist.tap();
+  await expanded.waitFor();
+  assert.equal(await page.evaluate(()=>window.playerLinkClicks.length),3);
+  await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
+  await expanded.waitFor({state:'detached'});
   await cover.press('Enter');
   await expanded.waitFor();
   await page.keyboard.press('Escape');
   await expanded.waitFor({state:'detached'});
+  await cover.tap();
+  await expanded.waitFor();
   await page.evaluate(()=>{
     const widget=document.querySelector('[data-testid="now-playing-widget"]');
     const plus=document.createElement('button');
@@ -702,6 +731,8 @@ async function test(browser) {
   await nowPlayingDots.tap();
   await page.waitForFunction(()=>window.openedPlainTitleMenu);
   await page.evaluate(()=>window.restoreTrackLink());
+  await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
+  await expanded.waitFor({state:'detached'});
   // The now-playing picker can place its results inside the popup or use
   // a separate positioner. Both must fit between the native search and footer.
   for (const detached of [false,true]) {

@@ -44,10 +44,6 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         return menuOpen && send("back");
     }
 
-    void playbackStarted() {
-        send("playback-started");
-    }
-
     private boolean send(String type) {
         if (port == null) return false;
         try {

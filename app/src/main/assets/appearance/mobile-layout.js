@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.33b";
+  const APP_VERSION = "1.5.34b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -842,18 +842,22 @@
     return button;
   }
   const PLAYER_TRACK = '[data-testid="now-playing-track-link"],[data-testid="context-item-link"],' + SONG_LINK;
+  const PLAYER_TITLE = '[data-testid="context-item-info-title"],[data-testid="now-playing-track-title"]';
+  const PLAYER_ARTIST = '[data-testid="context-item-info-artist"],[data-testid="now-playing-artist"]';
   function currentSong(player) {
     const widget = player.querySelector('[data-testid="now-playing-widget"]') || player;
-    return widget.querySelector(PLAYER_TRACK) || widget.querySelector('[data-testid="context-item-info-title"]');
+    return [...widget.querySelectorAll(PLAYER_TRACK)].find(link=>!link.closest('[data-onlyfy-now-playing-feature]')) ||
+      widget.querySelector(PLAYER_TITLE);
   }
   const PLAYER_ART = 'img[data-testid="cover-art-image"],[data-testid="cover-art"] img';
   let coverTrigger = null;
+  let playerMetadata = {};
   let expandedPlayer = null;
   let expandRequest = null;
 
-  function requestExpandedPlayer(automatic = false) {
+  function requestExpandedPlayer() {
     if (!enabled || expandedPlayer || expandRequest || document.hidden) return;
-    expandRequest = {automatic, expires:performance.now()+3000, dismissUntil:0};
+    expandRequest = {expires:performance.now()+3000, dismissUntil:0};
     setTimeout(scheduleScan, 3000);
     scheduleScan();
   }
@@ -865,7 +869,7 @@
       expandRequest = null;
       return;
     }
-    if (!coverTrigger || modal || playlistPicker || (expandRequest.automatic && activeMenu())) return;
+    if (!coverTrigger || modal || playlistPicker) return;
     const {player} = coverTrigger;
     const panes = Object.entries(PLAYER_BUTTONS).map(([kind,selector])=>[kind,player.querySelector(selector)]);
     const selected = panes.filter(([kind,button])=>button &&
@@ -877,26 +881,25 @@
       return;
     }
     if (selected.length && now < expandRequest.dismissUntil) return;
-    const focus = !expandRequest.automatic;
     expandRequest = null;
-    openExpandedPlayer(focus);
+    openExpandedPlayer();
   }
 
   function closeExpandedPlayer(restoreFocus = true) {
     if (!expandedPlayer) return;
-    const {player,header,art} = expandedPlayer;
+    const {player,header,feature} = expandedPlayer;
     lowerMenu(player,expandedPlayer);
     player.removeAttribute("data-onlyfy-now-playing");
     expandedPlayer = null;
     syncPlayerSongMenu(player);
     header.remove();
-    art.remove();
+    feature.remove();
     coverTrigger?.control.setAttribute("aria-expanded","false");
     if (restoreFocus) coverTrigger?.control.focus({preventScroll:true});
     syncPhoneMenuState();
   }
 
-  function openExpandedPlayer(focus) {
+  function openExpandedPlayer() {
     if (expandedPlayer || !coverTrigger) return;
     const {player,image,control} = coverTrigger;
     const header = document.createElement("header");
@@ -911,14 +914,81 @@
     art.setAttribute("data-onlyfy-now-playing-art","");
     art.alt = "";
     art.src = image.currentSrc || image.src;
-    player.prepend(header,art);
-    expandedPlayer = {player,header,art};
+    const feature = document.createElement("div");
+    feature.setAttribute("data-onlyfy-now-playing-feature","");
+    const title = document.createElement("a");
+    title.setAttribute("data-onlyfy-now-playing-title","");
+    title.addEventListener("click",event=>{
+      const action = playerMetadata.action;
+      if (!action || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      action.click();
+    });
+    title.addEventListener("keydown",event=>{
+      if (title.getAttribute("role") === "button" && ["Enter"," "].includes(event.key)) {
+        event.preventDefault();
+        title.click();
+      }
+    });
+    feature.append(art,title);
+    player.prepend(header,feature);
+    expandedPlayer = {player,header,art,feature,title};
+    syncExpandedTitle();
     player.setAttribute("data-onlyfy-now-playing","");
     control.setAttribute("aria-expanded","true");
     syncPlayerSongMenu(player);
     liftMenu(player,expandedPlayer);
-    if (focus) close.focus({preventScroll:true});
+    close.focus({preventScroll:true});
     syncPhoneMenuState();
+  }
+
+  function syncExpandedTitle() {
+    if (!expandedPlayer) return;
+    const {title} = expandedPlayer;
+    const {title:source,action} = playerMetadata;
+    const text = source?.textContent.trim() || "";
+    if (title.textContent !== text) title.textContent = text;
+    const href = action?.getAttribute("href");
+    if (href && title.getAttribute("href") !== href) title.setAttribute("href",href);
+    if (!href) title.removeAttribute("href");
+    const isButton = !!action && !href;
+    title.toggleAttribute("tabindex",isButton);
+    if (isButton) {
+      if (title.getAttribute("role") !== "button") title.setAttribute("role","button");
+      if (title.tabIndex !== 0) title.tabIndex = 0;
+    } else title.removeAttribute("role");
+  }
+
+  function syncPlayerMetadata(player) {
+    const widget = player?.querySelector('[data-testid="now-playing-widget"]') || player;
+    const title = widget?.querySelector(PLAYER_TITLE) || (player && currentSong(player));
+    const next = title?.nextElementSibling;
+    const artist = widget?.querySelector(PLAYER_ARTIST) ||
+      (next?.textContent.trim() && !next.matches(buttonSelector) && !next.querySelector(buttonSelector) ? next : null) ||
+      widget?.querySelector('a[href*="/artist/"]');
+    const action = title?.matches('a[href],button,[role="button"]') ? title :
+      title?.querySelector('a[href],button,[role="button"]');
+    let region = title;
+    if (artist && title) {
+      while (region !== widget && region && !region.contains(artist)) region = region.parentElement;
+    }
+    const metadata = {title,artist,region};
+    for (const [part,node] of Object.entries(metadata)) {
+      const attr = "data-onlyfy-player-" + part;
+      if (playerMetadata[part] !== node) playerMetadata[part]?.removeAttribute(attr);
+      if (node) mark(node,attr);
+    }
+    playerMetadata = {...metadata,action};
+    syncExpandedTitle();
+  }
+
+  function opensExpandedPlayer(target) {
+    if (!enabled || expandedPlayer || !coverTrigger) return false;
+    if (coverTrigger.control.contains(target)) return true;
+    const {region,title,artist} = playerMetadata;
+    if (!region?.contains(target)) return false;
+    const action = target.closest('a,button,[role="button"],input');
+    return !action || title?.contains(action) || artist?.contains(action);
   }
 
   function syncPlayerCover(player) {
@@ -988,12 +1058,12 @@
       (player.querySelector('[data-testid="general-controls"]') ||
        player.querySelector('[data-testid="control-button-repeat"]')?.parentElement);
     syncTransportSlots(transport);
-    const host = transport && currentSong(player) && (expandedPlayer?.header || transport);
+    if (transport) mark(transport,"data-onlyfy-playback-controls");
+    const host = player && currentSong(player) && expandedPlayer?.header;
     if (!host) {
       playerSongMenu?.remove();
       return;
     }
-    mark(transport,"data-onlyfy-playback-controls");
     if (!playerSongMenu) {
       playerSongMenu = songMenuButton("data-onlyfy-player-song-menu","More options for current song");
       playerSongMenu.addEventListener("click", event => {
@@ -1006,6 +1076,7 @@
   function syncSongMenus() {
     const player = enabled ? document.querySelector(PLAYER) : null;
     syncPlayerCover(player);
+    syncPlayerMetadata(player);
     syncPlayerSongMenu(player);
     const nextRows=new Set(), nextNodes=new Set();
     { // Permanent options are independent of the mobile layout preference.
@@ -1590,7 +1661,6 @@
       phonePort = browser.runtime?.connectNative?.("onlyfy_phone") || null;
       if (!phonePort) return;
       phonePort.onMessage.addListener(message=>{
-        if (message?.type === "playback-started") requestExpandedPlayer(true);
         if (message?.type === "back") {
           phoneMenu()?.();
           scheduleScan();
@@ -1626,7 +1696,7 @@
     });
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset", "aria-describedby", "aria-controls", "src", "srcset"]
+      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset", "aria-describedby", "aria-controls", "src", "srcset", "href"]
     });
     document.addEventListener("load",event=>{
       if (expandedPlayer && event.target === coverTrigger?.image) syncPlayerCover(expandedPlayer.player);
@@ -1695,7 +1765,7 @@
       if (event.target.closest(SEARCH_TRACK) && !event.target.closest('button,a')) closeSearchAfterPlayback();
     }, true);
     document.addEventListener("click", event => {
-      if (enabled && coverTrigger?.control.contains(event.target)) {
+      if (opensExpandedPlayer(event.target)) {
         event.preventDefault();
         event.stopImmediatePropagation();
         requestExpandedPlayer();
@@ -1778,7 +1848,7 @@
     });
     window.addEventListener("popstate", () => { closeExpandedPlayer(false); showLibrary(false); syncSearchVisibility(); scheduleScan(); });
     document.addEventListener("keydown", event => {
-      if (enabled && event.target === coverTrigger?.control && ["Enter"," "].includes(event.key)) {
+      if (["Enter"," "].includes(event.key) && opensExpandedPlayer(event.target)) {
         event.preventDefault();
         requestExpandedPlayer();
         return;
