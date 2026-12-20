@@ -417,24 +417,19 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     private void checkCarTemplateModels() {
         runOnMainSync(()->{
-            // The real AndroidX builder validates the same custom action the
-            // app sends to the host. A missing background threw on 1.5.05b.
-            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(getTargetContext(),()->{});
-            check(!androidx.car.app.model.CarColor.DEFAULT.equals(action.getBackgroundColor()),"Playback FAB background missing");
-            check(action.getIcon()!=null && action.getOnClickDelegate()!=null,"Playback FAB must have icon and callback");
-            android.graphics.Bitmap cover=android.graphics.Bitmap.createBitmap(128,128,android.graphics.Bitmap.Config.ARGB_8888);
-            int coverColor=android.graphics.Color.rgb(182,108,58);
-            cover.eraseColor(coverColor);
-            androidx.car.app.model.Action artwork=CarPlaybackTemplateService.playbackAction(getTargetContext(),()->{},cover);
-            check(artwork.getIcon()!=null && artwork.getOnClickDelegate()!=null,"Artwork shortcut must have icon and callback");
-            check(artwork.getBackgroundColor().equals(androidx.car.app.model.CarColor.createCustom(coverColor,coverColor)),"Playback FAB background must match the artwork");
+            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{});
+            check(action.getType()==androidx.car.app.model.Action.TYPE_MEDIA_PLAYBACK && action.getOnClickDelegate()!=null,
+                "Use the host media playback action with the app callback");
+            androidx.car.app.model.CarIcon icon=new androidx.car.app.model.CarIcon.Builder(
+                androidx.core.graphics.drawable.IconCompat.createWithResource(getTargetContext(),R.drawable.ic_car_now_playing)).build();
             androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
             androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
-                .addAction(artwork).addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
+                .addAction(action).setScrollStatePersistenceStrategy(androidx.car.app.model.SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP)
+                .addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
             androidx.car.app.model.Row largeCover=new androidx.car.app.model.Row.Builder().setTitle("Now playing")
-                .setImage(artwork.getIcon(),androidx.car.app.model.Row.IMAGE_TYPE_LARGE).setOnClickListener(()->{}).build();
+                .setImage(icon,androidx.car.app.model.Row.IMAGE_TYPE_LARGE).setOnClickListener(()->{}).build();
             new androidx.car.app.model.SearchTemplate.Builder(new androidx.car.app.model.SearchTemplate.SearchCallback(){})
                 .setItemList(new androidx.car.app.model.ItemList.Builder().addItem(row).addItem(largeCover)
                     .setOnItemsVisibilityChangedListener((first,last)->{}).build()).build();
@@ -443,7 +438,6 @@ public final class SmokeInstrumentation extends Instrumentation {
                 check(player.getHeader()!=null,"Now Playing header missing");
                 check(player.getHeader().getEndHeaderActions().isEmpty(),"Now Playing must not show redundant playback options");
             }
-            androidx.car.app.model.CarIcon icon=action.getIcon();
             for(androidx.car.app.model.SectionedItemTemplate model:new androidx.car.app.model.SectionedItemTemplate[]{loading,populated}) {
                 new androidx.car.app.model.TabTemplate.Builder(new androidx.car.app.model.TabTemplate.TabCallback(){
                     @Override public void onTabSelected(String id){}

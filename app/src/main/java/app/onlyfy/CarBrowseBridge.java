@@ -38,6 +38,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private final Map<String,JSONObject> browseCache=new LinkedHashMap<>();
     private final Map<String,String> resolvedPaths=new LinkedHashMap<>();
     private final ArrayDeque<Pending> waiting=new ArrayDeque<>();
+    private int phoneLayoutRevision, pendingPhoneLayout;
+
+    void restorePhoneLayout(){pendingPhoneLayout=++phoneLayoutRevision;}
     static boolean path(String value) {
         return value != null && value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/onlyfy-local/(?:track|artist|album|playlist)/[a-z0-9]{1,32}");
     }
@@ -214,6 +217,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     void clearCatalog(){
         browseCache.clear();resolvedPaths.clear();
         while(!waiting.isEmpty())waiting.removeFirst().callback.accept(null);
+        if(pending!=null&&pending.interactiveBrowse)cancel();
     }
     void resume(Consumer<JSONObject> callback) {
         if(app.closing || pending!=null){callback.accept(null);return;}
@@ -342,6 +346,15 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } else if(!trusted(sender))return GeckoResult.fromValue(null);
         if("result".equals(data.optString("type"))){response(data);return GeckoResult.fromValue(null);}
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
+        if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(wireMessage(cancellation()));
+        MainActivity phone=app.activity.get();
+        if(pendingPhoneLayout!=0&&phone!=null&&phone.isPhoneVisible()){
+            if(data.optInt("phoneLayoutRevision")==pendingPhoneLayout)pendingPhoneLayout=0;
+            else try{
+                return GeckoResult.fromValue(new JSONObject().put("phoneLayoutRevision",pendingPhoneLayout)
+                    .put("mobileLayout",app.savedMobileLayout()).put("pollDelay",450));
+            }catch(org.json.JSONException ignored){}
+        }
         if(!pollSeen){pollSeen=true;
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Received first browser poll");
             CarMediaService.bridgeReady();
@@ -356,7 +369,6 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         // Keep a pending toggle atomic. The actual result updates the icon;
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
         if(pending==null || !("shuffle".equals(pending.message.optString("action"))||"repeat".equals(pending.message.optString("action"))))updateModes(data);
-        if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(wireMessage(cancellation()));
         Pending request=pending;
         if(request==null){
             try{return GeckoResult.fromValue(new JSONObject().put("pollDelay",app.carRequested?450:2500));}catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}

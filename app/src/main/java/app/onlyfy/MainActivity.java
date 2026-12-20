@@ -572,7 +572,7 @@ public final class MainActivity extends Activity {
         catch (android.content.pm.PackageManager.NameNotFoundException ignored) { return ""; }
     }
 
-    private void restorePhoneViewport() {
+    void restorePhoneViewport() {
         if (!phoneVisible || !viewAttached || app.closing) return;
         GeckoSessionSettings settings = app.session.getSettings();
         int viewport = app.savedMobileLayout() ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
@@ -581,6 +581,10 @@ public final class MainActivity extends Activity {
         if (settings.getViewportMode() != viewport) settings.setViewportMode(viewport);
         view.requestLayout();
         view.invalidate();
+        if(app.restorePhoneLayout){
+            app.restorePhoneLayout=false;
+            app.carBrowse.restorePhoneLayout();
+        }
     }
 
     boolean detachForCar() {

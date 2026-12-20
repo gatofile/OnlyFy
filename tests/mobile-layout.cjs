@@ -70,6 +70,17 @@ async function test(browser) {
     window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>window.mode==="mobile"&&document.getElementById("onlyfy-library"));
+  await page.evaluate(()=>{
+    window.dispatchEvent(new Event("onlyfy:car-library-open"));
+    document.querySelector('meta[name=viewport]').content="width=1000, initial-scale=2";
+  });
+  assert.ok(await page.evaluate(()=>document.documentElement.classList.contains("onlyfy-library-open")));
+  const phoneLayout=await page.evaluate(()=>{
+    window.onlyfyRestorePhoneLayout(true);
+    return [document.querySelector('meta[name=viewport]').content,document.documentElement.classList.contains("onlyfy-library-open")];
+  });
+  assert.deepEqual(phoneLayout,["width=device-width, initial-scale=1",false]);
   await page.evaluate(()=>{
     document.querySelector('#bell').addEventListener('click',()=>{
       document.body.insertAdjacentHTML('beforeend','<div role="tooltip">Notifications</div>');

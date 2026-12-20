@@ -38,8 +38,8 @@ print('PASS: no Player folder; custom actions ordered shuffle then loop')
 
 assert 'requestLatestBrowse' in template
 assert 'MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK' in template
-assert 'playbackAction(getCarContext(),session::player,session.currentArtwork())' in template
-assert '.setBackgroundColor(background)' in template
+assert 'playbackAction(session::player)' in template
+assert 'new Action.Builder(Action.MEDIA_PLAYBACK)' in template
 assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
 assert 'CarBrowseBridge.LIBRARY_FILTERS' not in template
@@ -49,7 +49,7 @@ assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' not in template and 'button("Play"' in template
 assert 'Next songs' not in template and 'Previous songs' not in template
 assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in template
-assert 'Browse all tracks' in template
+assert 'Browse all tracks' not in template and 'button("More"' in template
 assert 'Next results' not in template and 'Previous results' not in template
 assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in template
 assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template

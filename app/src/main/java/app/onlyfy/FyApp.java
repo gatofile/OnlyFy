@@ -19,7 +19,7 @@ public final class FyApp extends Application {
     org.mozilla.geckoview.MediaSession media;
     private PlaybackController playback;
     private CarBrowserDisplay carDisplay;
-    boolean carRequested;
+    boolean carRequested, restorePhoneLayout;
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
     private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
@@ -147,6 +147,7 @@ public final class FyApp extends Application {
         if (carDisplay == null) {
             try {
                 carDisplay = new CarBrowserDisplay(this,session);
+                restorePhoneLayout=true;
                 Log.i("OnlyFyCar","Private browser display attached");
             } catch (RuntimeException error) {
                 Log.e("OnlyFyCar","Cannot attach car display",error);
@@ -178,8 +179,11 @@ public final class FyApp extends Application {
     }
 
     void carDisconnected() {
+        if(carRequested)restorePhoneLayout=true;
         carRequested=false;
         releaseCarDisplay();
+        MainActivity phone=activity.get();
+        if(phone!=null)phone.restorePhoneViewport();
         if (!playing && session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
     }
 

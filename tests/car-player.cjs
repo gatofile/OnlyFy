@@ -18,6 +18,16 @@ async function fixture(path,kind) {
   const window={};window.top=window;
   const context={window,document,navigator:{mediaSession},location:{pathname:path,origin:'https://open.spotify.com'},URL,
     Date:{now:()=>clock+=1000},setTimeout:f=>{if(f.name!=='poll')queueMicrotask(f)},browser:{runtime:{connectNative:()=>port,sendMessage:async()=>null}}};
+  let pollAgain;
+  const revisions=[],restores=[];
+  if(kind==='phoneRestore'){
+    context.setTimeout=f=>{if(f.name==='poll')pollAgain=f;};
+    context.onlyfyRestorePhoneLayout=mobile=>restores.push(mobile);
+    context.browser.runtime.sendMessage=async ({data})=>{
+      revisions.push(data.phoneLayoutRevision);
+      return {phoneLayoutRevision:3,mobileLayout:true,pollDelay:450};
+    };
+  }
   if(kind==='contextList'||kind==='list'||kind==='coldList'||kind==='noMode'||kind==='stalledList'||kind==='shuffleAfter'||kind==='noModeShuffle'||kind==='noHeaderShuffle')context.onlyfyCatalog=async request=>{
     if(request.action==='prepareList')return {ok:true,listPath:'/playlist/real123'};
     if(request.action==='listState')return {ok:true,active:playing};
@@ -30,6 +40,12 @@ async function fixture(path,kind) {
   if(kind==='wire')context.onlyfyCatalog=async request=>{wireRequest=request;return {ok:true};};
   vm.runInNewContext(script,context);
   await new Promise(setImmediate);assert.equal(clicks,0,'no autoplay');
+  if(kind==='phoneRestore'){
+    await pollAgain();
+    assert.deepEqual(restores,[true]);
+    assert.deepEqual(revisions,[0,3]);
+    return;
+  }
   if(kind==='wire'){
     const request={id:1,action:'browsePage',target:'/playlist/real123',entry:{path:'/playlist/real123',title:'Playlist'},cursor:{offset:320,scrollTop:6400}};
     await receiver({payload:JSON.stringify(request)});
@@ -90,6 +106,6 @@ async function fixture(path,kind) {
   if(kind==='cancel'){assert.equal(clicks,0);assert.equal(results.length,1);}
   if(kind==='empty'){assert.equal(clicks,0);assert.equal(results.at(-1).ok,false);}
 }
-(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/playlist/real123','list'],['/playlist/real123','coldList'],['/playlist/real123','noMode'],['/playlist/real123','stalledList'],['/playlist/real123','contextList'],['/playlist/real123','wire'],['/playlist/real123','shuffleAfter'],['/playlist/real123','noHeaderShuffle'],['/playlist/real123','noModeShuffle']])await fixture(p,k);console.log('PASS: explicit resume, cold selection, safe URL, cancellation, empty player, shuffle/loop changes and duplicate commands');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/playlist/real123','list'],['/playlist/real123','coldList'],['/playlist/real123','noMode'],['/playlist/real123','stalledList'],['/playlist/real123','contextList'],['/playlist/real123','wire'],['/playlist/real123','shuffleAfter'],['/playlist/real123','noHeaderShuffle'],['/playlist/real123','noModeShuffle'],['/','phoneRestore']])await fixture(p,k);console.log('PASS: playback controls, duplicate commands and one-time phone layout restoration');})().catch(e=>{console.error(e);process.exitCode=1;});
 
 

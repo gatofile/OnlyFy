@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.20b";
+  const APP_VERSION = "1.5.21b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -778,7 +778,7 @@
           document.head.appendChild(viewport);
         }
       }
-      if (!/width\s*=\s*device-width/i.test(viewport.content))
+      if (viewport.content !== "width=device-width, initial-scale=1")
         viewport.content = "width=device-width, initial-scale=1";
     } else if (viewport) {
       if (originalViewport === undefined) viewport.remove();
@@ -1200,6 +1200,14 @@
         scheduleScan();
       },180);
     }
+    globalThis.onlyfyRestorePhoneLayout=mobile=>{
+      settingRevision++;
+      enabled=mobile;
+      showLibrary(false);
+      dismissPlayerPanesForSearch();
+      apply();
+      repairViewport();
+    };
     window.addEventListener("resize", repairViewport);
     window.addEventListener("pageshow",()=>{repairViewport();loadSetting();});
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){repairViewport();loadSetting();}});
