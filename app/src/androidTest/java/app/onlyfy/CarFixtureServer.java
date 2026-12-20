@@ -67,8 +67,8 @@ final class CarFixtureServer implements AutoCloseable {
           else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';
           else if(decodeURIComponent(location.pathname)==='/search/Retry album')main.innerHTML=SEARCH_READY?'<a href="/album/testalbum">Retry album</a>':'<p>Loading…</p>';
           else if(decodeURIComponent(location.pathname)==='/search/While playing')main.innerHTML='<a href="/album/testalbum">While playing</a>';
-          else if(location.pathname==='/playlist/batchfixture')main.innerHTML='<div data-testid="playlist-tracklist">'+Array.from({length:64},(_,index)=>
-            '<div data-testid="tracklist-row"><a href="/track/batch'+index+'">Batch song '+(index+1)+'</a></div>').join('')+'</div>';
+          else if(location.pathname==='/playlist/batchfixture')main.innerHTML='<div role="grid" aria-rowcount="64" data-testid="playlist-tracklist">'+Array.from({length:64},(_,index)=>
+            '<div role="row" aria-rowindex="'+(index+1)+'" data-testid="tracklist-row"><a href="/track/batch'+index+'">Batch song '+(index+1)+'</a></div>').join('')+'</div>';
           else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button><button data-testid="context-shuffle-button" aria-pressed="false">Shuffle</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div><div data-testid="tracklist-row"><a href="/track/shuffletrack">Shuffle song</a><button data-testid="play-track-button" aria-label="Play Shuffle song">Play</button></div>';
           const contextShuffle=main.querySelector('[data-testid=context-shuffle-button]');
           if(contextShuffle)contextShuffle.onclick=()=>contextShuffle.setAttribute('aria-pressed',contextShuffle.getAttribute('aria-pressed')==='false'?'true':'false');

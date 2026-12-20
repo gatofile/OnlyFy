@@ -473,6 +473,17 @@
   // scroll position, not a guessed song ID; static lists use the skip index.
   const TRACK_BATCH_SIZE=50;
   async function collectDetail(p,cursor){
+    const root=detailRoot(p);
+    const grid=root?.closest?.("[aria-rowcount]")||root?.querySelector?.("[aria-rowcount]");
+    const declared=Number(grid?.getAttribute("aria-rowcount"));
+    if(declared>0&&!cursor?.scroll){
+      const rows=entries(root,"track",p);
+      if(rows.length>=declared){
+        const start=Math.max(0,Number(cursor?.skip)||0),end=start+TRACK_BATCH_SIZE;
+        nextCursor=end<rows.length?{scroll:0,skip:end}:null;
+        return rows.slice(start,end).map(row=>({...row,source:p,scrollTop:0}));
+      }
+    }
     let scroll;
     const restore=new Map();
     const findScroll=root=>{
@@ -529,6 +540,7 @@
           }
           if(!tailSince||out.size>oldSize)tailSince=Date.now();
           const waitingForRows=indexed&&indexed.expected>indexed.last;
+          if(!scroll&&out.size&&!waitingForRows)break;
           if(Date.now()-tailSince>=(waitingForRows?6500:playlist?3500:1750))break;
           if(Date.now()>deadline){if(scroll)nextCursor={scroll:top,skip};break;}
           await sleep(350);

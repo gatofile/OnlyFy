@@ -272,7 +272,7 @@ const {chromium}=require("playwright-core");
    history.pushState({},"","/playlist/longlist");
    document.querySelector("main").innerHTML='<div data-testid="action-bar"><button data-testid="play-button" onclick="window.listPlays++">Play all</button></div><div data-testid="tracklist-skeleton">Loading</div>';
    setTimeout(()=>{
-     document.querySelector('[data-testid="tracklist-skeleton"]').outerHTML='<div data-testid="playlist-tracklist">'+Array.from({length:420},(_,i)=>'<div data-testid="tracklist-row"><a href="/track/long'+i+'">Song '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>').join("")+'</div>';
+     document.querySelector('[data-testid="tracklist-skeleton"]').outerHTML='<div role="grid" aria-rowcount="420" data-testid="playlist-tracklist">'+Array.from({length:420},(_,i)=>'<div role="row" aria-rowindex="'+(i+1)+'" data-testid="tracklist-row"><a href="/track/long'+i+'">Song '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>').join("")+'</div>';
    },900);
  });
  const long=await req("browse","/playlist/longlist");

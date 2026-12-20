@@ -143,7 +143,11 @@ public final class FyApp extends Application {
         if (phone != null && !phone.detachForCar()) {
             session.setActive(true); return;
         }
-        if (carDisplay != null) { session.setPriorityHint(GeckoSession.PRIORITY_HIGH); return; }
+        if (carDisplay != null) {
+            session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
+            session.setActive(true);
+            return;
+        }
         if (carDisplay == null) {
             try {
                 carDisplay = new CarBrowserDisplay(this,session);
