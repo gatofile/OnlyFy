@@ -567,7 +567,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(app.extensions.size() == 2, "Both extensions must load");
             checkBundledExtensions(app);
             check(app.session.getSettings().getUserAgentMode() == org.mozilla.geckoview.GeckoSessionSettings.USER_AGENT_MODE_DESKTOP, "Desktop user agent is required");
-            check(app.session.getSettings().getViewportMode() == org.mozilla.geckoview.GeckoSessionSettings.VIEWPORT_MODE_DESKTOP, "Desktop viewport is required");
+            int expectedViewport = app.savedMobileLayout()
+                ? org.mozilla.geckoview.GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+                : org.mozilla.geckoview.GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
+            await(() -> app.session.getSettings().getViewportMode() == expectedViewport, "Viewport did not match the saved layout");
             check(MainActivity.allowed("https://open.spotify.com/track/test"), "Spotify navigation must stay in app");
             check(!MainActivity.allowed("https://spotify.com.evil.test/"), "Lookalike domains must be rejected");
             byte[] clip;
