@@ -24,6 +24,7 @@ public final class FyApp extends Application {
     final PhoneUiBridge phoneUi = new PhoneUiBridge(this);
     private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
+    boolean phonePageReady;
     String title = "Spotify", artist = "", error;
     double position, duration, playbackRate = 1;
     long positionUpdatedAt = SystemClock.elapsedRealtime(), mediaFeatures, artworkGeneration;

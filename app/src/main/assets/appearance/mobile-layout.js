@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.35b";
+  const APP_VERSION = "1.5.36b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -907,7 +907,7 @@
     header.setAttribute("data-onlyfy-now-playing-header","");
     const close = document.createElement("button");
     close.type = "button";
-    close.textContent = "←";
+    close.setAttribute("data-onlyfy-player-back","");
     close.setAttribute("aria-label","Close Now Playing");
     close.addEventListener("click",()=>closeExpandedPlayer());
     header.append(close);
@@ -1132,6 +1132,60 @@
     '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],[aria-label^="next" i]',
     '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i]'
   ];
+  let shufflePending = false;
+  let shuffleQueued = false;
+  function shuffleMode(button) {
+    if (!button) return null;
+    const label = (button.getAttribute("aria-label") || button.title).toLowerCase();
+    const state = button.getAttribute("aria-checked") ?? button.getAttribute("aria-pressed") ??
+      button.getAttribute("data-active");
+    const smart = /smart shuffle|aleat.ria inteligente/.test(label);
+    if (state === "mixed" || (smart && /^(disable|turn off|desativar)/.test(label))) return "smart";
+    if (smart && /^(enable|turn on|ativar)/.test(label)) return "on";
+    if (state === "true" || /^(disable|turn off|desativar)/.test(label)) return "on";
+    if (state === "false" || /^(enable|turn on|ativar)/.test(label)) return "off";
+    return null;
+  }
+
+  async function toggleRegularShuffle(event) {
+    if (!enabled || !event.isTrusted) return false;
+    const player = event.target.closest(PLAYER);
+    const button = event.target.closest('button');
+    if (!player || !button?.matches(TRANSPORT_CONTROLS[0]) ||
+        !button.closest('[data-onlyfy-playback-controls]') || button.disabled) return false;
+    if (shufflePending) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      shuffleQueued = !shuffleQueued;
+      return true;
+    }
+    const before = shuffleMode(button);
+    if (!before) return false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    shufflePending = true;
+    try {
+      const find = ()=>player.querySelector('[data-onlyfy-playback-controls]')?.querySelector(TRANSPORT_CONTROLS[0]);
+      do {
+        shuffleQueued = false;
+        let state = shuffleMode(find());
+        const desired = state === "off" ? "on" : "off";
+        for (let attempt=0;attempt<3 && state && state!==desired;attempt++) {
+          const current = find();
+          if (!current || current.disabled || !enabled) break;
+          current.click();
+          let next = state;
+          for (let i=0;i<20 && (!next || next===state);i++) {
+            await new Promise(resolve=>setTimeout(resolve,50));
+            next = shuffleMode(find());
+          }
+          if (!next || next===state) break;
+          state=next;
+        }
+      } while (shuffleQueued && enabled && player.isConnected);
+    } finally { shufflePending = false; }
+    return true;
+  }
   let transportSlots = new Map(), transportPaths = new Set();
   function syncTransportSlots(transport) {
     const slots = new Map(), paths = new Set();
@@ -1418,6 +1472,13 @@
       existing.forEach(item => item.remove());
       return;
     }
+    for (const action of menu.querySelectorAll(MENU_ITEM + ',a[href],button')) {
+      if ([action.textContent,action.getAttribute("aria-label")].some(label=>
+            /^(your updates|as tuas atualizações|suas atualizações)$/i.test((label || "").trim())) ||
+          action.matches('[data-testid="whats-new-feed-button"],[data-testid="your-updates-menu-item"],[data-testid="user-widget-dropdown-whats-new"]')) {
+        mark(action.closest(MENU_ITEM) || action,"data-onlyfy-profile-updates");
+      }
+    }
     let item = menu.querySelector("#" + ITEM_ID);
     existing.forEach(other => { if (other !== item) other.remove(); });
     if (item) return;
@@ -1696,7 +1757,7 @@
   }
 
   let phonePort = null;
-  let reportedMenuOpen = null;
+  let reportedPhoneState = null;
   function phoneMenu() {
     if (!enabled) return null;
     const confirmation = [...confirmations.values()].findLast(({cancel})=>visible(cancel));
@@ -1746,10 +1807,16 @@
   function syncPhoneMenuState() {
     if (!phonePort) return;
     const menuOpen = !!phoneMenu();
-    if (menuOpen === reportedMenuOpen) return;
+    const main = document.querySelector('#main-view main,#main-view [role="main"],#main-view');
+    const pageReady = document.readyState === "complete" && Boolean(
+      (main && !main.closest('[aria-busy="true"]') &&
+        main.querySelector('h1,h2,[role="heading"],a[href],button,[data-testid="tracklist-row"]')) ||
+      document.querySelector('[data-testid="login-button"],input[type="password"]'));
+    const state = menuOpen + ":" + pageReady;
+    if (state === reportedPhoneState) return;
     try {
-      phonePort.postMessage({menuOpen});
-      reportedMenuOpen = menuOpen;
+      phonePort.postMessage({menuOpen,pageReady});
+      reportedPhoneState = state;
     } catch (_) {
       phonePort = null;
     }
@@ -1765,7 +1832,7 @@
           scheduleScan();
         }
       });
-      phonePort.onDisconnect.addListener(()=>{ phonePort = null; reportedMenuOpen = null; });
+      phonePort.onDisconnect.addListener(()=>{ phonePort = null; reportedPhoneState = null; });
       syncPhoneMenuState();
     } catch (_) { phonePort = null; }
   }
@@ -1787,6 +1854,7 @@
   function start() {
     loadSetting();
     connectPhoneUi();
+    window.addEventListener("load",scheduleScan,{once:true});
     syncSearchVisibility();
     scheduleScan();
     const observer = new MutationObserver(records => {
@@ -1795,7 +1863,7 @@
     });
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
-      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset", "aria-describedby", "aria-controls", "src", "srcset", "href"]
+      attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "aria-busy", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset", "aria-describedby", "aria-controls", "src", "srcset", "href"]
     });
     document.addEventListener("load",event=>{
       if (expandedPlayer && event.target === coverTrigger?.image) syncPlayerCover(expandedPlayer.player);
@@ -1809,6 +1877,7 @@
       rememberMenuTrigger(event);
     }, true);
     document.addEventListener("click", rememberMenuTrigger, true);
+    document.addEventListener("click", toggleRegularShuffle, true);
     function openDevices(event) {
       if (!enabled) return;
       const bar = event.target.closest?.("[data-onlyfy-connect-proxy]");

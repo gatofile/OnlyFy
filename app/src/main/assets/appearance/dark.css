@@ -1,8 +1,23 @@
 html {
   color-scheme: dark;
-  background-color: #0f0f0f;
+  background-color: #000;
 }
 
+:is(body,#main,[data-testid="root"],.Root__top-container,#main-view,.Root__main-view,
+    .main-view-container,.main-view-container__scroll-node,.main-view-container__scroll-node-child,
+    #Desktop_LeftSidebar_Id,.Root__nav-bar,[data-testid="left-sidebar"],
+    [data-onlyfy-player-pane="queue"],[data-onlyfy-player-pane="lyrics"]) {
+  background-color: #000 !important;
+}
+#main-view :is(
+  [data-testid="footer"],[data-testid="page-footer"],[data-testid="content-footer"],
+  .main-home-homeFooter,.main-footer-container,
+  footer:has(a[href*="/company"],a[href*="newsroom.spotify.com"],a[href*="artists.spotify.com"]),
+  nav:has(a[href*="newsroom.spotify.com"]):has(a[href*="artists.spotify.com"])
+),
+[data-onlyfy-profile-updates] {
+  display: none !important;
+}
 /* Keep the web player's named areas, scroll owner and virtual row heights.
    Only the centre column takes space. Side panels can overlay that column. */
 html.onlyfy-mobile-layout {
@@ -30,7 +45,7 @@ html.onlyfy-mobile-layout :is([data-testid="root"] > div:has(> :is(#main-view,#l
   height: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
-  background: #121212 !important;
+  background: #000 !important;
   transition: none !important;
 }
 html.onlyfy-mobile-layout :is(#main-view, .Root__main-view, .main-view-container,
@@ -57,7 +72,7 @@ html.onlyfy-mobile-layout.onlyfy-library-open :is(#Desktop_LeftSidebar_Id, .Root
   max-width: none !important;
   overflow: hidden !important;
   z-index: 5 !important;
-  background: #121212;
+  background: #000;
 }
 html.onlyfy-mobile-layout.onlyfy-library-open :is(#main-view,.Root__main-view) {
   visibility: hidden !important;
@@ -79,7 +94,7 @@ html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) {
 html.onlyfy-mobile-layout #main-view :is(
     .h1AjDPMDbQn9UTUl6owY,.main-home-homeHeader,.main-home-filterChipsContainer,
     [data-testid="home-page"] [data-testid="background-color"]) {
-  background: var(--background-base, #121212) !important;
+  background: #000 !important;
   transition: none !important;
 }
 html.onlyfy-mobile-layout #global-nav-bar > div {
@@ -602,7 +617,7 @@ html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playin
   padding: max(8px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)) !important;
   border: 0 !important;
   transform: none !important;
-  background: linear-gradient(160deg, #30333b, #121315 68%) !important;
+  background: #000 !important;
   color: #fff !important;
   overflow: hidden auto !important;
   overscroll-behavior: contain;
@@ -617,7 +632,9 @@ html.onlyfy-mobile-layout [data-onlyfy-now-playing-header] {
   width: min(100%, 520px);
   padding-inline: 6px;
 }
-html.onlyfy-mobile-layout [data-onlyfy-now-playing-header] button:not([data-onlyfy-player-song-menu]) {
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-header] [data-onlyfy-player-back] {
+  display: inline-grid;
+  place-items: center;
   width: var(--of-hit);
   min-height: var(--of-hit);
   padding: 0;
@@ -625,7 +642,15 @@ html.onlyfy-mobile-layout [data-onlyfy-now-playing-header] button:not([data-only
   border-radius: 50%;
   background: transparent;
   color: inherit;
-  font: 28px/1 system-ui, sans-serif;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-back]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 0 3px 3px;
+  border-radius: 2px;
+  transform: translateX(2px) rotate(45deg);
 }
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-feature] {
   display: grid;

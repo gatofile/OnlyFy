@@ -29,7 +29,13 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
 
     @Override public void onPortMessage(Object message, WebExtension.Port from) {
         if (from == port && message instanceof JSONObject) {
-            menuOpen = ((JSONObject)message).optBoolean("menuOpen");
+            JSONObject state = (JSONObject)message;
+            menuOpen = state.optBoolean("menuOpen");
+            if (state.optBoolean("pageReady")) {
+                app.phonePageReady = true;
+                MainActivity phone = app.activity.get();
+                if (phone != null) phone.showStartupState();
+            }
         }
     }
 

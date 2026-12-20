@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
     private TextView startupStatus;
     private boolean fullscreen, showingOptions, mobileLayout;
     private boolean phoneVisible, viewAttached, startupSlow;
-    private final Runnable startupWatchdog=()->{if(!isFinishing() && app!=null && !app.pagePainted){startupSlow=true;showStartupState();}};
+    private final Runnable startupWatchdog=()->{if(!isFinishing() && app!=null && !app.phonePageReady){startupSlow=true;showStartupState();}};
     private LinearLayout miniPlayer;
     private TextView miniTitle, miniArtist, miniPlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -148,10 +148,15 @@ public final class MainActivity extends Activity {
             }
         });
         app.session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
+            private boolean waitsForSpotify;
+            @Override public void onPageStart(GeckoSession s, String url) {
+                Uri uri = Uri.parse(url == null ? "" : url);
+                waitsForSpotify = "https".equals(uri.getScheme()) && "open.spotify.com".equals(uri.getHost());
+            }
             @Override public void onPageStop(GeckoSession s, boolean success) {
-                // Some error/extension pages do not send a contentful-paint event.
-                if (success || showingOptions) { app.pagePainted = true; startupSlow=false; showStartupState(); }
-                else if(!app.pagePainted){startupSlow=true;showStartupState();}
+                if (success && !waitsForSpotify) app.phonePageReady = true;
+                if (!success && !app.phonePageReady) startupSlow = true;
+                showStartupState();
             }
         });
         app.session.setPromptDelegate(new GeckoSession.PromptDelegate() {
@@ -305,7 +310,7 @@ public final class MainActivity extends Activity {
 
     void showStartupState() {
         if (startup == null) return;
-        startup.setVisibility(app.navigationStarted && app.pagePainted && app.error == null ? View.GONE : View.VISIBLE);
+        startup.setVisibility(app.navigationStarted && app.phonePageReady && app.error == null ? View.GONE : View.VISIBLE);
         startupStatus.setText(app.error != null ? app.error + "\n\nTap to retry" : startupSlow ? "Still loading… Tap to retry" : "Loading…");
         startup.setOnClickListener(v -> {
             if(app.error!=null && !app.loading){app.installExtensions();startupSlow=false;}

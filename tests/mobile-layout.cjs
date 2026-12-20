@@ -62,7 +62,7 @@ async function test(browser) {
   await page.route('https://open.spotify.com/', route => route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
-  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(15, 15, 15)');
+  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)');
   await page.evaluate(()=>{
     window.prompt=(message,mode)=>{
       if(message==="__ONLYFY_SETTINGS__") {window.openedOnlyFySettings=mode; return window.nextOnlyFyMode||mode;}
@@ -74,12 +74,24 @@ async function test(browser) {
       return {
         onMessage:{addListener:listener=>window.receivePhoneMessage=listener},
         onDisconnect:{addListener:()=>{}},
-        postMessage:state=>window.reportedPhoneMenu=state.menuOpen
+        postMessage:state=>{
+          window.reportedPhoneMenu=state.menuOpen;
+          window.reportedPageReady=state.pageReady;
+        }
       };
     }};
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>window.mode==="mobile"&&document.getElementById("onlyfy-library"));
+  assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
+  await page.evaluate(()=>{
+    document.querySelector('main').insertAdjacentHTML('beforeend',
+      '<h2 id="ready-heading">Home</h2><footer id="corporate-footer"><a href="https://newsroom.spotify.com/">Company</a></footer>');
+  });
+  await page.waitForFunction(()=>window.reportedPageReady);
+  assert.equal(await page.locator('#corporate-footer').isVisible(),false);
+  assert.ok(await page.locator('footer.Root__now-playing-bar').isVisible());
+  await page.evaluate(()=>document.querySelectorAll('#ready-heading,#corporate-footer').forEach(el=>el.remove()));
   await page.evaluate(()=>{
     window.dispatchEvent(new Event("onlyfy:car-library-open"));
     document.querySelector('meta[name=viewport]').content="width=1000, initial-scale=2";
@@ -369,7 +381,7 @@ async function test(browser) {
       assert.equal(await page.locator('#main-view').isVisible(),true);
       if (kind === 'lyrics') {
         const shell = page.locator('#shell');
-        assert.deepEqual(await shell.evaluate(el=>[el.classList.contains('lingering'),getComputedStyle(el).backgroundColor]),[true,'rgb(18, 18, 18)']);
+        assert.deepEqual(await shell.evaluate(el=>[el.classList.contains('lingering'),getComputedStyle(el).backgroundColor]),[true,'rgb(0, 0, 0)']);
         assert.equal(await page.locator('.h1AjDPMDbQn9UTUl6owY').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
       }
     }
@@ -632,7 +644,19 @@ async function test(browser) {
   await nativeTitle.tap();
   await expanded.waitFor();
   const back=expanded.getByRole('button',{name:'Close Now Playing'});
-  assert.equal(await back.textContent(),'←');
+  assert.equal(await back.textContent(),'');
+  assert.equal(await back.evaluate(el=>getComputedStyle(el,'::before').borderLeftWidth),'3px');
+  const shuffle = expanded.locator('[data-testid="control-button-shuffle"]');
+  await shuffle.evaluate(el=>{
+    const labels=['Enable shuffle','Enable Smart Shuffle','Disable Smart Shuffle'];
+    let mode=0;
+    el.setAttribute('aria-label',labels[mode]);
+    el.onclick=()=>setTimeout(()=>{mode=(mode+1)%3;el.setAttribute('aria-label',labels[mode]);},70);
+  });
+  await shuffle.tap();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Enable Smart Shuffle');
+  await shuffle.tap();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Enable shuffle');
   const expandedPlaySize=await expanded.locator('#play').boundingBox();
   assert.ok(expandedPlaySize.width>compactPlaySize.width && expandedPlaySize.height>compactPlaySize.height);
   assert.deepEqual(await page.evaluate(()=>window.playerLinkClicks),['#native-add-track']);
@@ -964,9 +988,10 @@ async function test(browser) {
   await page.waitForFunction(()=>!document.querySelector('#native-edit').hasAttribute('data-onlyfy-dialog-panel'));
   await page.evaluate(()=>document.querySelector('#native-edit').remove());
   await page.locator('[data-testid=user-widget-link]').tap();
-  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button></div>'));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button><button id="profile-updates" role="menuitem">Your updates</button></div>'));
   const toggle=page.locator('#onlyfy-settings-button');
   await toggle.waitFor();
+  assert.equal(await page.locator('#profile-updates').isVisible(),false);
   assert.equal(await toggle.textContent(),'OnlyFy settings');
   assert.equal(await toggle.getAttribute('aria-haspopup'),'dialog');
   assert.equal(await page.locator('#onlyfy-mobile-layout-toggle,#onlyfy-app-version').count(),0);
