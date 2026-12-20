@@ -465,6 +465,7 @@
   }
   // Read virtualised lists in bounded batches. The next cursor is an actual
   // scroll position, not a guessed song ID; static lists use the skip index.
+  const TRACK_BATCH_SIZE=25;
   async function collectDetail(p,cursor){
     let scroll;
     const restore=new Map();
@@ -505,11 +506,21 @@
         for(let j=skip;j<rows.length;j++){
           const entry=rows[j];
           if(beforeCursor.has(entry.path)||out.has(entry.path))continue;
-          if(out.size>=320){nextCursor={scroll:top,skip:j};return [...out.values()];}
+          if(out.size>=TRACK_BATCH_SIZE){nextCursor={scroll:top,skip:j};return [...out.values()];}
           out.set(entry.path,{...entry,source:p,scrollTop:top});
         }
         const end=scroll?Math.max(0,scroll.scrollHeight-scroll.clientHeight):0;
+        if(out.size===TRACK_BATCH_SIZE&&scroll&&(top<end-4||!cursor)){
+          nextCursor={scroll:top,skip:rows.length};
+          break;
+        }
         if(!scroll||top>=end-4){
+          if(!cursor){
+            // Return the mounted start immediately. Only check for late
+            // playlist rows when the car has reached this batch.
+            if(scroll&&(playlist||indexed)&&rows.length)nextCursor={scroll:top,skip:rows.length};
+            break;
+          }
           if(!tailSince||out.size>oldSize)tailSince=Date.now();
           const waitingForRows=indexed&&indexed.expected>indexed.last;
           if(Date.now()-tailSince>=(waitingForRows?6500:playlist?3500:1750))break;

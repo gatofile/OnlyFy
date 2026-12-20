@@ -261,9 +261,16 @@ const {chromium}=require("playwright-core");
  });
  const long=await req("browse","/playlist/longlist");
  assert.equal(long.ok,true);assert.equal(long.items[1].title,"Song 1");assert.equal(long.items[8].title,"Song 8");
- assert.equal(long.items.length,321);assert.ok(long.nextCursor);
- const continuation=await req("browsePage","/playlist/longlist",{cursor:long.nextCursor});
- assert.equal(continuation.items[1].title,"Song 321");assert.equal(continuation.items.at(-1).title,"Song 420");assert.equal(continuation.nextCursor,undefined);
+ assert.equal(long.items.length,26);assert.ok(long.nextCursor);
+ const songs=long.items.slice(1);
+ let batch=long;
+ for(let i=0;batch.nextCursor&&i<20;i++){
+   batch=await req("browsePage","/playlist/longlist",{cursor:batch.nextCursor});
+   assert.ok(batch.ok&&batch.items.length<=26);
+   songs.push(...batch.items.slice(1));
+ }
+ assert.equal(batch.nextCursor,undefined);
+ assert.deepEqual(songs.map(x=>x.title),Array.from({length:420},(_,i)=>"Song "+(i+1)));
  assert.equal((await req("play","/track/long7",{entry:long.items[8]})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),7);
  assert.equal((await req("playList","/playlist/longlist")).ok,true);
@@ -281,12 +288,15 @@ const {chromium}=require("playwright-core");
    const root=document.querySelector("main");
    root.innerHTML='<div data-onlyfy-scroll-owner style="height:380px;overflow:auto"><div id="virtual" data-testid="playlist-tracklist" style="height:300px;overflow:auto"><div id="spacer" style="height:1350px;position:relative"></div></div><div style="height:1000px"></div></div>';
    let scroller=document.querySelector("#virtual"),space=document.querySelector("#spacer");
-   let count=27,loading=false;
+   let count=35,loading=false;
+   space.style.height="1750px";
+   window.requestedVirtualTail=false;
    function rows(){
      const start=Math.floor(scroller.scrollTop/50);
      space.innerHTML=Array.from({length:Math.min(10,count-start)},(_,k)=>{const i=start+k;return '<div data-testid="tracklist-row" style="position:absolute;top:'+(i*50)+'px;height:50px"><a href="/track/virtual'+i+'">Virtual '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>'}).join("");
      if(!loading&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight){
        loading=true;
+       window.requestedVirtualTail=true;
        setTimeout(()=>{
          const position=scroller.scrollTop,next=scroller.cloneNode(true);
          scroller.replaceWith(next);scroller=next;space=next.firstElementChild;
@@ -298,11 +308,21 @@ const {chromium}=require("playwright-core");
    scroller.addEventListener("scroll",rows);rows();
  });
  const virtual=await req("browse","/playlist/virtual");
- assert.equal(virtual.items.length,49);assert.equal(virtual.items.at(-1).title,"Virtual 48");
- const far=virtual.items.find(x=>x.title==="Virtual 34");assert.ok(far.scrollTop>0);
+ assert.equal(virtual.items.length,26);assert.ok(virtual.nextCursor);
+ assert.equal(await page.evaluate(()=>window.requestedVirtualTail),false,"Opening should not reach Spotify's list end");
+ const virtualSongs=new Map(virtual.items.slice(1).map(row=>[row.path,row]));
+ batch=virtual;
+ for(let i=0;batch.nextCursor&&i<5;i++){
+   batch=await req("browsePage","/playlist/virtual",{cursor:batch.nextCursor});
+   assert.ok(batch.ok&&batch.items.length<=26);
+   for(const row of batch.items.slice(1))virtualSongs.set(row.path,row);
+ }
+ assert.equal(batch.nextCursor,undefined);
+ assert.deepEqual([...virtualSongs.values()].map(x=>x.title),Array.from({length:48},(_,i)=>"Virtual "+(i+1)));
+ const far=[...virtualSongs.values()].find(x=>x.title==="Virtual 44");assert.ok(far.scrollTop>0);
  assert.equal((await req("play",far.path,{entry:far})).ok,true);
- assert.equal(await page.evaluate(()=>window.lastPlayed),33);
- console.log("PASS: 420-song continuation, delayed loading past 27 tracks and late-track playback");
+ assert.equal(await page.evaluate(()=>window.lastPlayed),43);
+ console.log("PASS: 420 ordered tracks in batches of 25, deferred virtual loading and late-track playback");
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  console.log("PASS: real DOM shelf order, sibling artwork, unchanged library filters, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}

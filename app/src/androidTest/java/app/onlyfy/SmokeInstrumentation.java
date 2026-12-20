@@ -403,6 +403,18 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->CarBrowseBridge.items(searchResult.get()).stream().anyMatch(item->
                 "Retry album".contentEquals(item.getDescription().getTitle())),
                 "Search did not reload a stalled Spotify document and find the album");
+            searchResult.set(null);
+            runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",searchResult::set));
+            await(()->searchResult.get()!=null,"First playlist batch did not return");
+            org.json.JSONObject cursor=searchResult.get().optJSONObject("nextCursor");
+            check(cursor!=null&&CarBrowseBridge.items(searchResult.get()).size()==26,"Expected 25 tracks and Play All in the initial batch");
+            searchResult.set(null);
+            runOnMainSync(()->app.carBrowse.requestNextPage("/playlist/batchfixture",cursor,searchResult::set));
+            await(()->searchResult.get()!=null,"Second playlist batch did not return");
+            java.util.List<android.media.browse.MediaBrowser.MediaItem> allSongs=CarBrowseBridge.items(searchResult.get());
+            check(allSongs.size()==33&&"Batch song 1".contentEquals(allSongs.get(1).getDescription().getTitle())&&
+                "Batch song 32".contentEquals(allSongs.get(32).getDescription().getTitle()),
+                "Loading more songs must retain the first batch and append the remaining tracks");
             runOnMainSync(()->carBrowser.disconnect());
         }
     }

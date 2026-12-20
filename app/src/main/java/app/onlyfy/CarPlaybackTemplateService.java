@@ -226,7 +226,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         boolean loading, loaded, failed, destroyed, visible, queueRefreshing, playPending, loadingMore;
         JSONObject nextCursor;
         int listStart, requestedPage=-1;
-        boolean resetScroll;
+        boolean resetScroll, loadMoreFailed;
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed(){
@@ -321,42 +321,35 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(destroyed||session.closed||generation!=token)return;
                 loadingMore=false;
                 boolean ok=response!=null&&response.optBoolean("ok");
+                loadMoreFailed=!ok;
                 if(ok){
                     items=CarBrowseBridge.items(response);
                     JSONObject continuation=response.optJSONObject("nextCursor");
                     nextCursor=continuation!=null&&!cursor.toString().equals(continuation.toString())?continuation:null;
-                    prefetchTracks();
                 }
                 if(requestedPage>=0){
                     if(visible&&ok&&catalogRows().size()>requestedPage)goToPage(requestedPage);
-                    else if(!ok||nextCursor==null||!visible){
-                        requestedPage=-1;
-                        if(visible&&!ok)androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more tracks",androidx.car.app.CarToast.LENGTH_SHORT).show();
-                    }
+                    else requestedPage=-1;
                 }
+                if(visible&&!ok)androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more tracks",androidx.car.app.CarToast.LENGTH_SHORT).show();
                 invalidate();
             }));
         }
-        private void prefetchTracks(){
-            if(nextCursor==null||destroyed||session.closed)return;
-            int token=generation;
-            session.ui.post(()->{
-                if(destroyed||session.closed||token!=generation)return;
-                Screen top=getScreenManager().getTop();
-                if(top==this)loadMoreSongs();
-            });
-        }
         private void resetPages(){
-            listStart=0;requestedPage=-1;earlierPages.clear();pageBack.setEnabled(false);resetScroll=true;
+            listStart=0;requestedPage=-1;earlierPages.clear();pageBack.setEnabled(false);resetScroll=true;loadMoreFailed=false;
         }
         private void goToPage(int start){
             earlierPages.addLast(listStart);listStart=start;requestedPage=-1;
             pageBack.setEnabled(true);resetScroll=true;
         }
-        private void more(int start){
-            if(start<catalogRows().size())goToPage(start);
-            else if(nextCursor!=null){requestedPage=start;loadMoreSongs();}
-            invalidate();
+        private void more(int end,boolean atHostLimit){
+            if(atHostLimit&&end<catalogRows().size()){
+                goToPage(end);
+                invalidate();
+            }else if(nextCursor!=null){
+                if(atHostLimit)requestedPage=end;
+                loadMoreSongs();
+            }
         }
         void load() {
             if(destroyed||session.closed||session.controller==null||loading)return;
@@ -372,7 +365,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     boolean ok=response!=null&&response.optBoolean("ok");
                     if(ok){items=CarBrowseBridge.items(response);nextCursor=response.optJSONObject("nextCursor");listSignature=String.valueOf(response.optJSONArray("items"));session.loadArtwork(items);}
                     loading=false;failed=!ok&&items.isEmpty();
-                    if(ok)prefetchTracks();
                     invalidate();
                     // A header can mount before the song rows; keep Play available
                     // and refresh the details once more without another tap.
@@ -467,13 +459,16 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(!home){
                 RowSection.Builder section=new RowSection.Builder();
                 if(listStart>0&&listStart>=display.size())resetPages();
-                if(resetScroll)b.setScrollStatePersistenceStrategy(SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP);
+                b.setScrollStatePersistenceStrategy(resetScroll?SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP:
+                    SectionedItemTemplate.SCROLL_STATE_PRESERVE_INDEX);
                 resetScroll=false;
                 int start=listStart;
                 boolean overflow=display.size()-start>budget||nextCursor!=null;
                 boolean showLoading=loadingMore||requestedPage>=0;
                 int trackBudget=nextCursor!=null&&budget>1?budget-1:budget;
                 int end=Math.min(display.size(),start+trackBudget);
+                boolean atHostLimit=end-start>=trackBudget;
+                List<MediaBrowser.MediaItem> rendered=items;
                 int controls=listControls?2:0;
                 int token=generation;
                 if(!tabs)section.setTitle(title);
@@ -488,9 +483,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
                         if(!visible||destroyed||token!=generation||start!=listStart)return;
                         int from=start+Math.max(0,first-controls),to=Math.min(end,start+last-controls+4);
                         if(from<to)session.loadArtwork(display.subList(from,to));
-                        if(overflow&&requestedPage<0&&CatalogPagination.reachedTail(first,last,controls,end-start))
+                        boolean atTail=CatalogPagination.reachedTail(first,last,controls,end-start,atHostLimit);
+                        if(!atTail)loadMoreFailed=false;
+                        if(overflow&&atTail&&!loadMoreFailed&&!loadingMore&&requestedPage<0)
                             session.ui.post(()->{
-                                if(visible&&!destroyed&&token==generation&&start==listStart&&!playPending&&requestedPage<0)more(end);
+                                if(visible&&!destroyed&&token==generation&&start==listStart&&items==rendered&&
+                                    !loadingMore&&!playPending&&requestedPage<0)more(end,atHostLimit);
                             });
                     });
                     b.addSection(section.build());
