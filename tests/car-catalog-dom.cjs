@@ -172,11 +172,36 @@ const {chromium}=require("playwright-core");
    root.innerHTML='<button role="tab">Albums</button><section><h2>Songs</h2><div data-testid="tracklist-row"><a href="/track/related">Related song</a></div></section>';
    root.querySelector("button").onclick=()=>{
      history.pushState({},"","/search/hidden%20album/albums");
-     setTimeout(()=>root.innerHTML='<article data-testid="card"><a href="/album/hidden">Hidden Album</a></article>',750);
+     setTimeout(()=>{
+       root.innerHTML='<button role="tab">All</button><article data-testid="card"><a href="/album/hidden">Hidden Album</a></article>';
+       root.querySelector("button").onclick=()=>history.pushState({},"","/search/hidden%20album");
+     },750);
    };
  });
  const filteredSearch=await req("searchBrowse","hidden album");
  assert.deepEqual(filteredSearch.items.map(x=>x.path),["/album/hidden","/track/related"]);
+ assert.equal(new URL(page.url()).pathname,"/search/hidden%20album");
+ await page.evaluate(()=>{
+   const root=document.querySelector("main");
+   root.innerHTML='<div data-testid="tracklist-row"><a href="/track/old">Old result</a></div>';
+   const input=document.createElement("input");
+   input.setAttribute("data-testid","search-input");
+   document.body.prepend(input);
+   input.addEventListener("input",()=>{
+     history.pushState({},"","/search/Fresh%20song");
+     root.prepend("Updated heading");
+     setTimeout(()=>root.innerHTML='<div data-testid="tracklist-row"><a href="/track/fresh">Fresh song</a></div>',650);
+   });
+ });
+ const fresh=await req("searchBrowse","Fresh song");
+ assert.deepEqual(fresh.items.map(x=>x.path),["/track/fresh"]);
+ await page.evaluate(()=>{
+   document.querySelector('[data-testid="search-input"]').remove();
+   history.pushState({},"","/search/Stalled");
+   document.querySelector("main").textContent="Loading…";
+ });
+ const stalled=await req("searchBrowse","Stalled");
+ assert.equal(stalled.redirect,"/search/Stalled");
  // The header can appear immediately while the actual list is still blank.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/longlist");
@@ -203,22 +228,27 @@ const {chromium}=require("playwright-core");
  assert.equal(await page.evaluate(()=>window.listPlays),0);
  // Virtualized lists swap actual rows as the viewport scrolls.
  await page.evaluate(()=>{
-   history.pushState({},"","/album/virtual");
+   history.pushState({},"","/playlist/virtual");
    const root=document.querySelector("main");
-   root.innerHTML='<div id="virtual" style="height:300px;overflow:auto"><div id="spacer" style="height:1350px;position:relative"></div></div>';
-   const scroller=document.querySelector("#virtual"),space=document.querySelector("#spacer");
+   root.innerHTML='<div data-onlyfy-scroll-owner style="height:380px;overflow:auto"><div id="virtual" data-testid="playlist-tracklist" style="height:300px;overflow:auto"><div id="spacer" style="height:1350px;position:relative"></div></div><div style="height:1000px"></div></div>';
+   let scroller=document.querySelector("#virtual"),space=document.querySelector("#spacer");
    let count=27,loading=false;
    function rows(){
      const start=Math.floor(scroller.scrollTop/50);
      space.innerHTML=Array.from({length:Math.min(10,count-start)},(_,k)=>{const i=start+k;return '<div data-testid="tracklist-row" style="position:absolute;top:'+(i*50)+'px;height:50px"><a href="/track/virtual'+i+'">Virtual '+(i+1)+'</a><a href="/artist/artist">Artist</a><button data-testid="play-track-button" onclick="window.lastPlayed='+i+'">Play</button></div>'}).join("");
      if(!loading&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight){
        loading=true;
-       setTimeout(()=>{count=48;space.style.height="2400px";rows();},1150);
+       setTimeout(()=>{
+         const position=scroller.scrollTop,next=scroller.cloneNode(true);
+         scroller.replaceWith(next);scroller=next;space=next.firstElementChild;
+         count=48;space.style.height="2400px";scroller.scrollTop=position;
+         scroller.addEventListener("scroll",rows);rows();
+       },2400);
      }
    }
    scroller.addEventListener("scroll",rows);rows();
  });
- const virtual=await req("browse","/album/virtual");
+ const virtual=await req("browse","/playlist/virtual");
  assert.equal(virtual.items.length,49);assert.equal(virtual.items.at(-1).title,"Virtual 48");
  const far=virtual.items.find(x=>x.title==="Virtual 34");assert.ok(far.scrollTop>0);
  assert.equal((await req("play",far.path,{entry:far})).ok,true);

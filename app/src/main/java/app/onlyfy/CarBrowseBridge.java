@@ -121,6 +121,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         int redirects;
         boolean interactiveBrowse;
         String expectedRoute="";
+        String previousDocument="";
         Pending(JSONObject message,Consumer<JSONObject> callback){this.message=message;this.callback=callback;}
     }
     CarBrowseBridge(FyApp app){this.app=app;}
@@ -262,8 +263,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         port=incoming;ready=false;incoming.setDelegate(this);
         if(pending!=null)pending.sentAt=0;
     }
+    private String portDocument="";
     private void flush() {
         if(!ready||port==null||pending==null||pending.sentAt!=0)return;
+        if(!pending.previousDocument.isEmpty()&&pending.previousDocument.equals(portDocument))return;
         if(!pending.expectedRoute.isEmpty()&&!sameRoute(pending.expectedRoute,route(port)))return;
         try{markSent(pending);port.postMessage(wireMessage(pending.message));}
         catch(RuntimeException ignored){pending.sentAt=0;}
@@ -271,7 +274,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     @Override public void onPortMessage(Object msg,WebExtension.Port from) {
         if(from!=port||!(msg instanceof JSONObject))return;
         JSONObject data=(JSONObject)msg;
-        if(data.optBoolean("ready")){updateModes(data);ready=true;flush();CarMediaService.bridgeReady();return;}
+        if(data.optBoolean("ready")){portDocument=data.optString("documentId");updateModes(data);ready=true;flush();CarMediaService.bridgeReady();return;}
         response(data);
     }
     private void response(JSONObject data) {
@@ -284,6 +287,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         String redirect=data.optString("redirect");
         if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;
+            request.previousDocument=data.optString("documentId");
             if(request.message.optString("target").startsWith("/onlyfy-local/")&&path(redirect)){
                 try{request.message.put("resolvedRoute",redirect);
                     resolvedPaths.put(request.message.optString("target"),redirect);
@@ -357,6 +361,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(request==null){
             try{return GeckoResult.fromValue(new JSONObject().put("pollDelay",app.carRequested?450:2500));}catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}
         }
+        if(!request.previousDocument.isEmpty()&&request.previousDocument.equals(data.optString("documentId")))return GeckoResult.fromValue(null);
         if(!request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return GeckoResult.fromValue(null);
         long now=SystemClock.elapsedRealtime();
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>4500)){

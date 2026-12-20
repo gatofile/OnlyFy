@@ -64,7 +64,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final LruCache<Uri,Bitmap> art = new LruCache<>(96);
         final Set<Uri> artPending = new HashSet<>();
         final ExecutorService artWorkers = Executors.newFixedThreadPool(3);
-        final Runnable refreshArt=()->{if(!this.closed&&controller!=null){Screen top=getCarContext().getCarService(ScreenManager.class).getTop();if(top instanceof CatalogScreen)top.invalidate();}};
+        final Runnable refreshArt=()->{if(!this.closed&&controller!=null){Screen top=getCarContext().getCarService(ScreenManager.class).getTop();if(top instanceof CatalogScreen||top instanceof CatalogScreen.TrackRangesScreen)top.invalidate();}};
         int lastShuffle=-2,lastRepeat=-2;
         Bitmap artworkSource, artworkIcon;
         Bitmap currentArtwork(){
@@ -201,6 +201,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
             .setOnClickListener(callback::run).build();
     }
 
+    static GridSection nowPlayingTile(CarIcon image,Runnable callback) {
+        return new GridSection.Builder().setItemSize(GridSection.ITEM_SIZE_LARGE)
+            .addItem(new GridItem.Builder().setTitle("Now playing").setImage(image,GridItem.IMAGE_TYPE_LARGE)
+                .setOnClickListener(callback::run).build()).build();
+    }
+
     private static CarIcon icon(CarContext c,int res) {
         return new CarIcon.Builder(IconCompat.createWithResource(c,res)).build();
     }
@@ -315,11 +321,21 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     items=CarBrowseBridge.items(response);
                     JSONObject continuation=response.optJSONObject("nextCursor");
                     nextCursor=continuation!=null&&!cursor.toString().equals(continuation.toString())?continuation:null;
+                    prefetchTracks();
                 }
                 invalidate();
                 Screen top=getScreenManager().getTop();
                 if(top instanceof TrackRangesScreen)top.invalidate();
             }));
+        }
+        private void prefetchTracks(){
+            if(nextCursor==null||destroyed||session.closed)return;
+            int token=generation;
+            session.ui.post(()->{
+                if(destroyed||session.closed||token!=generation)return;
+                Screen top=getScreenManager().getTop();
+                if(top==this||top instanceof TrackRangesScreen)loadMoreSongs();
+            });
         }
         void load() {
             if(destroyed||session.closed||session.controller==null||loading)return;
@@ -336,6 +352,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     if(ok){items=CarBrowseBridge.items(response);nextCursor=response.optJSONObject("nextCursor");listSignature=String.valueOf(response.optJSONArray("items"));session.loadArtwork(items);}
                     else {items=Collections.emptyList();nextCursor=null;}
                     loading=false;failed=!ok;
+                    if(ok)prefetchTracks();
                     invalidate();
                     // A header can mount before the song rows; keep Play available
                     // and refresh the details once more without another tap.
@@ -449,8 +466,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     b.addSection(section.build());
                 }
             } else {
+                b.addSection(nowPlayingTile(session.playingIcon(getCarContext()),session::player));
+                gridBudget--;
                 // Consecutive groups preserve the page's actual section order.
-                int remaining=24;
+                int remaining=23;
                 for(int offset=0;offset<display.size()&&remaining>0;){
                     MediaBrowser.MediaItem first=display.get(offset);
                     String heading=group(first.getDescription(),"");

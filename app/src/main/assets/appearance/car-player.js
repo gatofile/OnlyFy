@@ -18,6 +18,7 @@
     return pauseLabel(globalButton()) || [...document.querySelectorAll("audio")].some(a => !a.paused && !a.ended);
   };
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const documentId=Date.now().toString(36)+":"+Math.random().toString(36).slice(2);
   let port, active, lastResult;
   // A Gecko background message can stall indefinitely during startup.
   // Time-limit it and retry through the other existing native transport.
@@ -270,7 +271,7 @@
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();
         else document.querySelectorAll("audio").forEach(a=>a.pause());
       }
-    } else { lastResult={id:token.id,...result,modes:modes()}; send(lastResult); }
+    } else { lastResult={id:token.id,...result,documentId,modes:modes()}; send(lastResult); }
     active=null;
   }
   let started=false;
@@ -280,7 +281,7 @@
       port=browser.runtime.connectNative("onlyfy_car");
       port.onMessage.addListener(command);
       port.onDisconnect.addListener(()=>{port=null;});
-      port.postMessage({ready:true,modes:modes()});
+      port.postMessage({ready:true,documentId,modes:modes()});
     } catch (_) { port=null; }
     poll();
   }
@@ -296,7 +297,7 @@
           const rows=globalThis.onlyfyLibrarySnapshot?.();
           if(rows?.length)snapshot=rows;
         }
-        const message=decodeMessage(await rpc({type:"poll",route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})}));
+        const message=decodeMessage(await rpc({type:"poll",documentId,route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})}));
         if(message?.pollDelay)delay=message.pollDelay;
         else if(message) command(message);
       }
