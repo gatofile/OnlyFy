@@ -1197,26 +1197,45 @@ async function testNativeNowPlaying(browser) {
           setTimeout(()=>{
             const image = document.querySelector('#art');
             image.src = image.src.split('#')[0] + '#swipe-' + index;
-          },100);
+          },index === 1 ? 750 : 100);
         };
         document.querySelector('[data-testid="control-button-skip-forward"]').onclick=()=>skip('next');
         document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>skip('previous');
       });
       const art = await custom.locator('[data-onlyfy-now-playing-art]').boundingBox();
+      const coverFrame = custom.locator('[data-onlyfy-now-playing-cover]');
+      const originalFrame = await coverFrame.boundingBox();
       const client = await page.context().newCDPSession(page);
       const x = art.x + art.width / 2, y = art.y + art.height / 2;
       for (const [index,[dx,dy]] of [[-60,0],[0,-60],[60,0],[0,60],[10,10]].entries()) {
         await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
         await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy}]});
         assert.match(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>el.style.transform),/translate3d/);
+        assert.ok(await coverFrame.evaluate(cover=>{
+          const frame = cover.getBoundingClientRect();
+          const image = cover.firstElementChild.getBoundingClientRect();
+          return image.left <= frame.left + 1 && image.top <= frame.top + 1 &&
+            image.right >= frame.right - 1 && image.bottom >= frame.bottom - 1;
+        }),'Artwork should cover all four edges while dragging');
         await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         if (index < 4) {
           assert.equal(await page.evaluate(()=>window.coverSkips.length),index+1,'Release must skip without waiting for the animation');
+          if (index === 0) {
+            await page.waitForTimeout(500);
+            assert.equal(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>getComputedStyle(el).transform),'none');
+            assert.equal(await custom.locator('[data-onlyfy-outgoing-cover]').count(),0);
+          }
           await custom.locator('[data-onlyfy-outgoing-cover]').waitFor();
           await page.waitForFunction(i=>document.querySelector('[data-onlyfy-now-playing-art]').src.endsWith('#swipe-'+i),index+1);
         }
         await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-now-playing-art]').getAnimations().length);
       }
+      await page.evaluate(()=>{
+        document.querySelector('[data-testid="context-item-link"]').textContent =
+          'A longer track title that wraps across two lines on this viewport';
+      });
+      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-title]').textContent.includes('longer track title'));
+      assert.deepEqual(await coverFrame.boundingBox(),originalFrame,'Wrapping the new title should not move the cover');
       assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','next','previous','previous']);
       await page.emulateMedia({reducedMotion:'reduce'});
       await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
