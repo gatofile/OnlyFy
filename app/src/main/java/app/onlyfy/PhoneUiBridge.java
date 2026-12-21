@@ -3,12 +3,14 @@ package app.onlyfy;
 import android.net.Uri;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.WebExtension;
 
 final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.PortDelegate {
     private final FyApp app;
     private WebExtension.Port port;
     private boolean menuOpen;
+    private int nextProbe, lastPong;
 
     PhoneUiBridge(FyApp app) {
         this.app = app;
@@ -30,13 +32,28 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
     @Override public void onPortMessage(Object message, WebExtension.Port from) {
         if (from == port && message instanceof JSONObject) {
             JSONObject state = (JSONObject)message;
-            menuOpen = state.optBoolean("menuOpen");
-            if (state.optBoolean("pageReady")) {
-                app.phonePageReady = true;
-                MainActivity phone = app.activity.get();
-                if (phone != null) phone.showStartupState();
+            if (state.has("pong")) {
+                lastPong = state.optInt("pong");
+                return;
             }
+            menuOpen = state.optBoolean("menuOpen");
+            if (state.optBoolean("pageReady")) markPageReady();
         }
+    }
+
+    @Override public GeckoResult<Object> onMessage(String nativeApp, Object message, WebExtension.MessageSender sender) {
+        if ("onlyfy_phone_bg".equals(nativeApp) && sender.session==null && message instanceof JSONObject) {
+            Uri origin=Uri.parse(((JSONObject)message).optString("source"));
+            if (("https".equals(origin.getScheme()) && "open.spotify.com".equals(origin.getHost()))
+                || app.isCarFixture(origin)) markPageReady();
+        }
+        return GeckoResult.fromValue(null);
+    }
+
+    private void markPageReady() {
+        app.phonePageReady = true;
+        MainActivity phone = app.activity.get();
+        if (phone != null) phone.showStartupState();
     }
 
     @Override public void onDisconnect(WebExtension.Port from) {
@@ -45,6 +62,19 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
             menuOpen = false;
         }
     }
+
+    int probe(boolean refresh) {
+        if (port == null) return 0;
+        int id = ++nextProbe;
+        try {
+            port.postMessage(new JSONObject().put("type", "probe").put("id", id).put("refresh", refresh));
+            return id;
+        } catch (JSONException | RuntimeException error) {
+            return 0;
+        }
+    }
+
+    boolean responded(int id) { return lastPong == id; }
 
     boolean dismissMenu() {
         return menuOpen && send("back");

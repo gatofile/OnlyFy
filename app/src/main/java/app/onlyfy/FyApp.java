@@ -256,6 +256,7 @@ public final class FyApp extends Application {
             session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy_car");
             session.getWebExtensionController().setMessageDelegate(extension, phoneUi, "onlyfy_phone");
             extension.setMessageDelegate(carBrowse,"onlyfy_car_bg");
+            extension.setMessageDelegate(phoneUi,"onlyfy_phone_bg");
         }
         extension.setTabDelegate(new WebExtension.TabDelegate() {});
         startPageWhenProtected();
@@ -319,6 +320,16 @@ public final class FyApp extends Application {
             startPageWhenProtected();
         }
         MainActivity a = activity.get(); if (a != null) a.showStartupState();
+    }
+
+    void browserProcessStopped() {
+        playing=false;
+        media=null;
+        mediaFeatures=0;
+        artworkGeneration++;
+        if (playback!=null) playback.stop();
+        PlaybackService.refresh();
+        PlaybackService.ended();
     }
 
     void cancelFocusResume() { if (playback != null) playback.cancelResume(); }

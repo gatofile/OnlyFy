@@ -133,6 +133,18 @@ const {chromium}=require("playwright-core");
    const stable=await req("browse","library");
    assert.ok(stable.items.some(row=>row.path==="/artist/juice"),"Artists remain available when reopening Library");
  }
+ await page.evaluate(()=>{
+   const duplicate=document.createElement("div");
+   duplicate.dataset.testid="library-list";
+   duplicate.innerHTML='<a href="/artist/seen">Already rendered artist</a>';
+   document.body.append(duplicate);
+   const filter=[...document.querySelectorAll('#Desktop_LeftSidebar_Id button')].find(button=>button.textContent==="Artists");
+   filter.setAttribute("aria-pressed","true");
+   const original=filter.onclick;
+   filter.onclick=event=>{duplicate.remove(); original(event);};
+ });
+ const captured=await req("browse","library");
+ assert.ok(captured.items.some(item=>item.path==="/artist/seen"),"Keep artists already rendered before clearing the filter");
  await page.evaluate(()=>openEntity('/'));
  const artistWhilePlaying=await page.evaluate(()=>onlyfyCatalog({
    action:"browse",target:"/artist/juice",entry:{source:"library"}

@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.48.01b";
+  const APP_VERSION = "1.5.49.00b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1879,7 +1879,7 @@
     const content = main && [...main.querySelectorAll(contentSelector)].find(visible);
     const busy = main?.closest('[aria-busy="true"]') ||
       (main && [...main.querySelectorAll('[role="progressbar"],[data-testid*="skeleton" i],[aria-busy="true"]')].some(visible));
-    const ready = document.readyState === "complete" && (visible(login) || (content && !busy));
+    const ready = document.readyState !== "loading" && (visible(login) || (content && !busy));
     if (!ready) {
       startupCandidate = null;
       return false;
@@ -1889,24 +1889,31 @@
       const rect = img.getBoundingClientRect();
       return rect.width && rect.height && rect.bottom>0 && rect.top<innerHeight;
     });
-    if (imagePending) {
-      startupCandidate = null;
-      return false;
-    }
+    // Slow artwork must not keep an otherwise ready player behind the splash.
     const anchor = visible(login) ? login : content;
     if (startupCandidate?.anchor !== anchor || startupCandidate.path !== location.pathname) {
       startupCandidate = {anchor,path:location.pathname,since:performance.now()};
       setTimeout(scheduleScan,550);
+      if (imagePending) setTimeout(scheduleScan,3000);
       return false;
     }
-    startupSettled = performance.now()-startupCandidate.since >= 500;
+    const age = performance.now()-startupCandidate.since;
+    startupSettled = age >= (imagePending ? 2800 : 500);
     return startupSettled;
   }
 
   function syncPhoneMenuState() {
-    if (!phonePort) return;
-    const menuOpen = !!phoneMenu();
     const pageReady = startupPageReady();
+    if (!phonePort) {
+      if (pageReady && reportedPhoneState !== "ready-via-background" && browser.runtime?.sendMessage) {
+        reportedPhoneState = "ready-via-background";
+        browser.runtime.sendMessage({onlyfyPhoneReady:true}).catch(()=>{
+          if (reportedPhoneState === "ready-via-background") reportedPhoneState = null;
+        });
+      }
+      return;
+    }
+    const menuOpen = !!phoneMenu();
     const state = menuOpen + ":" + pageReady;
     if (state === reportedPhoneState) return;
     try {
@@ -1918,6 +1925,7 @@
   }
 
   function connectPhoneUi() {
+    if (phonePort) return;
     try {
       phonePort = browser.runtime?.connectNative?.("onlyfy_phone") || null;
       if (!phonePort) return;
@@ -1925,9 +1933,22 @@
         if (message?.type === "back") {
           phoneMenu()?.();
           scheduleScan();
+        } else if (message?.type === "probe") {
+          if (message.refresh) {
+            reportedPhoneState = null;
+            scheduleScan();
+          }
+          phonePort?.postMessage({pong:message.id});
         }
       });
-      phonePort.onDisconnect.addListener(()=>{ phonePort = null; reportedPhoneState = null; });
+      reportedPhoneState = null;
+      const connectedPort = phonePort;
+      phonePort.onDisconnect.addListener(()=>{
+        if (phonePort !== connectedPort) return;
+        phonePort = null;
+        reportedPhoneState = null;
+        setTimeout(() => { if (!document.hidden) connectPhoneUi(); },1000);
+      });
       syncPhoneMenuState();
     } catch (_) { phonePort = null; }
   }
@@ -2019,8 +2040,14 @@
       repairViewport();
     };
     window.addEventListener("resize", repairViewport);
-    window.addEventListener("pageshow",()=>{repairViewport();loadSetting();});
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){repairViewport();loadSetting();}});
+    const refreshVisiblePage = () => {
+      if (document.hidden) return;
+      connectPhoneUi();
+      repairViewport();
+      loadSetting();
+    };
+    window.addEventListener("pageshow",refreshVisiblePage);
+    document.addEventListener("visibilitychange",refreshVisiblePage);
     window.visualViewport?.addEventListener("resize", repairViewport);
     window.visualViewport?.addEventListener("scroll", scheduleScan);
     document.addEventListener("focusin", event => {

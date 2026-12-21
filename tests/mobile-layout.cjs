@@ -73,8 +73,9 @@ async function test(browser) {
       if(name!=="onlyfy_phone") throw new Error("Unexpected native port");
       return {
         onMessage:{addListener:listener=>window.receivePhoneMessage=listener},
-        onDisconnect:{addListener:()=>{}},
+        onDisconnect:{addListener:listener=>window.disconnectPhonePort=listener},
         postMessage:state=>{
+          if ("pong" in state) {window.phonePong=state.pong; return;}
           window.reportedPhoneMenu=state.menuOpen;
           window.reportedPageReady=state.pageReady;
         }
@@ -104,6 +105,13 @@ async function test(browser) {
   assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
   await page.locator('#startup-track').evaluate(el=>el.removeAttribute('aria-busy'));
   await page.waitForFunction(()=>window.reportedPageReady);
+  await page.evaluate(() => {
+    window.oldPhoneListener = window.receivePhoneMessage;
+    window.disconnectPhonePort();
+  });
+  await page.waitForFunction(()=>window.receivePhoneMessage!==window.oldPhoneListener);
+  await page.evaluate(()=>window.receivePhoneMessage({type:"probe",id:9,refresh:true}));
+  await page.waitForFunction(()=>window.phonePong===9 && window.reportedPageReady);
   assert.equal(await page.locator('#footer-slot').isVisible(),false);
   assert.ok(await page.locator('footer.Root__now-playing-bar').isVisible());
   await page.evaluate(()=>document.querySelectorAll('#ready-heading,#footer-slot,#startup-track').forEach(el=>el.remove()));

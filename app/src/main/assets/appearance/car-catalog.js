@@ -8,7 +8,8 @@
     const control=document.querySelector("#onlyfy-library")?.getAttribute?.("aria-controls");
     const selectors=['#Desktop_LeftSidebar_Id','[data-testid="your-library"]','[data-testid="left-sidebar"]','[data-testid="library-sidebar"]','.Root__nav-bar','#Desktop_Sidebar_Id','[data-testid="library"]',
       '[data-testid="your-library-items"]','[data-testid="library-item-list"]','[data-testid="library-list"]','[role="grid"][aria-label*="library" i]','[role="grid"][aria-label*="biblioteca" i]','[role="list"][aria-label*="library" i]','[data-testid="library-content"]','[data-testid="library-items"]','[data-testid="your-library-content"]','[aria-label="Your Library" i]:not(button)','[aria-label="A tua biblioteca" i]:not(button)'];
-    return [...new Set([control && document.getElementById?.(control),...selectors.map(selector=>document.querySelector(selector))].filter(Boolean))];
+    const mounted=[...document.querySelectorAll(selectors.join(","))];
+    return [...new Set([control && document.getElementById?.(control),...mounted].filter(Boolean))];
   };
   const library = () => {
     const roots=libraryRoots();
@@ -28,7 +29,9 @@
   const label = el => clean(el?.getAttribute("aria-label") || el?.textContent || el?.getAttribute("title"));
   const libraryFilters={playlists:/^(?:playlists|listas de reprodu[çc][ãa]o)$/i,artists:/^(?:artists|artistas)$/i,albums:/^(?:albums|álbuns|albuns)$/i,
     podcasts:/^(?:podcasts(?: & shows)?|podcasts e programas)$/i,audiobooks:/^(?:audiobooks|audiolivros)$/i};
-  const libraryFilterControls=()=>[...new Set(libraryRoots().flatMap(root=>[...root.querySelectorAll('button,[role=tab],[role=button]')]))];
+  const rendered = el => !el.closest?.('[hidden],[aria-hidden="true"]') &&
+    (!el.getClientRects || el.getClientRects().length);
+  const libraryFilterControls=()=>[...new Set(libraryRoots().flatMap(root=>[...root.querySelectorAll('button,[role=tab],[role=button]')]))].filter(rendered);
   const activeLibraryFilter=el=>["aria-pressed","aria-selected","data-selected"].some(name=>el.getAttribute(name)==="true");
   const selectedLibraryFilters=()=>libraryFilterControls().filter(el=>activeLibraryFilter(el)&&Object.values(libraryFilters).some(re=>re.test(label(el))));
   const isArtistEntry=row=>/^\/(?:artist|onlyfy-local\/artist)\//.test(row.path);
@@ -616,7 +619,14 @@
     const kind={playlists:"playlist",artists:"artist",albums:"album"}[target];
     const filterSelector='button,[role=tab],[role=button]';
     if(target==="library"){
+      // Capture rendered artists before changing the Library filter. Spotify may
+      // unmount a dedicated Artists list when switching back to all items.
       const selected=selectedLibraryFilters();
+      const artistsSelected=selected.some(filter=>libraryFilters.artists.test(label(filter)));
+      const shownArtists=new Map();
+      for(const rail of libraryRoots().filter(rendered)){
+        for(const entry of entries(rail,"artist","artists",artistsSelected))shownArtists.set(entry.path,entry);
+      }
       const clear=libraryFilterControls().find(el=>/^(clear|remove|reset) (all )?filters?$|^(limpar|remover) (os )?filtros?$/i.test(label(el)));
       if(selected.length){
         const before=entries(library(),null,target).map(row=>row.path).join("|");
@@ -628,8 +638,13 @@
       await waitFor(()=>entries(library(),null,target).length || library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]'),8500);
       const primary=library(),items=await collect(primary,null,target,false,progress,allowScroll);
       const all=new Map(items.map(item=>[item.path,item]));
-      for(const rail of libraryRoots()){
-        if(rail===primary||rail.getClientRects&&!rail.getClientRects().length)continue;
+      const addArtist=entry=>{
+        const realPath=entry.resolvedRoute||entry.path;
+        if(!all.has(realPath)&&![...all.values()].some(item=>(item.resolvedRoute||item.path)===realPath))
+          all.set(entry.path,entry);
+      };
+      for(const rail of libraryRoots().filter(rendered)){
+        if(rail===primary)continue;
         for(const entry of entries(rail,null,target))if(!all.has(entry.path))all.set(entry.path,entry);
       }
       if(![...all.values()].some(isArtistEntry)&&!currentToken?.cancelled){
@@ -640,20 +655,21 @@
           if(!wasActive)filter.click();
           try{
             const artistRail=await waitFor(()=>{
-              return libraryRoots().filter(rail=>!rail.getClientRects||rail.getClientRects().length).find(rail=>{
+              return libraryRoots().filter(rendered).find(rail=>{
                 const artists=entries(rail,"artist","artists",true);
                 const changed=entries(rail,null,target).map(row=>row.title).join("|")!==before;
                 return artists.length&&(wasActive||changed||artists.some(row=>row.path.startsWith("/artist/")));
               });
             },5500);
             for(const artist of await collect(artistRail,"artist","artists",true,null,allowScroll))
-              if(!all.has(artist.path))all.set(artist.path,artist);
+              addArtist(artist);
           }finally{
             if(!wasActive&&!currentToken?.cancelled)
               selectedLibraryFilters().find(el=>libraryFilters.artists.test(label(el)))?.click();
           }
         }
       }
+      for(const artist of shownArtists.values())addArtist(artist);
       return [...all.values()];
     }
     for(const element of root.querySelectorAll(filterSelector)) {

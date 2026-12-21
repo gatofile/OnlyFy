@@ -25,7 +25,12 @@ public final class MainActivity extends Activity {
     private TextView startupBrandName;
     private boolean fullscreen, showingOptions, mobileLayout;
     private boolean phoneVisible, viewAttached, startupSlow;
-    private final Runnable startupWatchdog=()->{if(!isFinishing() && app!=null && !app.phonePageReady){startupSlow=true;showStartupState();}};
+    private boolean viewComposited, startupRetried, foreground;
+    private String lastWebDocument;
+    private int webProbe, missedWebProbes;
+    private final Runnable startupWatchdog = this::checkStartup;
+    private final Runnable webMonitor = this::checkWebView;
+    private final Runnable webProbeTimeout = this::checkWebProbe;
     private LinearLayout miniPlayer;
     private TextView miniTitle, miniArtist, miniPlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -50,7 +55,6 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this); root.setBackgroundColor(STARTUP_COLOR);
         view = new GeckoView(this);
         view.setBackgroundColor(STARTUP_COLOR);
-        view.coverUntilFirstPaint(STARTUP_COLOR);
         FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(-1,-1);
         
         root.addView(view, webParams);
@@ -92,12 +96,14 @@ public final class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
         app.initialize();
-        app.releaseCarDisplay();
-        view.setSession(app.session);
-        viewAttached=true;
         app.session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override public void onLocationChange(GeckoSession s, String url, List<GeckoSession.PermissionDelegate.ContentPermission> permissions, Boolean hasGesture) {
-                if (url != null && allowed(url)) showingOptions = false;
+                if (url != null && allowed(url)) {
+                    showingOptions = false;
+                    Uri uri = Uri.parse(url);
+                    if ("https".equals(uri.getScheme()) && "open.spotify.com".equals(uri.getHost()))
+                        lastWebDocument = url;
+                }
             }
             @Override public void onCanGoBack(GeckoSession s, boolean value) { app.canGoBack = value; }
             @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest request) {
@@ -130,6 +136,12 @@ public final class MainActivity extends Activity {
             }
         });
         app.session.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override public void onFirstComposite(GeckoSession s) {
+                if (viewAttached && s == view.getSession()) {
+                    viewComposited = true;
+                    showStartupState();
+                }
+            }
             @Override public void onFirstContentfulPaint(GeckoSession s) {
                 app.pagePainted = true; showStartupState();
             }
@@ -151,11 +163,8 @@ public final class MainActivity extends Activity {
                     setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 }
             }
-            @Override public void onCrash(GeckoSession s) {
-                new OnlyFyDialog.Builder(MainActivity.this).setTitle("Playback stopped")
-                    .setMessage("The browser engine stopped. Reopen OnlyFy to continue; your sign-in is saved.")
-                    .setPositiveButton("Close", (d,w) -> { finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()); }).show();
-            }
+            @Override public void onCrash(GeckoSession s) { recoverClosedBrowser(); }
+            @Override public void onKill(GeckoSession s) { recoverClosedBrowser(); }
         });
         app.session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             private boolean standaloneDocument;
@@ -358,15 +367,92 @@ public final class MainActivity extends Activity {
         applyBranding(enabled);
     }
 
+    private boolean webPageVisible() {
+        return app.navigationStarted && app.phonePageReady && viewComposited && app.error == null;
+    }
+
+    private void activatePhoneBrowser() {
+        if (!foreground || !viewAttached || !app.session.isOpen()) return;
+        app.session.setActive(true);
+        app.session.setFocused(true);
+        if (app.navigationStarted) app.runtime.getWebExtensionController().setTabActive(app.session, true);
+    }
+
+    private void checkStartup() {
+        if (!foreground || isFinishing() || webPageVisible()) return;
+        if (app.navigationStarted && !app.playing && !startupRetried) {
+            startupRetried = true;
+            reloadBrowser();
+        } else {
+            startupSlow = true;
+            showStartupState();
+        }
+    }
+
+    private void reloadBrowser() {
+        startupSlow = false;
+        app.phonePageReady = false;
+        app.pagePainted = false;
+        missedWebProbes = 0;
+        webProbe = 0;
+        if (!app.session.isOpen()) {
+            app.session.open(app.runtime);
+            String url = lastWebDocument != null ? lastWebDocument : app.lastSpotifyNavigation;
+            app.openSpotifyLink(url != null ? url : "https://open.spotify.com/");
+        } else {
+            app.session.reload();
+        }
+        activatePhoneBrowser();
+        showStartupState();
+        ui.removeCallbacks(startupWatchdog);
+        ui.postDelayed(startupWatchdog, 18_000L);
+    }
+
+    private void recoverClosedBrowser() {
+        app.browserProcessStopped();
+        app.phonePageReady = false;
+        app.pagePainted = false;
+        viewComposited = false;
+        startupSlow = true;
+        showStartupState();
+        if (foreground && !startupRetried) {
+            startupRetried = true;
+            ui.post(() -> {
+                if (foreground && !app.closing && !app.session.isOpen()) reloadBrowser();
+            });
+        }
+    }
+
+    private void checkWebView() {
+        if (!foreground || app.closing) return;
+        webProbe = webPageVisible() && !showingOptions ? app.phoneUi.probe(false) : 0;
+        if (webProbe != 0) ui.postDelayed(webProbeTimeout, 3500L);
+        ui.postDelayed(webMonitor, 15_000L);
+    }
+
+    private void checkWebProbe() {
+        if (!foreground || webProbe == 0 || !webPageVisible()) return;
+        if (app.phoneUi.responded(webProbe)) {
+            missedWebProbes = 0;
+        } else {
+            activatePhoneBrowser();
+            if (++missedWebProbes >= 2 && !app.playing && !startupRetried && !showingOptions) {
+                startupRetried = true;
+                reloadBrowser();
+            }
+        }
+        webProbe = 0;
+    }
+
     void showStartupState() {
         if (startup == null) return;
-        startup.setVisibility(app.navigationStarted && app.phonePageReady && app.error == null ? View.GONE : View.VISIBLE);
+        startup.setVisibility(webPageVisible() ? View.GONE : View.VISIBLE);
         startupStatus.setText(app.error != null ? app.error + "\n\nTap to retry" : startupSlow ? "Still loading… Tap to retry" : "Loading…");
         startup.setOnClickListener(v -> {
             if(app.error!=null && !app.loading){app.installExtensions();startupSlow=false;}
-            else if(startupSlow && app.navigationStarted && !app.playing){startupSlow=false;app.session.reload();}
+            else if(startupSlow && app.navigationStarted && !app.playing){reloadBrowser();return;}
             showStartupState();
-            ui.removeCallbacks(startupWatchdog);ui.postDelayed(startupWatchdog,15_000L);
+            ui.removeCallbacks(startupWatchdog);ui.postDelayed(startupWatchdog,18_000L);
         });
     }
 
@@ -668,8 +754,9 @@ public final class MainActivity extends Activity {
         phoneVisible=true;
         if (!viewAttached) {
             app.releaseCarDisplay();
-            view.setSession(app.session);
+            viewComposited=false;
             viewAttached=true;
+            view.setSession(app.session);
         }
         restorePhoneViewport();
         view.post(this::restorePhoneViewport);
@@ -684,12 +771,35 @@ public final class MainActivity extends Activity {
             updates.resume();
         }
         startService(new Intent(this, TaskLifecycleService.class));
+        foreground=true;
+        startupRetried=false;
+        missedWebProbes=0;
         app.session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
-        app.session.setActive(true);
-        app.session.setFocused(true);
-        showStartupState();ui.removeCallbacks(startupWatchdog);ui.postDelayed(startupWatchdog,15_000L);
+        if (!app.session.isOpen() && app.navigationStarted) reloadBrowser();
+        activatePhoneBrowser();
+        view.post(() -> {
+            activatePhoneBrowser();
+            if (foreground) app.phoneUi.probe(true);
+        });
+        showStartupState();
+        ui.removeCallbacks(startupWatchdog);
+        ui.postDelayed(startupWatchdog,18_000L);
+        ui.postDelayed(webMonitor,6000L);
     }
-    @Override protected void onPause() { updates.pause(); app.session.setFocused(false); super.onPause(); }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) activatePhoneBrowser();
+    }
+
+    @Override protected void onPause() {
+        foreground=false;
+        ui.removeCallbacks(webMonitor);
+        ui.removeCallbacks(webProbeTimeout);
+        ui.removeCallbacks(startupWatchdog);
+        updates.pause();
+        app.session.setFocused(false);
+        super.onPause();
+    }
     @Override protected void onStop() {
         phoneVisible=false;
         if (app.carRequested && !app.closing) app.ensureCarDisplay();

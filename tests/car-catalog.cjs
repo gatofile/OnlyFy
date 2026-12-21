@@ -21,7 +21,7 @@ const repeatButton={disabled:false,getAttribute:name=>name==='aria-label'?['Enab
 let queueOpen=false,queueReady=false;
 const queueButton={click(){queueOpen=true;setTimeout(()=>queueReady=true,180);}};
 const queuePanel={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]'?(queueReady?[track]:[]):[],querySelector:()=>null};
-const document={querySelector:s=>s.includes('control-button-queue')?queueButton:s.includes('queue-panel')?(queueOpen?queuePanel:null):s.includes('control-button-shuffle')?shuffleButton:s.includes('control-button-repeat')?repeatButton:s==='#onlyfy-library'?shortcut:s.includes('Desktop_LeftSidebar_Id')?library:s.includes('main-view')?main:null,querySelectorAll:s=>[...list,track]};
+const document={querySelector:s=>s.includes('control-button-queue')?queueButton:s.includes('queue-panel')?(queueOpen?queuePanel:null):s.includes('control-button-shuffle')?shuffleButton:s.includes('control-button-repeat')?repeatButton:s==='#onlyfy-library'?shortcut:s.includes('Desktop_LeftSidebar_Id')?library:s.includes('main-view')?main:null,querySelectorAll:s=>s.includes("Desktop_LeftSidebar_Id")?[library]:[...list,track]};
 const context={window,document,location,URL,history:{pushState(a,b,p){location.pathname=p;main.textContent=p;}},PopStateEvent:class{},getComputedStyle:()=>({overflowY:'visible'}),setTimeout,Date,Map,browser:{runtime:{connectNative:application=>{assert.match(application,/^\w+(\.\w+)*$/);return {onMessage:{addListener:fn=>listener=fn},postMessage:msg=>{if(msg.ready)handshake=true;else if(!msg.type)sent(msg)}}}}}};
 context.globalThis=context;
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/appearance/car-catalog.js','utf8'),context);
