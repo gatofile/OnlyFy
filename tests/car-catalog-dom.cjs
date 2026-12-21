@@ -143,6 +143,27 @@ const {chromium}=require("playwright-core");
    action:"browse",target:"/artist/missing",entry:{source:"library"}
  },{preservePlayback:true}));
  assert.deepEqual(missingArtistWhilePlaying,{ok:false,preservePlayback:true});
+ const revisitedArtist=await page.evaluate(async ()=>{
+   openEntity("/");
+   document.querySelectorAll('a[href="/artist/juice"]').forEach(link=>link.remove());
+   const input=document.createElement("input");
+   input.dataset.testid="search-input";
+   input.oninput=()=>{
+     history.pushState({},"","/search/"+encodeURIComponent(input.value));
+     document.querySelector("main").innerHTML='<section><a href="/artist/juice">Juice WRLD</a></section>';
+   };
+   document.body.append(input);
+   try {
+     const before=window.playCount;
+     const result=await onlyfyCatalog({
+       action:"browse",target:"/artist/juice",entry:{source:"/",title:"Juice WRLD"}
+     },{preservePlayback:true});
+     return {result,pathname:location.pathname,untouched:window.playCount===before};
+   } finally { input.remove(); }
+ });
+ assert.ok(revisitedArtist.result.items.some(item=>item.path==="/track/lucid"));
+ assert.equal(revisitedArtist.pathname,"/artist/juice", "Reopening an artist must load the real Spotify page");
+ assert.equal(revisitedArtist.untouched,true,"Opening the artist must not start another song");
  let artist=await req("browse","/artist/juice");
  assert.deepEqual(artist.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
  assert.ok(artist.items.filter(x=>!x.playAll).every(x=>x.path.includes("/track/")));

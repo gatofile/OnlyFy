@@ -1058,12 +1058,17 @@
       }
       if(request.action==="browse"||request.action==="browsePage"){
         const listed=path(target);
-        if(listed&&detailPath(listed)&&["library","playlists","albums","artists"].includes(request.entry?.source)&&!sameRoute(route(),listed)){
-          // An artist link may only mount after opening the sidebar filter.
+        const source=request.entry?.source;
+        const librarySource=["library","playlists","albums","artists"].includes(source);
+        if(listed&&detailPath(listed)&&!sameRoute(route(),listed)){
           if(token.preservePlayback&&listed.startsWith("/artist/")){
-            if(!candidates(document).some(node=>itemPath(node)===listed))
-              await libraryBrowse("artists",null,false);
-          }else throw new NavigationNeeded(listed);
+            const artistIsRendered=()=>candidates(document).some(node=>itemPath(node)===listed);
+            if(librarySource&&!artistIsRendered())await libraryBrowse("artists",null,request.allowScroll===true);
+            if(!artistIsRendered()&&request.entry?.title){
+              const query="/search/"+encodeURIComponent(request.entry.title);
+              if(await navigate(query))await waitFor(artistIsRendered,3000);
+            }
+          }else if(librarySource) throw new NavigationNeeded(listed);
         }
         nextCursor=null;
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
