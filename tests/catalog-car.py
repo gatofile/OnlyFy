@@ -42,6 +42,8 @@ elif gradle_version == '1.5.49.08':
     extension_version = '1.5.49.8.1'
 elif gradle_version == '1.5.49.14b2':
     extension_version = '1.5.49.14.2'
+elif gradle_version == '1.5.49.15':
+    extension_version = '1.5.49.15.1'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
     assert ext['version'] == extension_version
