@@ -1118,7 +1118,10 @@ async function testNativeNowPlaying(browser) {
         runtime:{connectNative:()=>({
           onMessage:{addListener:callback=>window.phoneMessage=callback},
           onDisconnect:{addListener:()=>{}},
-          postMessage:message=>{ if (message.homeOpened) window.launchHomeAcknowledged = true; }
+          postMessage:message=>{
+            if (message.homeOpened) window.launchHomeAcknowledged = true;
+            if (message.playbackStalled) window.stalledPlayback = message;
+          }
         })}
       };
       window.prompt = () => null;
@@ -1135,6 +1138,12 @@ async function testNativeNowPlaying(browser) {
         home.before(wrapper);
         wrapper.append(home);
         home.style.cssText = 'width:48px;height:48px';
+        const search = document.querySelector('[data-testid="search-icon"]');
+        const searchWrapper = document.createElement('div');
+        search.before(searchWrapper);
+        searchWrapper.append(search);
+        searchWrapper.style.paddingInlineStart = '10px';
+        search.style.cssText = 'width:48px;height:48px';
       }
       document.body.insertAdjacentHTML('beforeend',`
         <ul role="menu" id="track-options"><li id="desktop-track"><button>Open in desktop app</button></li><li><button id="save-track">Save song</button></li></ul>
@@ -1158,6 +1167,12 @@ async function testNativeNowPlaying(browser) {
     await page.evaluate(()=>window.phoneMessage({phoneSurface:true}));
     for (const id of ['desktop-track','desktop-account','desktop-other']) await page.locator('#'+id).waitFor({state:'hidden'});
     for (const id of ['save-track','account-setting','view-track']) assert.ok(await page.locator('#'+id).isVisible());
+    await page.evaluate(()=>{
+      for (const id of ['track-options','account-setting','view-track']) {
+        const el = document.getElementById(id);
+        (id === 'track-options' ? el : el.parentElement).remove();
+      }
+    });
     await page.waitForTimeout(150);
     assert.equal(await custom.count(),0,'A saved Spotify panel should not open the custom player at startup');
     if (mobile) {
@@ -1173,6 +1188,23 @@ async function testNativeNowPlaying(browser) {
     await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').hidden = false);
     await custom.waitFor();
     assert.equal(await native.isVisible(),false);
+    if (mobile) {
+      await page.evaluate(()=>{
+        window.coverSkips=[];
+        document.querySelector('[data-testid="control-button-skip-forward"]').onclick=()=>window.coverSkips.push('next');
+        document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>window.coverSkips.push('previous');
+      });
+      const art = await custom.locator('[data-onlyfy-now-playing-art]').boundingBox();
+      const client = await page.context().newCDPSession(page);
+      const x = art.x + art.width / 2, y = art.y + art.height / 2;
+      for (const [dx,dy] of [[-60,0],[0,-60],[60,0],[0,60],[10,10]]) {
+        await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+        await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy}]});
+        await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      }
+      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','next','previous','previous']);
+      await client.detach();
+    }
     await custom.getByRole('button',{name:'Close Now Playing'}).click();
     await custom.waitFor({state:'detached'});
     await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').append(document.createElement('span')));
@@ -1193,6 +1225,21 @@ async function testNativeNowPlaying(browser) {
     await page.waitForURL('https://open.spotify.com/');
     await page.waitForFunction(()=>window.launchHomeAcknowledged);
     await custom.waitFor({state:'detached'});
+    if (mobile) {
+      await page.evaluate(()=>{
+        const play = document.querySelector('#play');
+        play.setAttribute('aria-label','Play');
+        window.playAttempts = 0;
+        play.onclick = () => window.playAttempts++;
+        const realNow = performance.now.bind(performance);
+        performance.now = () => realNow() + 61_000;
+      });
+      await page.locator('#play').click();
+      await page.waitForFunction(()=>window.playAttempts===2);
+      await page.waitForFunction(()=>window.stalledPlayback?.resumeTrack==='/track/4cOdK2wGLETKBW3PvgPWqT',{},{timeout:8000});
+      await page.evaluate(()=>window.phoneMessage({phoneSurface:true,resumeTrack:window.stalledPlayback.resumeTrack,path:'/'}));
+      await page.waitForFunction(()=>window.playAttempts===3);
+    }
     await page.close();
   }
   console.log('PASS: Spotify Now Playing redirects to the custom player in both phone layouts and stays closed in the car browser.');

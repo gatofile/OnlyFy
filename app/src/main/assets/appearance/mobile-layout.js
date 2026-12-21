@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.10b";
+  const APP_VERSION = "1.5.49.11b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -598,6 +598,18 @@
     }
     for (const group of groups) mark(group,"data-onlyfy-nav-shortcuts");
     shortcutGroups = groups;
+    const homeBox = home.getBoundingClientRect();
+    const libraryBox = shortcut.getBoundingClientRect();
+    const searchBox = search?.getBoundingClientRect();
+    if (homeBox.width && libraryBox.width && searchBox?.width) {
+      const gapMidpoint = homeBox.left < searchBox.left
+        ? (homeBox.right + searchBox.left) / 2 : (searchBox.right + homeBox.left) / 2;
+      const offset = parseFloat(shortcut.style.getPropertyValue("--of-library-offset")) || 0;
+      const next = Math.round((offset + gapMidpoint - (libraryBox.left + libraryBox.width / 2)) * 100) / 100;
+      if (Math.abs(next - offset) > 0.1) shortcut.style.setProperty("--of-library-offset",next+"px");
+    } else {
+      shortcut.style.removeProperty("--of-library-offset");
+    }
     if (libraryOpen) {
       expandLibrary(library);
       hideLibraryResizeButton(library);
@@ -865,6 +877,7 @@
   const PLAYER_TITLE = '[data-testid="context-item-info-title"],[data-testid="now-playing-track-title"]';
   const PLAYER_ARTIST = '[data-testid="context-item-info-artist"],[data-testid="now-playing-artist"]';
   function currentSong(player) {
+    if (!player) return null;
     const widget = player.querySelector('[data-testid="now-playing-widget"]') || player;
     return [...widget.querySelectorAll(PLAYER_TRACK)].find(link=>!link.closest('[data-onlyfy-now-playing-feature]')) ||
       widget.querySelector(PLAYER_TITLE);
@@ -953,6 +966,8 @@
     art.setAttribute("data-onlyfy-now-playing-art","");
     art.alt = "";
     art.src = image.currentSrc || image.src;
+    art.draggable = false;
+    installCoverSwipe(art,player);
     const feature = document.createElement("div");
     feature.setAttribute("data-onlyfy-now-playing-feature","");
     const title = document.createElement("a");
@@ -1186,6 +1201,26 @@
     '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],[aria-label^="next" i]',
     '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i]'
   ];
+  function installCoverSwipe(art,player) {
+    let start;
+    art.addEventListener("pointerdown",event=>{
+      if (!event.isPrimary || event.button !== 0 || event.pointerType === "mouse") return;
+      start = {id:event.pointerId,x:event.clientX,y:event.clientY};
+      art.setPointerCapture(event.pointerId);
+    });
+    for (const type of ["pointercancel","lostpointercapture"]) art.addEventListener(type,event=>{
+      if (start?.id === event.pointerId) start = null;
+    });
+    art.addEventListener("pointerup",event=>{
+      if (start?.id !== event.pointerId) return;
+      const x = event.clientX - start.x, y = event.clientY - start.y;
+      start = null;
+      const distance = Math.abs(x) >= Math.abs(y) ? x : y;
+      if (Math.abs(distance) < 40) return;
+      const button = player.querySelector(TRANSPORT_CONTROLS[distance < 0 ? 3 : 1]);
+      if (button && !button.disabled && button.getAttribute("aria-disabled") !== "true") button.click();
+    });
+  }
   let lastShuffleTap = null;
   function guardShuffleTap(event) {
     if (!enabled || !event.isTrusted) return;
@@ -1475,6 +1510,7 @@
     document.querySelectorAll("audio, video").forEach(media => {
       if (!watchedMedia.has(media)) {
         watchedMedia.add(media);
+        media.addEventListener("pause", ()=>{pausedAt = performance.now();});
         media.addEventListener("volumechange", () => {
           if (media.volume !== 1) media.volume = 1;
         });
@@ -1821,6 +1857,7 @@
       const pane=syncPlayerPane();
       const nativeNowPlaying = hasNativeNowPlaying();
       syncSongMenus(nativeNowPlaying);
+      syncResumeAfterReload();
       redirectNativeNowPlaying(nativeNowPlaying);
       syncQueueHeader(pane);
       addToActiveMenu();
@@ -2022,6 +2059,8 @@
       phonePort = browser.runtime?.connectNative?.("onlyfy_phone") || null;
       if (!phonePort) return;
       phonePort.onMessage.addListener(message=>{
+        if (typeof message?.resumeTrack === "string")
+          resumeAfterReload = {track:message.resumeTrack,path:message.path,expires:Date.now()+15000};
         if (message?.openHome && !requestedHome) {
           requestedHome = true;
           phoneInteracted = false;
@@ -2071,26 +2110,67 @@
     }, 0);
   }
 
+  const PLAY_PAUSE = '[data-testid="control-button-playpause"],[data-testid="play-pause-button"]';
+  const PAUSE_LABEL = /^(pause|pausar|pausa|mettre en pause|anhalten)\b/i;
   let playbackCheck;
-  function checkPlaybackStart(control) {
+  let pausedAt = performance.now();
+  let resumeAfterReload;
+
+  function transportPlaying(transport) {
+    return PAUSE_LABEL.test(normalized(transport?.getAttribute("aria-label"))) ||
+      navigator.mediaSession?.playbackState === "playing" ||
+      [...document.querySelectorAll("audio,video")].some(media=>!media.paused&&!media.ended&&media.readyState>=3);
+  }
+
+  function syncResumeAfterReload() {
+    if (!resumeAfterReload) return;
+    const {track,path,expires} = resumeAfterReload;
+    if (Date.now() >= expires || location.pathname !== path) {
+      resumeAfterReload = null;
+      return;
+    }
+    if (!phoneSurface || document.hidden) return;
+    const player = document.querySelector(PLAYER);
+    const transport = player?.querySelector(PLAY_PAUSE);
+    if (!transport || transport.disabled || transport.getAttribute("aria-disabled") === "true" ||
+        songPath(currentSong(player)) !== track) return;
+    resumeAfterReload = null;
+    if (!transportPlaying(transport)) {
+      checkPlaybackStart(transport,false);
+      transport.click();
+    }
+  }
+
+  function checkPlaybackStart(control,allowIdleRecovery = true) {
     clearTimeout(playbackCheck);
     const label=normalized(control.getAttribute("aria-label")||control.textContent);
+    const transportTap = control.matches(PLAY_PAUSE);
+    if (transportTap && PAUSE_LABEL.test(label)) pausedAt = performance.now();
     if (control.disabled || control.getAttribute("aria-disabled")==="true" ||
-        /^(pause|pausar|pausa|mettre en pause|anhalten)\b/i.test(label)) return;
-    const locationAtPlay=location.pathname;
-    playbackCheck=setTimeout(()=>{
-      if(document.hidden||location.pathname!==locationAtPlay)return;
-      const playing=()=>[...document.querySelectorAll("audio,video")].some(media=>!media.paused&&!media.ended&&media.readyState>=3);
-      let sessionPlaying=false;
-      try{sessionPlaying=navigator.mediaSession?.playbackState==="playing";}catch(_){}
-      const transport=document.querySelector('[data-testid="control-button-playpause"],[data-testid="play-pause-button"]');
-      const transportLabel=normalized(transport?.getAttribute("aria-label"));
-      if(playing()||sessionPlaying||/^(pause|pausar|pausa|mettre en pause|anhalten)\b/i.test(transportLabel))return;
+        PAUSE_LABEL.test(label)) return;
+    const path = location.pathname;
+    const track = transportTap && songPath(currentSong(control.closest(PLAYER)));
+    const idleResume = allowIdleRecovery && phoneSurface && track && performance.now() - pausedAt >= 60_000;
+    const check = (retry)=>{
+      if (document.hidden || location.pathname !== path) return;
+      const transport = document.querySelector(PLAY_PAUSE);
+      if (transportPlaying(transport)) return;
+      if (idleResume && (!transport || !transport.closest(PLAYER) ||
+          songPath(currentSong(transport.closest(PLAYER))) !== track)) return;
+      if (retry && transport && !transport.disabled && transport.getAttribute("aria-disabled") !== "true") {
+        transport.click();
+        playbackCheck = setTimeout(()=>check(false),4000);
+        return;
+      }
       try {
-        if(phonePort){phonePort.postMessage({playbackStalled:true});return;}
+        if (phonePort) {
+          phonePort.postMessage({playbackStalled:true,resumeTrack:idleResume ? track : null,path});
+          return;
+        }
       } catch (_) {}
       browser.runtime?.sendMessage?.({onlyfyPhonePlaybackStalled:true})?.catch(()=>{});
-    },10000);
+    };
+    playbackCheck = setTimeout(()=>check(idleResume),idleResume ? 2000 : 10000);
   }
 
   function start() {
@@ -2189,6 +2269,7 @@
       }
     }, true);
     document.addEventListener("click", event => {
+      if (event.isTrusted) resumeAfterReload = null;
       if (event.isTrusted && phoneSurface) phoneInteracted = true;
       if (opensExpandedPlayer(event.target)) {
         event.preventDefault();

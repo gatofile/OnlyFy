@@ -494,6 +494,18 @@ public final class MainActivity extends Activity {
         webProbe = 0;
     }
 
+    private long lastIdlePlaybackRecovery;
+
+    boolean recoverIdlePlayback() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!foreground || !webPageVisible() || showingOptions || !hasWindowFocus() ||
+                isFinishing() || isDestroyed() || app.playing || app.carRequested ||
+                (lastIdlePlaybackRecovery != 0 && now - lastIdlePlaybackRecovery < 60_000L)) return false;
+        lastIdlePlaybackRecovery = now;
+        ui.post(this::reloadBrowser);
+        return true;
+    }
+
     void offerPlaybackRecovery() {
         if(!foreground||!webPageVisible()||showingOptions||isFinishing()||isDestroyed()||
             !hasWindowFocus()||playbackRecovery!=null&&playbackRecovery.isShowing())return;

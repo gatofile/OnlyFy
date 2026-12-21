@@ -11,6 +11,8 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
     private WebExtension.Port port;
     private boolean menuOpen;
     private boolean homeRequested;
+    private JSONObject pendingResume;
+    private long resumeDeadline;
     private int nextProbe, lastPong;
 
     PhoneUiBridge(FyApp app) {
@@ -29,6 +31,14 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         menuOpen = false;
         incoming.setDelegate(this);
         updateSurface();
+        if (pendingResume != null && android.os.SystemClock.elapsedRealtime() < resumeDeadline) {
+            try {
+                incoming.postMessage(pendingResume);
+            } catch (RuntimeException ignored) {
+                // A disconnected document cannot receive the resume request.
+            }
+        }
+        pendingResume = null;
     }
 
     @Override public void onPortMessage(Object message, WebExtension.Port from) {
@@ -43,7 +53,21 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
                 return;
             }
             if (state.optBoolean("playbackStalled")) {
-                offerPlaybackRecovery();
+                String track = state.optString("resumeTrack");
+                String path = state.optString("path");
+                MainActivity phone = app.activity.get();
+                if (phone == null || !track.matches("/(?:track|episode)/[a-zA-Z0-9]+") ||
+                        !path.startsWith("/") || !phone.recoverIdlePlayback()) {
+                    offerPlaybackRecovery();
+                    return;
+                }
+                pendingResume = new JSONObject();
+                try {
+                    pendingResume.put("resumeTrack", track).put("path", path);
+                    resumeDeadline = android.os.SystemClock.elapsedRealtime() + 30_000L;
+                } catch (JSONException error) {
+                    pendingResume = null;
+                }
                 return;
             }
             menuOpen = state.optBoolean("menuOpen");
