@@ -1,7 +1,7 @@
 <resources>
     <string name="update_version_label">OnlyFy %1$s</string>
     <string name="update_available_title">Update available</string>
-    <string name="update_available_body">Your Spotify sign-in will stay in place after the update.</string>
+    <string name="update_available_body">Would you like to download this update? Your Spotify sign-in will stay in place.</string>
     <string name="update_download_action">Download update</string>
     <string name="update_downloading_title">Downloading update</string>
     <string name="update_progress_description">Update download progress</string>

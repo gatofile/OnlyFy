@@ -19,10 +19,12 @@ public final class FyApp extends Application {
     org.mozilla.geckoview.MediaSession media;
     private PlaybackController playback;
     private CarBrowserDisplay carDisplay;
-    boolean carRequested;
+    boolean carRequested, restorePhoneLayout;
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
-    private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT); } };
+    final PhoneUiBridge phoneUi = new PhoneUiBridge(this);
+    private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
+    boolean phonePageReady;
     String title = "Spotify", artist = "", error;
     double position, duration, playbackRate = 1;
     long positionUpdatedAt = SystemClock.elapsedRealtime(), mediaFeatures, artworkGeneration;
@@ -31,6 +33,11 @@ public final class FyApp extends Application {
     WeakReference<MainActivity> activity = new WeakReference<>(null);
     final Map<String, WebExtension> extensions = new LinkedHashMap<>();
     int pending;
+    private int extensionAttempt;
+    private boolean startupRetried;
+    private long lastHeadlessRecovery;
+    boolean savedMobileLayout(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("mobile_viewport",true);}
+    void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
     private String pendingSpotifyLink;
     // Accessible only to instrumentation of a debuggable APK; a release can
     // never accept a local origin as Spotify or change its startup address.
@@ -52,12 +59,11 @@ public final class FyApp extends Application {
         network.speculativeConnect("https://open.spotify.com/");
         network.speculativeConnect("https://accounts.spotify.com/");
         network.speculativeConnect("https://i.scdn.co/");
-        // Match the original 1.1.7 desktop edition exactly. Responsive styling is opt-in
-        // through the appearance extension; the browser viewport must remain desktop by default.
+        // Keep the desktop site and choose its viewport from the phone layout preference.
         session = new GeckoSession(new GeckoSessionSettings.Builder()
             .usePrivateMode(false).suspendMediaWhenInactive(false)
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
-            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
+            .viewportMode(savedMobileLayout()?GeckoSessionSettings.VIEWPORT_MODE_MOBILE:GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; PlaybackService.refresh(); }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
@@ -82,7 +88,7 @@ public final class FyApp extends Application {
                 playing = false; if (playback != null) playback.pause();
                 PlaybackService.refresh();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
-                session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+                session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
@@ -135,30 +141,85 @@ public final class FyApp extends Application {
     void ensureCarDisplay() {
         carRequested = true;
         initialize();
+        if(!session.isOpen())recoverCarBrowser(null);
         MainActivity phone = activity.get();
         if (phone != null && !phone.detachForCar()) {
-            session.setActive(true); return;
+            activateCarBrowser();
+            return;
         }
         if (carDisplay == null) {
             try {
                 carDisplay = new CarBrowserDisplay(this,session);
+                phoneUi.updateSurface();
+                restorePhoneLayout=true;
                 Log.i("OnlyFyCar","Private browser display attached");
             } catch (RuntimeException error) {
                 Log.e("OnlyFyCar","Cannot attach car display",error);
             }
         }
-        session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
-        session.setActive(true);
-        session.setFocused(true);
-        if (phone==null) session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
+        activateCarBrowser();
+        CarBrowserDisplay attached = carDisplay;
+        if (attached != null) ui.post(() -> {
+            if (carDisplay == attached && carRequested && !closing) activateCarBrowser();
+        });
+        if (phone!=null) return;
+        session.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override public void onCrash(GeckoSession session) { recoverHeadlessBrowser(); }
+            @Override public void onKill(GeckoSession session) { recoverHeadlessBrowser(); }
+        });
+        session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession session,String url) {
                 Log.i("OnlyFyCar","Car page start host="+android.net.Uri.parse(url).getHost());
             }
             @Override public void onPageStop(GeckoSession session,boolean success) {
                 Log.i("OnlyFyCar","Car page loaded="+success);
+                pagePainted=success;
                 session.setActive(true);
             }
         });
+    }
+
+    private void recoverHeadlessBrowser() {
+        browserProcessStopped();
+        carBrowse.browserClosed();
+        ui.post(()->{
+            long now=SystemClock.elapsedRealtime();
+            if(!closing&&carRequested&&activity.get()==null&&!session.isOpen()&&
+                (lastHeadlessRecovery==0||now-lastHeadlessRecovery>=15_000L)){
+                lastHeadlessRecovery=now;
+                releaseCarDisplay();
+                ensureCarDisplay();
+            }
+        });
+    }
+
+    boolean recoverCarBrowser(String route) {
+        if(closing||!carRequested||playing)return false;
+        if(!session.isOpen())session.open(runtime);
+        if(!navigationStarted){
+            if(!loading)installExtensions();
+            return false;
+        }
+        pagePainted=false;
+        phonePageReady=false;
+        activateCarBrowser();
+        String url=route==null||route.isEmpty()?lastSpotifyNavigation:"https://open.spotify.com"+route;
+        openSpotifyLink(url==null?"https://open.spotify.com/":url);
+        return true;
+    }
+
+    void refreshCarSurface(){
+        if(closing||!carRequested)return;
+        MainActivity phone=activity.get();
+        if(phone==null||!phone.isPhoneVisible())releaseCarDisplay();
+        ensureCarDisplay();
+    }
+
+    private void activateCarBrowser() {
+        session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
+        session.setActive(true);
+        session.setFocused(true);
+        if (navigationStarted) runtime.getWebExtensionController().setTabActive(session, true);
     }
 
     boolean hasCarDisplay() { return carDisplay != null; }
@@ -172,32 +233,58 @@ public final class FyApp extends Application {
     }
 
     void carDisconnected() {
+        if(carRequested)restorePhoneLayout=true;
         carRequested=false;
         releaseCarDisplay();
+        MainActivity phone=activity.get();
+        if(phone!=null)phone.restorePhoneViewport();
         if (!playing && session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
     }
 
     void installExtensions() {
         if (loading) return;
         error = null; loading = true; pending = 2;
-        runtime.getWebExtensionController().list().accept(installed -> ui.post(() -> useInstalled(installed)),
-            exception -> ui.post(() -> useInstalled(java.util.Collections.emptyList())));
+        final int attempt=++extensionAttempt;
+        ui.postDelayed(()->{
+            if(closing || !loading || extensionAttempt!=attempt)return;
+            loading=false;extensionAttempt++;
+            if(!startupRetried){startupRetried=true;installExtensions();return;}
+            error="Startup is taking longer than expected.";
+            MainActivity a=activity.get();if(a!=null)a.showStartupState();
+        },18_000L);
+        runtime.getWebExtensionController().list().accept(installed -> ui.post(() -> {if(extensionAttempt==attempt)useInstalled(installed);}),
+            exception -> ui.post(() -> {if(extensionAttempt==attempt)useInstalled(java.util.Collections.emptyList());}));
     }
 
     private void useInstalled(List<WebExtension> installed) {
-        reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", "1.76.0");
-        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", "1.5.0");
+        reuseOrInstall(installed, "ublock", "uBlock0@raymondhill.net", bundledExtensionVersion("ublock"));
+        reuseOrInstall(installed, "appearance", "appearance@onlyfy.app", bundledExtensionVersion("appearance"));
+    }
+
+    // The packaged manifest is the source of truth. Never reuse an older
+    // installed extension just because a previous app version expected it.
+    private String bundledExtensionVersion(String folder) {
+        try (java.io.InputStream input = getAssets().open(folder + "/manifest.json");
+             java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream()) {
+            byte[] chunk = new byte[4096];
+            for (int count; (count = input.read(chunk)) != -1;) buffer.write(chunk, 0, count);
+            return new org.json.JSONObject(buffer.toString("UTF-8")).getString("version");
+        } catch (Exception exception) {
+            Log.e("OnlyFy", "Cannot read bundled extension manifest: " + folder, exception);
+            // Do not reuse any installed version if the packaged version cannot be read.
+            return null;
+        }
     }
 
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
         for (WebExtension extension : installed) {
             if (id.equals(extension.id) && extension.metaData != null &&
-                version.equals(extension.metaData.version) && extension.metaData.disabledFlags == 0) {
+                version != null && version.equals(extension.metaData.version) && extension.metaData.disabledFlags == 0) {
                 register(folder, extension);
                 return;
             }
         }
-        install(folder, id);
+        install(folder, id, version);
     }
 
     private void register(String folder, WebExtension extension) {
@@ -207,7 +294,9 @@ public final class FyApp extends Application {
                 (extension.metaData == null ? "" : " " + extension.metaData.version));
         if ("appearance".equals(folder)) {
             session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy_car");
+            session.getWebExtensionController().setMessageDelegate(extension, phoneUi, "onlyfy_phone");
             extension.setMessageDelegate(carBrowse,"onlyfy_car_bg");
+            extension.setMessageDelegate(phoneUi,"onlyfy_phone_bg");
         }
         extension.setTabDelegate(new WebExtension.TabDelegate() {});
         startPageWhenProtected();
@@ -242,12 +331,22 @@ public final class FyApp extends Application {
         lastSpotifyNavigation = target;
     }
 
-    private void install(String folder, String id) {
+    private void install(String folder, String id, String expectedVersion) {
+        final int attempt=extensionAttempt;
         runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + folder + "/", id).accept(extension -> ui.post(() -> {
+            if(extensionAttempt!=attempt || closing)return;
+            if(expectedVersion != null && (extension.metaData == null || !expectedVersion.equals(extension.metaData.version))) {
+                Log.e("OnlyFy", "Bundled extension version mismatch: " + folder + " expected=" + expectedVersion +
+                    " actual=" + (extension.metaData == null ? "unknown" : extension.metaData.version));
+                error = "Could not update " + folder + ".";
+                completeInstall();
+                return;
+            }
             register(folder, extension);
         }), exception -> ui.post(() -> {
+            if(extensionAttempt!=attempt)return;
             Log.e("OnlyFy", "Extension installation failed: " + folder, exception);
-            error = "Could not start " + folder + ". Tap Retry to try again.";
+            error = "Could not start " + folder + ".";
             completeInstall();
         }));
     }
@@ -263,6 +362,16 @@ public final class FyApp extends Application {
         MainActivity a = activity.get(); if (a != null) a.showStartupState();
     }
 
+    void browserProcessStopped() {
+        playing=false;
+        media=null;
+        mediaFeatures=0;
+        artworkGeneration++;
+        if (playback!=null) playback.stop();
+        PlaybackService.refresh();
+        PlaybackService.ended();
+    }
+
     void cancelFocusResume() { if (playback != null) playback.cancelResume(); }
     void holdPlaybackFocus() {
         if (closing || !playing) return;
@@ -273,6 +382,18 @@ public final class FyApp extends Application {
     double currentPosition() {
         double value = position + (playing ? (SystemClock.elapsedRealtime() - positionUpdatedAt) * playbackRate / 1000.0 : 0);
         return Double.isFinite(duration) && duration > 0 ? Math.min(duration, value) : value;
+    }
+
+    /** Swiping away the phone activity need not destroy a connected car's browser.
+     * With no car, stop audio and services and let Android reclaim the idle process. */
+    void dismissPhoneTask() {
+        if (closing || carRequested) return;
+        cancelFocusResume();
+        if (media != null) media.pause();
+        playing=false;
+        if(playback!=null)playback.stop();
+        if(session!=null)session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+        stopService(new Intent(this,PlaybackService.class));
     }
 
     void closeApp() {
@@ -295,3 +416,4 @@ public final class FyApp extends Application {
         ui.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 5_000L);
     }
 }
+

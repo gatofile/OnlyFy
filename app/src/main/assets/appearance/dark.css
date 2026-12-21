@@ -1,3 +1,22 @@
+html {
+  color-scheme: dark;
+  background-color: #0f0f0f;
+}
+
+#main-view :is(
+  [data-testid="footer"],[data-testid="page-footer"],[data-testid="content-footer"],
+  .main-home-homeFooter,.main-footer-container,[data-onlyfy-page-footer]
+),
+[data-testid="NPV_Panel_OpenDiv"],
+[data-testid="now-playing-view"],
+aside[aria-label="Now playing view" i],
+[data-testid*="open-in-desktop" i],
+[role="menuitem"][aria-label="Open in desktop app" i],
+[data-onlyfy-open-in-desktop],
+[data-onlyfy-profile-updates],
+[data-onlyfy-smart-shuffle-notice] {
+  display: none !important;
+}
 /* Keep the web player's named areas, scroll owner and virtual row heights.
    Only the centre column takes space. Side panels can overlay that column. */
 html.onlyfy-mobile-layout {
@@ -154,6 +173,104 @@ html.onlyfy-mobile-layout [data-onlyfy-floating-menu] :is(svg,img,kbd) {
 }
 html.onlyfy-mobile-layout [data-onlyfy-floating-menu] :is(kbd,[data-testid="keyboard-shortcut"]) {
   display: none !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-menu-sheet] :is([role="option"],button) {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  min-height: var(--of-hit) !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+html.onlyfy-mobile-layout :is([data-onlyfy-menu-sheet],[data-onlyfy-playlist-picker]) {
+  box-sizing: border-box !important;
+  position: fixed !important;
+  inset: auto !important;
+  left: var(--of-menu-left) !important;
+  top: var(--of-menu-bottom) !important;
+  transform: translateY(-100%) !important;
+  translate: none !important;
+  margin: 0 !important;
+  width: var(--of-menu-width) !important;
+  min-width: 0 !important;
+  max-width: var(--of-menu-width) !important;
+  height: auto !important;
+  max-height: var(--of-menu-height) !important;
+  padding: 8px !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: var(--background-elevated-base, #282828) !important;
+  color: var(--text-base, #fff) !important;
+  box-shadow: 0 8px 32px #0008;
+  overflow: hidden auto !important;
+  overscroll-behavior: contain;
+  z-index: 2147483000 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-menu-covered] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-menu-sheet]:not([data-onlyfy-menu-covered])::backdrop,
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker]::backdrop {
+  background: #0007;
+  pointer-events: none;
+}
+html.onlyfy-mobile-layout [data-onlyfy-menu-back] {
+  box-sizing: border-box;
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: var(--of-hit);
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid #ffffff30;
+  background: var(--background-elevated-base, #282828);
+  color: inherit;
+  text-align: start;
+  font: inherit;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] :is(div,section,form,header,footer,ul,input,button) {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-footer] {
+  margin: 0 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-limited] {
+  overflow: clip !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] :is(input,button),
+html.onlyfy-mobile-layout [data-onlyfy-playlist-list] :is(button,[role="option"]) {
+  min-height: var(--of-hit) !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] input {
+  width: 100% !important;
+  font-size: 16px !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-picker] [data-onlyfy-playlist-list] {
+  box-sizing: border-box !important;
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-height: var(--of-menu-height, none) !important;
+  overflow: hidden auto !important;
+  overscroll-behavior: contain;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-space] {
+  width: 100%;
+  height: var(--of-menu-space, 0px);
+  flex: none;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playlist-list][data-onlyfy-floating-menu] {
+  height: var(--of-menu-height) !important;
+  border-radius: 4px;
+  visibility: visible;
 }
 /* Modal wrappers can be full-screen backdrops; bound the actual panel and
    every desktop-sized content/footer wrapper instead of clipping the dialog. */
@@ -414,6 +531,56 @@ html.onlyfy-mobile-layout :is([data-testid="player-controls"],[data-testid="gene
 html.onlyfy-mobile-layout [data-testid="general-controls"] {
   justify-content: space-evenly !important;
 }
+html.onlyfy-mobile-layout [data-onlyfy-playback-controls] {
+  display: grid !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  place-items: center;
+  padding-inline: var(--of-hit) !important;
+  gap: 0 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playback-controls] [data-onlyfy-transport-path] {
+  display: contents !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playback-controls] [data-onlyfy-transport-slot] {
+  position: relative !important;
+  inset: auto !important;
+  translate: none !important;
+  transform: none !important;
+  grid-row: 1 !important;
+  justify-self: center !important;
+  align-self: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="3"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="3"] > :not([hidden]) {
+  position: relative !important;
+  inset: auto !important;
+  translate: none !important;
+  transform: none !important;
+  margin: 0 !important;
+  align-self: center !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="3"] svg {
+  display: block;
+  margin-inline: auto !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="1"] { grid-column: 1 !important; }
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="2"] { grid-column: 2 !important; }
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="3"] { grid-column: 3 !important; }
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="4"] { grid-column: 4 !important; }
+html.onlyfy-mobile-layout [data-onlyfy-transport-slot="5"] { grid-column: 5 !important; }
+@media (max-width: 330px) {
+  html.onlyfy-mobile-layout [data-testid="now-playing-bar"] div:has(> div:nth-child(2) > [data-testid="player-controls"]) {
+    padding-inline: 6px !important;
+  }
+}
 html.onlyfy-mobile-layout [data-testid="general-controls"] button {
   min-width: var(--of-hit) !important;
   min-height: var(--of-hit) !important;
@@ -433,13 +600,175 @@ html.onlyfy-mobile-layout [data-testid="now-playing-widget"] :is([data-testid="c
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
+html.onlyfy-mobile-layout [data-onlyfy-player-song-menu] {
+  display: inline-grid !important;
+  place-items: center;
+  flex: 0 0 var(--of-hit);
+  min-width: var(--of-hit);
+  min-height: var(--of-hit);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-subdued, #b3b3b3);
+  touch-action: manipulation;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-song-menu] svg {
+  width: 20px;
+  height: 20px;
+}
+html.onlyfy-mobile-layout :is([data-onlyfy-open-player],[data-onlyfy-player-region]) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playing] {
+  box-sizing: border-box !important;
+  position: fixed !important;
+  inset: 0 !important;
+  display: grid !important;
+  grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+  align-items: center;
+  justify-items: center;
+  gap: clamp(8px, 2.5dvh, 24px);
+  width: 100% !important;
+  height: 100dvh !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: max(8px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)) !important;
+  border: 0 !important;
+  transform: none !important;
+  background: linear-gradient(160deg, #30333b, #121315 68%) !important;
+  color: #fff !important;
+  overflow: hidden auto !important;
+  overscroll-behavior: contain;
+  z-index: 2147482999 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-header] {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: min(100%, 520px);
+  padding-inline: 6px;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-header] [data-onlyfy-player-back] {
+  display: inline-grid;
+  place-items: center;
+  width: var(--of-hit);
+  min-height: var(--of-hit);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-back]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 0 3px 3px;
+  border-radius: 2px;
+  transform: translateX(2px) rotate(45deg);
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-feature] {
+  display: grid;
+  justify-items: center;
+  gap: clamp(10px, 2.7dvh, 26px);
+  width: min(100%, 520px, 52dvh, max(120px, calc(100dvh - 270px)));
+  text-align: center;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-art] {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px #0006;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-title] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  block-size: 2lh;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: clamp(24px, 6.5vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-title][href]:is(:hover,:focus-visible) {
+  text-decoration: underline;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] :is([data-onlyfy-open-player],[data-onlyfy-player-title]) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] > div:has([data-testid="player-controls"]) {
+  width: min(100%, 520px) !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-testid="now-playing-widget"] {
+  align-items: center !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-onlyfy-player-artist],
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-onlyfy-player-artist] :is(a,span) {
+  font-size: clamp(17px, 4.8vw, 22px) !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-testid="player-controls"] {
+  display: flex !important;
+  flex-direction: column !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-testid="general-controls"] {
+  order: 1;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-onlyfy-playback-controls] {
+  padding-inline: clamp(6px, 4vw, 20px) !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-onlyfy-playback-controls] button {
+  min-width: clamp(44px, 13vw, 48px) !important;
+  min-height: 48px !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-onlyfy-playback-controls] button svg {
+  width: 22px !important;
+  height: 22px !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-onlyfy-transport-slot="3"] {
+  width: clamp(48px, 15vw, 54px) !important;
+  min-height: 54px !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] [data-onlyfy-transport-slot="3"] svg {
+  width: 26px !important;
+  height: 26px !important;
+}
+@media (max-width: 330px) {
+  html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playing] {
+    padding-inline: 6px !important;
+  }
+}
 @media (min-width: 700px) and (max-height: 520px) {
   html.onlyfy-mobile-layout [data-testid="now-playing-bar"] div:has(> div:nth-child(2) > [data-testid="player-controls"]) {
-    grid-template-columns: minmax(0,1fr) minmax(260px,1.3fr) minmax(0,.6fr) !important;
+    grid-template-columns: minmax(0,1fr) minmax(308px,1.3fr) minmax(0,.6fr) !important;
     grid-template-rows: auto !important;
   }
   html.onlyfy-mobile-layout [data-testid="now-playing-bar"] div:has(> [data-testid="player-controls"]) {
     grid-area: 1 / 2 !important;
+  }
+  html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playing] div:has(> div:nth-child(2) > [data-testid="player-controls"]) {
+    grid-template-columns: minmax(0,1fr) auto !important;
+    grid-template-rows: auto auto !important;
+  }
+  html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playing] div:has(> [data-testid="player-controls"]) {
+    grid-area: 2 / 1 / 3 / -1 !important;
   }
 }
 
@@ -651,7 +980,10 @@ html.onlyfy-mobile-layout:not(.onlyfy-library-open) #Desktop_LeftSidebar_Id {
   pointer-events: none !important;
   overflow: hidden !important;
 }
-html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id [data-testid="expand-button"][aria-controls="Desktop_LeftSidebar_Id"] {
+html.onlyfy-mobile-layout :is(#Desktop_LeftSidebar_Id,.Root__nav-bar,[data-testid="left-sidebar"]) :is(
+  [data-testid="expand-button"],[data-testid="expand-sidebar-button"],[data-testid="collapse-sidebar-button"],
+  [data-testid="fullscreen-library-button"],[data-testid="fullscreen-button"],[data-onlyfy-library-resize]
+) {
   display: none !important;
 }
 html.onlyfy-mobile-layout #Desktop_LeftSidebar_Id [data-encore-id="listRow"] :has(> [data-encore-id="text"]) {
@@ -689,6 +1021,18 @@ html.onlyfy-mobile-layout #main-view :is(.main-view-container__scroll-node-child
 html.onlyfy-mobile-layout #main-view [data-testid="home-page"] .contentSpacing {
   overflow: visible !important;
 }
+html.onlyfy-mobile-layout #main-view:has([data-testid="home-page"]) :is(
+  .main-view-container__scroll-node-child,main,[data-testid="home-page"]
+) {
+  height: auto !important;
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+html.onlyfy-mobile-layout #main-view [data-onlyfy-home-end] {
+  max-height: var(--of-home-end, none) !important;
+  overflow: clip !important;
+}
 
 /* Suppress competing native and library-generated scrollbar tracks, and
    expose only the measured active scroll viewport's native indicator. */
@@ -707,7 +1051,16 @@ html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, [data-onlyfy-
   display: none !important;
 }
 
+html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) [data-onlyfy-nav-shortcuts] {
+  display: flex !important;
+  align-items: center !important;
+  column-gap: 8px !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-nav-shortcuts] :is(#onlyfy-library,[data-testid="home-button"],[data-testid="search-icon"],[data-testid="search-button"]) {
+  margin-inline: 0 !important;
+}
 html.onlyfy-mobile-layout #onlyfy-library {
+  translate: var(--of-library-offset, 0px) 0;
   display: grid;
   place-items: center;
   flex: 0 0 48px;
@@ -780,7 +1133,7 @@ html.onlyfy-mobile-layout.onlyfy-player-pane-open :is(.Root__now-playing-bar,foo
   inset: auto !important;
   z-index: 7 !important;
 }
-html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-testid="now-playing-bar"] {
+html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-testid="now-playing-bar"]:not([data-onlyfy-now-playing]) {
   display: block !important;
   visibility: visible !important;
   opacity: 1 !important;
@@ -1022,7 +1375,7 @@ html.onlyfy-mobile-layout [data-onlyfy-dialog-padding] { padding-inline: clamp(1
 
 /* Center the actual native confirmation card, independent of desktop portal
    clipping. Keep original colors, content, listeners and backdrop. */
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] {
   box-sizing: border-box !important;
   position: fixed !important;
   inset: auto !important;
@@ -1045,7 +1398,7 @@ html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] {
   border: 0;
   border-radius: 12px;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(div,section,article,header,footer,form,span,p,h1,h2,h3,h4,button,[role="button"]) {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is(div,section,article,header,footer,form,span,p,h1,h2,h3,h4,button,[role="button"]) {
   box-sizing: border-box !important;
   min-width: 0 !important;
   max-width: 100% !important;
@@ -1053,7 +1406,7 @@ html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(div,section,article,he
   white-space: normal !important;
   overflow-wrap: anywhere !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] [data-onlyfy-queue-actions] {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] [data-onlyfy-confirmation-actions] {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: wrap !important;
@@ -1066,12 +1419,12 @@ html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] [data-onlyfy-queue-actions
   padding: 8px 0 0 !important;
   height: auto !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-actions] > * {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation-actions] > * {
   flex: 0 1 auto !important;
   min-width: 0 !important;
   max-width: 100% !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(button,[role="button"]) {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is(button,[role="button"]) {
   min-height: 44px !important;
   height: auto !important;
   min-width: 0 !important;
@@ -1080,7 +1433,7 @@ html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(button,[role="button"]
   white-space: normal !important;
   flex-shrink: 1 !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(button,[role="button"]) :is(span,div) {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is(button,[role="button"]) :is(span,div) {
   min-width: 0 !important;
   max-width: 100% !important;
   padding-inline: min(12px,3vw) !important;
@@ -1088,7 +1441,7 @@ html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(button,[role="button"]
   overflow-wrap: anywhere !important;
 }
 
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm][data-onlyfy-direct-actions] { display:flex !important; flex-wrap:wrap !important; align-items:center !important; justify-content:flex-end !important; gap:8px !important; }
+html.onlyfy-mobile-layout [data-onlyfy-confirmation][data-onlyfy-direct-actions] { display:flex !important; flex-wrap:wrap !important; align-items:center !important; justify-content:flex-end !important; gap:8px !important; }
 html.onlyfy-mobile-layout [data-onlyfy-direct-actions] > :is(h1,h2,h3,h4,p,[role="heading"]) { flex:0 0 100% !important; }
 
 /* Interactive announcements are not passive hints; keep their content and controls usable. */
@@ -1102,15 +1455,15 @@ html.onlyfy-mobile-layout:not(.onlyfy-queue-preparing):not(.onlyfy-queue-open) #
 
 /* Match the app's dark surface and give the original confirmation actions
    one single, correctly sized hit surface rather than an oversized wrapper. */
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] {
   background:#262626 !important; color:#fff !important;
   padding:clamp(18px,5vw,24px) !important;
   border-radius:14px !important; color-scheme:dark;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(h1,h2,h3,h4,p,[role="heading"]) { color:inherit !important; margin-block:0 10px !important; }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] [data-onlyfy-queue-actions] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px !important; padding:16px 0 0 !important; }
-html.onlyfy-mobile-layout [data-onlyfy-queue-actions] > * { width:100% !important; padding:0 !important; margin:0 !important; border:0 !important; outline:none !important; box-shadow:none !important; }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is(h1,h2,h3,h4,p,[role="heading"]) { color:inherit !important; margin-block:0 10px !important; }
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] [data-onlyfy-confirmation-actions] { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px !important; padding:16px 0 0 !important; }
+html.onlyfy-mobile-layout [data-onlyfy-confirmation-actions] > * { width:100% !important; padding:0 !important; margin:0 !important; border:0 !important; outline:none !important; box-shadow:none !important; }
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) {
   display:flex !important; align-items:center !important; justify-content:center !important;
   box-sizing:border-box !important; width:100% !important; min-width:0 !important; max-width:100% !important;
   min-height:48px !important; margin:0 !important; padding:10px 12px !important;
@@ -1118,58 +1471,62 @@ html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-con
   outline:none !important; text-align:center !important; font-weight:700 !important;
   color:#fff !important; background:#414141 !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] [data-onlyfy-clear-confirm] { background:#db1636 !important; }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) :is(span,div) {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation="queue"] [data-onlyfy-confirm-action] { background:#db1636 !important; }
+html.onlyfy-mobile-layout [data-onlyfy-confirmation="duplicate"] [data-onlyfy-confirm-cancel] {
+  color:#121212 !important;
+  background:#65d46e !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) :is(span,div) {
   display:inline !important; width:auto !important; min-width:0 !important; max-width:100% !important;
   padding:0 !important; margin:0 !important; background:transparent !important; color:inherit !important;
   border:0 !important; box-shadow:none !important; outline:none !important; border-radius:0 !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel])::after,
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel])::before,
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) :is(span,div)::after,
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) :is(span,div)::before { content:none !important; }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]):focus-visible { outline:2px solid #fff !important; outline-offset:2px !important; }
-html.onlyfy-mobile-layout [data-onlyfy-direct-actions] > :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) { width:auto !important; flex:1 1 100px !important; }
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel])::after,
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel])::before,
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) :is(span,div)::after,
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) :is(span,div)::before { content:none !important; }
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]):focus-visible { outline:2px solid #fff !important; outline-offset:2px !important; }
+html.onlyfy-mobile-layout [data-onlyfy-direct-actions] > :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) { width:auto !important; flex:1 1 100px !important; }
 html.onlyfy-mobile-layout [data-onlyfy-queue-header] { position:relative !important; inset:auto !important; transform:none !important; translate:none !important; flex-shrink:0 !important; }
 /* Long translated labels get a full-width button on compact screens. */
 @media (max-width:380px) {
-  html.onlyfy-mobile-layout [data-onlyfy-long-actions] [data-onlyfy-queue-actions] { grid-template-columns:minmax(0,1fr) !important; }
-  html.onlyfy-mobile-layout [data-onlyfy-long-actions][data-onlyfy-direct-actions] > :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) { flex:0 0 100% !important; }
+  html.onlyfy-mobile-layout [data-onlyfy-long-actions] [data-onlyfy-confirmation-actions] { grid-template-columns:minmax(0,1fr) !important; }
+  html.onlyfy-mobile-layout [data-onlyfy-long-actions][data-onlyfy-direct-actions] > :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) { flex:0 0 100% !important; }
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel], [data-onlyfy-clear-confirm] span,[data-onlyfy-clear-cancel] span) { overflow-wrap:normal !important; word-break:normal !important; }
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel], [data-onlyfy-confirm-action] span,[data-onlyfy-confirm-cancel] span) { overflow-wrap:normal !important; word-break:normal !important; }
 
 /* Normalize the two native confirmation controls, including every intermediate
    Encore wrapper, to one identical visual and touch target. */
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] {
   --of-action-height:48px;
   max-width:min(360px,calc(100vw - 24px)) !important;
   padding:20px !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is(div,section,article,header,footer) {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is(div,section,article,header,footer) {
   min-height:0 !important; height:auto !important;
   margin-block:0 !important; padding-block:0 !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] > :not([data-onlyfy-queue-actions],[data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] > :not([data-onlyfy-confirmation-actions],[data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) {
   padding:0 !important; margin:0 !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] [data-onlyfy-queue-actions] {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] [data-onlyfy-confirmation-actions] {
   align-items:stretch !important; grid-auto-rows:var(--of-action-height) !important;
   margin:16px 0 0 !important; padding:0 !important; height:auto !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] [data-onlyfy-action-branch] {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] [data-onlyfy-action-branch] {
   display:flex !important; align-items:stretch !important; justify-content:stretch !important;
   min-height:var(--of-action-height) !important; height:var(--of-action-height) !important; max-height:var(--of-action-height) !important;
   width:100% !important; min-width:0 !important; padding:0 !important; margin:0 !important;
   transform:none !important; translate:none !important; overflow:visible !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) {
   position:relative !important; inset:auto !important; display:flex !important;
   flex:1 1 0 !important; align-items:center !important; justify-content:center !important;
   height:var(--of-action-height) !important; min-height:var(--of-action-height) !important; max-height:var(--of-action-height) !important;
   padding:0 12px !important; font-size:15px !important; line-height:1.15 !important;
   margin:0 !important; transform:none !important; translate:none !important; overflow:hidden !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) * {
+html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) * {
   position:static !important; inset:auto !important; display:inline !important;
   height:auto !important; min-height:0 !important; max-height:none !important;
   width:auto !important; min-width:0 !important; padding:0 !important; margin:0 !important;
@@ -1177,9 +1534,9 @@ html.onlyfy-mobile-layout [data-onlyfy-queue-confirm] :is([data-onlyfy-clear-con
   background:transparent !important; box-shadow:none !important; border:0 !important;
 }
 html.onlyfy-mobile-layout [data-onlyfy-long-actions] { --of-action-height:56px; }
-html.onlyfy-mobile-layout [data-onlyfy-direct-actions] > :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) { width:auto !important; flex:1 1 100px !important; }
+html.onlyfy-mobile-layout [data-onlyfy-direct-actions] > :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) { width:auto !important; flex:1 1 100px !important; }
 @media (max-width:380px) {
-  html.onlyfy-mobile-layout [data-onlyfy-long-actions][data-onlyfy-direct-actions] > :is([data-onlyfy-clear-confirm],[data-onlyfy-clear-cancel]) { flex:0 0 100% !important; }
+  html.onlyfy-mobile-layout [data-onlyfy-long-actions][data-onlyfy-direct-actions] > :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) { flex:0 0 100% !important; }
 }
 html.onlyfy-mobile-layout :is([data-onlyfy-queue-header],[data-onlyfy-queue-header-inner]) {
   position:relative !important; inset:auto !important; transform:none !important; translate:none !important;

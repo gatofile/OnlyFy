@@ -26,7 +26,7 @@ const wait=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await 
 const check=(condition,msg)=>{if(!condition)throw Error(msg)};
 async function openAndCheck(){
   $("open").click();
-  await wait(()=>$("panel")?.hasAttribute("data-onlyfy-queue-confirm"));
+  await wait(()=>$("panel")?.getAttribute("data-onlyfy-confirmation")==="queue");
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const panel=$("panel"),r=panel.getBoundingClientRect(),width=visualViewport.width,height=visualViewport.height;
   check(width<550,"not a phone viewport "+width);
@@ -40,6 +40,26 @@ async function openAndCheck(){
     check(button.contains(document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)),"button not hit-testable "+name);
   }
 }
+async function checkExpandedPlayer(){
+  document.body.insertAdjacentHTML("beforeend",'<aside id="player" data-testid="now-playing-bar"><div data-testid="now-playing-widget"><img id="cover" width="48" height="48" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><span data-testid="context-item-info-title">Current song</span></div><div data-testid="player-controls"><div data-testid="general-controls"><button id="native-play">Play</button></div></div></aside>');
+  const cover=$("cover"), player=$("player"), play=$("native-play");
+  let plays=0;
+  play.onclick=()=>plays++;
+  await wait(()=>cover.hasAttribute("data-onlyfy-open-player"));
+  cover.click();
+  await wait(()=>player.hasAttribute("data-onlyfy-now-playing"));
+  const art=player.querySelector("[data-onlyfy-now-playing-art]");
+  const rect=art.getBoundingClientRect();
+  check(rect.width>cover.width && rect.right<=visualViewport.width,"expanded artwork bounds");
+  check(player.matches(":popover-open"),"expanded player not on top layer");
+  check(player.querySelector("[data-onlyfy-now-playing-header] [data-onlyfy-player-song-menu]"),
+    "song options missing from expanded player header");
+  play.click();
+  check(plays===1,"original Play action didn't run");
+  player.querySelector("[data-onlyfy-now-playing-header] button").click();
+  check(!player.hasAttribute("data-onlyfy-now-playing") && !player.matches(":popover-open"),"expanded player didn't close");
+  player.remove();
+}
 (async()=>{
   try{
     await wait(()=>document.documentElement.classList.contains("onlyfy-mobile-layout"));
@@ -50,6 +70,7 @@ async function openAndCheck(){
     check($("queued")&&$("playing")&&!$("panel"),"Anonymous Cancel changed queue");
     await openAndCheck();$("confirm").click();
     check(!$("queued")&&$("playing")&&!$("panel"),"Clear outcome");
+    await checkExpandedPlayer();
     document.title="OnlyFy dialog PASS";
   }catch(error){document.title="OnlyFy dialog FAIL: "+error.message}
 })();

@@ -1,0 +1,154 @@
+package app.onlyfy;
+
+import android.net.Uri;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.mozilla.geckoview.GeckoResult;
+import org.mozilla.geckoview.WebExtension;
+
+final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.PortDelegate {
+    private final FyApp app;
+    private WebExtension.Port port;
+    private boolean menuOpen;
+    private boolean homeRequested;
+    private JSONObject pendingResume;
+    private long resumeDeadline;
+    private int nextProbe, lastPong;
+
+    PhoneUiBridge(FyApp app) {
+        this.app = app;
+    }
+
+    @Override public void onConnect(WebExtension.Port incoming) {
+        WebExtension.MessageSender sender = incoming.sender;
+        Uri uri = Uri.parse(sender.url == null ? "" : sender.url);
+        boolean spotify = "https".equals(uri.getScheme()) && "open.spotify.com".equals(uri.getHost());
+        if (sender.session != app.session || !sender.isTopLevel() || (!spotify && !app.isCarFixture(uri))) {
+            incoming.disconnect();
+            return;
+        }
+        port = incoming;
+        menuOpen = false;
+        incoming.setDelegate(this);
+        updateSurface();
+        if (pendingResume != null && android.os.SystemClock.elapsedRealtime() < resumeDeadline) {
+            try {
+                incoming.postMessage(pendingResume);
+            } catch (RuntimeException ignored) {
+                // A disconnected document cannot receive the resume request.
+            }
+        }
+        pendingResume = null;
+    }
+
+    @Override public void onPortMessage(Object message, WebExtension.Port from) {
+        if (from == port && message instanceof JSONObject) {
+            JSONObject state = (JSONObject)message;
+            if (state.optBoolean("homeOpened")) {
+                homeRequested = false;
+                return;
+            }
+            if (state.has("pong")) {
+                lastPong = state.optInt("pong");
+                return;
+            }
+            if (state.optBoolean("playbackStalled")) {
+                String track = state.optString("resumeTrack");
+                String path = state.optString("path");
+                MainActivity phone = app.activity.get();
+                if (phone == null || !track.matches("/(?:track|episode)/[a-zA-Z0-9]+") ||
+                        !path.startsWith("/") || !phone.recoverIdlePlayback()) {
+                    offerPlaybackRecovery();
+                    return;
+                }
+                pendingResume = new JSONObject();
+                try {
+                    pendingResume.put("resumeTrack", track).put("path", path);
+                    resumeDeadline = android.os.SystemClock.elapsedRealtime() + 30_000L;
+                } catch (JSONException error) {
+                    pendingResume = null;
+                }
+                return;
+            }
+            menuOpen = state.optBoolean("menuOpen");
+            if (state.optBoolean("pageReady")) markPageReady();
+        }
+    }
+
+    @Override public GeckoResult<Object> onMessage(String nativeApp, Object message, WebExtension.MessageSender sender) {
+        if ("onlyfy_phone_bg".equals(nativeApp) && sender.session==null && message instanceof JSONObject) {
+            Uri origin=Uri.parse(((JSONObject)message).optString("source"));
+            if (("https".equals(origin.getScheme()) && "open.spotify.com".equals(origin.getHost()))
+                || app.isCarFixture(origin)) {
+                if (((JSONObject)message).optBoolean("playbackStalled")) offerPlaybackRecovery();
+                else markPageReady();
+            }
+        }
+        return GeckoResult.fromValue(null);
+    }
+
+    private void offerPlaybackRecovery() {
+        MainActivity phone=app.activity.get();
+        if(phone!=null)phone.offerPlaybackRecovery();
+    }
+
+    private void markPageReady() {
+        app.phonePageReady = true;
+        MainActivity phone = app.activity.get();
+        if (phone != null) phone.showStartupState();
+    }
+
+    @Override public void onDisconnect(WebExtension.Port from) {
+        if (from == port) {
+            port = null;
+            menuOpen = false;
+        }
+    }
+
+    private boolean hasPhoneSurface() {
+        return app.activity.get() != null && !app.hasCarDisplay();
+    }
+
+    void requestHome() {
+        homeRequested = true;
+        updateSurface();
+    }
+
+    void updateSurface() {
+        if (port == null) return;
+        try {
+            port.postMessage(new JSONObject().put("phoneSurface", hasPhoneSurface()).put("openHome", homeRequested));
+        } catch (JSONException | RuntimeException error) {
+            menuOpen = false;
+        }
+    }
+
+    int probe(boolean refresh) {
+        if (port == null) return 0;
+        int id = ++nextProbe;
+        try {
+            port.postMessage(new JSONObject().put("type", "probe").put("id", id).put("refresh", refresh)
+                .put("phoneSurface", hasPhoneSurface()).put("openHome", homeRequested));
+            return id;
+        } catch (JSONException | RuntimeException error) {
+            return 0;
+        }
+    }
+
+    boolean responded(int id) { return lastPong == id; }
+
+    boolean dismissMenu() {
+        return menuOpen && send("back");
+    }
+
+    private boolean send(String type) {
+        if (port == null) return false;
+        try {
+            port.postMessage(new JSONObject().put("type", type));
+            return true;
+        } catch (JSONException | RuntimeException error) {
+            menuOpen = false;
+            return false;
+        }
+    }
+}

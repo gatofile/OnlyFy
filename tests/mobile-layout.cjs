@@ -40,17 +40,17 @@ button{color:white;background:#292929;border-radius:30px;border:0;height:44px;mi
 <div id="main"><div data-testid="root"><div id="shell">
 <div id="global-nav-bar"><div id="left"><button data-testid="home-button">⌂</button><button data-testid="search-icon">⌕</button></div><div><div style="display:flex"><button title="Notifications" id="bell"></button><button data-testid="friend-activity-button" aria-label="Friends">F</button><button data-testid="user-widget-link">C</button></div></div></div>
 <div id="Desktop_LeftSidebar_Id"><nav style="width:72px"><div id="library-body" class="compact" style="width:72px;overflow:auto;height:100%">
-<header><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button></header>
-<div role="tablist"><button>Playlists</button><button>Artists</button></div>
+<header style="display:flex;align-items:center;gap:6px"><button data-testid="collapse-library-button" aria-label="Expand Your Library"><svg id="library-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path stroke="white" stroke-width="2" d="M3 2v14m6-14v14m6-14v14"/></svg><span id="library-title">Your Library</span></button><button aria-label="Create">+</button><button id="native-resize-library" aria-label="Show more"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path stroke="white" d="M2 14l4-4m4-4l4-4"/></svg></button></header>
+<button data-testid="expand-button" aria-label="Expand library sidebar">↗</button><div role="tablist"><button>Playlists</button><button>Artists</button></div>
 <div class="list-scroll"><div role="grid" style="min-width:500px"><div role="row"><div role="gridcell">
 <a href="#mix" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none"></i>
 <div style="min-width:0"><div data-encore-id="text">A really long playlist name that should fit on a single line without pushing anything away</div></div></a></div></div>
 ${Array.from({length:24},(_,i)=>'<div role="row"><div role="gridcell"><a href="#mix'+i+'" data-encore-id="listRow" style="display:flex"><i style="width:48px;flex:none;background:hsl('+i*43+',38%,37%)"></i><div style="min-width:0"><div data-encore-id="text">Playlist '+(i+1)+'</div><small data-encore-id="text">Playlist · Local account</small></div></a></div></div>').join('')}</div></div></div></nav></div>
-<div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="height:1400px"><div class="h1AjDPMDbQn9UTUl6owY" style="background:linear-gradient(red,black)">Playlist</div></div></main></div></div></div></div>
+<div id="main-view"><div class="main-view-container__scroll-node"><div id="home-scroll"><div class="main-view-container__scroll-node-child"><main><div data-testid="home-page" style="min-height:1800px;padding-bottom:200px"><div class="h1AjDPMDbQn9UTUl6owY" style="height:1400px;background:linear-gradient(red,black)">Playlist</div></div></main></div></div></div></div>
 <div id="lyrics-cinema" hidden><div data-testid="lyrics-page">${Array.from({length:24},(_,i)=>'<p data-testid="lyrics-line">Lyric line '+i+' with words for wrapping</p>').join('')}</div></div>
 <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-npb-layer id="row">
-<div><div id="track" data-testid="now-playing-widget"><div id="art"></div><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><small>Artist name</small></div></div></div>
-<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><button>⤨</button><button>◀</button><button id="play">▶</button><button>▶</button><button>↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
+<div><div id="track" data-testid="now-playing-widget"><img id="art" data-testid="cover-art-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><div style="min-width:0"><div data-testid="context-item-info-title"><a style="color:inherit;text-decoration:none" data-testid="context-item-link" href="/track/4cOdK2wGLETKBW3PvgPWqT?si=fixture">A track with a very long title that cannot fit on a single line</a></div><a id="native-artist" href="/artist/testartist">Artist name</a></div><button id="native-add-track" aria-label="Add to playlist">+</button></div></div>
+<div><div id="controls" data-testid="player-controls"><div id="general" data-testid="general-controls"><div><button data-testid="control-button-shuffle">⤨</button></div><div id="transport-middle" style="display:flex;gap:12px"><button data-testid="control-button-skip-back">◀</button><div><button id="play" style="position:relative;left:-14px;transform:translateX(-4px);margin-inline-end:14px" data-testid="control-button-playpause"><span id="play-face" style="position:relative;left:-12px;transform:translateX(-4px);display:inline-grid;width:32px;height:32px;place-items:center">▶</span></button></div><button data-testid="control-button-skip-forward">▶</button></div><button data-testid="control-button-repeat">↻</button></div><input type="range" data-testid="playback-progressbar"></div></div>
 <div><div id="utils"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">♩</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">≡</button><button data-testid="connect-device-button" aria-label="Connect to a device">▣</button><button data-testid="fullscreen-mode-button">Fullscreen</button><div data-testid="volume-bar">Volume</div></div></div>
 </div><div data-testid="connect-bar" style="min-height:18px"> </div></aside></footer>
 <div id="expanded-panel-portal" style="grid-area:right-sidebar"><section><h2>Now Playing</h2><ol><li>Related song</li></ol></section></div>
@@ -62,14 +62,89 @@ async function test(browser) {
   await page.route('https://open.spotify.com/', route => route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
+  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(15, 15, 15)');
   await page.evaluate(()=>{
     window.prompt=(message,mode)=>{
       if(message==="__ONLYFY_SETTINGS__") {window.openedOnlyFySettings=mode; return window.nextOnlyFyMode||mode;}
       window.mode=mode;
     };
-    window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
+    window.browser={storage:{local:{get:async()=>window.setting===undefined?{}:{onlyfyMobileLayout:window.setting},set:async obj=>{await new Promise(r=>setTimeout(r,25));window.setting=obj.onlyfyMobileLayout}}}};
+    window.browser.runtime={connectNative:name=>{
+      if(name!=="onlyfy_phone") throw new Error("Unexpected native port");
+      return {
+        onMessage:{addListener:listener=>window.receivePhoneMessage=listener},
+        onDisconnect:{addListener:listener=>window.disconnectPhonePort=listener},
+        postMessage:state=>{
+          if ("pong" in state) {window.phonePong=state.pong; return;}
+          if(state.playbackStalled){window.phonePlaybackStalled=true;return;}
+          window.reportedPhoneMenu=state.menuOpen;
+          window.reportedPageReady=state.pageReady;
+        }
+      };
+    }};
   });
   await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>window.mode==="mobile"&&document.getElementById("onlyfy-library"));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend',
+    '<div aria-live="polite"><div role="status" id="smart-added"><span>Added Smart Shuffle recommendations to Queue.</span></div>' +
+    '<div role="status" id="smart-removed">Removed Smart Shuffle recommendations.</div>' +
+    '<div role="status" id="normal-toast">Added to playlist.</div></div>'));
+  await page.locator('#smart-added').waitFor({state:'hidden'});
+  await page.locator('#smart-removed').waitFor({state:'hidden'});
+  assert.ok(await page.locator('#normal-toast').isVisible());
+  await page.locator('#normal-toast').evaluate(el=>el.parentElement.remove());
+  assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
+  await page.evaluate(()=>{
+    document.querySelector('main').insertAdjacentHTML('beforeend',
+      '<h2 id="ready-heading">Home</h2><div id="footer-slot" style="min-height:180px;padding:24px"><footer id="corporate-footer"><a href="https://newsroom.spotify.com/">Company</a></footer></div>');
+  });
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
+  await page.evaluate(()=>document.querySelector('#ready-heading').insertAdjacentHTML('afterend',
+    '<a id="startup-track" href="/track/fixture" aria-busy="true">Ready song</a>'));
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(()=>window.reportedPageReady),false);
+  await page.locator('#startup-track').evaluate(el=>el.removeAttribute('aria-busy'));
+  await page.waitForFunction(()=>window.reportedPageReady);
+  await page.evaluate(() => {
+    window.oldPhoneListener = window.receivePhoneMessage;
+    window.disconnectPhonePort();
+  });
+  await page.waitForFunction(()=>window.receivePhoneMessage!==window.oldPhoneListener);
+  await page.evaluate(()=>window.receivePhoneMessage({type:"probe",id:9,refresh:true}));
+  await page.waitForFunction(()=>window.phonePong===9 && window.reportedPageReady);
+  await page.evaluate(()=>{
+    const nativeTimeout=window.setTimeout;
+    window.setTimeout=(callback,delay,...args)=>nativeTimeout(callback,delay===10000?60:delay,...args);
+    window.restorePlaybackTimer=()=>{window.setTimeout=nativeTimeout;};
+  });
+  await page.locator('#play').tap();
+  await page.waitForFunction(()=>window.phonePlaybackStalled);
+  await page.evaluate(()=>window.restorePlaybackTimer());
+  assert.equal(await page.locator('#footer-slot').isVisible(),false);
+  assert.ok(await page.locator('footer.Root__now-playing-bar').isVisible());
+  await page.evaluate(()=>document.querySelectorAll('#ready-heading,#footer-slot,#startup-track').forEach(el=>el.remove()));
+  await page.evaluate(()=>{
+    document.querySelector('[data-testid="home-page"]').insertAdjacentHTML('beforeend',
+      '<section id="home-tail-fixture"><a href="/show/test" style="display:block;height:140px">Last show</a><div style="height:760px"></div></section>');
+  });
+  await page.waitForFunction(()=>document.querySelector('[data-onlyfy-home-end]'));
+  const clipped = page.locator('#home-scroll');
+  assert.ok(await clipped.evaluate(el=>el.scrollHeight>=1540 && el.scrollHeight<=1566));
+  await page.evaluate(()=>document.querySelector('#home-tail-fixture').insertAdjacentHTML('beforeend',
+    '<a href="/show/late" style="display:block;height:80px">Late loading show</a>'));
+  await page.waitForFunction(()=>document.querySelector('#home-scroll').scrollHeight>=2380);
+  await page.evaluate(()=>document.querySelector('#home-tail-fixture').remove());
+  await page.evaluate(()=>{
+    window.dispatchEvent(new Event("onlyfy:car-library-open"));
+    document.querySelector('meta[name=viewport]').content="width=1000, initial-scale=2";
+  });
+  assert.ok(await page.evaluate(()=>document.documentElement.classList.contains("onlyfy-library-open")));
+  const phoneLayout=await page.evaluate(()=>{
+    window.onlyfyRestorePhoneLayout(true);
+    return [document.querySelector('meta[name=viewport]').content,document.documentElement.classList.contains("onlyfy-library-open")];
+  });
+  assert.deepEqual(phoneLayout,["width=device-width, initial-scale=1",false]);
   await page.evaluate(()=>{
     document.querySelector('#bell').addEventListener('click',()=>{
       document.body.insertAdjacentHTML('beforeend','<div role="tooltip">Notifications</div>');
@@ -193,10 +268,22 @@ async function test(browser) {
       }
     }
     assert.equal(await page.locator("#onlyfy-share-track").count(),0);
+    assert.ok(await page.locator('#play').evaluate((el,portrait)=>{
+      const {x,width}=el.getBoundingClientRect();
+      const row=el.closest('[data-testid="general-controls"]').getBoundingClientRect();
+      const [previous,next]=['skip-back','skip-forward'].map(id=>{
+        const rect=document.querySelector('[data-testid="control-button-'+id+'"]').getBoundingClientRect();
+        return rect.x+rect.width/2;
+      });
+      const face=el.querySelector('#play-face').getBoundingClientRect();
+      return Math.abs(face.x+face.width/2-(previous+next)/2)<1 &&
+        Math.abs((x+width/2)-(previous+next)/2)<1 && Math.abs(x+width/2-(portrait?innerWidth/2:row.x+row.width/2))<3;
+    },height>width));
     // Home has a single vertical scroll owner. Navigation and play controls
     // must not move when the page itself scrolls.
     const mainScroll=page.locator('#home-scroll');
     await page.waitForFunction(()=>document.querySelector('#home-scroll').hasAttribute('data-onlyfy-scroll-owner'));
+    assert.ok(await mainScroll.evaluate(el=>Math.abs(el.scrollHeight-1400)<=2));
     const scrollInfo=await mainScroll.evaluate(el=>{
       el.scrollTop=180;
       return [el.scrollTop,getComputedStyle(el).overflowY,getComputedStyle(el).scrollbarWidth,
@@ -215,7 +302,9 @@ async function test(browser) {
     const searchBox = await searchIcon.boundingBox();
     assert.equal(libraryBox.width,homeBox.width);
     assert.equal(libraryBox.height,homeBox.height);
-    assert.ok(homeBox.x + homeBox.width <= libraryBox.x && libraryBox.x + libraryBox.width <= searchBox.x);
+    const homeGap = libraryBox.x - homeBox.x - homeBox.width;
+    const searchGap = searchBox.x - libraryBox.x - libraryBox.width;
+    assert.ok(homeGap > 0 && Math.abs(homeGap - searchGap) < 1,'Navigation gaps should be equal and nonzero');
     assert.equal(await libraryControl.evaluate(el=>getComputedStyle(el).borderRadius),'50%');
     assert.equal(libraryColor,await home.evaluate(el=>getComputedStyle(el).backgroundColor));
     const navBefore=await page.locator('#global-nav-bar').boundingBox();
@@ -301,6 +390,26 @@ async function test(browser) {
       assert.deepEqual(await page.locator('#global-nav-bar').boundingBox(),navBefore);
       assert.deepEqual(await page.locator('footer').boundingBox(),playerBefore);
       assert.equal(await page.evaluate(()=>!!document.fullscreenElement), false);
+      if (width===390) {
+        await page.evaluate(()=>window.receivePhoneMessage({type:'playback-started'}));
+        assert.equal(await page.locator('[data-onlyfy-now-playing]').count(),0);
+        await page.getByRole('button',{name:'Open Now Playing'}).tap();
+        const expanded=page.locator('[data-onlyfy-now-playing]');
+        await expanded.waitFor();
+        assert.ok(await expanded.evaluate(el=>{
+          const art=el.querySelector('[data-onlyfy-now-playing-art]').getBoundingClientRect();
+          const controls=el.querySelector('[data-testid="player-controls"]').getBoundingClientRect();
+          return getComputedStyle(el).display==='grid' && art.width>innerWidth*.7 &&
+            art.bottom<=controls.top && controls.bottom<=innerHeight;
+        }));
+        if (kind === 'lyrics') assert.equal(await button.getAttribute('aria-pressed'),'false');
+        await page.waitForFunction(()=>window.reportedPhoneMenu===true);
+        await page.evaluate(()=>window.receivePhoneMessage({type:'back'}));
+        await expanded.waitFor({state:'detached'});
+        await panel.waitFor({state:'detached'});
+        await button.tap();
+        await panel.waitFor();
+      }
       if(process.env.SHOTS) await page.screenshot({path:'phone-screens/'+kind+width+'.jpg',quality:80});
       assert.ok(await panel.evaluate(el=>{el.scrollTop=180;return el.scrollTop>0}));
       if (kind === 'lyrics') {
@@ -337,6 +446,9 @@ async function test(browser) {
     const clicks=await page.evaluate(()=>window.libraryToggles);
     await page.locator('#onlyfy-library').tap();
     await page.locator('#library-title').waitFor();
+    assert.equal(await page.getByRole('button',{name:'Expand library sidebar',includeHidden:true}).isVisible(),false);
+    await page.locator('#native-resize-library').waitFor({state:'hidden'});
+    assert.ok(await page.getByRole('button',{name:'Create'}).isVisible());
     assert.equal(await page.evaluate(()=>window.libraryToggles),clicks+1);
     assert.equal(await libraryControl.getAttribute('aria-label'),'Library');
     assert.equal(await libraryControl.getAttribute('aria-expanded'),'true');
@@ -469,8 +581,10 @@ async function test(browser) {
   await searchQueueButton.tap();
   await page.locator('[data-onlyfy-player-pane=queue]').waitFor({state:'hidden'});
   await page.locator('[data-testid=play-button]').tap();
+  assert.equal(await page.evaluate(()=>window.searchPlayback),true);
+  assert.match(page.url(),/\/search\/test$/);
+  await page.getByTestId("home-button").click();
   await page.waitForURL('https://open.spotify.com/');
-  assert.equal(await page.locator('[data-testid=search-input]').count(),0);
   const assertDockInViewport=async()=>{
     const bounds=await page.locator('#global-nav-bar').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:innerWidth,scrollX:window.scrollX}));
     assert.ok(bounds.left>=-1&&bounds.right>=bounds.width-1&&bounds.right<=bounds.width+1&&bounds.scrollX===0,JSON.stringify(bounds));
@@ -516,6 +630,12 @@ async function test(browser) {
         entry.setAttribute('aria-expanded','true');
         const host = nested ? entry.parentElement : document.querySelector('#menu-fixture');
         host.insertAdjacentHTML('beforeend', `<div id="child-menu" role="menu" style="position:absolute;left:-42px;top:90px;width:48px;max-width:48px;pointer-events:auto"><button role="menuitem" style="min-width:210px">Copy song link</button><button role="menuitem">Share to friends</button>${name==='playlist'?Array.from({length:20},(_,i)=>'<button role="menuitem">Playlist '+(i+1)+'</button>').join(''):''}</div>`);
+        document.querySelector('#child-menu').onkeydown=event=>{
+          if(event.key==='ArrowLeft') {
+            event.currentTarget.remove();
+            entry.setAttribute('aria-expanded','false');
+          }
+        };
         document.querySelector('#child-menu').querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
           window.nativeMenuActions.push(button.textContent);document.querySelector('#child-menu').remove();entry.setAttribute('aria-expanded','false');
         }));
@@ -534,17 +654,312 @@ async function test(browser) {
     await checkMenu('#track-menu');
     await page.locator('#share-entry').tap();
     await checkMenu('#child-menu');
+    assert.equal(await page.locator('#track-menu').evaluate(el=>getComputedStyle(el).visibility),'hidden');
+    await page.locator('#child-menu [data-onlyfy-menu-back]').tap();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#track-menu')).visibility==='visible');
+    assert.equal(await page.locator('#child-menu').count(),0);
+    await page.locator('#share-entry').tap();
+    await checkMenu('#child-menu');
     await assertDockInViewport();
     if(process.env.SHOTS && width===390) await page.screenshot({path:'phone-screens/share390.jpg',quality:80});
     await page.locator('#child-menu').getByRole('menuitem',{name:'Copy song link'}).tap();
     assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link']);
     await page.locator('#playlist-entry').tap();
     await checkMenu('#child-menu');
+    assert.equal(await page.locator('#track-menu').evaluate(el=>getComputedStyle(el).visibility),'hidden');
     const last=page.locator('#child-menu').getByRole('menuitem',{name:'Playlist 20',exact:true});
     await last.scrollIntoViewIfNeeded();
     await last.tap();
     assert.deepEqual(await page.evaluate(()=>window.nativeMenuActions),['Copy song link','Playlist 20']);
     await page.evaluate(()=>document.querySelector('#menu-fixture').remove());
+  }
+  await page.setViewportSize({width:320,height:620});
+  const nowPlayingDots=page.getByRole('button',{name:'More options for current song'});
+  assert.equal(await nowPlayingDots.count(),0);
+  const compactPlaySize=await page.locator('#play').boundingBox();
+  const cover=page.getByRole('button',{name:'Open Now Playing'});
+  const expanded=page.locator('[data-onlyfy-now-playing]');
+  const fullCover=expanded.locator('[data-onlyfy-now-playing-art]');
+  await page.evaluate(()=>{
+    window.expandedPlayClicks=0;
+    window.playerLinkClicks=[];
+    window.originalPlay=document.querySelector('#play');
+    window.originalPlay.addEventListener('click',()=>window.expandedPlayClicks++);
+    for (const selector of ['[data-testid="context-item-link"]','#native-artist','#native-add-track']) {
+      document.querySelector(selector).addEventListener('click',event=>{
+        event.preventDefault();
+        window.playerLinkClicks.push(selector);
+      });
+    }
+  });
+  await page.locator('#native-add-track').tap();
+  assert.equal(await expanded.count(),0);
+  const nativeTitle=page.locator('#track [data-testid="context-item-link"]');
+  await nativeTitle.tap();
+  await expanded.waitFor();
+  const back=expanded.getByRole('button',{name:'Close Now Playing'});
+  assert.equal(await back.textContent(),'');
+  assert.equal(await back.evaluate(el=>getComputedStyle(el,'::before').borderLeftWidth),'3px');
+  const shuffle = expanded.locator('[data-testid="control-button-shuffle"]');
+  await shuffle.evaluate(el=>{
+    const labels=['Enable shuffle','Enable Smart Shuffle','Disable Smart Shuffle'];
+    let mode=0;
+    window.shuffleClicks=0;
+    el.setAttribute('aria-label',labels[mode]);
+    el.onclick=()=>{window.shuffleClicks++;setTimeout(()=>{mode=(mode+1)%3;el.setAttribute('aria-label',labels[mode]);},70)};
+  });
+  await shuffle.tap();
+  await shuffle.tap();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Enable Smart Shuffle');
+  assert.equal(await page.evaluate(()=>window.shuffleClicks),1);
+  await page.waitForTimeout(305);
+  await shuffle.tap();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Disable Smart Shuffle');
+  await page.waitForTimeout(305);
+  await shuffle.tap();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="control-button-shuffle"]').getAttribute('aria-label')==='Enable shuffle');
+  const expandedPlaySize=await expanded.locator('#play').boundingBox();
+  assert.ok(expandedPlaySize.width>compactPlaySize.width && expandedPlaySize.height>compactPlaySize.height);
+  assert.deepEqual(await page.evaluate(()=>window.playerLinkClicks),['#native-add-track']);
+  assert.equal(await expanded.getByRole('heading',{name:'Now playing'}).count(),0);
+  assert.ok(await nowPlayingDots.evaluate(el=>{
+    const header=el.closest('[data-onlyfy-now-playing-header]');
+    const bounds=el.getBoundingClientRect();
+    return header && bounds.right>=header.getBoundingClientRect().right-8 && bounds.top<innerHeight*.15;
+  }));
+  await page.evaluate(()=>{
+    document.querySelector('[data-testid="now-playing-widget"]').addEventListener('contextmenu', event=>{
+      event.preventDefault();
+      window.expandedSongMenuOpened=event.target.getAttribute('href');
+      document.body.insertAdjacentHTML('beforeend','<div role="menu" id="expanded-song-actions"><button role="menuitem">Go to album</button></div>');
+      const menu=document.querySelector('#expanded-song-actions');
+      menu.onkeydown=key=>{if(key.key==='Escape') menu.remove()};
+    },{once:true});
+  });
+  await nowPlayingDots.tap();
+  await page.waitForFunction(()=>window.expandedSongMenuOpened?.startsWith('/track/'));
+  const songActions=page.locator('#expanded-song-actions');
+  await page.waitForFunction(()=>document.querySelector('#expanded-song-actions')?.hasAttribute('data-onlyfy-floating-menu'));
+  await page.evaluate(()=>window.receivePhoneMessage({type:'back'}));
+  await songActions.waitFor({state:'detached'});
+  assert.ok(await expanded.isVisible());
+  assert.ok(await fullCover.evaluate(el=>el.getBoundingClientRect().width>innerWidth*.7 && el.src===document.querySelector('#art').src));
+  const expandedTitle=expanded.locator('[data-onlyfy-now-playing-title]');
+  assert.ok(await expandedTitle.evaluate(el=>{
+    const art=el.previousElementSibling.getBoundingClientRect();
+    const rect=el.getBoundingClientRect();
+    return rect.top>art.bottom && Math.abs(rect.left+rect.width/2-innerWidth/2)<2 &&
+      parseFloat(getComputedStyle(el).fontSize)>=24;
+  }));
+  assert.equal(await nativeTitle.isVisible(),false);
+  const nativeArtist=page.locator('#native-artist');
+  assert.ok(await nativeArtist.evaluate(el=>{
+    const artist=el.getBoundingClientRect();
+    const add=document.querySelector('#native-add-track').getBoundingClientRect();
+    return Math.abs(artist.y+artist.height/2-add.y-add.height/2)<2 &&
+      parseFloat(getComputedStyle(el).fontSize)>=17;
+  }));
+  await expandedTitle.tap();
+  await nativeArtist.tap();
+  assert.deepEqual(await page.evaluate(()=>window.playerLinkClicks),
+    ['#native-add-track','[data-testid="context-item-link"]','#native-artist']);
+  assert.ok(await expanded.locator('#play').evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const [previous,next]=['skip-back','skip-forward'].map(id=>{
+        const rect=document.querySelector('[data-testid="control-button-'+id+'"]').getBoundingClientRect();
+        return rect.x+rect.width/2;
+      });
+      const face=el.querySelector('#play-face').getBoundingClientRect();
+      return Math.abs(face.x+face.width/2-(previous+next)/2)<1 &&
+        Math.abs((r.x+r.width/2)-(previous+next)/2)<1 && Math.abs(r.x+r.width/2-innerWidth/2)<2;
+  }));
+  await expanded.locator('#play').tap();
+  assert.equal(await page.evaluate(()=>window.expandedPlayClicks),1);
+  assert.ok(await expanded.locator('#play').evaluate(el=>el===window.originalPlay));
+  await page.evaluate(()=>document.querySelector('#art').src+='#next-cover');
+  await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-art]')?.src.endsWith('#next-cover'));
+  await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
+  await expanded.waitFor({state:'detached'});
+  assert.equal(await cover.getAttribute('aria-expanded'),'false');
+  await nativeArtist.tap();
+  await expanded.waitFor();
+  assert.equal(await page.evaluate(()=>window.playerLinkClicks.length),3);
+  await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
+  await expanded.waitFor({state:'detached'});
+  await cover.press('Enter');
+  await expanded.waitFor();
+  await page.keyboard.press('Escape');
+  await expanded.waitFor({state:'detached'});
+  await cover.tap();
+  await expanded.waitFor();
+  await page.evaluate(()=>{
+    const widget=document.querySelector('[data-testid="now-playing-widget"]');
+    const plus=document.createElement('button');
+    plus.setAttribute('aria-haspopup','menu');
+    plus.onclick=()=>{window.openedWrongMenu=true};
+    widget.append(plus);
+    widget.addEventListener('contextmenu',event=>{
+      event.preventDefault();
+      window.currentSongContext=event.target.getAttribute('href');
+    },{once:true});
+  });
+  await nowPlayingDots.tap();
+  await page.waitForFunction(()=>window.currentSongContext?.startsWith('/track/'));
+  assert.equal(await page.evaluate(()=>window.openedWrongMenu),undefined);
+  const fallbackOptions=page.getByRole('menu',{name:'Current song options'});
+  await fallbackOptions.waitFor();
+  await fallbackOptions.getByRole('menuitem',{name:'Add to playlist'}).tap();
+  assert.equal(await page.evaluate(()=>window.playerLinkClicks.at(-1)),'#native-add-track');
+  await fallbackOptions.waitFor({state:'detached'});
+  await page.evaluate(()=>{
+    const widget=document.querySelector('[data-testid="now-playing-widget"]');
+    widget.querySelector('button[aria-haspopup="menu"]').remove();
+    const more=document.createElement('button');
+    more.setAttribute('data-testid','more-button');
+    more.hidden=true;
+    more.onclick=()=>{
+      window.openedNativeCurrentSongMenu=true;
+      const link=widget.querySelector('a[href^="/track/"]');
+      link.replaceWith(link.cloneNode(true));
+    };
+    widget.append(more);
+  });
+  await nowPlayingDots.tap();
+  assert.equal(await page.evaluate(()=>window.openedNativeCurrentSongMenu),true);
+  // A native trigger can accept a click without mounting a menu. The shared
+  // fallback must still provide the original artist action.
+  await fallbackOptions.waitFor();
+  await fallbackOptions.getByRole('menuitem',{name:'Go to Artist name'}).tap();
+  assert.equal(await page.evaluate(()=>window.playerLinkClicks.at(-1)),'#native-artist');
+  await fallbackOptions.waitFor({state:'detached'});
+  await page.evaluate(()=>document.querySelector('[data-testid="now-playing-widget"] [data-testid="more-button"]').remove());
+  await page.evaluate(()=>{
+    const title=document.querySelector('[data-testid="context-item-info-title"]');
+    const track=title.firstElementChild;
+    title.textContent=track.textContent;
+    title.addEventListener('contextmenu',()=>{window.openedPlainTitleMenu=true},{once:true});
+    window.restoreTrackLink=()=>title.replaceChildren(track);
+  });
+  await nowPlayingDots.tap();
+  await page.waitForFunction(()=>window.openedPlainTitleMenu);
+  await fallbackOptions.waitFor();
+  await page.evaluate(()=>window.receivePhoneMessage({type:'back'}));
+  await fallbackOptions.waitFor({state:'detached'});
+  await page.evaluate(()=>window.restoreTrackLink());
+  await expanded.getByRole('button',{name:'Close Now Playing'}).tap();
+  await expanded.waitFor({state:'detached'});
+  // The now-playing picker can place its results inside the popup or use
+  // a separate positioner. Both must fit between the native search and footer.
+  for (const detached of [false,true]) {
+    await page.setViewportSize({width:360,height:360});
+    await page.evaluate(detached=>{
+      document.body.insertAdjacentHTML('beforeend',`<div id="picker-fixture" style="transform:translateX(0)">
+        <section id="picker" role="dialog" style="position:absolute;top:400px;left:100px;width:292px">
+          <h2>Add to playlist</h2><input placeholder="Find a playlist" aria-controls="picker-list">
+          <footer><button id="picker-cancel">Cancel</button><button id="picker-done">Done</button></footer>
+        </section></div>`);
+      const fixture=document.querySelector('#picker-fixture');
+      const list=`<div role="menu" id="picker-list" style="position:absolute;top:-180px;left:-80px;width:340px">
+        <button role="menuitem">New playlist</button><button role="menuitemcheckbox" aria-checked="true">Liked Songs</button>
+        ${Array.from({length:24},(_,i)=>`<button role="menuitem">Mix ${i+1}</button>`).join('')}
+        <button role="menuitemcheckbox" aria-checked="false">My Playlist #2</button></div>`;
+      if(detached) fixture.insertAdjacentHTML('beforeend',list);
+      else fixture.querySelector('footer').insertAdjacentHTML('beforebegin',list);
+      const input=fixture.querySelector('input');
+      const target=fixture.querySelector('[aria-checked="false"]');
+      input.oninput=()=>{target.hidden=!target.textContent.toLowerCase().includes(input.value.toLowerCase())};
+      target.onclick=()=>target.setAttribute('aria-checked','true');
+      fixture.querySelector('#picker-done').onclick=()=>{
+        window.playlistSaved=target.getAttribute('aria-checked')==='true';
+        fixture.remove();
+      };
+    },detached);
+    await page.waitForFunction(()=>{
+      const list=document.querySelector('#picker-list')?.getBoundingClientRect();
+      const input=document.querySelector('#picker input')?.getBoundingClientRect();
+      const footer=document.querySelector('#picker footer')?.getBoundingClientRect();
+      return list && input && footer && list.top>=input.bottom-1 && list.bottom<=footer.top+1;
+    }).catch(async error=>{
+      const bounds=await page.locator('#picker, #picker-list, #picker input, #picker footer').evaluateAll(nodes=>
+        nodes.map(el=>[el.tagName,el.id,el.getBoundingClientRect().toJSON()]));
+      throw new Error(`Playlist picker bounds (detached=${detached}): ${JSON.stringify(bounds)}`,{cause:error});
+    });
+    const done=page.getByRole('button',{name:'Done'});
+    const footer=await done.boundingBox();
+    assert.ok(footer.y>=0 && footer.y+footer.height<=360,
+      JSON.stringify(await page.locator('#picker, #picker-list, #picker-done').evaluateAll(nodes=>nodes.map(el=>({
+        id:el.id, rect:el.getBoundingClientRect().toJSON(), scrollHeight:el.scrollHeight,
+        clientHeight:el.clientHeight, cap:el.style.getPropertyValue('--of-menu-height'),
+        limited:el.hasAttribute('data-onlyfy-playlist-limited')
+      })))));
+    const list=page.locator('#picker-list');
+    assert.equal(await list.evaluate(el=>{
+      el.scrollTop=el.scrollHeight;
+      return el.scrollTop>0 && document.querySelector('#picker').scrollTop===0;
+    }),true);
+    assert.deepEqual(await done.boundingBox(),footer);
+    const filter=page.getByPlaceholder('Find a playlist');
+    await filter.fill('other');
+    await page.getByRole('menuitemcheckbox',{name:'My Playlist #2'}).waitFor({state:'hidden'});
+    await filter.fill('my playlist');
+    await page.getByRole('menuitemcheckbox',{name:'My Playlist #2'}).tap();
+    await done.tap();
+    assert.equal(await page.evaluate(()=>window.playlistSaved),true);
+  }
+  // Library sort popups can be positioned listboxes with wide desktop rows.
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend',`<div id="sort-fixture" style="position:fixed;inset:0;transform:translateX(0);overflow:hidden;pointer-events:none">
+      <button style="pointer-events:auto" aria-controls="sort-list" aria-expanded="true">Sort by</button>
+      <div role="listbox" id="sort-list" style="position:absolute;left:290px;top:380px;width:420px;pointer-events:auto">
+        <button role="option" style="min-width:500px">Recently added</button><button role="option">Alphabetical</button>
+      </div></div>`);
+    const sort=document.querySelector('#sort-list');
+    sort.onclick=event=>{window.sortSelected=event.target.textContent;sort.remove()};
+  });
+  const sort=page.locator('#sort-list');
+  await page.waitForFunction(()=>document.querySelector('#sort-list')?.hasAttribute('data-onlyfy-menu-sheet'));
+  assert.ok(await sort.evaluate(el=>el.getBoundingClientRect().right<=innerWidth-7 && el.scrollWidth<=el.clientWidth+1));
+  await sort.getByRole('option',{name:'Alphabetical'}).tap();
+  assert.equal(await page.evaluate(()=>window.sortSelected),'Alphabetical');
+  await page.evaluate(()=>document.querySelector('#sort-fixture').remove());
+
+  // A duplicate warning can open while the song's menu is still mounted.
+  for (const action of ["Don't add","Add anyway"]) {
+    await page.setViewportSize({width:320,height:480});
+    await page.evaluate(fromPicker=>{
+      document.body.insertAdjacentHTML('beforeend',fromPicker ?
+        '<div role="dialog" id="duplicate-source"><input placeholder="Find a playlist"><button>Add to playlist</button><button>Cancel</button></div>' :
+        '<div role="menu" id="duplicate-source"><button role="menuitem">Add to playlist</button></div>');
+      document.querySelector('#duplicate-source button').onclick=()=>{
+        document.body.insertAdjacentHTML('beforeend',`<div id="duplicate-overlay" role="alertdialog" aria-modal="true"
+          style="position:fixed;inset:0;display:grid;place-items:center;background:#0009;z-index:99">
+          <section id="duplicate-panel" style="width:520px;min-width:520px;padding:32px;background:white;color:black">
+            <header><h2>Already added</h2><p>This is already in your 'My Playlist #2' playlist.</p></header>
+            <footer style="display:flex;flex-direction:column;align-items:flex-end;width:460px">
+              <button style="min-width:170px"><span>Add anyway</span></button>
+              <button style="min-width:170px"><span>Don't add</span></button>
+            </footer></section></div>`);
+        document.querySelectorAll('#duplicate-panel button').forEach(button=>button.onclick=()=>{
+          window.duplicateChoice=button.textContent;
+          document.querySelector('#duplicate-overlay').remove();
+        });
+      };
+    }, action==="Add anyway");
+    await page.locator('#duplicate-source button').first().tap();
+    await page.waitForFunction(()=>document.querySelector('#duplicate-panel')?.getAttribute('data-onlyfy-confirmation')==='duplicate' &&
+      document.querySelector('#duplicate-source')?.hasAttribute('data-onlyfy-menu-covered'));
+    const panel=page.locator('#duplicate-panel');
+    assert.ok(await panel.evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      const buttons=[...el.querySelectorAll('button')].map(btn=>btn.getBoundingClientRect());
+      return getComputedStyle(el).backgroundColor==='rgb(38, 38, 38)' &&
+        rect.left>=8 && rect.right<=innerWidth-8 && rect.bottom<=innerHeight-8 &&
+        buttons.every(btn=>btn.height>=44 && btn.right<=rect.right) && Math.abs(buttons[0].y-buttons[1].y)<1;
+    }));
+    await panel.getByRole('button',{name:action}).tap();
+    assert.equal(await page.evaluate(()=>window.duplicateChoice),action);
+    await page.locator('#duplicate-source').waitFor();
+    await page.evaluate(()=>document.querySelector('#duplicate-source').remove());
   }
   await page.setViewportSize({width:320,height:780});
   await page.evaluate(()=>{
@@ -583,7 +998,7 @@ async function test(browser) {
       document.querySelector('#confirm-fixture').style.cssText='position:fixed;top:66px;left:8px;z-index:50;background:#222';
     },{anonymous:width===390||width===480,localized:width===480});
     const checkDialog=async()=>{
-      await page.waitForFunction(()=>document.querySelector('#confirm-panel')?.hasAttribute('data-onlyfy-queue-confirm'));
+      await page.waitForFunction(()=>document.querySelector('#confirm-panel')?.hasAttribute('data-onlyfy-confirmation'));
       const measured=await page.locator('#confirm-panel').evaluate(panel=>{
         const r=panel.getBoundingClientRect();
         const actions=[...panel.querySelectorAll('button')].map(button=>{const b=button.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height,hit:button.contains(document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2))}});
@@ -644,9 +1059,10 @@ async function test(browser) {
   await page.waitForFunction(()=>!document.querySelector('#native-edit').hasAttribute('data-onlyfy-dialog-panel'));
   await page.evaluate(()=>document.querySelector('#native-edit').remove());
   await page.locator('[data-testid=user-widget-link]').tap();
-  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button></div>'));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button><section id="profile-updates"><h2><span>Your Updates</span></h2><div>Say hello to Your Updates. Check here for news on your followers.</div></section></div>'));
   const toggle=page.locator('#onlyfy-settings-button');
   await toggle.waitFor();
+  assert.equal(await page.locator('#profile-updates').isVisible(),false);
   assert.equal(await toggle.textContent(),'OnlyFy settings');
   assert.equal(await toggle.getAttribute('aria-haspopup'),'dialog');
   assert.equal(await page.locator('#onlyfy-mobile-layout-toggle,#onlyfy-app-version').count(),0);
@@ -689,6 +1105,175 @@ async function test(browser) {
   await page.waitForFunction(()=>window.desktopMenuActions.length===2);
   assert.deepEqual(await page.evaluate(()=>window.desktopMenuActions),['native','fallback']);
   console.log('PASS: desktop persistent menus; 5 viewports; persistent song menus; equal-height queue actions; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
+}
+
+async function testNativeNowPlaying(browser) {
+  for (const mobile of [true,false]) {
+    const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:mobile,isMobile:mobile});
+    await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:fixture}));
+    await page.goto('https://open.spotify.com/');
+    await page.evaluate(mobile=>{
+      window.browser = {
+        storage:{local:{get:async()=>({onlyfyMobileLayout:mobile})}},
+        runtime:{connectNative:()=>({
+          onMessage:{addListener:callback=>window.phoneMessage=callback},
+          onDisconnect:{addListener:()=>{}},
+          postMessage:message=>{
+            if (message.homeOpened) window.launchHomeAcknowledged = true;
+            if (message.playbackStalled) window.stalledPlayback = message;
+          }
+        })}
+      };
+      window.prompt = () => null;
+      const button = document.createElement('button');
+      button.dataset.testid = 'control-button-npv';
+      button.textContent = 'Spotify Now Playing';
+      button.onclick = () => window.nativeButtonClicked = true;
+      document.querySelector('#utils').append(button);
+      document.querySelector('#expanded-panel-portal').hidden = true;
+      const home = document.querySelector('[data-testid="home-button"]');
+      home.onclick = () => history.pushState({},'','/');
+      if (mobile) {
+        const wrapper = document.createElement('div');
+        home.before(wrapper);
+        wrapper.append(home);
+        home.style.cssText = 'width:48px;height:48px';
+        const search = document.querySelector('[data-testid="search-icon"]');
+        const searchWrapper = document.createElement('div');
+        search.before(searchWrapper);
+        searchWrapper.append(search);
+        searchWrapper.style.paddingInlineStart = '10px';
+        search.style.cssText = 'width:48px;height:48px';
+      }
+      document.body.insertAdjacentHTML('beforeend',`
+        <ul role="menu" id="track-options"><li id="desktop-track"><button>Open in desktop app</button></li><li><button id="save-track">Save song</button></li></ul>
+        <div data-testid="user-widget-dropdown"><button id="desktop-account" aria-label="Open in desktop app">App</button><button id="account-setting">Settings</button></div>
+        <div data-testid="context-menu"><a href="spotify:track:abc" id="desktop-other">Abrir na aplicação para computador</a><a href="/track/abc" id="view-track">Go to song</a></div>
+      `);
+    },mobile);
+    await page.addStyleTag({path:dir+'dark.css'});
+    await page.addScriptTag({path:dir+'mobile-layout.js'});
+    const custom = page.locator('[data-onlyfy-now-playing]');
+    const native = page.locator('[data-testid="NPV_Panel_OpenDiv"]');
+    await page.evaluate(()=>{
+      window.phoneMessage({phoneSurface:false});
+      const portal = document.querySelector('#expanded-panel-portal');
+      portal.hidden = false;
+      portal.innerHTML = '<section data-testid="NPV_Panel_OpenDiv"><button>Switch to video</button></section>';
+    });
+    assert.equal(await native.count(),1);
+    assert.equal(await native.isVisible(),false);
+    assert.equal(await custom.count(),0,'The private car browser must not switch to the phone player');
+    await page.evaluate(()=>window.phoneMessage({phoneSurface:true}));
+    for (const id of ['desktop-track','desktop-account','desktop-other']) await page.locator('#'+id).waitFor({state:'hidden'});
+    for (const id of ['save-track','account-setting','view-track']) assert.ok(await page.locator('#'+id).isVisible());
+    await page.evaluate(()=>{
+      for (const id of ['track-options','account-setting','view-track']) {
+        const el = document.getElementById(id);
+        (id === 'track-options' ? el : el.parentElement).remove();
+      }
+    });
+    await page.waitForTimeout(150);
+    assert.equal(await custom.count(),0,'A saved Spotify panel should not open the custom player at startup');
+    if (mobile) {
+      const home = await page.getByTestId('home-button').boundingBox();
+      const library = await page.locator('#onlyfy-library').boundingBox();
+      const search = await page.getByTestId('search-icon').boundingBox();
+      assert.ok(library.x > home.x + home.width);
+      assert.ok(Math.abs((library.x - home.x - home.width) - (search.x - library.x - library.width)) < 1);
+    }
+    await page.getByTestId('home-button').click();
+    await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').hidden = true);
+    await page.waitForTimeout(150);
+    await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').hidden = false);
+    await custom.waitFor();
+    assert.equal(await native.isVisible(),false);
+    if (mobile) {
+      await page.evaluate(()=>{
+        window.trackChanges=[];
+        document.querySelector('[data-testid="control-button-skip-forward"]').onclick=()=>window.trackChanges.push('next');
+        document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>window.trackChanges.push('previous');
+      });
+      const cover = custom.locator('[data-onlyfy-now-playing-art]');
+      await cover.evaluate(el=>{el.style.touchAction='none';});
+      const frame = await cover.boundingBox();
+      const client = await page.context().newCDPSession(page);
+      for (const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        const x = frame.x + frame.width * (0.5 - dx * 0.35);
+        const y = frame.y + frame.height * (0.5 - dy * 0.35);
+        await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+        await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{
+          x:x + dx * frame.width * 0.7,
+          y:y + dy * frame.height * 0.7
+        }]});
+        await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      }
+      assert.deepEqual(await page.evaluate(()=>window.trackChanges),[]);
+      assert.deepEqual(await cover.boundingBox(),frame);
+      assert.equal(await cover.evaluate(el=>el.getAnimations().length),0);
+      await client.detach();
+      await custom.getByTestId('control-button-skip-back').press('Enter');
+      await custom.getByTestId('control-button-skip-forward').press('Enter');
+      assert.deepEqual(await page.evaluate(()=>window.trackChanges),['previous','next']);
+    }
+    await custom.getByRole('button',{name:'Close Now Playing'}).click();
+    await custom.waitFor({state:'detached'});
+    await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').append(document.createElement('span')));
+    await page.waitForTimeout(150);
+    assert.equal(await custom.count(),0,'Closing the custom player must not reopen an existing native panel');
+    assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('onlyfy-mobile-layout')),mobile);
+    if (mobile) {
+      await page.evaluate(()=>{
+        const queue = document.querySelector('[data-testid="control-button-queue"]');
+        const rail = document.querySelector('#native-rail');
+        const portal = document.querySelector('#expanded-panel-portal');
+        portal.firstElementChild.hidden = true;
+        queue.onclick = ()=>{
+          const opening = queue.getAttribute('aria-pressed') !== 'true';
+          queue.setAttribute('aria-pressed',String(opening));
+          rail.hidden = !opening;
+          if (opening) setTimeout(()=>{portal.firstElementChild.hidden = false;},100);
+        };
+      });
+      await page.getByTestId('control-button-queue').click();
+      await page.locator('[data-onlyfy-player-pane="queue"]').waitFor();
+      await page.waitForTimeout(1150);
+      assert.equal(await custom.count(),0,'A native Now Playing portal remount must not take over Queue');
+      assert.equal(await page.getByTestId('control-button-queue').getAttribute('aria-pressed'),'true');
+    }
+    await page.getByTestId('control-button-npv').click();
+    await custom.waitFor();
+    assert.equal(await page.evaluate(()=>window.nativeButtonClicked),undefined,'Spotify must not receive the original trigger');
+    assert.equal(await native.isVisible(),false);
+    await page.evaluate(()=>{
+      history.pushState({},'','/playlist/kept');
+      window.phoneMessage({phoneSurface:true,type:'probe',refresh:true});
+    });
+    await page.waitForURL('**/playlist/kept');
+    assert.equal(await page.evaluate(()=>window.launchHomeAcknowledged),undefined,'Warm resume should not navigate home');
+    await page.evaluate(()=>window.phoneMessage({phoneSurface:true,openHome:true}));
+    await page.waitForURL('https://open.spotify.com/');
+    await page.waitForFunction(()=>window.launchHomeAcknowledged);
+    await custom.waitFor({state:'detached'});
+    if (mobile) {
+      await page.evaluate(()=>{
+        const play = document.querySelector('#play');
+        play.setAttribute('aria-label','Play');
+        window.playAttempts = 0;
+        play.onclick = () => window.playAttempts++;
+        const realNow = performance.now.bind(performance);
+        performance.now = () => realNow() + 61_000;
+      });
+      await page.locator('#play').click();
+      await page.waitForFunction(()=>window.playAttempts===2);
+      await page.waitForFunction(()=>window.stalledPlayback?.resumeTrack===
+        document.querySelector('[data-testid="context-item-link"]').pathname,{},{timeout:8000});
+      await page.evaluate(()=>window.phoneMessage({phoneSurface:true,resumeTrack:window.stalledPlayback.resumeTrack,path:'/'}));
+      await page.waitForFunction(()=>window.playAttempts===3);
+    }
+    await page.close();
+  }
+  console.log('PASS: Spotify Now Playing redirects to the custom player in both phone layouts and stays closed in the car browser.');
 }
 
 async function testSearchVisibility(browser) {
@@ -793,7 +1378,8 @@ async function testArtistLayout(browser) {
   await page.locator('#follow').tap(); await page.locator('.track button').first().tap(); await page.locator('.save').first().tap(); await page.locator('.more').first().tap();await page.locator('#see-more').tap();
   assert.deepEqual(await page.evaluate(()=>window.artistActions),['follow','play','save','menu','see-more']);
   // Desktop rules are unchanged when mobile layout is off.
-  await page.evaluate(()=>document.documentElement.classList.remove('onlyfy-mobile-layout'));
+  await page.evaluate(()=>{window.browser.storage.local.get=async()=>({onlyfyMobileLayout:false});window.dispatchEvent(new Event('pageshow'));});
+  await page.waitForFunction(()=>!document.documentElement.classList.contains('onlyfy-mobile-layout'));
   assert.equal(await page.locator('#topbar').evaluate(el=>getComputedStyle(el).display),'block');
   assert.equal(await page.locator('#overview').evaluate(el=>getComputedStyle(el).display),'grid');
   await page.close();
@@ -878,5 +1464,5 @@ async function testOnboardingClutter(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testSearchVisibility(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await test(browser); } finally { await browser.close(); }
 })();

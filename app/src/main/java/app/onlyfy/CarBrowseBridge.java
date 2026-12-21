@@ -7,14 +7,104 @@ import android.os.SystemClock;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.GeckoResult;
 import org.json.JSONObject;
+import org.json.JSONArray;
+import android.os.Bundle;
+import android.media.MediaDescription;
+import android.media.browse.MediaBrowser;
+import androidx.media.utils.MediaConstants;
+import java.util.*;
 import java.util.function.Consumer;
 
-/** A single explicit Play command. No catalog requests, scans or caches. */
+/** Single serialized web request stream, plus bounded in-memory catalog results. */
 final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtension.PortDelegate {
+    static final String PREFIX = "onlyfy:item:";
+    static final String SECTION = "onlyfy:section:";
+    static final String PLAY = "onlyfy:play:";
+    static final Map<String,String> SECTIONS = new LinkedHashMap<>();
+    static final Map<String,String> LIBRARY_FILTERS = new LinkedHashMap<>();
+    static {
+        SECTIONS.put("home", "Home");
+        SECTIONS.put("library", "Library");
+        SECTIONS.put("search", "Search");
+        SECTIONS.put("queue", "Queue");
+        LIBRARY_FILTERS.put("playlists", "Playlists");
+        LIBRARY_FILTERS.put("artists", "Artists");
+        LIBRARY_FILTERS.put("albums", "Albums");
+        LIBRARY_FILTERS.put("songs", "Liked Songs");
+    }
+    static boolean isLibraryList(String target) {
+        return "library".equals(target)||"playlists".equals(target)||"artists".equals(target);
+    }
+    static boolean isSection(String target) {
+        return SECTIONS.containsKey(target) || LIBRARY_FILTERS.containsKey(target);
+    }
+    // Keep references for track actions and the active pagination cursor only.
+    private final Map<String,JSONObject> actionResults=new LinkedHashMap<>();
+    private final Map<String,String> resolvedPaths=new LinkedHashMap<>();
+    private final ArrayDeque<Pending> waiting=new ArrayDeque<>();
+    private int phoneLayoutRevision, pendingPhoneLayout;
+
+    void restorePhoneLayout(){pendingPhoneLayout=++phoneLayoutRevision;}
+    static boolean path(String value) {
+        return value != null && value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/onlyfy-local/(?:track|artist|album|playlist)/[a-z0-9]{1,32}");
+    }
+    static boolean isTrack(String value) { return value.startsWith("/track/") || value.startsWith("/onlyfy-local/track/"); }
+    static boolean realPath(String value) {
+        return value != null && (value.equals("/") || value.equals("/search") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/search/[^/?#]{1,1800}"));
+    }
+    MediaBrowser.MediaItem knownItem(String mediaId) {
+        for(JSONObject response:actionResults.values()){
+            JSONArray rows=response.optJSONArray("items");if(rows==null)continue;
+            for(int i=0;i<rows.length();i++){
+                JSONObject row=rows.optJSONObject(i);if(row==null)continue;
+                String href=row.optString("path");
+                if(!mediaId.equals((row.optBoolean("playAll")?PLAY:PREFIX)+href))continue;
+                try{return items(new JSONObject().put("items",new JSONArray().put(row))).stream().findFirst().orElse(null);}catch(org.json.JSONException ignored){}
+            }
+        }
+        return null;
+    }
+    static MediaBrowser.MediaItem item(String id, String title, String subtitle, boolean playable) {
+        return styledItem(id,title,subtitle,playable,"","");
+    }
+    private static MediaBrowser.MediaItem styledItem(String id,String title,String subtitle,boolean playable,String artwork,String group){
+        MediaDescription.Builder b=new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle);
+        Uri image=CarArtworkProvider.register(artwork);
+        if(image!=null)b.setIconUri(image);
+        Bundle extras=new Bundle();
+        if(group!=null && !group.isEmpty())extras.putString(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,group.substring(0,Math.min(120,group.length())));
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
+            !playable && image!=null?MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM:MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_BROWSABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_PLAYABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        b.setExtras(extras);
+        return new MediaBrowser.MediaItem(b.build(),playable?MediaBrowser.MediaItem.FLAG_PLAYABLE:MediaBrowser.MediaItem.FLAG_BROWSABLE);
+    }
+    static List<MediaBrowser.MediaItem> items(JSONObject response) {
+        List<MediaBrowser.MediaItem> result = new ArrayList<>();
+        if (response == null) return result;
+        JSONArray array = response.optJSONArray("items");
+        if (array == null) return result;
+        Set<String> seen = new HashSet<>();
+        for (int i=0; i<Math.min(10001,array.length()); i++) {
+            JSONObject row = array.optJSONObject(i);
+            if (row == null) continue;
+            String href=row.optString("path"), title=row.optString("title"), subtitle=row.optString("subtitle");
+            if (!path(href) || title.trim().isEmpty()) continue;
+            boolean playAll=row.optBoolean("playAll") && !isTrack(href);
+            String id=(playAll ? PLAY : PREFIX)+href;
+            if (!seen.add(id)) continue;
+            result.add(styledItem(id, title.substring(0,Math.min(title.length(),200)),
+                subtitle.substring(0,Math.min(subtitle.length(),200)), playAll || isTrack(href),row.optString("artwork"),row.optString("group")));
+        }
+        return result;
+    }
+
     private final FyApp app;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private WebExtension.Port port;
-    private boolean ready;
+    private boolean ready, pollSeen;
+    private String portDocument="",portRoute="";
     private int sequence, cancelled;
     private int shuffle=-1, repeat=-1;
     int shuffleMode(){return shuffle;}
@@ -23,8 +113,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         JSONObject modes=data.optJSONObject("modes");
         if(modes==null)return;
         int nextShuffle=modes.optInt("shuffle",-1), nextRepeat=modes.optInt("repeat",-1);
-        if(nextShuffle<0||nextShuffle>1)nextShuffle=-1;
+        if(nextShuffle<0||nextShuffle>2)nextShuffle=-1;
         if(nextRepeat<0||nextRepeat>2)nextRepeat=-1;
+        if(nextShuffle<0)nextShuffle=shuffle;
+        if(nextRepeat<0)nextRepeat=repeat;
         if(nextShuffle!=shuffle||nextRepeat!=repeat){
             shuffle=nextShuffle;repeat=nextRepeat;
             if(CarMediaService.connected())PlaybackService.refresh();
@@ -34,41 +126,207 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private static final class Pending {
         final JSONObject message;
         final Consumer<JSONObject> callback;
-        long sentAt;
+        long sentAt, firstSentAt;
         int redirects;
+        boolean interactiveBrowse, recovered;
+        String document="";
         String expectedRoute="";
+        String previousDocument="";
         Pending(JSONObject message,Consumer<JSONObject> callback){this.message=message;this.callback=callback;}
     }
     CarBrowseBridge(FyApp app){this.app=app;}
 
-    void resume(Consumer<JSONObject> callback) {
-        if(app.closing || pending!=null){callback.accept(null);return;}
-        try {
-            JSONObject message=new JSONObject().put("id",++sequence).put("action","resume");
-            Pending request=new Pending(message,callback);pending=request;
-            ui.postDelayed(()->{if(pending==request){cancel();callback.accept(null);}},45_000L);
-            app.ensureCarDisplay();flush();
-        } catch(Exception error){pending=null;callback.accept(null);}
+    private void runNext() {
+        if(pending!=null||waiting.isEmpty()||app.closing||!CarMediaService.connected())return;
+        Pending request=waiting.removeFirst();
+        pending=request;
+        try{request.message.put("id",++sequence);}catch(Exception impossible){}
+        // Allow the cold browser and extension handshake its own budget. The
+        // actual catalog execution deadline starts only when a request is sent.
+        boolean mode=isMode(request);
+        ui.postDelayed(()->{if(pending==request && request.firstSentAt==0)cancel();},mode?12_000L:50_000L);
+        try{app.ensureCarDisplay();flush();}catch(RuntimeException error){cancel();}
+        if(mode) {
+            ui.postDelayed(()->{
+                if(pending==request&&!request.recovered){
+                    request.recovered=true;
+                    try{app.refreshCarSurface();flush();}
+                    catch(RuntimeException error){cancel();}
+                }
+            },7_000L);
+        } else if(isBrowse(request)||"resume".equals(request.message.optString("action"))) {
+            watchForStalledLoad(request,12_000L);
+        }
     }
-    void toggleMode(String mode,Consumer<JSONObject> callback) {
-        if(app.closing || pending!=null || !("shuffle".equals(mode)||"repeat".equals(mode))){
+    private boolean isMode(Pending request) {
+        String action=request.message.optString("action");
+        return "shuffle".equals(action)||"repeat".equals(action);
+    }
+    private boolean isCatalogRead(Pending request){
+        String action=request.message.optString("action");
+        return isBrowse(request)||"browsePage".equals(action)||"queueSnapshot".equals(action)||"tabSnapshot".equals(action);
+    }
+    private boolean isBrowse(Pending request) {
+        String action=request.message.optString("action");
+        return "browse".equals(action)||"searchBrowse".equals(action);
+    }
+    private void watchForStalledLoad(Pending request,long delay) {
+        String expected=request.expectedRoute;
+        ui.postDelayed(()->{
+            if(pending!=request||request.sentAt!=0||request.recovered||
+                !expected.equals(request.expectedRoute)||app.playing)return;
+            request.recovered=true;
+            ready=false;
+            request.previousDocument=request.document.isEmpty()?portDocument:request.document;
+            try{app.recoverCarBrowser(expected);}catch(RuntimeException error){cancel();}
+        },delay);
+    }
+    private void markSent(Pending request,String document) {
+        request.document=document;
+        request.sentAt=SystemClock.elapsedRealtime();
+        if(request.firstSentAt==0){
+            request.firstSentAt=request.sentAt;
+            long budget=isMode(request)?12_000L:"resume".equals(request.message.optString("action"))?45_000L:65_000L;
+            ui.postDelayed(()->{if(pending==request)cancel();},budget);
+        }
+    }
+    void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){requestLatestBrowse(action,target,null,callback);}
+    void requestLatestBrowse(String action,String target,String source,Consumer<JSONObject> callback){
+        cancelInteractiveBrowse();
+        requestInternal(action,target,callback,true,source,null);
+    }
+    void cancelInteractiveBrowse(){
+        // Only queued template navigation is superseded; never cancel playback or legacy subscriptions.
+        for(Pending old:new ArrayList<>(waiting))if(old.interactiveBrowse && waiting.remove(old))ui.post(()->old.callback.accept(null));
+        if(pending!=null && pending.interactiveBrowse)cancel();
+    }
+    void request(String action,String target,Consumer<JSONObject> callback){requestInternal(action,target,callback,false);}
+    void requestVisibleSnapshot(String action,String target,Consumer<JSONObject> callback){
+        // Passive refresh must never displace a selected tab or playback command.
+        if(pending!=null||!waiting.isEmpty()){callback.accept(null);return;}
+        requestInternal(action,target,callback,true);
+    }
+    void requestFromList(String action,String target,String source,Consumer<JSONObject> callback){
+        requestInternal(action,target,callback,false,source,null);
+    }
+    void requestFromList(String action,String target,String source,boolean shuffle,Consumer<JSONObject> callback){
+        requestInternal(action,target,callback,false,source,null,shuffle);
+    }
+    void requestNextPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
+        requestInternal("browsePage",target,callback,true,target,cursor);
+    }
+    void requestLibraryPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
+        requestInternal("browsePage",target,callback,false,target,cursor);
+    }
+    private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse){
+        requestInternal(action,target,callback,interactiveBrowse,null,null);
+    }
+    private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor){
+        requestInternal(action,target,callback,interactiveBrowse,preferredSource,cursor,false);
+    }
+    private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor,boolean shuffle){
+        if(app.closing||waiting.size()>=4||target==null||
+            !((("browse".equals(action)||"browsePage".equals(action))&&(isSection(target)||path(target)))||
+              (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
+              (("play".equals(action)||"playList".equals(action))&&path(target))||("queueSnapshot".equals(action)&&"queue".equals(target))||("tabSnapshot".equals(action)&&("home".equals(target)||"library".equals(target)))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
+        try{
+            JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
+            if("playList".equals(action))message.put("shuffle",shuffle);
+            if(cursor!=null){
+                message.put("cursorScroll",cursor.optInt("scroll"));
+                message.put("cursorSkip",cursor.optInt("skip"));
+            }
+            if(target.startsWith("/onlyfy-local/")||"play".equals(action)||("browse".equals(action)&&path(target))){
+                String resolved=resolvedPaths.get(target);
+                if(resolved!=null)message.put("resolvedRoute",resolved);
+                List<JSONObject> sources=new ArrayList<>();
+                if(preferredSource!=null&&actionResults.containsKey(preferredSource))sources.add(actionResults.get(preferredSource));
+                sources.addAll(actionResults.values());
+                for(JSONObject cached:sources){
+                    JSONArray rows=cached.optJSONArray("items");
+                    if(rows==null)continue;
+                    for(int i=0;i<rows.length();i++){
+                        JSONObject row=rows.optJSONObject(i);
+                        if(row!=null && target.equals(row.optString("path"))){message.put("entry",row);break;}
+                    }
+                    if(message.has("entry"))break;
+                }
+            }
+            MainActivity phone=app.activity.get();
+            message.put("allowScroll",phone==null || !phone.isPhoneVisible());
+            if(interactiveBrowse)message.put("refresh",true);
+            Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
+            if("play".equals(action)||"playList".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){
+                if(pending!=null&&pending.interactiveBrowse)cancel();
+                waiting.addFirst(request);
+            }else waiting.addLast(request);
+            runNext();
+        }catch(Exception e){callback.accept(null);}
+    }
+    void clearCatalog(){
+        actionResults.clear();resolvedPaths.clear();
+        while(!waiting.isEmpty())waiting.removeFirst().callback.accept(null);
+        if(pending!=null&&pending.interactiveBrowse)cancel();
+    }
+    void resume(Consumer<JSONObject> callback) {
+        if(app.closing || waiting.size()>=4 || (pending!=null&&"resume".equals(pending.message.optString("action"))) ||
+            waiting.stream().anyMatch(request->"resume".equals(request.message.optString("action")))){
             callback.accept(null);return;
         }
         try {
-            JSONObject message=new JSONObject().put("id",++sequence).put("action",mode);
-            Pending request=new Pending(message,callback);pending=request;
-            ui.postDelayed(()->{if(pending==request){cancel();callback.accept(null);}},8_000L);
-            flush();
-        } catch(Exception error){pending=null;callback.accept(null);}
+            JSONObject message=new JSONObject().put("action","resume");
+            waiting.addFirst(new Pending(message,callback));
+            if(pending!=null&&pending.interactiveBrowse)cancel();
+            runNext();
+        } catch(org.json.JSONException error){callback.accept(null);}
+    }
+    void toggleMode(String mode,Consumer<JSONObject> callback) {
+        if(app.closing||!CarMediaService.connected()||waiting.size()>=6||
+            (!"shuffle".equals(mode)&&!"repeat".equals(mode))){callback.accept(null);return;}
+        try{
+            Pending toggle=new Pending(new JSONObject().put("action",mode).put("target",""),callback);
+            if(pending!=null&&isCatalogRead(pending)&&pending.expectedRoute.isEmpty()){
+                // A background catalog read may be waiting for rows. Yield to
+                // the transport control, then restart that read with a fresh ID.
+                Pending read=pending;
+                Pending restarted=new Pending(new JSONObject(read.message.toString()),read.callback);
+                restarted.interactiveBrowse=read.interactiveBrowse;
+                pending=null;
+                cancelled=read.message.optInt("id");
+                if(port!=null)try{port.postMessage(wireMessage(cancellation()));}catch(RuntimeException ignored){}
+                waiting.addFirst(restarted);
+            }
+            ArrayDeque<Pending> modes=new ArrayDeque<>();
+            while(!waiting.isEmpty()&&isMode(waiting.peekFirst()))modes.addLast(waiting.removeFirst());
+            waiting.addFirst(toggle);
+            while(!modes.isEmpty())waiting.addFirst(modes.removeLast());
+            runNext();
+        }catch(org.json.JSONException error){callback.accept(null);}
+    }
+    // Gecko native callbacks accept a flat JSON object reliably. Nested context
+    // and pagination objects must cross the callback as a serialized payload.
+    private JSONObject wireMessage(JSONObject message) {
+        if(message==null)return null;
+        try{return new JSONObject().put("payload",message.toString());}
+        catch(org.json.JSONException impossible){return null;}
     }
     private JSONObject cancellation() {
         try{return new JSONObject().put("action","cancel").put("id",cancelled);}
         catch(Exception impossible){return null;}
     }
+    void cancelResume() {
+        for(Pending request:new ArrayList<>(waiting)){
+            if("resume".equals(request.message.optString("action"))&&waiting.remove(request))
+                ui.post(()->request.callback.accept(null));
+        }
+        if(pending!=null&&"resume".equals(pending.message.optString("action")))cancel();
+    }
+
     void cancel() {
         if(pending==null)return;
-        cancelled=pending.message.optInt("id");pending=null;
-        if(port!=null)try{port.postMessage(cancellation());}catch(RuntimeException ignored){}
+        Pending old=pending;cancelled=old.message.optInt("id");pending=null;
+        if(port!=null)try{port.postMessage(wireMessage(cancellation()));}catch(RuntimeException ignored){}
+        old.callback.accept(null);ui.post(this::runNext);
     }
     private boolean trusted(WebExtension.MessageSender sender) {
         Uri uri=Uri.parse(sender.url==null?"":sender.url);
@@ -76,9 +334,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             (("https".equals(uri.getScheme())&&"open.spotify.com".equals(uri.getHost()))||app.isCarFixture(uri));
     }
     private static boolean allowedRoute(String route) {
-        return "/".equals(route)||"/collection/tracks".equals(route)||
-            route.matches("/(?:track|album|playlist)/[A-Za-z0-9]{1,64}");
+        return realPath(route);
     }
+    private static boolean sameRoute(String first,String second){return Uri.decode(first).equals(Uri.decode(second));}
     private String route(WebExtension.Port from) {
         String path=Uri.parse(from.sender.url==null?"":from.sender.url).getPath();
         return path==null?"":path.replaceFirst("^/intl-[a-zA-Z-]+(?=/)","");
@@ -86,30 +344,90 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     @Override public void onConnect(WebExtension.Port incoming) {
         if(!trusted(incoming.sender)){incoming.disconnect();return;}
         port=incoming;ready=false;incoming.setDelegate(this);
+        portDocument="";portRoute=route(incoming);
         if(pending!=null)pending.sentAt=0;
     }
     private void flush() {
         if(!ready||port==null||pending==null||pending.sentAt!=0)return;
-        if(!pending.expectedRoute.isEmpty()&&!pending.expectedRoute.equals(route(port)))return;
-        try{pending.sentAt=SystemClock.elapsedRealtime();port.postMessage(pending.message);}
+        if(!pending.previousDocument.isEmpty()&&pending.previousDocument.equals(portDocument))return;
+        if(!pending.expectedRoute.isEmpty()&&!sameRoute(pending.expectedRoute,portRoute))return;
+        if(isMode(pending)&&!pending.document.isEmpty()&&!pending.document.equals(portDocument))return;
+        try{
+            port.postMessage(wireMessage(pending.message));markSent(pending,portDocument);
+            if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+pending.message.optString("action")+" on port");
+        }
         catch(RuntimeException ignored){pending.sentAt=0;}
     }
     @Override public void onPortMessage(Object msg,WebExtension.Port from) {
         if(from!=port||!(msg instanceof JSONObject))return;
         JSONObject data=(JSONObject)msg;
-        if(data.optBoolean("ready")){updateModes(data);ready=true;flush();return;}
+        if(data.optBoolean("ready")){
+            portDocument=data.optString("documentId");
+            portRoute=data.optString("route",route(from));
+            if(pending==null||!isMode(pending))updateModes(data);
+            ready=true;flush();CarMediaService.bridgeReady();return;
+        }
         response(data);
     }
     private void response(JSONObject data) {
         Pending request=pending;
-        if(request==null||data.optInt("id",-1)!=request.message.optInt("id"))return;
-        String redirect=data.optString("redirect");
-        if("resume".equals(request.message.optString("action")) && !redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<3){
-            request.expectedRoute=redirect;request.sentAt=0;ready=false;
-            try{request.message.put("id",++sequence);}catch(Exception impossible){}
-            app.openSpotifyLink("https://open.spotify.com"+redirect);return;
+        if(request==null||data.optInt("id",-1)!=request.message.optInt("id")||
+            !request.document.isEmpty()&&!request.document.equals(data.optString("documentId")))return;
+        if (app.isCarFixture(Uri.parse(app.carFixtureOrigin==null?"":app.carFixtureOrigin))) {
+            JSONArray rows=data.optJSONArray("items");
+            android.util.Log.i("OnlyFyCarTest","Catalog "+request.message.optString("action")+" "+request.message.optString("target")+" ok="+data.optBoolean("ok")+" redirect="+data.optString("redirect")+" rows="+(rows==null?"none":rows.toString()));
         }
-        pending=null;updateModes(data);request.callback.accept(data);
+        String redirect=data.optString("redirect");
+        String action=request.message.optString("action");
+        String target=request.message.optString("target");
+        boolean browsingWithoutPlayback="searchBrowse".equals(action)||
+            (("browse".equals(action)||"browsePage".equals(action))&&
+                ("home".equals(target)||target.startsWith("/artist/")||target.startsWith("/onlyfy-local/artist/")));
+        if(app.playing&&browsingWithoutPlayback)redirect="";
+        if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
+            request.expectedRoute=redirect;request.sentAt=0;ready=false;
+            request.previousDocument=data.optString("documentId");
+            if(request.message.optString("target").startsWith("/onlyfy-local/")&&path(redirect)){
+                try{request.message.put("resolvedRoute",redirect);
+                    resolvedPaths.put(request.message.optString("target"),redirect);
+                    if(resolvedPaths.size()>300)resolvedPaths.remove(resolvedPaths.keySet().iterator().next());
+                }catch(org.json.JSONException ignored){}
+            }
+            try{request.message.put("id",++sequence);}catch(Exception impossible){}
+            app.openSpotifyLink("https://open.spotify.com"+redirect);
+            if(isBrowse(request))watchForStalledLoad(request,16_000L);
+            return;
+        }
+        pending=null;updateModes(data);
+        if("browsePage".equals(action)&&request.interactiveBrowse&&data.optBoolean("ok")){
+            JSONObject previous=actionResults.get(request.message.optString("target"));
+            if(previous!=null){
+                JSONArray combined=new JSONArray();Set<String> seen=new HashSet<>();
+                JSONArray first=previous.optJSONArray("items");
+                JSONArray second=data.optJSONArray("items");
+                for(JSONArray part:new JSONArray[]{first,second}){
+                    if(part==null)continue;
+                    for(int i=0;i<part.length()&&combined.length()<10001;i++){
+                        JSONObject row=part.optJSONObject(i);
+                        if(row!=null&&seen.add(row.optString("path")+"|"+row.optBoolean("playAll")))combined.put(row);
+                    }
+                }
+                try{data.put("items",combined);}catch(org.json.JSONException ignored){}
+            }
+        }
+        if(("browse".equals(action)||"browsePage".equals(action)||"searchBrowse".equals(action)||"queueSnapshot".equals(action)) && data.optBoolean("ok")){
+            actionResults.put(request.message.optString("target"),data);
+            if(request.message.optString("target").startsWith("/onlyfy-local/")){
+                JSONArray rows=data.optJSONArray("items");
+                JSONObject first=rows==null?null:rows.optJSONObject(0);
+                if(first!=null&&first.optBoolean("playAll")&&realPath(first.optString("path"))){
+                    resolvedPaths.put(request.message.optString("target"),first.optString("path"));
+                    if(resolvedPaths.size()>300)resolvedPaths.remove(resolvedPaths.keySet().iterator().next());
+                }
+            }
+            while(actionResults.size()>35)actionResults.remove(actionResults.keySet().iterator().next());
+        }
+        request.callback.accept(data);ui.post(this::runNext);
     }
     @Override public GeckoResult<Object> onMessage(String nativeApp,Object message,WebExtension.MessageSender sender) {
         if(!(message instanceof JSONObject))return GeckoResult.fromValue(null);
@@ -122,22 +440,57 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } else if(!trusted(sender))return GeckoResult.fromValue(null);
         if("result".equals(data.optString("type"))){response(data);return GeckoResult.fromValue(null);}
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
+        if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return pollReply(cancellation());
+        MainActivity phone=app.activity.get();
+        if(pendingPhoneLayout!=0&&phone!=null&&phone.isPhoneVisible()){
+            if(data.optInt("phoneLayoutRevision")==pendingPhoneLayout)pendingPhoneLayout=0;
+            else try{
+                return pollReply(new JSONObject().put("phoneLayoutRevision",pendingPhoneLayout)
+                    .put("mobileLayout",app.savedMobileLayout()).put("pollDelay",450));
+            }catch(org.json.JSONException ignored){}
+        }
+        if(!pollSeen){pollSeen=true;
+            if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Received first browser poll");
+            CarMediaService.bridgeReady();
+        }
         // Keep a pending toggle atomic. The actual result updates the icon;
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
-        if(pending==null || "resume".equals(pending.message.optString("action")))updateModes(data);
-        if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return GeckoResult.fromValue(cancellation());
+        if(pending==null||!isMode(pending))updateModes(data);
         Pending request=pending;
-        if(request==null)return GeckoResult.fromValue(null);
-        if(!request.expectedRoute.isEmpty()&&!request.expectedRoute.equals(data.optString("route")))return GeckoResult.fromValue(null);
+        if(request==null || !request.previousDocument.isEmpty()&&request.previousDocument.equals(data.optString("documentId")) ||
+            !request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return idlePoll();
+        if(isMode(request)&&!request.document.isEmpty()&&!request.document.equals(data.optString("documentId")))return idlePoll();
         long now=SystemClock.elapsedRealtime();
-        if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>4500)){
-            request.sentAt=now;return GeckoResult.fromValue(request.message);
+        if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>1200)){
+            markSent(request,data.optString("documentId"));
+            if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+request.message.optString("action")+" id="+request.message.optInt("id"));
+            return pollReply(request.message);
         }
-        return GeckoResult.fromValue(null);
+        return idlePoll();
     }
+    private GeckoResult<Object> idlePoll(){
+        try{return pollReply(new JSONObject().put("pollDelay",app.carRequested?(pending!=null?250:550):2500));}
+        catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}
+    }
+    private GeckoResult<Object> pollReply(JSONObject reply) {
+        return GeckoResult.fromValue(reply == null ? null : reply.toString());
+    }
+    void browserClosed() {
+        port=null;ready=false;pollSeen=false;
+        if(pending!=null){
+            pending.previousDocument=pending.document;
+            pending.sentAt=0;
+        }
+    }
+
     @Override public void onDisconnect(WebExtension.Port from) {
         if(from!=port)return;
-        port=null;ready=false;
-        if(pending!=null)pending.sentAt=0;
+        port=null;ready=false;pollSeen=false;
+        if(pending!=null){
+            pending.sentAt=0;
+            if(isBrowse(pending))watchForStalledLoad(pending,10_000L);
+        }
     }
 }
+
+

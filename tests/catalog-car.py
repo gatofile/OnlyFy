@@ -1,0 +1,110 @@
+import json
+import re
+from pathlib import Path
+from xml.etree import ElementTree as ET
+ns = '{http://schemas.android.com/apk/res/android}'
+manifest = ET.parse('app/src/main/AndroidManifest.xml').getroot()
+app = manifest.find('application')
+assert any(x.get(ns+'name') == 'com.google.android.gms.car.application' for x in app.findall('meta-data'))
+car = next(x for x in app.findall('service') if x.get(ns+'name') == '.CarMediaService')
+assert car.get(ns+'exported') == 'true'
+assert any(x.get(ns+'name') == 'android.media.browse.MediaBrowserService' for x in car.findall('.//action'))
+assert not any(x.get(ns+'name') == 'android.intent.category.CAR_LAUNCHER' for x in manifest.findall('.//category'))
+assert [x.get('name') for x in ET.parse('app/src/main/res/xml/automotive_app_desc.xml').findall('uses')] == ['media', 'template']
+assert 'androidx.car.app.CarAppService' in ET.tostring(manifest, encoding='unicode')
+assert 'androidx.car.app.category.MEDIA' in ET.tostring(manifest, encoding='unicode')
+for action, expected in {
+    'android.media.browse.MediaBrowserService': '.CarMediaService',
+    'androidx.car.app.CarAppService': '.CarPlaybackTemplateService',
+}.items():
+    services = [item for item in app.findall('service')
+                if any(node.get(ns+'name') == action for node in item.findall('.//action'))]
+    assert [item.get(ns+'name') for item in services] == [expected]
+    assert services[0].get(ns+'label') == 'OnlyFy'
+    assert services[0].get(ns+'icon') == '@mipmap/ic_launcher'
+template = Path('app/src/main/java/app/onlyfy/CarPlaybackTemplateService.java').read_text()
+assert 'registerMediaPlaybackToken' in template and 'SectionedItemTemplate' in template and 'TabTemplate' in template
+assert 'HostValidator.ALLOW_ALL_HOSTS_VALIDATOR' not in template
+assert all(f'tab("{tab}"' in template for tab in ['home', 'search', 'library', 'queue'])
+assert 'androidx.car.app:app:1.8.0' in Path('app/build.gradle').read_text()
+assert 'androidx.car.app:app-projected:1.8.0' in Path('app/build.gradle').read_text()
+# Fail in the fast catalog checks rather than after the emulator completes.
+gradle_version = re.search(r"versionName '([^']+)'", Path('app/build.gradle').read_text()).group(1)
+layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main/assets/appearance/mobile-layout.js').read_text()).group(1)
+assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
+extension_version = '.'.join(str(int(part)) for part in re.sub(r'b\d*$', '', gradle_version).split('.'))
+# Stable 1.5.49.05 replaces the bundled extension from beta 1.5.49.05b.
+if gradle_version == '1.5.49.05':
+    extension_version = '1.5.49.6'
+elif gradle_version == '1.5.49.06b':
+    extension_version = '1.5.49.6.1'
+elif gradle_version == '1.5.49.08':
+    extension_version = '1.5.49.8.1'
+elif gradle_version == '1.5.49.14b2':
+    extension_version = '1.5.49.14.2'
+elif gradle_version == '1.5.49.15':
+    extension_version = '1.5.49.15.1'
+for kind in ['main','debug']:
+    ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
+    assert ext['version'] == extension_version
+    js = [p for script in ext['content_scripts'] for p in script['js']]
+    assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
+print('PASS: native media discovery, native catalog and Car API 8 templates')
+
+service = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text()
+assert 'FLAG_BROWSABLE' in service and 'onSearch' in service and 'onlyfy:player' not in service
+player = Path('app/src/main/java/app/onlyfy/PlaybackService.java').read_text()
+assert player.index('state.addCustomAction(CAR_SHUFFLE') < player.index('state.addCustomAction(CAR_REPEAT')
+print('PASS: no Player folder; custom actions ordered shuffle then loop')
+
+assert 'requestLatestBrowse' in template
+assert 'MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK' in template
+assert 'playbackAction(session::player,cover' in template
+assert 'manager.push(new PlayerScreen(this))' in template
+assert 'final boolean artistPending=isArtistPage()&&!artistReady;' in template
+assert '!tabs && !artistPending && playableList!=null' in template
+assert 'Catalog template rejected' in template
+assert 'CarArtworkProvider.thumbnail' in template
+assert 'CarBrowseBridge.LIBRARY_FILTERS' not in template
+assert 'CarBrowseBridge.items(session.app.carBrowse.cached' not in template
+assert 'if(session.controller!=null)load();' in template
+assert 'registerMediaPlaybackToken(browser.getSessionToken())' in template
+print('PASS: fresh browse loads and native playback screen')
+
+assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
+assert 'button("Shuffle Play"' not in template and 'button("Play"' in template
+assert 'Next songs' not in template and 'Previous songs' not in template
+assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in template
+assert 'Browse all tracks' not in template and 'button("More"' not in template and 'CatalogPagination.reachedTail' in template
+assert 'Next results' not in template and 'Previous results' not in template
+assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in template
+assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template
+assert 'setActiveTabContentId(tabs?target:session.root.target)' in template
+activity = Path('app/src/main/java/app/onlyfy/MainActivity.java').read_text()
+assert 'version.setText("Version " + installedVersion())' in activity
+assert 'getPackageInfo(getPackageName(), 0).versionName' in activity
+assert 'onMetadataChanged' in template and 'playingIcon' in template
+assert 'if(id.equals(target)){if(!loading)load();return;}' not in template
+assert 'button("Shuffle",R.drawable.ic_car_shuffle' in template
+assert 'row.addText(kind)' in template
+assert 'lastSearch' not in template and 'cancelInteractiveBrowse' in template
+assert 'playList(String list,boolean shuffled)' in template
+assert 'requestFromList("playList",list,target,shuffled' in template
+catalog = Path('app/src/main/assets/appearance/car-catalog.js').read_text()
+assert 'for(let i=0;i<80' in catalog and 'nextCursor={scroll:' in catalog
+assert 'function searchSectionKind(row)' in catalog
+print('PASS: live queue polling, list play actions, artwork shortcut and refreshed navigation')
+
+# Installed extensions must be compared against the packaged manifest, not a stale Java literal.
+fyapp = Path('app/src/main/java/app/onlyfy/FyApp.java').read_text()
+assert 'getAssets().open(folder + "/manifest.json")' in fyapp
+assert 'bundledExtensionVersion("appearance")' in fyapp
+assert 'bundledExtensionVersion("ublock")' in fyapp
+assert 'expectedVersion.equals(extension.metaData.version)' in fyapp
+assert not re.search(r'reuseOrInstall\(installed,\s*"appearance",\s*"[^"]+",\s*"\d', fyapp)
+print('PASS: cached extension versions follow bundled manifests')
+
+
+
+assert 'requestVisibleSnapshot' in template
+assert 'button("Refresh"' not in template and 'button("Clear search"' not in template

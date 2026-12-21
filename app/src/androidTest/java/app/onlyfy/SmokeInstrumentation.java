@@ -70,11 +70,27 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!dialog.isShowing() && activity.linkSetupDialog == dialog, "Link setup prompt appeared twice");
     }
 
-    private void checkOnlyFySettings(MainActivity activity) {
+    private void checkOnlyFySettings(MainActivity activity) throws android.content.pm.PackageManager.NameNotFoundException {
         android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
         AtomicBoolean layout = new AtomicBoolean(false);
         check(!activity.updates.automaticUpdatesEnabled(), "Automatic updates should be off");
         check(!activity.updates.hasStartedCheck(), "Opening the app while automatic updates are off started a check");
+        runOnMainSync(() -> {
+            FyApp app = (FyApp)activity.getApplication();
+            var prefs = activity.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE);
+            boolean hadLayout = prefs.contains("mobile_viewport");
+            boolean previousLayout = app.savedMobileLayout();
+            prefs.edit().remove("mobile_viewport").remove("autoDownload").apply();
+            try {
+                check(app.savedMobileLayout(), "Mobile layout should default on");
+                check(activity.updates.automaticUpdatesEnabled(), "Automatic updates should default on");
+                check(!activity.updates.betaUpdatesEnabled(), "Beta updates should default off");
+            } finally {
+                var restore = prefs.edit().putBoolean("autoDownload", false);
+                if (hadLayout) restore.putBoolean("mobile_viewport", previousLayout);
+                restore.apply();
+            }
+        });
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(false,layout::set));
         waitForIdleSync();
         View content = dialog[0].getWindow().getDecorView();
@@ -89,8 +105,11 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(()->betas.setChecked(false));
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
+
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
-        check("Version 1.5.00".contentEquals(version.getText()), "Wrong settings version");
+        String installedVersion = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+        check(version != null && ("Version " + installedVersion).contentEquals(version.getText()),
+                "Wrong settings version: expected " + installedVersion + ", displayed " + (version == null ? "(missing)" : version.getText()));
         check(content.findViewWithTag("onlyfy-check") != null && content.findViewWithTag("onlyfy-links") != null, "Missing settings actions");
         runOnMainSync(() -> { mobile.setChecked(true); automatic.setChecked(true); });
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
@@ -99,6 +118,22 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(layout.get() && !activity.updates.automaticUpdatesEnabled(), "Settings did not persist selected state");
         runOnMainSync(() -> { activity.updates.pause(); activity.updates.resume(); });
         check(!activity.updates.hasStartedCheck(), "Resuming with automatic updates off initiated a check");
+        android.app.AlertDialog[] more = new android.app.AlertDialog[1];
+        runOnMainSync(() -> more[0] = activity.settings());
+        waitForIdleSync();
+        android.widget.Switch yeat = more[0].getWindow().getDecorView().findViewWithTag("onlyfy-yeat-fy");
+        check(yeat != null && !yeat.isChecked() && "YeatiFy".contentEquals(yeat.getText()),
+            "YeatiFy should be named correctly and default off");
+        checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
+        try {
+            runOnMainSync(() -> yeat.setChecked(true));
+            checkLauncherBrand(activity, "YeatiFy", ".YeatFyLauncher");
+            checkOnlyFyCarServices(activity);
+        } finally {
+            runOnMainSync(() -> { yeat.setChecked(false); more[0].dismiss(); });
+        }
+        checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
+        checkOnlyFyCarServices(activity);
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-links").performClick());
@@ -108,6 +143,43 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-check").performClick());
         await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
+    }
+
+    private void checkLauncherBrand(MainActivity activity, String label, String alias) {
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(activity.getPackageName());
+        var pm = activity.getPackageManager();
+        var entries = pm.queryIntentActivities(launcher, 0);
+        check(entries.size() == 1, "Expected exactly one enabled launcher");
+        var entry = entries.get(0);
+        check(entry.activityInfo.name.endsWith(alias) && label.contentEquals(entry.loadLabel(pm)),
+            "Wrong launcher branding for " + label);
+        if ("YeatiFy".equals(label)) check(entry.getIconResource() == R.drawable.yeat_photo, "Missing YeatiFy photo");
+    }
+
+    private void checkOnlyFyCarServices(android.content.Context context) {
+        var pm = context.getPackageManager();
+        String[] actions = {"android.media.browse.MediaBrowserService", "androidx.car.app.CarAppService"};
+        Class<?>[] expected = {CarMediaService.class, CarPlaybackTemplateService.class};
+        for (int i = 0; i < actions.length; i++) {
+            var services = pm.queryIntentServices(new Intent(actions[i]).setPackage(context.getPackageName()), 0);
+            check(services.size() == 1, "Expected one enabled car service for " + actions[i]);
+            var entry = services.get(0);
+            check(expected[i].getName().equals(entry.serviceInfo.name) &&
+                entry.getIconResource() == R.mipmap.ic_launcher &&
+                "OnlyFy".contentEquals(entry.loadLabel(pm)), "Wrong OnlyFy car service for " + actions[i]);
+        }
+    }
+
+    private void checkCarServiceUpgrade(android.content.Context context) {
+        var pm = context.getPackageManager();
+        for (Class<?> service : new Class<?>[]{CarMediaService.class, CarPlaybackTemplateService.class}) {
+            pm.setComponentEnabledSetting(new android.content.ComponentName(context, service),
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP);
+        }
+        new CarServiceUpgradeReceiver().onReceive(context, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        checkOnlyFyCarServices(context);
     }
 
     private void checkBetaIndex() {
@@ -135,6 +207,90 @@ public final class SmokeInstrumentation extends Instrumentation {
             "Shared dialog is missing rounded card background");
         runOnMainSync(() -> dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
         await(clicked::get, "Shared popup button failed");
+    }
+
+    private void checkUpdateConsent(MainActivity activity) throws java.io.IOException {
+        UpdateInfo update=UpdateInfo.validate("app.onlyfi","OnlyFy","app.onlyfi",1,1000,"99.0.0",
+            "https://github.com/gatofile/OnlyFy/releases/download/v99.0.0/OnlyFy-99.0.0.apk","0".repeat(64));
+        runOnMainSync(()->{
+            activity.updates.setAutomaticUpdates(true);
+            UpdatePrompt prompt=activity.updates.offer(update,false);
+            check(prompt!=null&&prompt.isShowing(),"An automatic check must offer the update before downloading");
+            check(prompt.findViewById(R.id.update_progress_group).getVisibility()!=View.VISIBLE,
+                "Download progress appeared before consent");
+            prompt.findViewById(R.id.update_secondary).performClick();
+            check(activity.updates.offer(update,false)==null,"Later must dismiss the automatic offer");
+            UpdatePrompt manual=activity.updates.offer(update,true);
+            check(manual!=null&&manual.isShowing(),"A manual check should offer a previously declined update");
+            manual.dismiss();
+            activity.updates.setAutomaticUpdates(false);
+        });
+    }
+
+    private void checkStartupUpdateTiming(MainActivity activity) throws java.io.IOException {
+        UpdateInfo update=UpdateInfo.validate("app.onlyfi","OnlyFy","app.onlyfi",1,1000,"99.0.0",
+            "https://github.com/gatofile/OnlyFy/releases/download/v99.0.0/OnlyFy-99.0.0.apk","0".repeat(64));
+        runOnMainSync(()->{
+            android.content.SharedPreferences prefs=activity.getSharedPreferences("onlyfy",android.content.Context.MODE_PRIVATE);
+            prefs.edit().remove("updateOfferStable").putBoolean("betaUpdates",false).putBoolean("autoDownload",false).apply();
+            UpdateChecker early=new UpdateChecker(activity);
+            early.resume();
+            early.setAutomaticUpdates(true);
+            early.acceptResult(update,false,false);
+            UpdatePrompt prompt=early.finishStartup(true);
+            check(prompt!=null&&prompt.isShowing(),"A ready update must appear at the startup transition");
+            prompt.dismiss();
+            early.close();
+
+            prefs.edit().remove("updateOfferStable").putBoolean("autoDownload",false).apply();
+            UpdateChecker late=new UpdateChecker(activity);
+            late.resume();
+            late.setAutomaticUpdates(true);
+            check(late.finishStartup(true)==null,"Startup must proceed without an update result");
+            late.acceptResult(update,false,false);
+            check(late.finishStartup(true)==null,"A late update must not reopen the startup window");
+            UpdatePrompt manualOffer=late.offer(update,false);
+            check(manualOffer!=null&&manualOffer.isShowing(),"A late automatic result must not have shown a dialog");
+            manualOffer.dismiss();
+            late.close();
+
+            prefs.edit().putBoolean("autoDownload",false).apply();
+            UpdateChecker cached=new UpdateChecker(activity);
+            cached.resume();
+            cached.setAutomaticUpdates(true);
+            UpdatePrompt cachedPrompt=cached.finishStartup(true);
+            check(cachedPrompt!=null&&cachedPrompt.isShowing(),"A previously checked update must be ready on the next launch");
+            cached.close();
+            prefs.edit().remove("updateOfferStable").putBoolean("autoDownload",false).apply();
+        });
+    }
+
+    private void checkStartupProgress(MainActivity activity) {
+        FyApp app=(FyApp)activity.getApplication();
+        runOnMainSync(()->{
+            android.widget.ProgressBar bar=activity.getWindow().getDecorView().findViewWithTag("onlyfy-startup-progress");
+            check(bar!=null,"Missing startup progress bar");
+            app.phonePageReady=false;
+            var progress=app.session.getProgressDelegate();
+            check(progress!=null,"Missing Gecko page progress delegate");
+            progress.onPageStart(app.session,"https://open.spotify.com/");
+            progress.onProgressChange(app.session,42);
+            check(bar.isShown()&&!bar.isIndeterminate()&&bar.getProgress()==42,
+                "Loading bar must reflect the browser's progress");
+            progress.onProgressChange(app.session,30);
+            check(bar.getProgress()==42,"Progress went backwards during a document load");
+            progress.onPageStop(app.session,false);
+            check(bar.isShown()&&!bar.isIndeterminate()&&bar.getProgress()==42,
+                "Failed load should stop animating");
+            progress.onPageStart(app.session,"https://open.spotify.com/");
+            check(!bar.isIndeterminate()&&bar.getProgress()==0,"Retry should reset the progress");
+            progress.onPageStop(app.session,true);
+            check(bar.isIndeterminate(),"Preparing the player should show indeterminate progress");
+            app.navigationStarted=true;
+            app.phonePageReady=true;
+            app.session.getContentDelegate().onFirstComposite(app.session);
+            check(!bar.isShown(),"The progress bar must disappear when the player opens");
+        });
     }
 
     private void checkUpdatePrompts(Activity activity) {
@@ -215,6 +371,15 @@ public final class SmokeInstrumentation extends Instrumentation {
         }
     }
 
+    private void checkBundledExtensions(FyApp app) throws Exception {
+        for (String folder : new String[]{"appearance", "ublock"}) {
+            String expected = new org.json.JSONObject(asset(getTargetContext(), folder + "/manifest.json")).getString("version");
+            org.mozilla.geckoview.WebExtension extension = app.extensions.get(folder);
+            check(extension != null && extension.metaData != null && expected.equals(extension.metaData.version),
+                "Stale installed " + folder + " extension, expected version " + expected);
+        }
+    }
+
     private void checkDialogLayout(MainActivity activity) throws java.io.IOException {
         FyApp app = (FyApp)activity.getApplication();
         await(() -> app.ready && app.navigationStarted, "Gecko did not initialize for dialog layout test");
@@ -265,9 +430,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             carBrowser.connect();
         });
         await(connected::get, "Android Auto media browser failed to connect at cold start");
-        await(() -> carItems.get() != null && carItems.get().size() == 1 &&
-            CarMediaService.CURRENT.equals(carItems.get().get(0).getMediaId()) && carItems.get().get(0).isPlayable(),
-            "Expected a direct idle Play entry, not a folder");
+        await(() -> hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true) &&
+            hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"home","Home",false),
+            "Expected idle Play and native Home tab");
         await(() -> carController.getPlaybackState() != null &&
             carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED &&
             (carController.getPlaybackState().getActions() & android.media.session.PlaybackState.ACTION_PLAY)!=0,
@@ -289,7 +454,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     private java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>> subscribeCar(String parent) {
         java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>> items=new java.util.concurrent.atomic.AtomicReference<>();
         runOnMainSync(()->carBrowser.subscribe(parent,new android.media.browse.MediaBrowser.SubscriptionCallback() {
-            @Override public void onChildrenLoaded(String id,java.util.List<android.media.browse.MediaBrowser.MediaItem> children) {items.set(children);}
+            @Override public void onChildrenLoaded(String id,java.util.List<android.media.browse.MediaBrowser.MediaItem> children) {items.set(children); android.util.Log.i("OnlyFyCarTest","Received "+id+" "+children);}
         }));
         return items;
     }
@@ -300,20 +465,96 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void checkCarBrowse() throws Exception {
         FyApp app=(FyApp)getTargetContext().getApplicationContext();
         try(CarFixtureServer server=new CarFixtureServer()) {
-            runOnMainSync(()->app.carFixtureOrigin=server.origin());
+            runOnMainSync(() -> {
+                app.carFixtureOrigin = server.origin();
+                checkCarServiceUpgrade(app);
+            });
             connectCarBeforeActivity();
             await(()->hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
             check(app.runtime==null && !app.playing,"Browsing woke the player");
-            carController.getTransportControls().play();
-            await(()->app.playing && carHasTitle("Car song"),"Cold Play did not start a real track");
+            var home=subscribeCar(CarBrowseBridge.SECTION+"home");
+            try {
+                await(()->hasCarItem(home.get(),CarBrowseBridge.PREFIX+"/playlist/testplaylist","Car playlist",false),"Missing rendered home playlist");
+            } catch(AssertionError failure){
+                throw new AssertionError("Missing rendered home playlist; received "+home.get()+" browserReady="+app.ready+" navigationStarted="+app.navigationStarted+" pagePainted="+app.pagePainted+" error="+app.error,failure);
+            }
+            check(home.get().stream().anyMatch(item->(CarBrowseBridge.PREFIX+"/playlist/testplaylist").equals(item.getMediaId())&&
+                item.getDescription().getIconUri()!=null),"Missing Pickasso recommendation artwork URI");
+            check(home.get().stream().noneMatch(item->item.getMediaId().contains("/section/recommended")),
+                "Home should omit the Show all row");
+            checkBundledExtensions(app);
+            check(!app.playing,"Browsing unexpectedly started music");
+            var library=subscribeCar(CarBrowseBridge.SECTION+"library");
+            await(()->hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/playlist/testplaylist","Car playlist",false)&&
+                hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/playlist/testplaylist2","Car playlist 2",false)&&
+                hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/artist/testartist","Car artist",false),
+                "Missing artist or playlist in the combined Library");
+            check(library.get().stream().anyMatch(item->item.getMediaId().startsWith(CarBrowseBridge.PREFIX+"/onlyfy-local/artist/")&&
+                "Other artist".contentEquals(item.getDescription().getTitle())),"Missing linkless artist in the combined Library");
+            var queue=subscribeCar(CarBrowseBridge.SECTION+"queue");
+            await(()->hasCarItem(queue.get(),CarBrowseBridge.PREFIX+"/track/queuedtrack","Queued song",true),"Missing asynchronously rendered queue track");
+            var artist=subscribeCar(CarBrowseBridge.PREFIX+"/artist/testartist");
+            try {
+                await(()->hasCarItem(artist.get(),CarBrowseBridge.PREFIX+"/track/artisttrack","Artist song",true),"Missing artist popular track");
+            } catch (AssertionError failure) {
+                throw new AssertionError("Missing artist popular track; received "+artist.get(),failure);
+            }
+            check(artist.get().stream().allMatch(item -> item.isPlayable()),"Artist page must not return album/artist links");
+            var playlist=subscribeCar(CarBrowseBridge.PREFIX+"/playlist/testplaylist");
+            await(()->hasCarItem(playlist.get(),CarBrowseBridge.PREFIX+"/track/testtrack","Car song",true),"Missing rendered playlist track");
+            check(!app.playing,"Opening playlist unexpectedly started music");
+            carController.getTransportControls().playFromMediaId(CarBrowseBridge.PREFIX+"/track/testtrack",null);
+            await(()->app.playing && carHasTitle("Car song"),"Selecting track did not start playback");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
-            await(()->carItems.get()!=null && carItems.get().isEmpty(),"Active player exposed an unnecessary browse menu");
+            Activity phone = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            await(() -> !app.hasCarDisplay(),"Phone did not take over the car browser");
+            runOnMainSync(phone::finish);
+            await(() -> app.activity.get()==null && app.hasCarDisplay(),"Car browser did not reattach after phone exit");
+            check(app.playing && carHasTitle("Car song"),"Closing the phone interrupted Android Auto playback");
+            java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> listResult=new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(()->app.carBrowse.toggleMode("shuffle",listResult::set));
+            await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==1,"Shuffle setting did not turn on");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
+            await(()->listResult.get()!=null,"Play list did not return");
+            check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Play list did not start normally");
+            await(()->app.carBrowse.shuffleMode()==0 && app.playing,"Normal list Play must disable shuffle");
+            carController.getTransportControls().pause();
+            await(()->!app.playing,"Could not pause the loaded track before Shuffle Play");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.requestFromList("playList","/playlist/testplaylist","/playlist/testplaylist",true,listResult::set));
+            await(()->listResult.get()!=null,"Shuffle list did not return");
+            check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Shuffle list did not start");
+            await(()->app.carBrowse.shuffleMode()==1 && carHasTitle("Shuffle song"),"Bottom-player Shuffle must be enabled before native list Play");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
+            await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==0 && carHasTitle("Car song"),"Normal Play must start first song and disable shuffle");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/artist/testartist","library",listResult::set));
+            await(()->CarBrowseBridge.items(listResult.get()).stream().anyMatch(item->
+                "Artist song".contentEquals(item.getDescription().getTitle())),"Artist page did not open during playback");
+            check(app.playing&&carHasTitle("Car song"),"Opening an artist page interrupted the current song");
+            java.util.concurrent.atomic.AtomicReference<android.media.browse.MediaBrowser.MediaItem> currentItem =
+                new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(() -> carBrowser.getItem(CarMediaService.CURRENT, new android.media.browse.MediaBrowser.ItemCallback() {
+                @Override public void onItemLoaded(android.media.browse.MediaBrowser.MediaItem item) {
+                    currentItem.set(item);
+                }
+            }));
+            await(() -> currentItem.get()!=null &&
+                "Car song".contentEquals(currentItem.get().getDescription().getTitle()),
+                "Android Auto could not load the current song");
+
+            await(()->hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"library","Library",false),"Missing native Library tab");
             await(()->carController.getPlaybackState().getCustomActions().size()==2,"Missing shuffle and loop buttons");
             check(carController.getPlaybackState().getCustomActions().get(0).getAction().equals(PlaybackService.CAR_SHUFFLE)
                 && carController.getPlaybackState().getCustomActions().get(1).getAction().equals(PlaybackService.CAR_REPEAT),
                 "Wrong custom action order");
             carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
             await(()->app.carBrowse.shuffleMode()==1 && carController.getPlaybackState().getCustomActions().get(0).getIcon()==R.drawable.ic_car_shuffle_on,"Shuffle did not really switch on");
+            carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
+            await(()->app.carBrowse.shuffleMode()==2 && carController.getPlaybackState().getCustomActions().get(0).getIcon()==R.drawable.ic_car_shuffle_smart,"Smart Shuffle did not switch on");
             carController.getTransportControls().sendCustomAction(PlaybackService.CAR_SHUFFLE,null);
             await(()->app.carBrowse.shuffleMode()==0,"Shuffle did not really switch off");
             carController.getTransportControls().sendCustomAction(PlaybackService.CAR_REPEAT,null);
@@ -333,12 +574,50 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->carController.getPlaybackState().getPosition()>=6500,"Seek control did not reach player");
             carController.getTransportControls().pause();
             await(()->!app.playing,"Car pause did not reach selected track");
+            java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> interruptedBrowse=new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(()->{
+                app.carBrowse.requestLatestBrowse("browse","library",interruptedBrowse::set);
+                app.carBrowse.toggleMode("shuffle",response->{});
+                app.carBrowse.toggleMode("repeat",response->{});
+            });
+            await(()->app.carBrowse.shuffleMode()==1&&app.carBrowse.repeatMode()==1,
+                "Headless Shuffle and Loop did not wait for the temporarily disabled transport");
+            await(()->interruptedBrowse.get()!=null && interruptedBrowse.get().optBoolean("ok"),
+                "Mode actions interrupted Library browsing");
+            check(!app.playing&&app.activity.get()==null,"Mode controls resumed audio or required a phone Activity");
             carController.getTransportControls().play();
             await(()->app.playing,"Car resume did not reach selected track");
+            java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> browseDuringPlayback=new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(()->app.carBrowse.requestLatestBrowse("searchBrowse","While playing",browseDuringPlayback::set));
+            await(()->CarBrowseBridge.items(browseDuringPlayback.get()).stream().anyMatch(item->
+                "While playing".contentEquals(item.getDescription().getTitle())),"Search while playing did not return the album");
+            check(app.playing&&carHasTitle("Car song"),"Search interrupted the current song");
+            browseDuringPlayback.set(null);
+            runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","home",browseDuringPlayback::set));
+            await(()->CarBrowseBridge.items(browseDuringPlayback.get()).stream().anyMatch(item->
+                "Car playlist".contentEquals(item.getDescription().getTitle())),"First Home request did not return Home content");
+            check(app.playing&&carHasTitle("Car song"),"Returning Home interrupted the current song");
             carController.getTransportControls().stop();
             await(()->carController.getPlaybackState().getState()==android.media.session.PlaybackState.STATE_PAUSED,
                 "Stop did not return to available idle player");
-            runOnMainSync(()->carBrowser.disconnect());
+            java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> searchResult=new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(()->app.carBrowse.request("searchBrowse","Retry album",searchResult::set));
+            await(()->CarBrowseBridge.items(searchResult.get()).stream().anyMatch(item->
+                "Retry album".contentEquals(item.getDescription().getTitle())),
+                "Search did not reload a stalled Spotify document and find the album");
+            searchResult.set(null);
+            runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",searchResult::set));
+            await(()->searchResult.get()!=null,"First playlist batch did not return");
+            org.json.JSONObject cursor=searchResult.get().optJSONObject("nextCursor");
+            check(cursor!=null&&CarBrowseBridge.items(searchResult.get()).size()==51,"Expected 50 tracks and Play All in the initial batch");
+            searchResult.set(null);
+            runOnMainSync(()->app.carBrowse.requestNextPage("/playlist/batchfixture",cursor,searchResult::set));
+            await(()->searchResult.get()!=null,"Second playlist batch did not return");
+            java.util.List<android.media.browse.MediaBrowser.MediaItem> allSongs=CarBrowseBridge.items(searchResult.get());
+            check(allSongs.size()==65&&"Batch song 1".contentEquals(allSongs.get(1).getDescription().getTitle())&&
+                "Batch song 64".contentEquals(allSongs.get(64).getDescription().getTitle()),
+                "Loading more songs must retain the first batch and append the remaining tracks");
+            runOnMainSync(() -> carBrowser.disconnect());
         }
     }
 
@@ -360,12 +639,55 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     }
 
+    private void checkCarTemplateModels() {
+        runOnMainSync(()->{
+            androidx.car.app.model.CarIcon icon=new androidx.car.app.model.CarIcon.Builder(
+                androidx.core.graphics.drawable.IconCompat.createWithResource(getTargetContext(),R.drawable.ic_car_now_playing)).build();
+            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{},null,icon);
+            check(action.getType()==androidx.car.app.model.Action.TYPE_CUSTOM && action.getOnClickDelegate()!=null,
+                "The cover shortcut must provide the native playback callback");
+            android.graphics.Bitmap cover=android.graphics.Bitmap.createBitmap(16,16,android.graphics.Bitmap.Config.ARGB_8888);
+            androidx.car.app.model.Action withCover=CarPlaybackTemplateService.playbackAction(()->{},cover,null);
+            check(withCover.getIcon()!=null && withCover.getOnClickDelegate()!=null,
+                "The bottom shortcut must have an artwork icon and a click callback");
+            androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
+                .addAction(action).setLoading(true).build();
+            androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
+            androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
+                .addAction(withCover).setScrollStatePersistenceStrategy(androidx.car.app.model.SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP)
+                .addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
+            androidx.car.app.model.Row largeCover=new androidx.car.app.model.Row.Builder().setTitle("Now playing")
+                .setImage(icon,androidx.car.app.model.Row.IMAGE_TYPE_LARGE).setOnClickListener(()->{}).build();
+            new androidx.car.app.model.SearchTemplate.Builder(new androidx.car.app.model.SearchTemplate.SearchCallback(){})
+                .setActionStrip(new androidx.car.app.model.ActionStrip.Builder().addAction(
+                    new androidx.car.app.model.Action.Builder().setTitle("Clear").setOnClickListener(()->{}).build()).build())
+                .setItemList(new androidx.car.app.model.ItemList.Builder().addItem(row).addItem(largeCover)
+                    .setOnItemsVisibilityChangedListener((first,last)->{}).build()).build();
+            for(int shuffle=-1;shuffle<=2;shuffle++)for(int repeat=-1;repeat<=2;repeat++){
+                androidx.car.app.media.model.MediaPlaybackTemplate player=CarPlaybackTemplateService.playbackTemplate();
+                check(player.getHeader()!=null,"Now Playing header missing");
+                check(player.getHeader().getEndHeaderActions().isEmpty(),"Now Playing must not show redundant playback options");
+            }
+            for(androidx.car.app.model.SectionedItemTemplate model:new androidx.car.app.model.SectionedItemTemplate[]{loading,populated}) {
+                new androidx.car.app.model.TabTemplate.Builder(new androidx.car.app.model.TabTemplate.TabCallback(){
+                    @Override public void onTabSelected(String id){}
+                }).setHeaderAction(androidx.car.app.model.Action.APP_ICON)
+                    .addTab(new androidx.car.app.model.Tab.Builder().setContentId("home").setTitle("Home").setIcon(icon).build())
+                    .addTab(new androidx.car.app.model.Tab.Builder().setContentId("search").setTitle("Search").setIcon(icon).build())
+                    .addTab(new androidx.car.app.model.Tab.Builder().setContentId("library").setTitle("Library").setIcon(icon).build())
+                    .addTab(new androidx.car.app.model.Tab.Builder().setContentId("queue").setTitle("Queue").setIcon(icon).build())
+                    .setActiveTabContentId("home").setTabContents(new androidx.car.app.model.TabContents.Builder(model).build()).build();
+            }
+        });
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
             if (carBrowseTest) {
+                checkCarTemplateModels();
                 checkCarBrowse();
-                result.putString("stream","PASS: minimal Android Auto cold Play, no folder, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
+                result.putString("stream","PASS: Android Auto template models and playback action validated.\nPASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (carMediaTest) connectCarBeforeActivity();
@@ -389,9 +711,12 @@ public final class SmokeInstrumentation extends Instrumentation {
             if (updatePromptTest) {
                 checkLinkSetupPrompt(activity);
                 checkUpdatePrompts(activity);
+                checkUpdateConsent(activity);
+                checkStartupUpdateTiming(activity);
                 checkSharedDialogs(activity);
                 checkOnlyFySettings(activity);
-                result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\n");
+                checkStartupProgress(activity);
+                result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\nPASS: startup update timing, no late popup, and reuse on next launch.\nPASS: startup progress and retry states.\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }
@@ -408,8 +733,12 @@ public final class SmokeInstrumentation extends Instrumentation {
             }
             await(() -> app.ready, "Extensions did not become ready: " + app.error);
             check(app.extensions.size() == 2, "Both extensions must load");
+            checkBundledExtensions(app);
             check(app.session.getSettings().getUserAgentMode() == org.mozilla.geckoview.GeckoSessionSettings.USER_AGENT_MODE_DESKTOP, "Desktop user agent is required");
-            check(app.session.getSettings().getViewportMode() == org.mozilla.geckoview.GeckoSessionSettings.VIEWPORT_MODE_DESKTOP, "Desktop viewport is required");
+            int expectedViewport = app.savedMobileLayout()
+                ? org.mozilla.geckoview.GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+                : org.mozilla.geckoview.GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
+            await(() -> app.session.getSettings().getViewportMode() == expectedViewport, "Viewport did not match the saved layout");
             check(MainActivity.allowed("https://open.spotify.com/track/test"), "Spotify navigation must stay in app");
             check(!MainActivity.allowed("https://spotify.com.evil.test/"), "Lookalike domains must be rejected");
             byte[] clip;
@@ -627,3 +956,5 @@ public final class SmokeInstrumentation extends Instrumentation {
         }
     }
 }
+
+

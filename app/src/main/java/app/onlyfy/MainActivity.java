@@ -14,31 +14,51 @@ import java.util.List;
 import org.mozilla.geckoview.*;
 
 public final class MainActivity extends Activity {
+    private static final int STARTUP_COLOR = 0xff0f0f0f;
+    private static final String YEAT_FY = "yeat_fy";
     private FyApp app;
     private GeckoView view;
     private FrameLayout root;
     private LinearLayout startup;
     private TextView startupStatus;
+    private ProgressBar startupProgress;
+    private int startupPageProgress=-1;
+    private ImageView startupLogo, startupWordmark;
+    private TextView startupBrandName;
     private boolean fullscreen, showingOptions, mobileLayout;
-    private boolean phoneVisible, viewAttached;
+    private boolean phoneVisible, viewAttached, startupSlow;
+    private boolean viewComposited, startupRetried, foreground, documentLoaded;
+    private AlertDialog playbackRecovery;
+    private String lastWebDocument;
+    private int webProbe, missedWebProbes;
+    private final Runnable startupWatchdog = this::checkStartup;
+    private final Runnable webMonitor = this::checkWebView;
+    private final Runnable webProbeTimeout = this::checkWebProbe;
     private LinearLayout miniPlayer;
     private TextView miniTitle, miniArtist, miniPlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String optionsUrl;
     UpdateChecker updates;
     private AlertDialog onlyFySettingsDialog;
+    private android.window.OnBackInvokedCallback backCallback;
     AlertDialog linkSetupDialog;
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCallback = this::onBackPressed;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
         updates = new UpdateChecker(this);
+        if (isPhoneDisplay()) updates.prepare();
         app = (FyApp)getApplication();
         app.activity = new WeakReference<>(this);
         mobileLayout = false;
-        root = new FrameLayout(this); root.setBackgroundColor(Color.rgb(15,15,15));
+        root = new FrameLayout(this); root.setBackgroundColor(STARTUP_COLOR);
         view = new GeckoView(this);
-        view.setBackgroundColor(Color.rgb(15,15,15));
+        view.setBackgroundColor(STARTUP_COLOR);
         FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(-1,-1);
         
         root.addView(view, webParams);
@@ -47,25 +67,44 @@ public final class MainActivity extends Activity {
         startup.setOrientation(LinearLayout.VERTICAL);
         startup.setGravity(Gravity.CENTER);
         startup.setPadding(dp(24), dp(24), dp(24), dp(24));
-        startup.setBackgroundColor(Color.rgb(15,15,15));
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.loading_logo);
-        logo.setContentDescription("OnlyFy Spotify logo");
+        startup.setBackgroundColor(STARTUP_COLOR);
+        startupLogo = new ImageView(this);
+        startupLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams logoSize = new LinearLayout.LayoutParams(dp(96), dp(96));
         logoSize.bottomMargin = dp(20);
-        startup.addView(logo, logoSize);
-        ImageView wordmark = new ImageView(this);
-        wordmark.setImageResource(R.drawable.onlyfy_wordmark);
-        wordmark.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        wordmark.setContentDescription("OnlyFy");
-        startup.addView(wordmark, new LinearLayout.LayoutParams(dp(240), dp(64)));
+        startup.addView(startupLogo, logoSize);
+        startupWordmark = new ImageView(this);
+        startupWordmark.setImageResource(R.drawable.onlyfy_wordmark);
+        startupWordmark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        startupWordmark.setContentDescription("OnlyFy");
+        startup.addView(startupWordmark, new LinearLayout.LayoutParams(dp(240), dp(64)));
+        startupBrandName = new TextView(this);
+        startupBrandName.setText(R.string.yeatify_name);
+        startupBrandName.setTextColor(Color.WHITE);
+        startupBrandName.setTextSize(34);
+        startupBrandName.setGravity(Gravity.CENTER);
+        startupBrandName.setTypeface(null, android.graphics.Typeface.BOLD);
+        startup.addView(startupBrandName, new LinearLayout.LayoutParams(-1, dp(64)));
+        applyBranding(isYeatFy());
+        startupProgress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        startupProgress.setTag("onlyfy-startup-progress");
+        startupProgress.setContentDescription("Spotify page loading progress");
+        startupProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.brand_blue)));
+        startupProgress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.brand_blue)));
+        startupProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff303840));
+        startupProgress.setIndeterminate(true);
+        LinearLayout.LayoutParams progressSize = new LinearLayout.LayoutParams(dp(220),dp(8));
+        progressSize.topMargin=dp(22);
+        startup.addView(startupProgress,progressSize);
         startupStatus = new TextView(this);
+        startupStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         startupStatus.setTextColor(Color.rgb(148,158,168));
         startupStatus.setTextSize(14);
         startupStatus.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams statusSize = new LinearLayout.LayoutParams(-1, -2);
-        statusSize.topMargin = dp(20);
+        statusSize.topMargin = dp(10);
         startup.addView(startupStatus, statusSize);
+        startup.setOnClickListener(v -> retryStartup());
         root.addView(startup, new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -73,13 +112,14 @@ public final class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
         app.initialize();
-        app.releaseCarDisplay();
-        view.setSession(app.session);
-        viewAttached=true;
-        view.coverUntilFirstPaint(Color.rgb(15,15,15));
         app.session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override public void onLocationChange(GeckoSession s, String url, List<GeckoSession.PermissionDelegate.ContentPermission> permissions, Boolean hasGesture) {
-                if (url != null && allowed(url)) showingOptions = false;
+                if (url != null && allowed(url)) {
+                    showingOptions = false;
+                    Uri uri = Uri.parse(url);
+                    if ("https".equals(uri.getScheme()) && "open.spotify.com".equals(uri.getHost()))
+                        lastWebDocument = url;
+                }
             }
             @Override public void onCanGoBack(GeckoSession s, boolean value) { app.canGoBack = value; }
             @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest request) {
@@ -102,21 +142,27 @@ public final class MainActivity extends Activity {
                 return null;
             }
             @Override public GeckoResult<String> onLoadError(GeckoSession s, String uri, WebRequestError error) {
-                if (!phoneVisible) return null;
-                runOnUiThread(() -> new OnlyFyDialog.Builder(MainActivity.this)
-                    .setTitle("Couldn't load Spotify")
-                    .setMessage("Check your connection, then try again.")
-                    .setPositiveButton("Retry", (d,w) -> app.session.reload())
-                    .setNegativeButton("Close", null).show());
+                if (phoneVisible) ui.post(() -> {
+                    startupSlow=true;
+                    showStartupState();
+                    if(foreground&&!app.playing&&!startupRetried)
+                        ui.postDelayed(startupWatchdog,900L);
+                });
                 return null;
             }
         });
         app.session.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override public void onFirstComposite(GeckoSession s) {
+                if (viewAttached && s == view.getSession()) {
+                    viewComposited = true;
+                    showStartupState();
+                }
+            }
             @Override public void onFirstContentfulPaint(GeckoSession s) {
                 app.pagePainted = true; showStartupState();
             }
             @Override public void onPaintStatusReset(GeckoSession s) {
-                if (viewAttached) view.coverUntilFirstPaint(Color.rgb(15,15,15));
+                if (!app.pagePainted) showStartupState();
             }
             @Override public void onFullScreen(GeckoSession s, boolean enabled) {
                 // A video or a double tap must not rotate a phone or hide transport controls.
@@ -133,16 +179,29 @@ public final class MainActivity extends Activity {
                     setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 }
             }
-            @Override public void onCrash(GeckoSession s) {
-                new OnlyFyDialog.Builder(MainActivity.this).setTitle("Playback stopped")
-                    .setMessage("The browser engine stopped. Reopen OnlyFy to continue; your sign-in is saved.")
-                    .setPositiveButton("Close", (d,w) -> { finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()); }).show();
-            }
+            @Override public void onCrash(GeckoSession s) { recoverClosedBrowser(); }
+            @Override public void onKill(GeckoSession s) { recoverClosedBrowser(); }
         });
         app.session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
+            private boolean standaloneDocument;
+            @Override public void onPageStart(GeckoSession s, String url) {
+                Uri uri = Uri.parse(url == null ? "" : url);
+                documentLoaded=false;
+                startupPageProgress=0;
+                startupSlow=false;
+                standaloneDocument = showingOptions || "data".equals(uri.getScheme()) ||
+                    ("https".equals(uri.getScheme()) && "accounts.spotify.com".equals(uri.getHost()));
+                if(startup.isShown())showStartupState();
+            }
+            @Override public void onProgressChange(GeckoSession s,int progress) {
+                startupPageProgress=Math.max(startupPageProgress,Math.min(100,progress));
+                if(startup.isShown())showStartupState();
+            }
             @Override public void onPageStop(GeckoSession s, boolean success) {
-                // Some error/extension pages do not send a contentful-paint event.
-                if (!success || showingOptions) { app.pagePainted = true; showStartupState(); }
+                documentLoaded=success;
+                if (success && standaloneDocument) app.phonePageReady = true;
+                if (!success && !app.phonePageReady) startupSlow = true;
+                showStartupState();
             }
         });
         app.session.setPromptDelegate(new GeckoSession.PromptDelegate() {
@@ -184,8 +243,9 @@ public final class MainActivity extends Activity {
                         s.exitFullScreen();
                     settings.setUserAgentMode(userAgent);
                     settings.setViewportMode(viewport);
+                    app.saveMobileLayout(viewport==GeckoSessionSettings.VIEWPORT_MODE_MOBILE);
                     result.complete(p.dismiss());
-                    if (changed) s.reload();
+                    if (changed) ui.post(()->{if(!app.closing)s.reload();});
                     return result;
                 }
                 EditText text = new EditText(MainActivity.this); text.setText(p.defaultValue);
@@ -208,8 +268,19 @@ public final class MainActivity extends Activity {
                 return result;
             }
         });
+        Intent launch = getIntent();
+        String action = launch == null ? null : launch.getAction();
+        if (state == null && isPhoneDisplay() && app.navigationStarted &&
+                (action == null || Intent.ACTION_MAIN.equals(action))) {
+            if (!app.session.isOpen()) lastWebDocument = "https://open.spotify.com/";
+            else if (app.carRequested) app.phoneUi.requestHome();
+            else {
+                app.phonePageReady = false;
+                app.openSpotifyLink("https://open.spotify.com/");
+            }
+        }
         showStartupState();
-        handleIntent(getIntent());
+        handleIntent(launch);
 
     }
 
@@ -293,11 +364,193 @@ public final class MainActivity extends Activity {
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
+    private boolean isYeatFy() {
+        return getSharedPreferences("onlyfy", MODE_PRIVATE).getBoolean(YEAT_FY, false);
+    }
+
+    private void applyBranding(boolean yeat) {
+        String name = yeat ? getString(R.string.yeatify_name) : "OnlyFy";
+        startupLogo.setImageResource(yeat ? R.drawable.yeat_photo : R.drawable.loading_logo);
+        startupLogo.setContentDescription(yeat ? "Photo of Yeat" : "OnlyFy logo");
+        startupBrandName.setVisibility(yeat ? View.VISIBLE : View.GONE);
+        startupWordmark.setVisibility(yeat ? View.GONE : View.VISIBLE);
+        setTitle(name);
+        if (Build.VERSION.SDK_INT >= 31) {
+            getSplashScreen().setSplashScreenTheme(yeat ? R.style.YeatFySplashTheme : 0);
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            setTaskDescription(new android.app.ActivityManager.TaskDescription(
+                name, yeat ? R.drawable.yeat_photo : R.mipmap.ic_launcher, STARTUP_COLOR));
+        }
+    }
+
+    private void setYeatFy(boolean enabled) {
+        var manager = getPackageManager();
+        var onlyFy = new ComponentName(getPackageName(), MainActivity.class.getPackage().getName() + ".OnlyFyLauncher");
+        var yeatFy = new ComponentName(getPackageName(), MainActivity.class.getPackage().getName() + ".YeatFyLauncher");
+        var stateOn = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        var stateOff = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+        var keepProcess = android.content.pm.PackageManager.DONT_KILL_APP;
+        if (Build.VERSION.SDK_INT >= 33) {
+            manager.setComponentEnabledSettings(java.util.List.of(
+                new android.content.pm.PackageManager.ComponentEnabledSetting(onlyFy, enabled ? stateOff : stateOn, keepProcess),
+                new android.content.pm.PackageManager.ComponentEnabledSetting(yeatFy, enabled ? stateOn : stateOff, keepProcess)));
+        } else {
+            manager.setComponentEnabledSetting(enabled ? yeatFy : onlyFy, stateOn, keepProcess);
+            manager.setComponentEnabledSetting(enabled ? onlyFy : yeatFy, stateOff, keepProcess);
+        }
+        getSharedPreferences("onlyfy", MODE_PRIVATE).edit().putBoolean(YEAT_FY, enabled).apply();
+        applyBranding(enabled);
+    }
+
+    private boolean webPageVisible() {
+        return app.navigationStarted && app.phonePageReady && viewComposited && app.error == null;
+    }
+
+    private void activatePhoneBrowser() {
+        if (!foreground || !viewAttached || !app.session.isOpen()) return;
+        app.session.setActive(true);
+        app.session.setFocused(true);
+        if (app.navigationStarted) app.runtime.getWebExtensionController().setTabActive(app.session, true);
+    }
+
+    private void checkStartup() {
+        if (!foreground || isFinishing() || webPageVisible()) return;
+        // The content script can miss a web layout variant. A completed
+        // document with real content and an attached compositor can still open.
+        if (documentLoaded && app.pagePainted && viewComposited && app.error==null) {
+            app.phonePageReady=true;
+            showStartupState();
+            return;
+        }
+        if (app.navigationStarted && !app.playing && !startupRetried) {
+            startupRetried = true;
+            reloadBrowser();
+        } else {
+            startupSlow = true;
+            showStartupState();
+        }
+    }
+
+    private void reloadBrowser() {
+        startupSlow = false;
+        startupPageProgress=-1;
+        documentLoaded=false;
+        app.phonePageReady = false;
+        app.pagePainted = false;
+        missedWebProbes = 0;
+        webProbe = 0;
+        if (viewAttached && !viewComposited) {
+            view.releaseSession();
+            view.setSession(app.session);
+        }
+        if (!app.session.isOpen()) {
+            app.session.open(app.runtime);
+            String url = lastWebDocument != null ? lastWebDocument : app.lastSpotifyNavigation;
+            app.openSpotifyLink(url != null ? url : "https://open.spotify.com/");
+        } else {
+            app.session.reload();
+        }
+        activatePhoneBrowser();
+        showStartupState();
+        ui.removeCallbacks(startupWatchdog);
+        ui.postDelayed(startupWatchdog, 18_000L);
+    }
+
+    private void recoverClosedBrowser() {
+        app.browserProcessStopped();
+        app.phonePageReady = false;
+        app.pagePainted = false;
+        viewComposited = false;
+        startupPageProgress=-1;
+        startupSlow = true;
+        showStartupState();
+        if (foreground && !startupRetried) {
+            startupRetried = true;
+            ui.post(() -> {
+                if (foreground && !app.closing && !app.session.isOpen()) reloadBrowser();
+            });
+        }
+    }
+
+    private void checkWebView() {
+        if (!foreground || app.closing) return;
+        webProbe = webPageVisible() && !showingOptions ? app.phoneUi.probe(false) : 0;
+        if (webProbe != 0) ui.postDelayed(webProbeTimeout, 3500L);
+        ui.postDelayed(webMonitor, 15_000L);
+    }
+
+    private void checkWebProbe() {
+        if (!foreground || webProbe == 0 || !webPageVisible()) return;
+        if (app.phoneUi.responded(webProbe)) {
+            missedWebProbes = 0;
+        } else {
+            activatePhoneBrowser();
+            if (++missedWebProbes >= 2 && !app.playing && !startupRetried && !showingOptions) {
+                startupRetried = true;
+                reloadBrowser();
+            }
+        }
+        webProbe = 0;
+    }
+
+    private long lastIdlePlaybackRecovery;
+
+    boolean recoverIdlePlayback() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!foreground || !webPageVisible() || showingOptions || !hasWindowFocus() ||
+                isFinishing() || isDestroyed() || app.playing || app.carRequested ||
+                (lastIdlePlaybackRecovery != 0 && now - lastIdlePlaybackRecovery < 60_000L)) return false;
+        lastIdlePlaybackRecovery = now;
+        ui.post(this::reloadBrowser);
+        return true;
+    }
+
+    void offerPlaybackRecovery() {
+        if(!foreground||!webPageVisible()||showingOptions||isFinishing()||isDestroyed()||
+            !hasWindowFocus()||playbackRecovery!=null&&playbackRecovery.isShowing())return;
+        playbackRecovery=new OnlyFyDialog.Builder(this).setTitle("Playback didn’t start")
+            .setMessage("You can reload the player and try again. Your sign-in is kept.")
+            .setPositiveButton("Reload player",(dialog,which)->reloadBrowser())
+            .setNegativeButton("Cancel",null).show();
+    }
+
     void showStartupState() {
         if (startup == null) return;
-        startup.setVisibility(app.navigationStarted && app.pagePainted && app.error == null ? View.GONE : View.VISIBLE);
-        startupStatus.setText(app.error != null ? app.error + "\n\nTap to retry" : "Loading…");
-        startup.setOnClickListener(v -> { if (app.error != null) { app.installExtensions(); showStartupState(); } });
+        boolean loaded=webPageVisible();
+        startup.setVisibility(loaded ? View.GONE : View.VISIBLE);
+        if(loaded) {
+            if(foreground && isPhoneDisplay())
+                updates.finishStartup(linkSetupDialog==null || !linkSetupDialog.isShowing());
+            return;
+        }
+
+        boolean retry=app.error!=null&&!app.loading || startupSlow&&app.navigationStarted&&!app.playing;
+        startup.setClickable(retry);
+        startup.setFocusable(retry);
+        boolean finishingPage=documentLoaded||startupPageProgress>=100;
+        boolean waiting=app.error==null&&!startupSlow;
+        startupProgress.setIndeterminate(waiting&&(startupPageProgress<0||finishingPage));
+        if(!startupProgress.isIndeterminate())
+            startupProgress.setProgress(Math.max(0,startupPageProgress));
+        String status=app.error!=null?app.error:startupSlow?"Spotify is taking longer to load.":
+            !app.navigationStarted?"Starting OnlyFy…":finishingPage?"Getting the player ready…":"Loading Spotify…";
+        if(retry)status += "\nTap to retry";
+        if(!android.text.TextUtils.equals(startupStatus.getText(),status))startupStatus.setText(status);
+    }
+
+    private void retryStartup() {
+        if(app.error!=null&&!app.loading) {
+            startupSlow=false;
+            startupRetried=false;
+            startupPageProgress=-1;
+            app.installExtensions();
+            showStartupState();
+            ui.removeCallbacks(startupWatchdog);
+            ui.postDelayed(startupWatchdog,18_000L);
+        } else if(startupSlow&&app.navigationStarted&&!app.playing) {
+            reloadBrowser();
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleIntent(intent); }
@@ -362,7 +615,7 @@ public final class MainActivity extends Activity {
         layout.setMinHeight(dp(56));
         styleSettingsSwitch(layout); addSettingsRow(content,layout);
         Switch automatic = new Switch(this);
-        automatic.setText("Automatic updates");
+        automatic.setText("Automatically check for updates");
         automatic.setTag("onlyfy-automatic");
         automatic.setChecked(updates.automaticUpdatesEnabled());
         automatic.setMinHeight(dp(56));
@@ -388,7 +641,7 @@ public final class MainActivity extends Activity {
         links.setMinHeight(dp(48));
         styleSettingsButton(links,false); addSettingsRow(content,links);
         TextView version = new TextView(this);
-        version.setText("Version 1.5.00");
+        version.setText("Version " + installedVersion());
         version.setTag("onlyfy-version");
         version.setPadding(dp(4),dp(6),dp(4),dp(4));
         version.setTextColor(0xffaeb9c4);
@@ -408,8 +661,8 @@ public final class MainActivity extends Activity {
         return dialog;
     }
 
-    private void settings() {
-        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatic updates", "Open Spotify links", "Android Auto", "Free up space", "Reload player"};
+    AlertDialog settings() {
+        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatically check for updates", "Open Spotify links", "Android Auto", "Free up space", "Reload player"};
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20),dp(12),dp(20),dp(8));
@@ -440,10 +693,10 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
                 .setNegativeButton("Cancel",null).show();
             if (which == 9) new OnlyFyDialog.Builder(this).setTitle("Android Auto")
-                .setMessage("Android Auto now provides a minimal native music player. Press Play to resume the last track or start music from your signed-in Spotify home page. Album art, title, playback controls, shuffle, loop and seek are shown by the car when supported. Sign in on the phone once while parked. No browser projection, Player folder or library tabs.")
+                .setMessage("Sign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.")
                 .setPositiveButton("Close", null).show();
-            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy 1.5.00")
-                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nAutomatic updates checks GitHub when opened only if enabled, and downloads on unmetered networks. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
+                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         };
         for (int i=0; i<entries.length; i++) {
@@ -453,8 +706,15 @@ public final class MainActivity extends Activity {
             row.setOnClickListener(v -> { menu.dismiss(); action.accept(index); });
             addSettingsRow(content,row);
         }
+        Switch yeatFy = new Switch(this);
+        yeatFy.setTag("onlyfy-yeat-fy");
+        yeatFy.setText(R.string.yeatify_name);
+        yeatFy.setChecked(isYeatFy());
+        styleSettingsSwitch(yeatFy);
+        yeatFy.setOnCheckedChangeListener((button,enabled) -> setYeatFy(enabled));
+        addSettingsRow(content,yeatFy);
         menu.show();
-
+        return menu;
     }
 
 
@@ -501,7 +761,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
         if (!spotifyLinksEnabled()) openLinkSettings();
-        // One prompt per installation, including the first launch after upgrading to 1.5.00.
+        // One prompt per installation, including the first launch after upgrading.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
@@ -548,6 +808,7 @@ public final class MainActivity extends Activity {
             showingOptions = false; app.session.loadUri("https://open.spotify.com/"); return;
         }
         if (fullscreen) { app.session.exitFullScreen(); return; }
+        if (app.phoneUi.dismissMenu()) return;
         if (app.canGoBack) app.session.goBack(); else moveTaskToBack(true);
     }
 
@@ -557,6 +818,28 @@ public final class MainActivity extends Activity {
     }
 
     /** Return false while the user is actively using the phone screen. */
+    boolean isPhoneVisible(){return phoneVisible;}
+
+    private String installedVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException ignored) { return ""; }
+    }
+
+    void restorePhoneViewport() {
+        if (!phoneVisible || !viewAttached || app.closing) return;
+        GeckoSessionSettings settings = app.session.getSettings();
+        int viewport = app.savedMobileLayout() ? GeckoSessionSettings.VIEWPORT_MODE_MOBILE : GeckoSessionSettings.VIEWPORT_MODE_DESKTOP;
+        if (settings.getUserAgentMode() != GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            settings.setUserAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP);
+        if (settings.getViewportMode() != viewport) settings.setViewportMode(viewport);
+        view.requestLayout();
+        view.invalidate();
+        if(app.restorePhoneLayout){
+            app.restorePhoneLayout=false;
+            app.carBrowse.restorePhoneLayout();
+        }
+    }
+
     boolean detachForCar() {
         if (phoneVisible) return false;
         if (viewAttached) { view.releaseSession(); viewAttached=false; }
@@ -568,25 +851,57 @@ public final class MainActivity extends Activity {
         phoneVisible=true;
         if (!viewAttached) {
             app.releaseCarDisplay();
-            view.setSession(app.session);
+            viewComposited=false;
             viewAttached=true;
+            view.setSession(app.session);
         }
+        restorePhoneViewport();
+        view.post(this::restorePhoneViewport);
+    }
+
+    private boolean isPhoneDisplay() {
+        return getWindowManager().getDefaultDisplay().getDisplayId()==android.view.Display.DEFAULT_DISPLAY;
     }
 
     @Override protected void onResume() {
         super.onResume();
         // Direct projection reuses this very same browser view. Avoid unrelated
         // phone setup/update prompts on an external car screen.
-        if (getWindowManager().getDefaultDisplay().getDisplayId() == android.view.Display.DEFAULT_DISPLAY) {
+        if (isPhoneDisplay()) {
             root.post(this::maybePromptSpotifyLinks);
             updates.resume();
         }
         startService(new Intent(this, TaskLifecycleService.class));
+        foreground=true;
+        startupRetried=false;
+        missedWebProbes=0;
         app.session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
-        app.session.setActive(true);
-        app.session.setFocused(true);
+        if (!app.session.isOpen() && app.navigationStarted) reloadBrowser();
+        activatePhoneBrowser();
+        view.post(() -> {
+            activatePhoneBrowser();
+            if (foreground) app.phoneUi.probe(true);
+        });
+        showStartupState();
+        ui.removeCallbacks(startupWatchdog);
+        ui.postDelayed(startupWatchdog,18_000L);
+        ui.postDelayed(webMonitor,6000L);
     }
-    @Override protected void onPause() { updates.pause(); app.session.setFocused(false); super.onPause(); }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) activatePhoneBrowser();
+    }
+
+    @Override protected void onPause() {
+        foreground=false;
+        ui.removeCallbacks(webMonitor);
+        ui.removeCallbacks(webProbeTimeout);
+        ui.removeCallbacks(startupWatchdog);
+        updates.pause();
+        if(playbackRecovery!=null)playbackRecovery.dismiss();
+        app.session.setFocused(false);
+        super.onPause();
+    }
     @Override protected void onStop() {
         phoneVisible=false;
         if (app.carRequested && !app.closing) app.ensureCarDisplay();
@@ -594,6 +909,8 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backCallback != null)
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
         if (onlyFySettingsDialog != null) onlyFySettingsDialog.dismiss();
         updates.close();
         if (linkSetupDialog != null) linkSetupDialog.dismiss();
@@ -604,6 +921,8 @@ public final class MainActivity extends Activity {
 
         }
         super.onDestroy();
-        if (isFinishing() && !isChangingConfigurations() && !app.carRequested) app.closeApp();
+        if (app.carRequested && !app.closing && app.activity.get() == null) app.ensureCarDisplay();
+        else if (isFinishing() && !isChangingConfigurations()) app.dismissPhoneTask();
     }
 }
+

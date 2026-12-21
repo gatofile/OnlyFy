@@ -10,6 +10,7 @@ final class CarFixtureServer implements AutoCloseable {
     CarFixtureServer() throws IOException {
         server=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"));
         Thread worker=new Thread(()->{
+            int searchLoads=0;
             while(!server.isClosed()) {
                 try(Socket socket=server.accept()) {
                     socket.setSoTimeout(3000);
@@ -19,9 +20,11 @@ final class CarFixtureServer implements AutoCloseable {
                     android.util.Log.i("OnlyFyCarTest","Fixture received HTTP request");
                     String line;
                     while((line=in.readLine())!=null&&!line.isEmpty()) {}
-                    byte[] content=HTML.getBytes(StandardCharsets.UTF_8);
+                    boolean retrySearch=request.startsWith("GET /search/Retry%20album ");
+                    boolean searchReady=retrySearch&&++searchLoads>1;
+                    byte[] content=HTML.replace("SEARCH_READY",Boolean.toString(searchReady)).getBytes(StandardCharsets.UTF_8);
                     OutputStream out=socket.getOutputStream();
-                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: "+content.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: "+content.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     out.write(content); out.flush();
                 } catch(IOException ignored) {}
             }
@@ -34,8 +37,10 @@ final class CarFixtureServer implements AutoCloseable {
         <!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Car browse fixture</title></head>
         <body><div id="Desktop_LeftSidebar_Id">
         <button aria-pressed="false">Playlists</button><button aria-pressed="false">Artists</button><button aria-pressed="false">Albums</button>
-        <a href="/playlist/testplaylist">Car playlist</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a>
-        </div><main id="main-view"></main>
+        <a href="/playlist/testplaylist">Car playlist</a><a href="/album/testalbum">Car album</a>
+        <a href="/artist/testartist">Car artist</a>
+        </div><button data-testid="home-button">Home</button><input data-testid="search-input"><main id="main-view"></main>
+        <button data-testid="control-button-queue">Queue</button>
         <button data-testid="control-button-shuffle" aria-pressed="false">Shuffle</button>
         <button data-testid="control-button-repeat" aria-label="Enable repeat">Repeat</button>
         <audio loop></audio>
@@ -51,24 +56,60 @@ final class CarFixtureServer implements AutoCloseable {
         audio.src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
         function play(title){navigator.mediaSession.metadata=new MediaMetadata({title,artist:'Car artist'});audio.play();}
         audio.addEventListener('playing',()=>{navigator.mediaSession.playbackState='playing';navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
-        audio.addEventListener('pause',()=>{navigator.mediaSession.playbackState='paused';});
+        audio.addEventListener('pause',()=>{
+          navigator.mediaSession.playbackState='paused';
+          for(const control of document.querySelectorAll('[data-testid=control-button-shuffle],[data-testid=control-button-repeat]')){
+            control.disabled=true;
+            setTimeout(()=>control.disabled=false,950);
+          }
+        });
         navigator.mediaSession.setActionHandler('play',()=>audio.play());
         navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
         navigator.mediaSession.setActionHandler('nexttrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'Car next',artist:'Car artist'});});
         navigator.mediaSession.setActionHandler('previoustrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'Car song',artist:'Car artist'});});
         navigator.mediaSession.setActionHandler('seekto',e=>{audio.currentTime=e.seekTime;navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
         function render(){
-          if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://i.scdn.co/image/fixture-art">Car playlist</a></section>';
+          if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/section/recommended">Show all</a><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://pickasso.spotifycdn.com/image/ab67c0de0000bada/dt/v1/img/dw/cover">Car playlist</a></section>';
+          else if(location.pathname==='/artist/testartist')main.innerHTML='<h2>Popular</h2><div data-testid="tracklist-row"><a href="/track/artisttrack">Artist song</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a><button data-testid="play-track-button">Play</button></div><section><a href="/album/otheralbum">Other album</a></section>';
           else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';
-          else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div>';
-          main.querySelectorAll('button').forEach(b=>b.onclick=()=>play('Car song'));
+          else if(decodeURIComponent(location.pathname)==='/search/Retry album')main.innerHTML=SEARCH_READY?'<a href="/album/testalbum">Retry album</a>':'<p>Loading…</p>';
+          else if(decodeURIComponent(location.pathname)==='/search/While playing')main.innerHTML='<a href="/album/testalbum">While playing</a>';
+          else if(location.pathname==='/playlist/batchfixture')main.innerHTML='<div role="grid" aria-rowcount="64" data-testid="playlist-tracklist">'+Array.from({length:64},(_,index)=>
+            '<div role="row" aria-rowindex="'+(index+1)+'" data-testid="tracklist-row"><a href="/track/batch'+index+'">Batch song '+(index+1)+'</a></div>').join('')+'</div>';
+          else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button><button data-testid="context-shuffle-button" aria-pressed="false">Shuffle</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div><div data-testid="tracklist-row"><a href="/track/shuffletrack">Shuffle song</a><button data-testid="play-track-button" aria-label="Play Shuffle song">Play</button></div>';
+          const contextShuffle=main.querySelector('[data-testid=context-shuffle-button]');
+          if(contextShuffle)contextShuffle.onclick=()=>contextShuffle.setAttribute('aria-pressed',contextShuffle.getAttribute('aria-pressed')==='false'?'true':'false');
+          main.querySelectorAll('button:not([data-testid=context-shuffle-button])').forEach(b=>b.onclick=()=>{
+            const row=b.closest('[data-testid=tracklist-row]');
+            const title=row?.querySelector('a')?.textContent||
+              (shuffleMode===1&&contextShuffle?.getAttribute('aria-pressed')==='false'?'Shuffle song':'Car song');
+            play(title);
+          });
         }
+        document.querySelector('[data-testid=control-button-queue]').onclick=()=>{
+          if(document.querySelector('#queue-panel'))return;
+          const panel=document.createElement('div');panel.id='queue-panel';document.body.appendChild(panel);
+          setTimeout(()=>panel.innerHTML='<div data-testid="queue-track"><a href="/track/queuedtrack">Queued song</a></div>',350);
+        };
         const shuffle=document.querySelector('[data-testid=control-button-shuffle]'),repeat=document.querySelector('[data-testid=control-button-repeat]');
-        shuffle.onclick=()=>shuffle.setAttribute('aria-pressed',shuffle.getAttribute('aria-pressed')==='false'?'true':'false');
+        let shuffleMode=0;
+        shuffle.onclick=()=>{
+          if(!navigator.mediaSession.metadata)return;
+          shuffleMode=(shuffleMode+1)%3;
+          shuffle.setAttribute('aria-pressed',['false','true','mixed'][shuffleMode]);
+        };
         let repeatMode=0;
         repeat.onclick=()=>{repeatMode=(repeatMode+1)%3;repeat.setAttribute('aria-label',['Enable repeat','Enable repeat one','Disable repeat'][repeatMode]);};
         render();document.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();history.pushState({},'',a.getAttribute('href'));render();}});
+        document.querySelector('[data-testid="home-button"]').onclick=()=>{history.pushState({},'','/');render();};
+        document.querySelector('[data-testid="search-input"]').oninput=event=>{
+          history.pushState({},'','/search/'+encodeURIComponent(event.target.value));render();
+        };
         document.querySelectorAll('#Desktop_LeftSidebar_Id button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
+        setTimeout(()=>document.querySelector('#Desktop_LeftSidebar_Id').insertAdjacentHTML('beforeend',
+          '<div><img src="https://i.scdn.co/image/fixture-art"><span>Other artist</span><small>Artist</small></div>'+
+          '<a href="/playlist/testplaylist2">Car playlist 2</a>'),500);
         </script></body></html>
         """;
 }
+
