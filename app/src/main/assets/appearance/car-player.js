@@ -308,19 +308,13 @@
     poll();
   }
   // GeckoView versions without a content native port use the background relay.
-  let lastLibrarySnapshot=0,phoneLayoutRevision=0;
+  let phoneLayoutRevision=0;
   async function poll() {
     connectPort();
     let delay=port?1000:350;
     try {
       {
-        let snapshot;
-        if(document.readyState!=="loading"&&!active && Date.now()-lastLibrarySnapshot>=8000){
-          lastLibrarySnapshot=Date.now();
-          const rows=globalThis.onlyfyLibrarySnapshot?.();
-          if(rows?.length)snapshot=rows;
-        }
-        const message=decodeMessage(await rpc({type:"poll",documentId,phoneLayoutRevision,route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})}));
+        const message=decodeMessage(await rpc({type:"poll",documentId,phoneLayoutRevision,route:route(),busy:!!active,busyId:active?.id,modes:modes()}));
         if(message?.phoneLayoutRevision>phoneLayoutRevision&&typeof globalThis.onlyfyRestorePhoneLayout==="function"){
           globalThis.onlyfyRestorePhoneLayout(message.mobileLayout===true);
           phoneLayoutRevision=message.phoneLayoutRevision;

@@ -38,14 +38,17 @@ print('PASS: no Player folder; custom actions ordered shuffle then loop')
 
 assert 'requestLatestBrowse' in template
 assert 'MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK' in template
-assert 'currentSongAction(session::currentSong,cover' in template
-assert 'manager.push(new CurrentSongScreen(this))' in template
+assert 'playbackAction(session::player,cover' in template
+assert 'manager.push(new PlayerScreen(this))' in template
 assert 'final boolean artistPending=isArtistPage()&&!artistReady;' in template
 assert '!tabs && !artistPending && playableList!=null' in template
 assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
 assert 'CarBrowseBridge.LIBRARY_FILTERS' not in template
-print('PASS: direct library list, template artwork and latest navigation')
+assert 'CarBrowseBridge.items(session.app.carBrowse.cached' not in template
+assert 'if(session.controller!=null)load();' in template
+assert 'registerMediaPlaybackToken(browser.getSessionToken())' in template
+print('PASS: fresh browse loads and native playback screen')
 
 assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' not in template and 'button("Play"' in template

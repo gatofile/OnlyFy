@@ -701,9 +701,6 @@
     },6500);
     return root?collect(root,"track","queue",false,null,allowScroll):[];
   }
-  // Non-invasive snapshot of the library already rendered on the phone.
-  // It also warms opaque row references for browsing when the car connects.
-  globalThis.onlyfyLibrarySnapshot=()=>selectedLibraryFilters().length?[]:entries(library(),null,"library");
   async function getLocal(id) {
     const saved=localRows.get(id);
     if (!saved) return null;
@@ -1074,8 +1071,7 @@
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
         const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor);
-        const libraryItems=target==="home"?globalThis.onlyfyLibrarySnapshot():[];
-        return {ok:items.length>0 || (target==="library" && !!library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]')) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(libraryItems.length?{libraryItems}:{})};
+        return {ok:items.length>0 || (target==="library" && !!library()?.querySelector?.('[data-testid="empty-library"],[data-testid="empty-state"]')) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{})};
       }
       if(request.action==="searchBrowse"){
         const items=await searchBrowse(target,request.allowScroll===true);
