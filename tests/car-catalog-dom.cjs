@@ -122,11 +122,13 @@ const {chromium}=require("playwright-core");
    button.textContent="Artists";
    button.setAttribute("aria-pressed","false");
    document.querySelector("#Desktop_LeftSidebar_Id").append(button);
+   const appendArtist=()=>artists.insertAdjacentHTML("beforeend",'<a href="/artist/juice">Juice WRLD</a>');
+   setTimeout(appendArtist,250);
    button.onclick=()=>{
      const active=button.getAttribute("aria-pressed")==="true";
      button.setAttribute("aria-pressed",String(!active));
      artists.replaceChildren();
-     if(!active)setTimeout(()=>artists.insertAdjacentHTML("beforeend",'<a href="/artist/juice">Juice WRLD</a>'),250);
+     setTimeout(appendArtist,250);
    };
  });
  for(let i=0;i<2;i++){
@@ -144,7 +146,8 @@ const {chromium}=require("playwright-core");
    filter.onclick=event=>{duplicate.remove(); original(event);};
  });
  const captured=await req("browse","library");
- assert.ok(captured.items.some(item=>item.path==="/artist/seen"),"Keep artists already rendered before clearing the filter");
+ assert.ok(!captured.items.some(item=>item.path==="/artist/seen"),"Do not mix stale filtered rows into the current Library");
+ assert.ok(captured.items.some(item=>item.path==="/artist/juice"));
  for(const filter of ["artists","playlists","artists"]){
    const list=await req("browse",filter);
    assert.ok(list.ok,filter+" loads after switching Library filters");
@@ -463,6 +466,44 @@ const {chromium}=require("playwright-core");
  const playlistPage=await req("browse","playlists");
  assert.deepEqual(playlistPage.items.map(row=>row.path),["/playlist/mine"]);
  assert.deepEqual(await page.evaluate(()=>window.nativeLibraryClicks),["×","Artists","×","Playlists"]);
+ await page.evaluate(()=>{
+   const library=document.querySelector("#Desktop_LeftSidebar_Id");
+   const rows=library.querySelector('[data-testid="your-library-items"]');
+   const clear=library.querySelector('[aria-label="Clear filter"]');
+   clear.onclick=()=>{
+     window.nativeLibraryClicks.push("×");
+     clear.remove();
+     library.querySelector('[aria-label="Remove Playlists filter"]').remove();
+     rows.innerHTML='<div><img src="https://i.scdn.co/image/juice"><span>Juice WRLD</span><small>Artist</small></div>'+
+       '<div><img src="https://i.scdn.co/image/mine"><span>My Playlist #2</span><small>Playlist • owner</small></div>';
+     setTimeout(()=>rows.insertAdjacentHTML("beforeend",
+       '<div><img src="https://i.scdn.co/image/music"><span>Music</span><small>Playlist • another owner</small></div>'+
+       '<div><img src="https://i.scdn.co/image/eminem"><span>Eminem</span><small>Artist</small></div>'),470);
+   };
+ });
+ const combined=await req("browse","library");
+ assert.deepEqual(combined.items.map(row=>row.title),["Juice WRLD","My Playlist #2","Music","Eminem"]);
+ assert.equal(combined.items.filter(row=>row.path.startsWith("/onlyfy-local/artist/")).length,2);
+ const combinedSnapshot=await req("tabSnapshot","library");
+ assert.deepEqual(combinedSnapshot.items.map(row=>row.path),combined.items.map(row=>row.path));
+ assert.equal(await page.evaluate(()=>window.nativeLibraryClicks.at(-1)),"×");
+
+ await page.evaluate(()=>{
+   const main=document.querySelector("main");
+   main.style.cssText="height:150px;overflow:auto";
+   main.innerHTML='<section><a href="/section/made">Show all</a><div style="height:360px"></div>'+
+     '<div><div data-testid="card"><a href="/playlist/lategallery">Late recommendation</a></div>'+
+     '<div data-testid="card-image" role="img"></div></div><div style="height:180px"></div></section>';
+   main.onscroll=()=>{
+     if(main.scrollTop>130)main.querySelector('[data-testid="card-image"]').style.backgroundImage=
+       "url(https://dailymix-images.scdn.co/image/late)";
+   };
+ });
+ const lateArtwork=await req("browse","home");
+ assert.equal(lateArtwork.items.find(row=>row.path==="/playlist/lategallery").artwork,
+   "https://dailymix-images.scdn.co/image/late");
+ assert.equal(lateArtwork.items.find(row=>row.path==="/section/made").artwork,"");
+ assert.equal(await page.evaluate(()=>document.querySelector("main").scrollTop),0);
  console.log("PASS: real DOM shelf order, sibling artwork, mixed library categories, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

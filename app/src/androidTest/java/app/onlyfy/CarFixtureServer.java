@@ -38,6 +38,7 @@ final class CarFixtureServer implements AutoCloseable {
         <body><div id="Desktop_LeftSidebar_Id">
         <button aria-pressed="false">Playlists</button><button aria-pressed="false">Artists</button><button aria-pressed="false">Albums</button>
         <a href="/playlist/testplaylist">Car playlist</a><a href="/album/testalbum">Car album</a>
+        <a href="/artist/testartist">Car artist</a>
         </div><button data-testid="home-button">Home</button><input data-testid="search-input"><main id="main-view"></main>
         <button data-testid="control-button-queue">Queue</button>
         <button data-testid="control-button-shuffle" aria-pressed="false">Shuffle</button>
@@ -99,16 +100,9 @@ final class CarFixtureServer implements AutoCloseable {
           history.pushState({},'','/search/'+encodeURIComponent(event.target.value));render();
         };
         document.querySelectorAll('#Desktop_LeftSidebar_Id button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
-        const artistFilter=[...document.querySelectorAll('#Desktop_LeftSidebar_Id button')].find(button=>button.textContent==='Artists');
-        artistFilter.onclick=()=>{
-          const active=artistFilter.getAttribute('aria-pressed')==='true';
-          artistFilter.setAttribute('aria-pressed',String(!active));
-          if(active)document.querySelector('#library-artist')?.remove();
-          else setTimeout(()=>{
-            if(artistFilter.getAttribute('aria-pressed')==='true')
-              artistFilter.parentElement.insertAdjacentHTML('beforeend','<a id="library-artist" href="/artist/testartist">Car artist</a>');
-          },500);
-        };
+        setTimeout(()=>document.querySelector('#Desktop_LeftSidebar_Id').insertAdjacentHTML('beforeend',
+          '<div><img src="https://i.scdn.co/image/fixture-art"><span>Other artist</span><small>Artist</small></div>'+
+          '<a href="/playlist/testplaylist2">Car playlist 2</a>'),500);
         </script></body></html>
         """;
 }

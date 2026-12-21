@@ -119,10 +119,6 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if (!CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
             result.sendResult(null); return;
         }
-        if ("library".equals(target)) {
-            result.sendResult(compat(CarBrowseBridge.libraryChoices()));
-            return;
-        }
         requested.add(actual);
         if(parentId.startsWith(RETRY))requested.add(parentId);
         List<MediaBrowser.MediaItem> late=lateReplies.remove(parentId);
@@ -148,14 +144,14 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private static String browseTarget(String parent) {
         if(parent.startsWith(CarBrowseBridge.SECTION)){
             String section=parent.substring(CarBrowseBridge.SECTION.length());
-            if(section.matches("(playlists|artists):[0-9]{1,8}:[0-9]{1,5}"))return section.substring(0,section.indexOf(':'));
+            if(section.matches("(library|playlists|artists):[0-9]{1,8}:[0-9]{1,5}"))return section.substring(0,section.indexOf(':'));
             return section;
         }
         return parent.startsWith(CarBrowseBridge.PREFIX)?parent.substring(CarBrowseBridge.PREFIX.length()):"";
     }
 
     private static JSONObject libraryCursor(String parent,String target) {
-        if(CarBrowseBridge.libraryFilterTitle(target)==null)return null;
+        if(!CarBrowseBridge.isLibraryList(target))return null;
         String suffix=parent.substring((CarBrowseBridge.SECTION+target).length());
         if(suffix.isEmpty())return null;
         String[] parts=suffix.substring(1).split(":");
@@ -211,10 +207,9 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             }
             List<MediaBrowser.MediaItem> entries=ok?CarBrowseBridge.items(response):Collections.emptyList();
             JSONObject next=ok?response.optJSONObject("nextCursor"):null;
-            String category=CarBrowseBridge.libraryFilterTitle(target);
-            if(next!=null&&category!=null&&!next.toString().equals(String.valueOf(cursor))){
+            if(next!=null&&CarBrowseBridge.isLibraryList(target)&&!next.toString().equals(String.valueOf(cursor))){
                 String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
-                entries.add(CarBrowseBridge.item(id,"More "+category.toLowerCase(java.util.Locale.ROOT),"",false));
+                entries.add(CarBrowseBridge.item(id,"More library items","",false));
             }
             List<MediaBrowser.MediaItem> items=displayRows(parent,entries);
             finishReplies(parent,items);

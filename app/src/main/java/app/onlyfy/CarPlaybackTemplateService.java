@@ -323,13 +323,15 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         void scheduleQueue(){
             session.ui.removeCallbacks(refreshQueue);
-            if(visible&&tabs&&("queue".equals(target)||"home".equals(target)))session.ui.postDelayed(refreshQueue,"queue".equals(target)?3000:6000);
+            if(visible&&tabs&&("queue".equals(target)||"home".equals(target)||"library".equals(target)))
+                session.ui.postDelayed(refreshQueue,"queue".equals(target)?3000:6000);
         }
         void refreshQueueSnapshot(){
             if(!visible||!tabs||loading||playPending||queueRefreshing||session.controller==null||session.closed)return;
             if(failed && items.isEmpty()){load();return;}
             final int token=generation;
             final String section=target;
+            if("library".equals(section)&&(nextCursor!=null||listStart!=0||items.size()>=80))return;
             queueRefreshing=true;
             session.app.carBrowse.requestVisibleSnapshot("queue".equals(section)?"queueSnapshot":"tabSnapshot",section,response->session.ui.post(()->{
                 if(token!=generation||destroyed||session.closed)return;
@@ -337,7 +339,23 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(!visible||!section.equals(target)||response==null||!response.optBoolean("ok"))return;
                 String signature=String.valueOf(response.optJSONArray("items"));
                 List<MediaBrowser.MediaItem> refreshed=CarBrowseBridge.items(response);
-                if("home".equals(section)&&refreshed.size()<items.size())return;
+                if("library".equals(section)){
+                    if(refreshed.size()<=items.size())return;
+                    Set<String> ids=new HashSet<>();
+                    for(MediaBrowser.MediaItem item:refreshed)ids.add(item.getMediaId());
+                    for(MediaBrowser.MediaItem item:items)if(!ids.contains(item.getMediaId()))return;
+                }
+                if("home".equals(section)){
+                    if(refreshed.size()<items.size())return;
+                    Map<String,MediaBrowser.MediaItem> originals=new LinkedHashMap<>();
+                    for(MediaBrowser.MediaItem item:items)originals.put(item.getMediaId(),item);
+                    for(int i=0;i<refreshed.size();i++){
+                        MediaBrowser.MediaItem item=refreshed.get(i);
+                        MediaBrowser.MediaItem previous=originals.get(item.getMediaId());
+                        if(previous!=null&&previous.getDescription().getIconUri()!=null&&item.getDescription().getIconUri()==null)
+                            refreshed.set(i,previous);
+                    }
+                }
                 if(!signature.equals(listSignature)||failed){
                     listSignature=signature;items=refreshed;failed=false;
                     session.loadArtwork(items);invalidate();
@@ -413,13 +431,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(destroyed||session.closed||session.controller==null||loading)return;
             final boolean search="search".equals(target);
             final String wanted=search?query:target;
-            if(tabs&&"library".equals(wanted)){
-                session.app.carBrowse.cancelInteractiveBrowse();
-                loaded=true;
-                items=CarBrowseBridge.libraryChoices();
-                invalidate();
-                return;
-            }
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
             nextCursor=null;loadingMore=false;resetPages();
@@ -467,10 +478,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     if(response!=null&&response.optBoolean("ok"))session.player();
                     else androidx.car.app.CarToast.makeText(getCarContext(),"Could not play song",androidx.car.app.CarToast.LENGTH_SHORT).show();
                 }));
-            } else if (tabs && "library".equals(target) && item.getMediaId().startsWith(CarBrowseBridge.SECTION)) {
-                String filter=item.getMediaId().substring(CarBrowseBridge.SECTION.length());
-                String label=CarBrowseBridge.libraryFilterTitle(filter);
-                if(label!=null)getScreenManager().push(new CatalogScreen(session,filter,label,depth+1));
             } else if(depth<3 && item.getMediaId().startsWith(CarBrowseBridge.PREFIX)) {
                 CatalogScreen detail=new CatalogScreen(session,item.getMediaId().substring(CarBrowseBridge.PREFIX.length()),
                     text(item.getDescription().getTitle()),depth+1);
@@ -478,12 +485,15 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 getScreenManager().push(detail);
             }
         }
+        private boolean isHomeSection(MediaBrowser.MediaItem item) {
+            String id=item.getMediaId();
+            return "home".equals(target)&&(id.startsWith(CarBrowseBridge.PREFIX+"/section/")||
+                id.startsWith(CarBrowseBridge.PREFIX+"/genre/"))&&item.getDescription().getIconUri()==null;
+        }
         Row row(MediaBrowser.MediaItem item) {
             MediaDescription d=item.getDescription();
-            if(tabs&&"library".equals(target)&&item.getMediaId().startsWith(CarBrowseBridge.SECTION))
-                return button(text(d.getTitle()),R.drawable.ic_car_library,()->choose(item));
-            Row.Builder row=new Row.Builder().setTitle(text(d.getTitle()))
-                .setImage(artwork(session,getCarContext(),d),Row.IMAGE_TYPE_SMALL);
+            Row.Builder row=new Row.Builder().setTitle(text(d.getTitle()));
+            if(!isHomeSection(item))row.setImage(artwork(session,getCarContext(),d),Row.IMAGE_TYPE_SMALL);
             if("search".equals(target)){
                 String href=item.getMediaId().startsWith(CarBrowseBridge.PREFIX)
                     ?item.getMediaId().substring(CarBrowseBridge.PREFIX.length()):"";
@@ -564,9 +574,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
                 }
                 for(int i=start;i<end;i++)section.addItem(row(display.get(i)));
-                String category=CarBrowseBridge.libraryFilterTitle(target);
                 if(showLoading&&budget>1)section.addItem(new Row.Builder()
-                    .setTitle(category==null?"Loading more songs…":"Loading more "+category.toLowerCase(java.util.Locale.ROOT)+"…").build());
+                    .setTitle(CarBrowseBridge.isLibraryList(target)?"Loading more library items…":"Loading more songs…").build());
                 if(end>start||controls>0||showLoading&&budget>1||artistPending){
                     section.setOnItemVisibilityChangedListener((first,last)->{
                         if(!visible||destroyed||token!=generation||start!=listStart||artistPending)return;
@@ -588,14 +597,14 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 for(int offset=0;offset<display.size()&&remaining>0;){
                     MediaBrowser.MediaItem first=display.get(offset);
                     String heading=group(first.getDescription(),"");
-                    boolean tiles=first.isBrowsable()&&depth<3&&gridBudget>0;
+                    boolean tiles=first.isBrowsable()&&!isHomeSection(first)&&depth<3&&gridBudget>0;
                     int end=offset+1;
                     while(end<display.size()&&end-offset<remaining&&
                           group(display.get(end).getDescription(),"").equals(heading)&&
-                          (display.get(end).isBrowsable()&&depth<3&&gridBudget>0)==tiles)end++;
+                          (display.get(end).isBrowsable()&&!isHomeSection(display.get(end))&&depth<3&&gridBudget>0)==tiles)end++;
                     int count=Math.min(end-offset,remaining);
                     if(tiles) {
-                        count=Math.min(count,gridBudget);
+                        if(count>gridBudget){end=offset+gridBudget;count=gridBudget;}
                         GridSection.Builder section=new GridSection.Builder();
                         if(!heading.isEmpty())section.setTitle(heading);
                         for(int i=offset;i<offset+count;i++){

@@ -32,12 +32,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         LIBRARY_FILTERS.put("albums", "Albums");
         LIBRARY_FILTERS.put("songs", "Liked Songs");
     }
-    static String libraryFilterTitle(String target) {
-        return "playlists".equals(target)||"artists".equals(target)?LIBRARY_FILTERS.get(target):null;
-    }
-    static List<MediaBrowser.MediaItem> libraryChoices() {
-        return Arrays.asList(item(SECTION+"playlists","Playlists","",false),
-            item(SECTION+"artists","Artists","",false));
+    static boolean isLibraryList(String target) {
+        return "library".equals(target)||"playlists".equals(target)||"artists".equals(target);
     }
     static boolean isSection(String target) {
         return SECTIONS.containsKey(target) || LIBRARY_FILTERS.containsKey(target);
