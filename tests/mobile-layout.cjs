@@ -1200,9 +1200,17 @@ async function testNativeNowPlaying(browser) {
       for (const [dx,dy] of [[-60,0],[0,-60],[60,0],[0,60],[10,10]]) {
         await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
         await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy}]});
+        assert.match(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>el.style.transform),/translate[XY]/);
         await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-now-playing-art]').getAnimations().length);
       }
       assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','next','previous','previous']);
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-60,y}]});
+      assert.equal(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>el.style.transform),'');
+      await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','next','previous','previous','next']);
       await client.detach();
     }
     await custom.getByRole('button',{name:'Close Now Playing'}).click();
@@ -1211,6 +1219,25 @@ async function testNativeNowPlaying(browser) {
     await page.waitForTimeout(150);
     assert.equal(await custom.count(),0,'Closing the custom player must not reopen an existing native panel');
     assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('onlyfy-mobile-layout')),mobile);
+    if (mobile) {
+      await page.evaluate(()=>{
+        const queue = document.querySelector('[data-testid="control-button-queue"]');
+        const rail = document.querySelector('#native-rail');
+        const portal = document.querySelector('#expanded-panel-portal');
+        portal.firstElementChild.hidden = true;
+        queue.onclick = ()=>{
+          const opening = queue.getAttribute('aria-pressed') !== 'true';
+          queue.setAttribute('aria-pressed',String(opening));
+          rail.hidden = !opening;
+          if (opening) setTimeout(()=>{portal.firstElementChild.hidden = false;},100);
+        };
+      });
+      await page.getByTestId('control-button-queue').click();
+      await page.locator('[data-onlyfy-player-pane="queue"]').waitFor();
+      await page.waitForTimeout(1150);
+      assert.equal(await custom.count(),0,'A native Now Playing portal remount must not take over Queue');
+      assert.equal(await page.getByTestId('control-button-queue').getAttribute('aria-pressed'),'true');
+    }
     await page.getByTestId('control-button-npv').click();
     await custom.waitFor();
     assert.equal(await page.evaluate(()=>window.nativeButtonClicked),undefined,'Spotify must not receive the original trigger');

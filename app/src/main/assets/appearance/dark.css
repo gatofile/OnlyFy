@@ -681,6 +681,11 @@ html.onlyfy-mobile-layout [data-onlyfy-now-playing-feature] {
   width: min(100%, 520px, 52dvh, max(120px, calc(100dvh - 270px)));
   text-align: center;
 }
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-cover] {
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px #0006;
+}
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-art] {
   display: block;
   touch-action: none;
@@ -689,8 +694,6 @@ html.onlyfy-mobile-layout [data-onlyfy-now-playing-art] {
   height: auto;
   aspect-ratio: 1 / 1;
   object-fit: cover;
-  border-radius: 16px;
-  box-shadow: 0 12px 32px #0006;
 }
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-title] {
   max-width: 100%;

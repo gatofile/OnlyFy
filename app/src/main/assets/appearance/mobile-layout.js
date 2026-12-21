@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.11b";
+  const APP_VERSION = "1.5.49.12b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -890,6 +890,13 @@
   let phoneSurface = !browser.runtime?.connectNative;
   let nativeNowPlayingOpen = false;
   let phoneInteracted = false;
+  let paneInteractionUntil = 0;
+
+  function hasOtherPlayerPane(player) {
+    return !!playerPane || performance.now() < paneInteractionUntil ||
+      location.pathname === "/lyrics" ||
+      Object.values(PLAYER_BUTTONS).some(selector=>isPanelActive(player?.querySelector(selector)));
+  }
 
   function hasNativeNowPlaying() {
     return phoneSurface &&
@@ -900,7 +907,7 @@
     if (!open) nativeNowPlayingOpen = false;
     else if (!nativeNowPlayingOpen && coverTrigger && !document.hidden) {
       nativeNowPlayingOpen = true;
-      if (phoneInteracted) requestExpandedPlayer();
+      if (phoneInteracted && !hasOtherPlayerPane(coverTrigger.player)) requestExpandedPlayer();
     }
   }
 
@@ -968,6 +975,9 @@
     art.src = image.currentSrc || image.src;
     art.draggable = false;
     installCoverSwipe(art,player);
+    const cover = document.createElement("div");
+    cover.setAttribute("data-onlyfy-now-playing-cover","");
+    cover.append(art);
     const feature = document.createElement("div");
     feature.setAttribute("data-onlyfy-now-playing-feature","");
     const title = document.createElement("a");
@@ -984,7 +994,7 @@
         title.click();
       }
     });
-    feature.append(art,title);
+    feature.append(cover,title);
     player.prepend(header,feature);
     expandedPlayer = {player,header,art,feature,title};
     document.documentElement.classList.add("onlyfy-mobile-layout");
@@ -1203,22 +1213,61 @@
   ];
   function installCoverSwipe(art,player) {
     let start;
+    let animation;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    function move(axis,distance) {
+      return axis === "x" ? `translateX(${distance}px)` : `translateY(${distance}px)`;
+    }
+    function swipeDelta(event) {
+      const x = event.clientX - start.x, y = event.clientY - start.y;
+      if (!start.axis && Math.max(Math.abs(x),Math.abs(y)) >= 8)
+        start.axis = Math.abs(x) >= Math.abs(y) ? "x" : "y";
+      return start.axis === "x" ? x : start.axis === "y" ? y : 0;
+    }
+    function animate(from,to,duration,done) {
+      art.style.transform = "";
+      animation = art.animate([{transform:from},{transform:to}],{duration,easing:"ease-out"});
+      animation.onfinish = ()=>{
+        animation = null;
+        done?.();
+      };
+    }
     art.addEventListener("pointerdown",event=>{
-      if (!event.isPrimary || event.button !== 0 || event.pointerType === "mouse") return;
+      if (animation || !event.isPrimary || event.button !== 0 || event.pointerType === "mouse") return;
       start = {id:event.pointerId,x:event.clientX,y:event.clientY};
       art.setPointerCapture(event.pointerId);
     });
+    art.addEventListener("pointermove",event=>{
+      if (start?.id !== event.pointerId) return;
+      const delta = swipeDelta(event);
+      if (!motion.matches && start.axis) art.style.transform = move(start.axis,delta * 0.6);
+    });
     for (const type of ["pointercancel","lostpointercapture"]) art.addEventListener(type,event=>{
-      if (start?.id === event.pointerId) start = null;
+      if (start?.id !== event.pointerId) return;
+      start = null;
+      if (art.style.transform) animate(art.style.transform,"none",140);
     });
     art.addEventListener("pointerup",event=>{
       if (start?.id !== event.pointerId) return;
-      const x = event.clientX - start.x, y = event.clientY - start.y;
+      const distance = swipeDelta(event);
+      const axis = start.axis;
       start = null;
-      const distance = Math.abs(x) >= Math.abs(y) ? x : y;
-      if (Math.abs(distance) < 40) return;
       const button = player.querySelector(TRANSPORT_CONTROLS[distance < 0 ? 3 : 1]);
-      if (button && !button.disabled && button.getAttribute("aria-disabled") !== "true") button.click();
+      if (Math.abs(distance) < 40 || !button || button.disabled || button.getAttribute("aria-disabled") === "true") {
+        if (art.style.transform) animate(art.style.transform,"none",140);
+        return;
+      }
+      if (motion.matches) {
+        button.click();
+        return;
+      }
+      const direction = Math.sign(distance);
+      const width = axis === "x" ? art.offsetWidth : art.offsetHeight;
+      animate(art.style.transform || "none",move(axis,direction * width),135,()=>{
+        if (!art.isConnected) return;
+        button.click();
+        animate(move(axis,-direction * width),"none",185);
+      });
     });
   }
   let lastShuffleTap = null;
@@ -2288,10 +2337,15 @@
           return;
         }
       }
-      if (enabled && event.target.closest(PLAYER)) {
+      if (event.target.closest(PLAYER)) {
         for (const [kind, selector] of Object.entries(PLAYER_BUTTONS)) {
           if (!event.target.closest(selector)) continue;
+          if (event.isTrusted) {
+            expandRequest = null;
+            paneInteractionUntil = performance.now() + 2000;
+          }
           closeExpandedPlayer(false);
+          if (!enabled) break;
           preferredPane = kind;
           if (libraryOpen) showLibrary(false);
           if (kind === "queue") {
