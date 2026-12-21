@@ -227,6 +227,44 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
     }
 
+    private void checkStartupUpdateTiming(MainActivity activity) throws java.io.IOException {
+        UpdateInfo update=UpdateInfo.validate("app.onlyfi","OnlyFy","app.onlyfi",1,1000,"99.0.0",
+            "https://github.com/gatofile/OnlyFy/releases/download/v99.0.0/OnlyFy-99.0.0.apk","0".repeat(64));
+        runOnMainSync(()->{
+            android.content.SharedPreferences prefs=activity.getSharedPreferences("onlyfy",android.content.Context.MODE_PRIVATE);
+            prefs.edit().remove("updateOfferStable").putBoolean("betaUpdates",false).putBoolean("autoDownload",false).apply();
+            UpdateChecker early=new UpdateChecker(activity);
+            early.resume();
+            early.setAutomaticUpdates(true);
+            early.acceptResult(update,false,false);
+            UpdatePrompt prompt=early.finishStartup(true);
+            check(prompt!=null&&prompt.isShowing(),"A ready update must appear at the startup transition");
+            prompt.dismiss();
+            early.close();
+
+            prefs.edit().remove("updateOfferStable").putBoolean("autoDownload",false).apply();
+            UpdateChecker late=new UpdateChecker(activity);
+            late.resume();
+            late.setAutomaticUpdates(true);
+            check(late.finishStartup(true)==null,"Startup must proceed without an update result");
+            late.acceptResult(update,false,false);
+            check(late.finishStartup(true)==null,"A late update must not reopen the startup window");
+            UpdatePrompt manualOffer=late.offer(update,false);
+            check(manualOffer!=null&&manualOffer.isShowing(),"A late automatic result must not have shown a dialog");
+            manualOffer.dismiss();
+            late.close();
+
+            prefs.edit().putBoolean("autoDownload",false).apply();
+            UpdateChecker cached=new UpdateChecker(activity);
+            cached.resume();
+            cached.setAutomaticUpdates(true);
+            UpdatePrompt cachedPrompt=cached.finishStartup(true);
+            check(cachedPrompt!=null&&cachedPrompt.isShowing(),"A previously checked update must be ready on the next launch");
+            cached.close();
+            prefs.edit().remove("updateOfferStable").putBoolean("autoDownload",false).apply();
+        });
+    }
+
     private void checkUpdatePrompts(Activity activity) {
         for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values()) {
             AtomicBoolean actionCalled = new AtomicBoolean();
@@ -635,9 +673,10 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkLinkSetupPrompt(activity);
                 checkUpdatePrompts(activity);
                 checkUpdateConsent(activity);
+                checkStartupUpdateTiming(activity);
                 checkSharedDialogs(activity);
                 checkOnlyFySettings(activity);
-                result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\n");
+                result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\nPASS: startup update timing, no late popup, and reuse on next launch.\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }

@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
         }
         updates = new UpdateChecker(this);
+        if (isPhoneDisplay()) updates.prepare();
         app = (FyApp)getApplication();
         app.activity = new WeakReference<>(this);
         mobileLayout = false;
@@ -446,7 +447,10 @@ public final class MainActivity extends Activity {
 
     void showStartupState() {
         if (startup == null) return;
-        startup.setVisibility(webPageVisible() ? View.GONE : View.VISIBLE);
+        boolean loaded=webPageVisible();
+        startup.setVisibility(loaded ? View.GONE : View.VISIBLE);
+        if(loaded && foreground && isPhoneDisplay())
+            updates.finishStartup(linkSetupDialog==null || !linkSetupDialog.isShowing());
         startupStatus.setText(app.error != null ? app.error + "\n\nTap to retry" : startupSlow ? "Still loading… Tap to retry" : "Loading…");
         startup.setOnClickListener(v -> {
             if(app.error!=null && !app.loading){app.installExtensions();startupSlow=false;}
@@ -762,11 +766,15 @@ public final class MainActivity extends Activity {
         view.post(this::restorePhoneViewport);
     }
 
+    private boolean isPhoneDisplay() {
+        return getWindowManager().getDefaultDisplay().getDisplayId()==android.view.Display.DEFAULT_DISPLAY;
+    }
+
     @Override protected void onResume() {
         super.onResume();
         // Direct projection reuses this very same browser view. Avoid unrelated
         // phone setup/update prompts on an external car screen.
-        if (getWindowManager().getDefaultDisplay().getDisplayId() == android.view.Display.DEFAULT_DISPLAY) {
+        if (isPhoneDisplay()) {
             root.post(this::maybePromptSpotifyLinks);
             updates.resume();
         }

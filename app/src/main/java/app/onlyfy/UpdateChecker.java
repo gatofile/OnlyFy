@@ -23,15 +23,20 @@ final class UpdateChecker {
     private final String FEED;
     private static final String BETA_INDEX="https://api.github.com/repos/gatofile/OnlyFy/releases?per_page=30";
     private static final String BETA_PREF="betaUpdates";
+    private static final long OFFER_CACHE_MS=30*60_000L;
+    private static final long MANUAL_REUSE_MS=60_000L;
+    private record CheckResult(UpdateInfo release, boolean beta, boolean failed) {}
     private int channelGeneration;
     private UpdateInfo dialogRelease, downloadingRelease;
     private final Activity activity;
     private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final ExecutorService feeds = Executors.newFixedThreadPool(6);
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private boolean running, foreground, closed;
-    private long lastAttempt = -1, promptedCode;
-    private UpdateInfo pending, ready;
-    private boolean waitingForPermission, pendingManual;
+    private boolean running, foreground, closed, startupFinished, manualRequested;
+    private long lastAttempt = -1, promptedCode, completedAt;
+    private UpdateInfo ready;
+    private CheckResult completed, pendingManual;
+    private boolean waitingForPermission;
     private Future<?> download;
     private int downloadId;
     private int downloadPercent;
@@ -44,6 +49,21 @@ final class UpdateChecker {
         preferences=activity.getSharedPreferences("onlyfy", Context.MODE_PRIVATE);
         FEED = "https://github.com/gatofile/"+REPO+"/releases/latest/download/update.json";
     }
+    void prepare() {
+        if (automaticUpdatesEnabled()) check(false);
+    }
+
+    UpdatePrompt finishStartup(boolean allowOffer) {
+        if (!foreground || startupFinished || closed) return null;
+        startupFinished=true;
+        if (!allowOffer || !automaticUpdatesEnabled() || manualRequested || pendingManual!=null ||
+                download!=null || allowed(ready)) return null;
+        boolean beta=betaUpdatesEnabled();
+        UpdateInfo release=completed!=null && completed.beta()==beta && !completed.failed()
+            ? completed.release() : cachedOffer(beta);
+        return offer(release,false);
+    }
+
     void resume() {
         foreground=true;
         if (waitingForPermission) {
@@ -54,16 +74,16 @@ final class UpdateChecker {
             showDownloadProgress();
         } else if (allowed(ready) && promptedCode!=ready.versionCode) {
             readyDialog();
-        } else if (pending!=null) {
-            UpdateInfo release=pending; boolean manual=pendingManual; pending=null;
-            if (allowed(release) && (manual || automaticUpdatesEnabled())) offer(release,manual);
-        } else if (automaticUpdatesEnabled()) check(false);
+        } else if (pendingManual!=null) {
+            CheckResult result=pendingManual;
+            pendingManual=null;
+            showManualResult(result);
+        } else prepare();
     }
 
     boolean automaticUpdatesEnabled() { return preferences.getBoolean("autoDownload",true); }
     void setAutomaticUpdates(boolean enabled) {
         preferences.edit().putBoolean("autoDownload",enabled).apply();
-        if (!enabled && pending!=null && !pendingManual) pending=null;
         if (enabled) { lastAttempt=-1; promptedCode=0; }
     }
     boolean betaUpdatesEnabled() { return preferences.getBoolean(BETA_PREF,false); }
@@ -71,12 +91,11 @@ final class UpdateChecker {
     void setBetaUpdates(boolean enabled) {
         if (enabled==betaUpdatesEnabled()) return;
         preferences.edit().putBoolean(BETA_PREF,enabled).apply();
-        channelGeneration++; lastAttempt=-1; promptedCode=0;
+        channelGeneration++; lastAttempt=-1; promptedCode=0; completed=null; pendingManual=null;
         // Don't let an old, previously downloaded stable prompt suppress
         // a fresh check when the user changes channels.
-        if (enabled) { ready=null; pending=null; waitingForPermission=false; }
+        if (enabled) { ready=null; waitingForPermission=false; }
         if (!enabled) {
-            if (pending!=null && pending.prerelease) pending=null;
             if (ready!=null && ready.prerelease) { ready=null; waitingForPermission=false; }
             if (downloadingRelease!=null && downloadingRelease.prerelease) {
                 cancelDownload();
@@ -93,7 +112,13 @@ final class UpdateChecker {
             }).setNegativeButton("Cancel",null).show();
     }
     void pause() { foreground=false; dismissDownloadProgress(); }
-    void close() { closed=true; network.shutdownNow(); ui.removeCallbacksAndMessages(null); if (dialog!=null) dialog.dismiss(); }
+    void close() {
+        closed=true;
+        network.shutdownNow();
+        feeds.shutdownNow();
+        ui.removeCallbacksAndMessages(null);
+        if (dialog!=null) dialog.dismiss();
+    }
 
     void check(boolean manual) {
         long now=SystemClock.elapsedRealtime();
@@ -103,46 +128,128 @@ final class UpdateChecker {
             if (manual && foreground) showDownloadProgress();
             return;
         }
-        if (running && manual) Toast.makeText(activity,"Already checking for updates…",Toast.LENGTH_SHORT).show();
+        if (manual && completed!=null && !completed.failed() && completed.beta()==betaUpdatesEnabled() &&
+                now-completedAt<=MANUAL_REUSE_MS) {
+            showManualResult(completed);
+            return;
+        }
+        if (manual) {
+            if (!manualRequested) Toast.makeText(activity,"Checking for updates…",Toast.LENGTH_SHORT).show();
+            manualRequested=true;
+        }
         if (running || (!manual && lastAttempt>=0 && now-lastAttempt<5*60_000L)) return;
         running=true; lastAttempt=now;
         final boolean includeBeta=betaUpdatesEnabled();
         final int generation=channelGeneration;
-        if (manual) Toast.makeText(activity,"Checking for updates…",Toast.LENGTH_SHORT).show();
         network.execute(() -> {
-            UpdateInfo release=null; Exception failure=null;
-            try {
-                PackageInfo installed=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);
-                long code=Build.VERSION.SDK_INT>=28 ? installed.getLongVersionCode() : installed.versionCode;
-                try { release=readFeed(FEED,code,null,false); }
-                catch (Exception error) { failure=error; }
-                if (includeBeta) {
-                    try {
-                        for (String tag:BetaReleaseIndex.tags(fetch(BETA_INDEX,1024*1024))) {
-                            try {
-                                UpdateInfo beta=readFeed("https://github.com/gatofile/"+REPO+"/releases/download/"+tag+"/update.json",code,tag.substring(1),true);
-                                release=UpdateInfo.newest(release,beta,true);
-                            } catch (Exception error) { failure=error; }
-                        }
-                    } catch (Exception error) { failure=error; }
-                }
-                if (release!=null) failure=null;
-                else if (failure==null) clearOldFiles(null);
-            } catch (Exception error) { failure=error; }
-            UpdateInfo result=release; Exception error=failure;
+            CheckResult result=readReleases(includeBeta);
             ui.post(() -> {
                 running=false;
-                if (closed || generation!=channelGeneration || activity.isFinishing() || activity.isDestroyed() || (!manual && !automaticUpdatesEnabled())) return;
-                if (allowed(result)) {
-                    if (manual) promptedCode=0;
-                    if (foreground) offer(result,manual); else { pending=result; pendingManual=manual; }
-                } else if (manual && foreground) {
-                    new OnlyFyDialog.Builder(activity).setTitle(error==null ? "You're up to date" : "Couldn't check for updates")
-                        .setMessage(error==null ? (includeBeta ? "You have the latest eligible OnlyFy release or beta." : "You have the latest stable OnlyFy release.") : "Check your connection and try again. Updates are available after the GitHub release is published.")
-                        .setPositiveButton("OK",null).show();
+                if (closed || activity.isFinishing() || activity.isDestroyed()) return;
+                if (generation!=channelGeneration) {
+                    if (manualRequested) check(true);
+                    else if (!startupFinished) prepare();
+                    return;
                 }
+                if (!manualRequested && !automaticUpdatesEnabled()) return;
+                acceptResult(result.release(),result.beta(),result.failed());
             });
         });
+    }
+
+    private long installedCode() throws PackageManager.NameNotFoundException {
+        PackageInfo installed=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);
+        return Build.VERSION.SDK_INT>=28 ? installed.getLongVersionCode() : installed.versionCode;
+    }
+
+    private CheckResult readReleases(boolean includeBeta) {
+        UpdateInfo release=null;
+        boolean failed=false;
+        try {
+            long code=installedCode();
+            Future<UpdateInfo> stable=feeds.submit(()->readFeed(FEED,code,null,false));
+            java.util.List<Future<UpdateInfo>> betas=new java.util.ArrayList<>();
+            if (includeBeta) {
+                try {
+                    for (String tag:BetaReleaseIndex.tags(fetch(BETA_INDEX,1024*1024))) {
+                        betas.add(feeds.submit(()->readFeed("https://github.com/gatofile/"+REPO+
+                            "/releases/download/"+tag+"/update.json",code,tag.substring(1),true)));
+                    }
+                } catch (Exception error) { failed=true; }
+            }
+            try { release=stable.get(); }
+            catch (ExecutionException error) { failed=true; }
+            for (Future<UpdateInfo> beta:betas) {
+                try { release=UpdateInfo.newest(release,beta.get(),true); }
+                catch (ExecutionException error) { failed=true; }
+            }
+            if (release!=null) failed=false;
+            else if (!failed) clearOldFiles(null);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            failed=true;
+        } catch (Exception error) {
+            failed=true;
+        }
+        return new CheckResult(release,includeBeta,failed);
+    }
+
+    // Only the startup transition consumes an automatic dialog. A slow check
+    // can still serve Settings and the next launch without interrupting playback.
+    void acceptResult(UpdateInfo release, boolean beta, boolean failed) {
+        completed=new CheckResult(release,beta,failed);
+        completedAt=SystemClock.elapsedRealtime();
+        if (!failed) cacheOffer(beta,release);
+        if (!manualRequested) return;
+        manualRequested=false;
+        if (foreground) showManualResult(completed);
+        else pendingManual=completed;
+    }
+
+    private void showManualResult(CheckResult result) {
+        if (result.beta()!=betaUpdatesEnabled()) return;
+        if (allowed(result.release())) {
+            promptedCode=0;
+            offer(result.release(),true);
+            return;
+        }
+        dialog=new OnlyFyDialog.Builder(activity).setTitle(result.failed()?"Couldn't check for updates":"You're up to date")
+            .setMessage(result.failed()?"Check your connection and try again. Updates are available after the GitHub release is published.":
+                result.beta()?"You have the latest eligible OnlyFy release or beta.":"You have the latest stable OnlyFy release.")
+            .setPositiveButton("OK",null).show();
+        dialogRelease=null;
+    }
+
+    private String offerCacheKey(boolean beta) {
+        return beta?"updateOfferWithBeta":"updateOfferStable";
+    }
+
+    private void cacheOffer(boolean beta, UpdateInfo release) {
+        String key=offerCacheKey(beta);
+        if (release==null) {
+            preferences.edit().remove(key).apply();
+            return;
+        }
+        try {
+            JSONObject json=new JSONObject().put("time",System.currentTimeMillis())
+                .put("versionCode",release.versionCode).put("versionName",release.versionName)
+                .put("apkUrl",release.apkUrl).put("sha256",release.sha256).put("prerelease",release.prerelease);
+            preferences.edit().putString(key,json.toString()).apply();
+        } catch (org.json.JSONException ignored) {}
+    }
+
+    private UpdateInfo cachedOffer(boolean beta) {
+        String cached=preferences.getString(offerCacheKey(beta),null);
+        if(cached==null)return null;
+        try {
+            JSONObject json=new JSONObject(cached);
+            long age=System.currentTimeMillis()-json.getLong("time");
+            if(age<0||age>OFFER_CACHE_MS||json.getBoolean("prerelease")&&!beta)return null;
+            String name=activity.getPackageName();
+            UpdateInfo release=UpdateInfo.validate(name,REPO,name,installedCode(),json.getLong("versionCode"),
+                json.getString("versionName"),json.getString("apkUrl"),json.getString("sha256"));
+            return release!=null&&json.getBoolean("prerelease") ? release.asPrerelease() : release;
+        } catch (Exception ignored) {return null;}
     }
 
     private File directory() { return new File(activity.getCacheDir(),"updates"); }
