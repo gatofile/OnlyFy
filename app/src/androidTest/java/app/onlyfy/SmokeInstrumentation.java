@@ -128,12 +128,12 @@ public final class SmokeInstrumentation extends Instrumentation {
         try {
             runOnMainSync(() -> yeat.setChecked(true));
             checkLauncherBrand(activity, "YeatiFy", ".YeatFyLauncher");
-            checkCarBrand(activity, true);
+            checkOnlyFyCarServices(activity);
         } finally {
             runOnMainSync(() -> { yeat.setChecked(false); more[0].dismiss(); });
         }
         checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
-        checkCarBrand(activity, false);
+        checkOnlyFyCarServices(activity);
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-links").performClick());
@@ -157,18 +157,29 @@ public final class SmokeInstrumentation extends Instrumentation {
         if ("YeatiFy".equals(label)) check(entry.getIconResource() == R.drawable.yeat_photo, "Missing YeatiFy photo");
     }
 
-    private void checkCarBrand(android.content.Context context, boolean enabled) {
+    private void checkOnlyFyCarServices(android.content.Context context) {
         var pm = context.getPackageManager();
-        for (String action : new String[]{"android.media.browse.MediaBrowserService", "androidx.car.app.CarAppService"}) {
-            var services = pm.queryIntentServices(new Intent(action).setPackage(context.getPackageName()), 0);
-            check(services.size() == 1, "Expected one enabled car service for " + action);
+        String[] actions = {"android.media.browse.MediaBrowserService", "androidx.car.app.CarAppService"};
+        Class<?>[] expected = {CarMediaService.class, CarPlaybackTemplateService.class};
+        for (int i = 0; i < actions.length; i++) {
+            var services = pm.queryIntentServices(new Intent(actions[i]).setPackage(context.getPackageName()), 0);
+            check(services.size() == 1, "Expected one enabled car service for " + actions[i]);
             var entry = services.get(0);
-            check(entry.serviceInfo.name.endsWith("$YeatiFy") == enabled, "Wrong car service for " + action);
-            if (enabled) {
-                check(entry.getIconResource() == R.drawable.yeat_photo &&
-                    "YeatiFy".contentEquals(entry.loadLabel(pm)), "Wrong YeatiFy icon or label for " + action);
-            }
+            check(expected[i].getName().equals(entry.serviceInfo.name) &&
+                entry.getIconResource() == R.mipmap.ic_launcher &&
+                "OnlyFy".contentEquals(entry.loadLabel(pm)), "Wrong OnlyFy car service for " + actions[i]);
         }
+    }
+
+    private void checkCarServiceUpgrade(android.content.Context context) {
+        var pm = context.getPackageManager();
+        for (Class<?> service : new Class<?>[]{CarMediaService.class, CarPlaybackTemplateService.class}) {
+            pm.setComponentEnabledSetting(new android.content.ComponentName(context, service),
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP);
+        }
+        new CarServiceUpgradeReceiver().onReceive(context, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        checkOnlyFyCarServices(context);
     }
 
     private void checkBetaIndex() {
@@ -338,7 +349,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         AtomicBoolean connected = new AtomicBoolean();
         runOnMainSync(() -> {
             carBrowser = new android.media.browse.MediaBrowser(getTargetContext(),
-                CarBranding.mediaBrowser(getTargetContext()),
+                new android.content.ComponentName(getTargetContext(), CarMediaService.class),
                 new android.media.browse.MediaBrowser.ConnectionCallback() {
                     @Override public void onConnected() {
                         carController = new android.media.session.MediaController(getTargetContext(), carBrowser.getSessionToken());
@@ -390,9 +401,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         try(CarFixtureServer server=new CarFixtureServer()) {
             runOnMainSync(() -> {
                 app.carFixtureOrigin = server.origin();
-                CarBranding.setYeatiFy(app, true);
+                checkCarServiceUpgrade(app);
             });
-            checkCarBrand(app, true);
             connectCarBeforeActivity();
             await(()->hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
             check(app.runtime==null && !app.playing,"Browsing woke the player");
@@ -522,10 +532,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(allSongs.size()==65&&"Batch song 1".contentEquals(allSongs.get(1).getDescription().getTitle())&&
                 "Batch song 64".contentEquals(allSongs.get(64).getDescription().getTitle()),
                 "Loading more songs must retain the first batch and append the remaining tracks");
-            runOnMainSync(() -> {
-                carBrowser.disconnect();
-                CarBranding.setYeatiFy(app, false);
-            });
+            runOnMainSync(() -> carBrowser.disconnect());
         }
     }
 

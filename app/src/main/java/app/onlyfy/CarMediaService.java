@@ -23,8 +23,7 @@ import java.util.List;
 import org.json.JSONObject;
 
 /** Android Auto's native discovery/browse endpoint. Never launches a phone Activity. */
-public class CarMediaService extends MediaBrowserServiceCompat {
-    public static final class YeatiFy extends CarMediaService {}
+public final class CarMediaService extends MediaBrowserServiceCompat {
     static final String ROOT = "onlyfy:root";
     static final String CURRENT = "onlyfy:current";
     private static CarMediaService instance;

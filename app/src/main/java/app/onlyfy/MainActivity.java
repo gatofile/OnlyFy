@@ -15,6 +15,7 @@ import org.mozilla.geckoview.*;
 
 public final class MainActivity extends Activity {
     private static final int STARTUP_COLOR = 0xff0f0f0f;
+    private static final String YEAT_FY = "yeat_fy";
     private FyApp app;
     private GeckoView view;
     private FrameLayout root;
@@ -319,7 +320,7 @@ public final class MainActivity extends Activity {
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     private boolean isYeatFy() {
-        return CarBranding.isYeatiFy(this);
+        return getSharedPreferences("onlyfy", MODE_PRIVATE).getBoolean(YEAT_FY, false);
     }
 
     private void applyBranding(boolean yeat) {
@@ -353,7 +354,7 @@ public final class MainActivity extends Activity {
             manager.setComponentEnabledSetting(enabled ? yeatFy : onlyFy, stateOn, keepProcess);
             manager.setComponentEnabledSetting(enabled ? onlyFy : yeatFy, stateOff, keepProcess);
         }
-        CarBranding.setYeatiFy(this, enabled);
+        getSharedPreferences("onlyfy", MODE_PRIVATE).edit().putBoolean(YEAT_FY, enabled).apply();
         applyBranding(enabled);
     }
 

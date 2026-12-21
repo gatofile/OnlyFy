@@ -13,6 +13,15 @@ assert not any(x.get(ns+'name') == 'android.intent.category.CAR_LAUNCHER' for x 
 assert [x.get('name') for x in ET.parse('app/src/main/res/xml/automotive_app_desc.xml').findall('uses')] == ['media', 'template']
 assert 'androidx.car.app.CarAppService' in ET.tostring(manifest, encoding='unicode')
 assert 'androidx.car.app.category.MEDIA' in ET.tostring(manifest, encoding='unicode')
+for action, expected in {
+    'android.media.browse.MediaBrowserService': '.CarMediaService',
+    'androidx.car.app.CarAppService': '.CarPlaybackTemplateService',
+}.items():
+    services = [item for item in app.findall('service')
+                if any(node.get(ns+'name') == action for node in item.findall('.//action'))]
+    assert [item.get(ns+'name') for item in services] == [expected]
+    assert services[0].get(ns+'label') == 'OnlyFy'
+    assert services[0].get(ns+'icon') == '@mipmap/ic_launcher'
 template = Path('app/src/main/java/app/onlyfy/CarPlaybackTemplateService.java').read_text()
 assert 'registerMediaPlaybackToken' in template and 'SectionedItemTemplate' in template and 'TabTemplate' in template
 assert 'HostValidator.ALLOW_ALL_HOSTS_VALIDATOR' not in template
@@ -23,9 +32,10 @@ assert 'androidx.car.app:app-projected:1.8.0' in Path('app/build.gradle').read_t
 gradle_version = re.search(r"versionName '([^']+)'", Path('app/build.gradle').read_text()).group(1)
 layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main/assets/appearance/mobile-layout.js').read_text()).group(1)
 assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
+extension_version = '.'.join(str(int(part)) for part in gradle_version.rstrip('b').split('.'))
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
-    assert ext['version'] == gradle_version.rstrip('b')
+    assert ext['version'] == extension_version
     js = [p for script in ext['content_scripts'] for p in script['js']]
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Car API 8 templates')
