@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.12b";
+  const APP_VERSION = "1.5.49.13b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -974,10 +974,10 @@
     art.alt = "";
     art.src = image.currentSrc || image.src;
     art.draggable = false;
-    installCoverSwipe(art,player);
     const cover = document.createElement("div");
     cover.setAttribute("data-onlyfy-now-playing-cover","");
     cover.append(art);
+    const updateCover = installCoverSwipe(cover,art,player);
     const feature = document.createElement("div");
     feature.setAttribute("data-onlyfy-now-playing-feature","");
     const title = document.createElement("a");
@@ -996,7 +996,7 @@
     });
     feature.append(cover,title);
     player.prepend(header,feature);
-    expandedPlayer = {player,header,art,feature,title};
+    expandedPlayer = {player,header,feature,title,updateCover};
     document.documentElement.classList.add("onlyfy-mobile-layout");
     syncViewport();
     syncExpandedTitle();
@@ -1085,8 +1085,7 @@
       control.setAttribute("aria-expanded",String(!!expandedPlayer));
     }
     coverTrigger.image = image;
-    const src = image.currentSrc || image.src;
-    if (expandedPlayer && expandedPlayer.art.src !== src) expandedPlayer.art.src = src;
+    expandedPlayer?.updateCover(image);
   }
 
   let playerSongMenu = null;
@@ -1211,12 +1210,18 @@
     '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],[aria-label^="next" i]',
     '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i]'
   ];
-  function installCoverSwipe(art,player) {
+  function installCoverSwipe(cover,art,player) {
     let start;
     let animation;
+    let pending;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    function stopMotion() {
+      animation?.cancel();
+      animation = null;
+      art.style.transform = "";
+    }
     function move(axis,distance) {
-      return axis === "x" ? `translateX(${distance}px)` : `translateY(${distance}px)`;
+      return axis === "x" ? `translate3d(${distance}px,0,0)` : `translate3d(0,${distance}px,0)`;
     }
     function swipeDelta(event) {
       const x = event.clientX - start.x, y = event.clientY - start.y;
@@ -1224,37 +1229,40 @@
         start.axis = Math.abs(x) >= Math.abs(y) ? "x" : "y";
       return start.axis === "x" ? x : start.axis === "y" ? y : 0;
     }
-    function animate(from,to,duration,done) {
-      art.style.transform = "";
-      animation = art.animate([{transform:from},{transform:to}],{duration,easing:"ease-out"});
-      animation.onfinish = ()=>{
-        animation = null;
-        done?.();
-      };
+    function settle() {
+      const from = getComputedStyle(art).transform;
+      stopMotion();
+      if (from === "none" || motion.matches || !art.isConnected) return;
+      animation = art.animate([{transform:from},{transform:"none"}],
+        {duration:190,easing:"cubic-bezier(.2,.8,.2,1)"});
+      animation.onfinish = ()=>{ animation = null; };
     }
-    art.addEventListener("pointerdown",event=>{
-      if (animation || !event.isPrimary || event.button !== 0 || event.pointerType === "mouse") return;
+    cover.addEventListener("pointerdown",event=>{
+      if (pending || animation || !event.isPrimary || event.button !== 0 || event.pointerType === "mouse") return;
       start = {id:event.pointerId,x:event.clientX,y:event.clientY};
-      art.setPointerCapture(event.pointerId);
+      cover.setPointerCapture(event.pointerId);
     });
-    art.addEventListener("pointermove",event=>{
+    cover.addEventListener("pointermove",event=>{
       if (start?.id !== event.pointerId) return;
       const delta = swipeDelta(event);
-      if (!motion.matches && start.axis) art.style.transform = move(start.axis,delta * 0.6);
+      if (!motion.matches && start.axis) {
+        const limit = (start.axis === "x" ? cover.clientWidth : cover.clientHeight) * 0.35;
+        art.style.transform = move(start.axis,Math.sign(delta) * limit * (1 - Math.exp(-Math.abs(delta) / limit)));
+      }
     });
-    for (const type of ["pointercancel","lostpointercapture"]) art.addEventListener(type,event=>{
+    for (const type of ["pointercancel","lostpointercapture"]) cover.addEventListener(type,event=>{
       if (start?.id !== event.pointerId) return;
       start = null;
-      if (art.style.transform) animate(art.style.transform,"none",140);
+      settle();
     });
-    art.addEventListener("pointerup",event=>{
+    cover.addEventListener("pointerup",event=>{
       if (start?.id !== event.pointerId) return;
       const distance = swipeDelta(event);
       const axis = start.axis;
       start = null;
       const button = player.querySelector(TRANSPORT_CONTROLS[distance < 0 ? 3 : 1]);
       if (Math.abs(distance) < 40 || !button || button.disabled || button.getAttribute("aria-disabled") === "true") {
-        if (art.style.transform) animate(art.style.transform,"none",140);
+        settle();
         return;
       }
       if (motion.matches) {
@@ -1262,13 +1270,44 @@
         return;
       }
       const direction = Math.sign(distance);
-      const width = axis === "x" ? art.offsetWidth : art.offsetHeight;
-      animate(art.style.transform || "none",move(axis,direction * width),135,()=>{
-        if (!art.isConnected) return;
-        button.click();
-        animate(move(axis,-direction * width),"none",185);
-      });
+      const width = axis === "x" ? cover.clientWidth : cover.clientHeight;
+      pending = {axis, direction, width, timer:setTimeout(()=>{
+        pending = null;
+        settle();
+      },450)};
+      button.click();
     });
+    return image=>{
+      const src = image.currentSrc || image.src;
+      if (art.src === src) return;
+      if (!pending) {
+        art.src = src;
+        return;
+      }
+      if (!image.complete || !image.naturalWidth) return;
+      const {axis,direction,width,timer} = pending;
+      clearTimeout(timer);
+      pending = null;
+      const from = getComputedStyle(art).transform;
+      stopMotion();
+      if (motion.matches) {
+        art.src = src;
+        return;
+      }
+      const outgoing = document.createElement("img");
+      outgoing.src = art.src;
+      outgoing.alt = "";
+      outgoing.setAttribute("aria-hidden","true");
+      outgoing.setAttribute("data-onlyfy-outgoing-cover","");
+      cover.append(outgoing);
+      art.src = src;
+      const options = {duration:250,easing:"cubic-bezier(.2,.75,.2,1)"};
+      outgoing.animate([{transform:from,opacity:1},
+        {transform:move(axis,direction * width * 0.45),opacity:0}],options).onfinish = ()=>outgoing.remove();
+      animation = art.animate([{transform:move(axis,-direction * width * 0.12)},
+        {transform:"none"}],options);
+      animation.onfinish = ()=>{ animation = null; };
+    };
   }
   let lastShuffleTap = null;
   function guardShuffleTap(event) {

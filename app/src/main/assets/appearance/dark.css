@@ -682,8 +682,10 @@ html.onlyfy-mobile-layout [data-onlyfy-now-playing-feature] {
   text-align: center;
 }
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-cover] {
+  position: relative;
   width: 100%;
   overflow: hidden;
+  background: #212121;
   border-radius: 16px;
   box-shadow: 0 12px 32px #0006;
 }
@@ -695,6 +697,14 @@ html.onlyfy-mobile-layout [data-onlyfy-now-playing-art] {
   height: auto;
   aspect-ratio: 1 / 1;
   object-fit: cover;
+}
+html.onlyfy-mobile-layout [data-onlyfy-outgoing-cover] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-title] {
   max-width: 100%;

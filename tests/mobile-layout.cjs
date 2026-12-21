@@ -1191,17 +1191,30 @@ async function testNativeNowPlaying(browser) {
     if (mobile) {
       await page.evaluate(()=>{
         window.coverSkips=[];
-        document.querySelector('[data-testid="control-button-skip-forward"]').onclick=()=>window.coverSkips.push('next');
-        document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>window.coverSkips.push('previous');
+        const skip = direction => {
+          window.coverSkips.push(direction);
+          const index = window.coverSkips.length;
+          setTimeout(()=>{
+            const image = document.querySelector('#art');
+            image.src = image.src.split('#')[0] + '#swipe-' + index;
+          },100);
+        };
+        document.querySelector('[data-testid="control-button-skip-forward"]').onclick=()=>skip('next');
+        document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>skip('previous');
       });
       const art = await custom.locator('[data-onlyfy-now-playing-art]').boundingBox();
       const client = await page.context().newCDPSession(page);
       const x = art.x + art.width / 2, y = art.y + art.height / 2;
-      for (const [dx,dy] of [[-60,0],[0,-60],[60,0],[0,60],[10,10]]) {
+      for (const [index,[dx,dy]] of [[-60,0],[0,-60],[60,0],[0,60],[10,10]].entries()) {
         await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
         await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy}]});
-        assert.match(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>el.style.transform),/translate[XY]/);
+        assert.match(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>el.style.transform),/translate3d/);
         await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        if (index < 4) {
+          assert.equal(await page.evaluate(()=>window.coverSkips.length),index+1,'Release must skip without waiting for the animation');
+          await custom.locator('[data-onlyfy-outgoing-cover]').waitFor();
+          await page.waitForFunction(i=>document.querySelector('[data-onlyfy-now-playing-art]').src.endsWith('#swipe-'+i),index+1);
+        }
         await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-now-playing-art]').getAnimations().length);
       }
       assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','next','previous','previous']);
