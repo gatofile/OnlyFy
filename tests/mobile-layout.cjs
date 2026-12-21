@@ -1212,8 +1212,8 @@ async function testNativeNowPlaying(browser) {
       assert.deepEqual(await cover.boundingBox(),frame);
       assert.equal(await cover.evaluate(el=>el.getAnimations().length),0);
       await client.detach();
-      await custom.getByTestId('control-button-skip-back').tap();
-      await custom.getByTestId('control-button-skip-forward').tap();
+      await custom.getByTestId('control-button-skip-back').press('Enter');
+      await custom.getByTestId('control-button-skip-forward').press('Enter');
       assert.deepEqual(await page.evaluate(()=>window.trackChanges),['previous','next']);
     }
     await custom.getByRole('button',{name:'Close Now Playing'}).click();
