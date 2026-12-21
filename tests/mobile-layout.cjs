@@ -1195,6 +1195,7 @@ async function testNativeNowPlaying(browser) {
         document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>window.trackChanges.push('previous');
       });
       const cover = custom.locator('[data-onlyfy-now-playing-art]');
+      await cover.evaluate(el=>{el.style.touchAction='none';});
       const frame = await cover.boundingBox();
       const client = await page.context().newCDPSession(page);
       for (const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
