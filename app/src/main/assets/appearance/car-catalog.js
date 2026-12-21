@@ -126,7 +126,7 @@
     try {
       const url=new URL(value,location.origin);
       if(url.protocol!=="https:"||url.username||url.password||url.port)return "";
-      if(/^(i|mosaic|newjams-images|dailymix-images|daily-mix|charts-images)\.scdn\.co$|^(image-cdn-ak|image-cdn-fa|wrapped-images|seed-mix-image|daylist|thisis-images|blend-playlist-covers|mixed-media-images)\.spotifycdn\.com$/.test(url.hostname)||
+      if(/^(i|mosaic|newjams-images|dailymix-images|daily-mix|charts-images)\.scdn\.co$|^(image-cdn-ak|image-cdn-fa|wrapped-images|seed-mix-image|daylist|thisis-images|blend-playlist-covers|mixed-media-images|pickasso)\.spotifycdn\.com$/.test(url.hostname)||
          url.hostname==="misc.scdn.co"&&/^\/liked-songs\/liked-songs-\d+\.png$/.test(url.pathname))return url.href;
     } catch(_) {}
     return "";
@@ -140,11 +140,13 @@
   }
   function imageFrom(el) {
     if(!el)return "";
-    const images=[...(el.matches?.("img")?[el]:[]),...(el.querySelectorAll?.("img,source")||[])];
+    const images=[...(el.matches?.("img,image,video[poster]")?[el]:[]),...(el.querySelectorAll?.("img,source,image,video[poster]")||[])];
     for(const img of images) {
       const sources=["srcset","data-srcset","data-lazy-srcset","data-image-srcset"].flatMap(name=>
         (img.getAttribute?.(name)||"").split(",").map(x=>x.trim().split(/\s+/)[0]));
-      for(const src of [img.currentSrc,img.getAttribute?.("src"),img.getAttribute?.("data-src"),img.getAttribute?.("data-lazy-src"),img.getAttribute?.("data-image-src"),...sources]) {
+      const graphic=img.localName==="image"&&(img.getAttribute("href")||img.getAttribute("xlink:href"));
+      for(const src of [img.currentSrc,img.getAttribute?.("src"),img.getAttribute?.("data-src"),
+          img.getAttribute?.("data-lazy-src"),img.getAttribute?.("data-image-src"),img.getAttribute?.("poster"),graphic,...sources]) {
         const url=artworkUrl(src);if(url)return url;
       }
     }
@@ -333,6 +335,7 @@
     for (const a of candidates(root)) {
       const p=itemPath(a);
       if (!p || (kind && !p.startsWith("/"+kind+"/") && !(kind==="playlist"&&p==="/collection/tracks"))) continue;
+      if (source==="/"&&p.startsWith("/section/"))continue;
       if (librarySource&&!rendered(a)) continue;
       if(librarySource && !/^\/(artist|album|playlist)\//.test(p) && p!=="/collection/tracks")continue;
       const searchCard=search&&(a.closest?.(cards)||typedSearchRows.find(entity=>entity.contains?.(a)));

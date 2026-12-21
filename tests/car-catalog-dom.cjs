@@ -450,13 +450,18 @@ const {chromium}=require("playwright-core");
    };
    render("Playlists");
    document.querySelector("main").innerHTML=
-     '<section><h2>Made for you</h2><article data-testid="card"><img data-lazy-src="https://newjams-images.scdn.co/image/discover"><a href="/playlist/discover">Discover Weekly</a></article>'+
-     '<article data-testid="card"><style>.mix-cover{background-image:url(https://seed-mix-image.spotifycdn.com/mix)}</style><div class="mix-cover" role="img"></div><a href="/playlist/mixes">Daily Mix</a></article></section>';
+     '<section data-testid="component-shelf"><h2>Made for you</h2><a href="/section/made-for-you">Show all</a>'+
+     '<article data-testid="card"><picture><img data-lazy-src="https://pickasso.spotifycdn.com/image/ab67c0de0000bada/dt/v1/img/dw/cover"></picture><a href="/playlist/discover">Discover Weekly</a></article>'+
+     '<article data-testid="card"><style>.mix-cover{background-image:url(https://seed-mix-image.spotifycdn.com/mix)}</style><div class="mix-cover" role="img"></div><a href="/playlist/mixes">Daily Mix</a></article>'+
+     '<article data-testid="card"><svg><image href="https://pickasso.spotifycdn.com/image/radar"></image></svg><a href="/playlist/radar">Release Radar</a></article></section>';
  });
  const covers=await req("browse","home");
  assert.deepEqual(covers.items.map(row=>row.artwork),[
-   "https://newjams-images.scdn.co/image/discover","https://seed-mix-image.spotifycdn.com/mix"
+   "https://pickasso.spotifycdn.com/image/ab67c0de0000bada/dt/v1/img/dw/cover",
+   "https://seed-mix-image.spotifycdn.com/mix","https://pickasso.spotifycdn.com/image/radar"
  ]);
+ assert.deepEqual((await req("tabSnapshot","home")).items.map(row=>row.path),
+   ["/playlist/discover","/playlist/mixes","/playlist/radar"]);
  const artistPage=await req("browse","artists");
  assert.equal(artistPage.items.length,80);
  assert.ok(artistPage.nextCursor,"An Artists page must expose its continuation");
@@ -502,7 +507,7 @@ const {chromium}=require("playwright-core");
  const lateArtwork=await req("browse","home");
  assert.equal(lateArtwork.items.find(row=>row.path==="/playlist/lategallery").artwork,
    "https://dailymix-images.scdn.co/image/late");
- assert.equal(lateArtwork.items.find(row=>row.path==="/section/made").artwork,"");
+ assert.ok(!lateArtwork.items.some(row=>row.path==="/section/made"));
  assert.equal(await page.evaluate(()=>document.querySelector("main").scrollTop),0);
  console.log("PASS: real DOM shelf order, sibling artwork, mixed library categories, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
