@@ -564,7 +564,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
                 }
                 for(int i=start;i<end;i++)section.addItem(row(display.get(i)));
-                if(showLoading&&budget>1)section.addItem(new Row.Builder().setTitle("Loading more songs…").build());
+                String category=CarBrowseBridge.libraryFilterTitle(target);
+                if(showLoading&&budget>1)section.addItem(new Row.Builder()
+                    .setTitle(category==null?"Loading more songs…":"Loading more "+category.toLowerCase(java.util.Locale.ROOT)+"…").build());
                 if(end>start||controls>0||showLoading&&budget>1||artistPending){
                     section.setOnItemVisibilityChangedListener((first,last)->{
                         if(!visible||destroyed||token!=generation||start!=listStart||artistPending)return;

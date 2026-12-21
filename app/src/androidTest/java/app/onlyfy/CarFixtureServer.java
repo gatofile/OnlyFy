@@ -62,7 +62,7 @@ final class CarFixtureServer implements AutoCloseable {
         navigator.mediaSession.setActionHandler('previoustrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'Car song',artist:'Car artist'});});
         navigator.mediaSession.setActionHandler('seekto',e=>{audio.currentTime=e.seekTime;navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
         function render(){
-          if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://i.scdn.co/image/fixture-art">Car playlist</a></section>';
+          if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://newjams-images.scdn.co/image/fixture-art">Car playlist</a></section>';
           else if(location.pathname==='/artist/testartist')main.innerHTML='<h2>Popular</h2><div data-testid="tracklist-row"><a href="/track/artisttrack">Artist song</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a><button data-testid="play-track-button">Play</button></div><section><a href="/album/otheralbum">Other album</a></section>';
           else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';
           else if(decodeURIComponent(location.pathname)==='/search/Retry album')main.innerHTML=SEARCH_READY?'<a href="/album/testalbum">Retry album</a>':'<p>Loading…</p>';

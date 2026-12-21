@@ -412,6 +412,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             } catch(AssertionError failure){
                 throw new AssertionError("Missing rendered home playlist; received "+home.get()+" browserReady="+app.ready+" navigationStarted="+app.navigationStarted+" pagePainted="+app.pagePainted+" error="+app.error,failure);
             }
+            check(home.get().stream().anyMatch(item->(CarBrowseBridge.PREFIX+"/playlist/testplaylist").equals(item.getMediaId())&&
+                item.getDescription().getIconUri()!=null),"Missing Home recommendation artwork URI");
             checkBundledExtensions(app);
             check(!app.playing,"Browsing unexpectedly started music");
             var library=subscribeCar(CarBrowseBridge.SECTION+"library");

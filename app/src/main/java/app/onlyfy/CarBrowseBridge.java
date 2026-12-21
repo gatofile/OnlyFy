@@ -198,6 +198,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     void requestNextPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
         requestInternal("browsePage",target,callback,true,target,cursor);
     }
+    void requestLibraryPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
+        requestInternal("browsePage",target,callback,false,target,cursor);
+    }
     private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse){
         requestInternal(action,target,callback,interactiveBrowse,null,null);
     }
@@ -350,7 +353,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             return;
         }
         pending=null;updateModes(data);
-        if("browsePage".equals(action)&&data.optBoolean("ok")){
+        if("browsePage".equals(action)&&request.interactiveBrowse&&data.optBoolean("ok")){
             JSONObject previous=actionResults.get(request.message.optString("target"));
             if(previous!=null){
                 JSONArray combined=new JSONArray();Set<String> seen=new HashSet<>();

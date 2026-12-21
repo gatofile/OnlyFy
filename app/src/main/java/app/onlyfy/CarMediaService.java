@@ -115,8 +115,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             result.sendResult(compat(items)); return;
         }
         String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
-        String target = actual.startsWith(CarBrowseBridge.SECTION) ? actual.substring(CarBrowseBridge.SECTION.length()) :
-            actual.startsWith(CarBrowseBridge.PREFIX) ? actual.substring(CarBrowseBridge.PREFIX.length()) : "";
+        String target = browseTarget(actual);
         if (!CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
             result.sendResult(null); return;
         }
@@ -144,6 +143,24 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             failed.contains(parent)?"Tap to retry":"No music found — refresh";
         return Collections.singletonList(CarBrowseBridge.item(RETRY+parent,title,
             failed.contains(parent)?"Check connection or sign in on phone":"",false));
+    }
+
+    private static String browseTarget(String parent) {
+        if(parent.startsWith(CarBrowseBridge.SECTION)){
+            String section=parent.substring(CarBrowseBridge.SECTION.length());
+            if(section.matches("(playlists|artists):[0-9]{1,8}:[0-9]{1,5}"))return section.substring(0,section.indexOf(':'));
+            return section;
+        }
+        return parent.startsWith(CarBrowseBridge.PREFIX)?parent.substring(CarBrowseBridge.PREFIX.length()):"";
+    }
+
+    private static JSONObject libraryCursor(String parent,String target) {
+        if(CarBrowseBridge.libraryFilterTitle(target)==null)return null;
+        String suffix=parent.substring((CarBrowseBridge.SECTION+target).length());
+        if(suffix.isEmpty())return null;
+        String[] parts=suffix.substring(1).split(":");
+        try{return new JSONObject().put("scroll",Integer.parseInt(parts[0])).put("skip",Integer.parseInt(parts[1]));}
+        catch(org.json.JSONException|IllegalArgumentException|IndexOutOfBoundsException error){return null;}
     }
 
     private static String actualParent(String parent) {
@@ -177,7 +194,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     private void fetch(String parent,String target) {
         if (!loading.add(parent)) return;
-        app.carBrowse.request("browse",target,response -> {
+        JSONObject cursor=libraryCursor(parent,target);
+        java.util.function.Consumer<JSONObject> receive=response -> {
             boolean partial=response!=null && response.optBoolean("partial");
             if(partial || instance!=this)return;
             loading.remove(parent);
@@ -191,7 +209,14 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
                     handler.postDelayed(()->{if(instance==this && failed.contains(parent))fetch(parent,target);},1200L);
                 }
             }
-            List<MediaBrowser.MediaItem> items=displayRows(parent,ok?CarBrowseBridge.items(response):Collections.emptyList());
+            List<MediaBrowser.MediaItem> entries=ok?CarBrowseBridge.items(response):Collections.emptyList();
+            JSONObject next=ok?response.optJSONObject("nextCursor"):null;
+            String category=CarBrowseBridge.libraryFilterTitle(target);
+            if(next!=null&&category!=null&&!next.toString().equals(String.valueOf(cursor))){
+                String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
+                entries.add(CarBrowseBridge.item(id,"More "+category.toLowerCase(java.util.Locale.ROOT),"",false));
+            }
+            List<MediaBrowser.MediaItem> items=displayRows(parent,entries);
             finishReplies(parent,items);
             if(!ok){
                 awaitingLateReply.add(parent);
@@ -204,7 +229,9 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
                 handler.postDelayed(()->lateReplies.remove(listener,items),2500L);
                 notifyChildrenChanged(listener);
             }
-        });
+        };
+        if(cursor==null)app.carBrowse.request("browse",target,receive);
+        else app.carBrowse.requestLibraryPage(target,cursor,receive);
     }
 
     static void bridgeReady() {
@@ -213,7 +240,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         for(String parent:new java.util.ArrayList<>(service.requested)) {
             if(parent.startsWith(RETRY) || !service.failed.contains(parent)) continue;
             if(!service.coldRetried.add(parent))continue;
-            String target=parent.startsWith(CarBrowseBridge.SECTION)?parent.substring(CarBrowseBridge.SECTION.length()):parent.substring(CarBrowseBridge.PREFIX.length());
+            String target=browseTarget(parent);
             service.fetch(parent,target);
         }
     }

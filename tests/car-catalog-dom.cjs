@@ -421,6 +421,48 @@ const {chromium}=require("playwright-core");
  assert.equal(await page.evaluate(()=>window.lastPlayed),73);
  console.log("PASS: 420 ordered tracks in batches of 50, deferred virtual loading and late-track playback");
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
+ await page.evaluate(()=>{
+   openEntity("/");
+   for(const node of document.querySelectorAll('#Desktop_LeftSidebar_Id,[data-testid="library-list"],[data-testid="your-library-items"],[data-testid="library-content"]'))node.remove();
+   const library=document.createElement("aside");
+   library.id="Desktop_LeftSidebar_Id";
+   document.body.append(library);
+   const filters=document.createElement("div");
+   const rows=document.createElement("div");
+   rows.dataset.testid="your-library-items";
+   library.append(filters,rows);
+   window.nativeLibraryClicks=[];
+   const render=(selected)=>{
+     filters.innerHTML=selected?
+       '<button aria-label="Clear filter">×</button><button aria-label="Remove '+selected+' filter">'+selected+'</button>':
+       '<button aria-label="Filter by Playlists">Playlists</button><button aria-label="Filter by Artists">Artists</button>';
+     filters.querySelectorAll("button").forEach(button=>button.onclick=()=>{
+       const name=button.textContent;
+       window.nativeLibraryClicks.push(name);
+       render(name==="×"||name===selected?"":name);
+     });
+     rows.innerHTML=selected==="Artists"?Array.from({length:105},(_,i)=>
+       '<div><img src="https://i.scdn.co/image/artist'+i+'" alt="" width="24" height="24"><div><span>Saved musician '+i+'</span></div></div>').join(""):
+       '<a href="/playlist/mine">My Playlist</a>';
+   };
+   render("Playlists");
+   document.querySelector("main").innerHTML=
+     '<section><h2>Made for you</h2><article data-testid="card"><img data-lazy-src="https://newjams-images.scdn.co/image/discover"><a href="/playlist/discover">Discover Weekly</a></article>'+
+     '<article data-testid="card"><style>.mix-cover{background-image:url(https://seed-mix-image.spotifycdn.com/mix)}</style><div class="mix-cover" role="img"></div><a href="/playlist/mixes">Daily Mix</a></article></section>';
+ });
+ const covers=await req("browse","home");
+ assert.deepEqual(covers.items.map(row=>row.artwork),[
+   "https://newjams-images.scdn.co/image/discover","https://seed-mix-image.spotifycdn.com/mix"
+ ]);
+ const artistPage=await req("browse","artists");
+ assert.equal(artistPage.items.length,80);
+ assert.ok(artistPage.nextCursor,"An Artists page must expose its continuation");
+ const remaining=await req("browsePage","artists",{cursorScroll:artistPage.nextCursor.scroll,cursorSkip:artistPage.nextCursor.skip});
+ assert.deepEqual([...artistPage.items,...remaining.items].map(row=>row.title),
+   Array.from({length:105},(_,i)=>"Saved musician "+i));
+ const playlistPage=await req("browse","playlists");
+ assert.deepEqual(playlistPage.items.map(row=>row.path),["/playlist/mine"]);
+ assert.deepEqual(await page.evaluate(()=>window.nativeLibraryClicks),["×","Artists","×","Playlists"]);
  console.log("PASS: real DOM shelf order, sibling artwork, mixed library categories, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
