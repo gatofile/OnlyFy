@@ -302,7 +302,9 @@ async function test(browser) {
     const searchBox = await searchIcon.boundingBox();
     assert.equal(libraryBox.width,homeBox.width);
     assert.equal(libraryBox.height,homeBox.height);
-    assert.ok(homeBox.x + homeBox.width <= libraryBox.x && libraryBox.x + libraryBox.width <= searchBox.x);
+    const homeGap = libraryBox.x - homeBox.x - homeBox.width;
+    const searchGap = searchBox.x - libraryBox.x - libraryBox.width;
+    assert.ok(homeGap > 0 && Math.abs(homeGap - searchGap) < 1,'Navigation gaps should be equal and nonzero');
     assert.equal(await libraryControl.evaluate(el=>getComputedStyle(el).borderRadius),'50%');
     assert.equal(libraryColor,await home.evaluate(el=>getComputedStyle(el).backgroundColor));
     const navBefore=await page.locator('#global-nav-bar').boundingBox();
@@ -1116,7 +1118,7 @@ async function testNativeNowPlaying(browser) {
         runtime:{connectNative:()=>({
           onMessage:{addListener:callback=>window.phoneMessage=callback},
           onDisconnect:{addListener:()=>{}},
-          postMessage:()=>{}
+          postMessage:message=>{ if (message.homeOpened) window.launchHomeAcknowledged = true; }
         })}
       };
       window.prompt = () => null;
@@ -1126,6 +1128,19 @@ async function testNativeNowPlaying(browser) {
       button.onclick = () => window.nativeButtonClicked = true;
       document.querySelector('#utils').append(button);
       document.querySelector('#expanded-panel-portal').hidden = true;
+      const home = document.querySelector('[data-testid="home-button"]');
+      home.onclick = () => history.pushState({},'','/');
+      if (mobile) {
+        const wrapper = document.createElement('div');
+        home.before(wrapper);
+        wrapper.append(home);
+        home.style.cssText = 'width:48px;height:48px';
+      }
+      document.body.insertAdjacentHTML('beforeend',`
+        <ul role="menu" id="track-options"><li id="desktop-track"><button>Open in desktop app</button></li><li><button id="save-track">Save song</button></li></ul>
+        <div data-testid="user-widget-dropdown"><button id="desktop-account" aria-label="Open in desktop app">App</button><button id="account-setting">Settings</button></div>
+        <div data-testid="context-menu"><a href="spotify:track:abc" id="desktop-other">Abrir na aplicação para computador</a><a href="/track/abc" id="view-track">Go to song</a></div>
+      `);
     },mobile);
     await page.addStyleTag({path:dir+'dark.css'});
     await page.addScriptTag({path:dir+'mobile-layout.js'});
@@ -1141,6 +1156,21 @@ async function testNativeNowPlaying(browser) {
     assert.equal(await native.isVisible(),false);
     assert.equal(await custom.count(),0,'The private car browser must not switch to the phone player');
     await page.evaluate(()=>window.phoneMessage({phoneSurface:true}));
+    for (const id of ['desktop-track','desktop-account','desktop-other']) await page.locator('#'+id).waitFor({state:'hidden'});
+    for (const id of ['save-track','account-setting','view-track']) assert.ok(await page.locator('#'+id).isVisible());
+    await page.waitForTimeout(150);
+    assert.equal(await custom.count(),0,'A saved Spotify panel should not open the custom player at startup');
+    if (mobile) {
+      const home = await page.getByTestId('home-button').boundingBox();
+      const library = await page.locator('#onlyfy-library').boundingBox();
+      const search = await page.getByTestId('search-icon').boundingBox();
+      assert.ok(library.x > home.x + home.width);
+      assert.ok(Math.abs((library.x - home.x - home.width) - (search.x - library.x - library.width)) < 1);
+    }
+    await page.getByTestId('home-button').click();
+    await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').hidden = true);
+    await page.waitForTimeout(150);
+    await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').hidden = false);
     await custom.waitFor();
     assert.equal(await native.isVisible(),false);
     await custom.getByRole('button',{name:'Close Now Playing'}).click();
@@ -1153,6 +1183,16 @@ async function testNativeNowPlaying(browser) {
     await custom.waitFor();
     assert.equal(await page.evaluate(()=>window.nativeButtonClicked),undefined,'Spotify must not receive the original trigger');
     assert.equal(await native.isVisible(),false);
+    await page.evaluate(()=>{
+      history.pushState({},'','/playlist/kept');
+      window.phoneMessage({phoneSurface:true,type:'probe',refresh:true});
+    });
+    await page.waitForURL('**/playlist/kept');
+    assert.equal(await page.evaluate(()=>window.launchHomeAcknowledged),undefined,'Warm resume should not navigate home');
+    await page.evaluate(()=>window.phoneMessage({phoneSurface:true,openHome:true}));
+    await page.waitForURL('https://open.spotify.com/');
+    await page.waitForFunction(()=>window.launchHomeAcknowledged);
+    await custom.waitFor({state:'detached'});
     await page.close();
   }
   console.log('PASS: Spotify Now Playing redirects to the custom player in both phone layouts and stays closed in the car browser.');

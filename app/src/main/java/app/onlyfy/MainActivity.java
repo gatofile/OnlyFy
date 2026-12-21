@@ -268,8 +268,19 @@ public final class MainActivity extends Activity {
                 return result;
             }
         });
+        Intent launch = getIntent();
+        String action = launch == null ? null : launch.getAction();
+        if (state == null && isPhoneDisplay() && app.navigationStarted &&
+                (action == null || Intent.ACTION_MAIN.equals(action))) {
+            if (!app.session.isOpen()) lastWebDocument = "https://open.spotify.com/";
+            else if (app.carRequested) app.phoneUi.requestHome();
+            else {
+                app.phonePageReady = false;
+                app.openSpotifyLink("https://open.spotify.com/");
+            }
+        }
         showStartupState();
-        handleIntent(getIntent());
+        handleIntent(launch);
 
     }
 

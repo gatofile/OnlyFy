@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.09b";
+  const APP_VERSION = "1.5.49.10b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -42,6 +42,8 @@
   const LIBRARY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
     '<path d="M14.5 2.134a1 1 0 0 1 1 0l6 3.464a1 1 0 0 1 .5.866V21a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V3a1 1 0 0 1 .5-.866M16 4.732V20h4V7.041zM3 22a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1m6 0a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1"/></svg>';
   const NAV = '#global-nav-bar,[data-testid="global-nav-bar"]';
+  const HOME_BUTTON = '[data-testid="home-button"]';
+  const NAV_SEARCH_BUTTON = '[data-testid="search-icon"],[data-testid="search-button"],button[aria-label="Search" i]';
   const PLAYER = '[data-testid="now-playing-bar"]';
   const NATIVE_NOW_PLAYING_BUTTON = '[data-testid="control-button-npv"],button[aria-label="Now playing view" i]';
   const NATIVE_NOW_PLAYING_VIEW = '[data-testid="NPV_Panel_OpenDiv"],[data-testid="now-playing-view"],aside[aria-label="Now playing view" i]';
@@ -53,6 +55,7 @@
   const CONNECT_BUTTON = '[data-testid=connect-device-button],[data-testid=device-picker-button],button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]';
   let libraryOpen = false;
   let libraryResizeButton = null;
+  let shortcutGroups = [];
   let previousLocation = "";
   let expansion = null;
   let scrollOwner = null;
@@ -545,7 +548,7 @@
   function syncLibrary() {
     const button = document.getElementById(LIBRARY_BUTTON);
     const nav = enabled && document.querySelector(NAV);
-    const home = nav && nav.querySelector('[data-testid="home-button"]');
+    const home = nav && nav.querySelector(HOME_BUTTON);
     const library = home && document.querySelector(LIBRARY);
     if (!library || location.pathname !== previousLocation) {
       previousLocation = location.pathname;
@@ -553,6 +556,8 @@
     }
     if (!library) {
       button?.remove();
+      for (const group of shortcutGroups) group.removeAttribute("data-onlyfy-nav-shortcuts");
+      shortcutGroups = [];
       return;
     }
     const shortcut = button || document.createElement("button");
@@ -581,6 +586,18 @@
       }
     }
     if (home.nextElementSibling !== shortcut) home.after(shortcut);
+    const search = nav.querySelector(NAV_SEARCH_BUTTON);
+    const groups = [home.parentElement];
+    if (search) {
+      let row = home.parentElement;
+      while (row !== nav && !row.contains(search)) row = row.parentElement;
+      if (row !== nav && row !== groups[0]) groups.push(row);
+    }
+    for (const group of shortcutGroups) {
+      if (!groups.includes(group)) group.removeAttribute("data-onlyfy-nav-shortcuts");
+    }
+    for (const group of groups) mark(group,"data-onlyfy-nav-shortcuts");
+    shortcutGroups = groups;
     if (libraryOpen) {
       expandLibrary(library);
       hideLibraryResizeButton(library);
@@ -859,6 +876,7 @@
   let expandRequest = null;
   let phoneSurface = !browser.runtime?.connectNative;
   let nativeNowPlayingOpen = false;
+  let phoneInteracted = false;
 
   function hasNativeNowPlaying() {
     return phoneSurface &&
@@ -869,7 +887,7 @@
     if (!open) nativeNowPlayingOpen = false;
     else if (!nativeNowPlayingOpen && coverTrigger && !document.hidden) {
       nativeNowPlayingOpen = true;
-      requestExpandedPlayer();
+      if (phoneInteracted) requestExpandedPlayer();
     }
   }
 
@@ -1573,6 +1591,22 @@
     }
   }
 
+  function hideDesktopAppActions() {
+    const label = /^(?:open in (?:the )?desktop app|abrir n[oa] (?:aplicativo|aplicação)(?: (?:para|de))? (?:computador|desktop))$/i;
+    const surfaces = MENU_SELECTOR + ',[data-testid="user-widget-dropdown"]';
+    const actions = 'button,a[href],' + MENU_ITEM;
+    for (const surface of document.querySelectorAll(surfaces)) {
+      for (const action of surface.querySelectorAll(actions)) {
+        const hidden = action.matches('[data-testid*="open-in-desktop" i]') ||
+          [action.getAttribute("aria-label"),action.title,action.textContent]
+            .some(text=>label.test(normalized(text)));
+        const row = action.closest("li");
+        const target = row && surface.contains(row) && row.querySelectorAll(actions).length === 1 ? row : action;
+        target.toggleAttribute("data-onlyfy-open-in-desktop",hidden);
+      }
+    }
+  }
+
   function hideSmartShuffleNotices(root) {
     const notice = /^(?:(?:added|removed) smart shuffle recommendations(?: (?:to|from) (?:the )?queue)?|(?:adicionadas|removidas) recomendações (?:da |do )?(?:reprodução aleatória inteligente|smart shuffle)(?: (?:à|da) fila)?)[.!]?$/i;
     if (!/smart shuffle|aleatória inteligente/i.test(root?.textContent || "")) return;
@@ -1773,6 +1807,7 @@
         if (enabled && route !== "/lyrics" && previous !== "/lyrics") dismissPlayerPanesForSearch();
       }
       syncLibrary();
+      syncRequestedHome();
       syncSearch();
       syncOnboardingClutter();
       if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR)) {
@@ -1790,6 +1825,7 @@
       syncQueueHeader(pane);
       addToActiveMenu();
       hideProfileUpdates();
+      hideDesktopAppActions();
       hidePageFooter();
       syncScrollOwner(pane, passive !== true);
       const confirmation = fitConfirmations();
@@ -1858,6 +1894,24 @@
 
   let phonePort = null;
   let reportedPhoneState = null;
+  let requestedHome = false;
+  let clickedHome = false;
+
+  function syncRequestedHome() {
+    if (!requestedHome || !phoneSurface || document.hidden) return;
+    if (/^\/(?:intl-[^/]+\/?)?$/.test(location.pathname)) {
+      requestedHome = false;
+      clickedHome = false;
+      try { phonePort?.postMessage({homeOpened:true}); } catch (_) {}
+      return;
+    }
+    const nav = document.querySelector(NAV);
+    const home = nav?.querySelector(HOME_BUTTON) || nav?.querySelector('a[href="/"]');
+    if (home && !clickedHome) {
+      clickedHome = true;
+      home.click();
+    }
+  }
   let startupCandidate = null;
   let startupSettled = false;
   function phoneMenu() {
@@ -1968,6 +2022,14 @@
       phonePort = browser.runtime?.connectNative?.("onlyfy_phone") || null;
       if (!phonePort) return;
       phonePort.onMessage.addListener(message=>{
+        if (message?.openHome && !requestedHome) {
+          requestedHome = true;
+          phoneInteracted = false;
+          expandRequest = null;
+          closeExpandedPlayer(false);
+          dismissPlayerPanesForSearch();
+          scheduleScan();
+        }
         if (typeof message?.phoneSurface === "boolean") {
           phoneSurface = message.phoneSurface;
           if (!phoneSurface) {
@@ -2127,6 +2189,7 @@
       }
     }, true);
     document.addEventListener("click", event => {
+      if (event.isTrusted && phoneSurface) phoneInteracted = true;
       if (opensExpandedPlayer(event.target)) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -2209,6 +2272,7 @@
     });
     window.addEventListener("popstate", () => { closeExpandedPlayer(false); showLibrary(false); syncSearchVisibility(); scheduleScan(); });
     document.addEventListener("keydown", event => {
+      if (event.isTrusted && phoneSurface) phoneInteracted = true;
       if (["Enter"," "].includes(event.key) && opensExpandedPlayer(event.target)) {
         event.preventDefault();
         requestExpandedPlayer();

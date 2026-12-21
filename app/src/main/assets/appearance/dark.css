@@ -10,6 +10,9 @@ html {
 [data-testid="NPV_Panel_OpenDiv"],
 [data-testid="now-playing-view"],
 aside[aria-label="Now playing view" i],
+[data-testid*="open-in-desktop" i],
+[role="menuitem"][aria-label="Open in desktop app" i],
+[data-onlyfy-open-in-desktop],
 [data-onlyfy-profile-updates],
 [data-onlyfy-smart-shuffle-notice] {
   display: none !important;
@@ -1043,6 +1046,14 @@ html.onlyfy-mobile-layout :is(#main-view, #Desktop_LeftSidebar_Id, [data-onlyfy-
   display: none !important;
 }
 
+html.onlyfy-mobile-layout :is(#global-nav-bar,[data-testid="global-nav-bar"]) [data-onlyfy-nav-shortcuts] {
+  display: flex !important;
+  align-items: center !important;
+  column-gap: 8px !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-nav-shortcuts] :is(#onlyfy-library,[data-testid="home-button"],[data-testid="search-icon"],[data-testid="search-button"]) {
+  margin-inline: 0 !important;
+}
 html.onlyfy-mobile-layout #onlyfy-library {
   display: grid;
   place-items: center;

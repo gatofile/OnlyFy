@@ -10,6 +10,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
     private final FyApp app;
     private WebExtension.Port port;
     private boolean menuOpen;
+    private boolean homeRequested;
     private int nextProbe, lastPong;
 
     PhoneUiBridge(FyApp app) {
@@ -33,6 +34,10 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
     @Override public void onPortMessage(Object message, WebExtension.Port from) {
         if (from == port && message instanceof JSONObject) {
             JSONObject state = (JSONObject)message;
+            if (state.optBoolean("homeOpened")) {
+                homeRequested = false;
+                return;
+            }
             if (state.has("pong")) {
                 lastPong = state.optInt("pong");
                 return;
@@ -80,10 +85,15 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         return app.activity.get() != null && !app.hasCarDisplay();
     }
 
+    void requestHome() {
+        homeRequested = true;
+        updateSurface();
+    }
+
     void updateSurface() {
         if (port == null) return;
         try {
-            port.postMessage(new JSONObject().put("phoneSurface", hasPhoneSurface()));
+            port.postMessage(new JSONObject().put("phoneSurface", hasPhoneSurface()).put("openHome", homeRequested));
         } catch (JSONException | RuntimeException error) {
             menuOpen = false;
         }
@@ -94,7 +104,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         int id = ++nextProbe;
         try {
             port.postMessage(new JSONObject().put("type", "probe").put("id", id).put("refresh", refresh)
-                .put("phoneSurface", hasPhoneSurface()));
+                .put("phoneSurface", hasPhoneSurface()).put("openHome", homeRequested));
             return id;
         } catch (JSONException | RuntimeException error) {
             return 0;
