@@ -543,8 +543,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             int edge=android.graphics.Color.rgb(90,60,30);
             cover.eraseColor(edge);
             androidx.car.app.model.Action withCover=CarPlaybackTemplateService.playbackAction(()->{},cover);
-            check(withCover.getIcon()!=null&&withCover.getBackgroundColor().equals(androidx.car.app.model.CarColor.createCustom(edge,edge)),
-                "Playback shortcut must use the cover and matching edge color");
+            check(withCover.getType()==androidx.car.app.model.Action.TYPE_MEDIA_PLAYBACK &&
+                withCover.getOnClickDelegate()!=null && withCover.getIcon()!=null &&
+                withCover.getBackgroundColor().equals(androidx.car.app.model.CarColor.createCustom(edge,edge)),
+                "Playback shortcut must retain its host action type with cover artwork");
             androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();

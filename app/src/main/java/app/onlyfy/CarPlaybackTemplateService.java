@@ -108,7 +108,7 @@ public class CarPlaybackTemplateService extends CarAppService {
             }
         };
         CatalogScreen root;
-        boolean failed, closed;
+        boolean failed, closed, openPlayerWhenConnected;
         @Override @NonNull public Screen onCreateScreen(@NonNull Intent intent) {
             app = (FyApp)getCarContext().getApplicationContext();
             getLifecycle().addObserver((LifecycleEventObserver)(source,event)->{
@@ -121,14 +121,11 @@ public class CarPlaybackTemplateService extends CarAppService {
                 }
             });
             root = new CatalogScreen(this, "home", "Home", 0);
+            openPlayerWhenConnected = isPlaybackIntent(intent);
             connect();
             // Start the web session as soon as the car actually selects OnlyFy,
             // overlapping renderer startup with the native media connection.
             ui.post(()->{if(!closed)try{app.ensureCarDisplay();}catch(RuntimeException error){android.util.Log.w("OnlyFyCar","Browser prewarm",error);}});
-            if(SHOW_PLAYBACK.equals(intent.getAction()) || "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK".equals(intent.getAction())) {
-                getCarContext().getCarService(ScreenManager.class).push(root);
-                return new PlayerScreen(this);
-            }
             return root;
         }
         void connect() {
@@ -148,6 +145,7 @@ public class CarPlaybackTemplateService extends CarAppService {
                             controller.registerCallback(playerChanges,ui);
                             PlaybackService.refresh();
                             changed();
+                            if (openPlayerWhenConnected) player();
                         } catch(Exception error) { unavailable(); }
                     }
                     @Override public void onConnectionFailed(){unavailable();}
@@ -163,6 +161,12 @@ public class CarPlaybackTemplateService extends CarAppService {
             else top.invalidate();
         }
         void player() {
+            if (controller == null) {
+                openPlayerWhenConnected = true;
+                if (failed) connect();
+                return;
+            }
+            openPlayerWhenConnected = false;
             ScreenManager manager=getCarContext().getCarService(ScreenManager.class);
             if(!(manager.getTop() instanceof PlayerScreen))manager.push(new PlayerScreen(this));
         }
@@ -195,12 +199,17 @@ public class CarPlaybackTemplateService extends CarAppService {
         }
         @Override public void onNewIntent(@NonNull Intent intent) {
             super.onNewIntent(intent);
-            if(SHOW_PLAYBACK.equals(intent.getAction()) || "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK".equals(intent.getAction()))player();
+            if (isPlaybackIntent(intent)) player();
+        }
+        private boolean isPlaybackIntent(Intent intent) {
+            return SHOW_PLAYBACK.equals(intent.getAction())
+                || "androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK".equals(intent.getAction());
         }
     }
 
     static Action playbackAction(Runnable callback,Bitmap cover) {
-        if(cover==null)return new Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener(callback::run).build();
+        Action.Builder action = new Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener(callback::run);
+        if(cover==null)return action.build();
         int red=0,green=0,blue=0;
         int edge=cover.getWidth()-1;
         for(int i=0;i<8;i++){
@@ -211,8 +220,8 @@ public class CarPlaybackTemplateService extends CarAppService {
             }
         }
         int border=Color.rgb(red/32,green/32,blue/32);
-        return new Action.Builder().setIcon(new CarIcon.Builder(IconCompat.createWithBitmap(cover)).build())
-            .setBackgroundColor(CarColor.createCustom(border,border)).setOnClickListener(callback::run).build();
+        return action.setIcon(new CarIcon.Builder(IconCompat.createWithBitmap(cover)).build())
+            .setBackgroundColor(CarColor.createCustom(border,border)).build();
     }
 
     private static CarIcon icon(CarContext c,int res) {
@@ -326,20 +335,20 @@ public class CarPlaybackTemplateService extends CarAppService {
             session.app.carBrowse.requestFromList("playList",list,target,shuffled,response->session.ui.post(()->{
                 if(destroyed||session.closed||token!=generation)return;
                 playPending=false;invalidate();
-                if(response!=null&&response.optBoolean("ok")){
+                if(response!=null&&(response.optBoolean("ok") || (shuffled && response.optBoolean("requested")))){
                     session.player();
-                    if(!response.optBoolean("modeApplied",true))androidx.car.app.CarToast.makeText(getCarContext(),"Playback started; shuffle could not be changed",androidx.car.app.CarToast.LENGTH_SHORT).show();
                 } else {
                     String message = "Could not start list";
                     if (response != null) {
                         message = switch (response.optString("reason")) {
                             case "shuffle_needs_track" -> "Start a song, then try Shuffle Play again";
-                            case "shuffle_not_ready" -> "Shuffle is not ready. Tap Shuffle Play again.";
+                            case "shuffle_not_ready" -> null;
                             case "playback_not_confirmed" -> "Playback requested; waiting for music";
                             default -> message;
                         };
                     }
-                    androidx.car.app.CarToast.makeText(getCarContext(),message,androidx.car.app.CarToast.LENGTH_SHORT).show();
+                    if (message != null)
+                        androidx.car.app.CarToast.makeText(getCarContext(),message,androidx.car.app.CarToast.LENGTH_SHORT).show();
                 }
             }));
         }
@@ -470,10 +479,9 @@ public class CarPlaybackTemplateService extends CarAppService {
         }
         private SectionedItemTemplate.Builder sectionTemplate() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
-            Bitmap cover=session.currentArtwork();
-            // API 9 supplies its own playback entry when we have no cover.
-            if(session.controller!=null&&(cover!=null||getCarContext().getCarAppApiLevel()<9))
-                b.addAction(playbackAction(session::player,cover));
+            // Car API 9+ supplies its own persistent playback entry.
+            if(session.controller!=null&&getCarContext().getCarAppApiLevel()<9)
+                b.addAction(playbackAction(session::player,session.currentArtwork()));
             return b;
         }
         private List<MediaBrowser.MediaItem> catalogRows(){
