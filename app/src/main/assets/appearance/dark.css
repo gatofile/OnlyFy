@@ -7,6 +7,9 @@ html {
   [data-testid="footer"],[data-testid="page-footer"],[data-testid="content-footer"],
   .main-home-homeFooter,.main-footer-container,[data-onlyfy-page-footer]
 ),
+[data-testid="NPV_Panel_OpenDiv"],
+[data-testid="now-playing-view"],
+aside[aria-label="Now playing view" i],
 [data-onlyfy-profile-updates],
 [data-onlyfy-smart-shuffle-notice] {
   display: none !important;

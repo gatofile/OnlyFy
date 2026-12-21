@@ -150,6 +150,7 @@ public final class FyApp extends Application {
         if (carDisplay == null) {
             try {
                 carDisplay = new CarBrowserDisplay(this,session);
+                phoneUi.updateSurface();
                 restorePhoneLayout=true;
                 Log.i("OnlyFyCar","Private browser display attached");
             } catch (RuntimeException error) {

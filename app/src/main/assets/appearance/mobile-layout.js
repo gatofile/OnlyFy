@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.08";
+  const APP_VERSION = "1.5.49.09b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -43,6 +43,8 @@
     '<path d="M14.5 2.134a1 1 0 0 1 1 0l6 3.464a1 1 0 0 1 .5.866V21a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V3a1 1 0 0 1 .5-.866M16 4.732V20h4V7.041zM3 22a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1m6 0a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1"/></svg>';
   const NAV = '#global-nav-bar,[data-testid="global-nav-bar"]';
   const PLAYER = '[data-testid="now-playing-bar"]';
+  const NATIVE_NOW_PLAYING_BUTTON = '[data-testid="control-button-npv"],button[aria-label="Now playing view" i]';
+  const NATIVE_NOW_PLAYING_VIEW = '[data-testid="NPV_Panel_OpenDiv"],[data-testid="now-playing-view"],aside[aria-label="Now playing view" i]';
   const SEARCH_INPUT = '[data-testid="search-input"]';
   const SEARCH_DROPDOWN = '#search-dropdown,[data-testid="search-dropdown"]';
   const SEARCH_TRACK = '#main-view [data-testid="tracklist-row"]';
@@ -855,9 +857,24 @@
   let playerMetadata = {};
   let expandedPlayer = null;
   let expandRequest = null;
+  let phoneSurface = !browser.runtime?.connectNative;
+  let nativeNowPlayingOpen = false;
+
+  function hasNativeNowPlaying() {
+    return phoneSurface &&
+      [...document.querySelectorAll(NATIVE_NOW_PLAYING_VIEW)].some(panel=>!panel.closest('[hidden],[aria-hidden="true"]'));
+  }
+
+  function redirectNativeNowPlaying(open) {
+    if (!open) nativeNowPlayingOpen = false;
+    else if (!nativeNowPlayingOpen && coverTrigger && !document.hidden) {
+      nativeNowPlayingOpen = true;
+      requestExpandedPlayer();
+    }
+  }
 
   function requestExpandedPlayer() {
-    if (!enabled || expandedPlayer || expandRequest || document.hidden) return;
+    if (expandedPlayer || expandRequest || document.hidden) return;
     expandRequest = {expires:performance.now()+3000, dismissUntil:0};
     setTimeout(scheduleScan, 3000);
     scheduleScan();
@@ -866,7 +883,7 @@
   function finishExpandRequest(modal) {
     if (!expandRequest) return;
     const now = performance.now();
-    if (!enabled || document.hidden || now >= expandRequest.expires) {
+    if (document.hidden || now >= expandRequest.expires) {
       expandRequest = null;
       return;
     }
@@ -893,6 +910,8 @@
     lowerMenu(player,expandedPlayer);
     player.removeAttribute("data-onlyfy-now-playing");
     expandedPlayer = null;
+    document.documentElement.classList.toggle("onlyfy-mobile-layout",enabled);
+    syncViewport();
     syncPlayerSongMenu(player);
     header.remove();
     feature.remove();
@@ -935,6 +954,8 @@
     feature.append(art,title);
     player.prepend(header,feature);
     expandedPlayer = {player,header,art,feature,title};
+    document.documentElement.classList.add("onlyfy-mobile-layout");
+    syncViewport();
     syncExpandedTitle();
     player.setAttribute("data-onlyfy-now-playing","");
     control.setAttribute("aria-expanded","true");
@@ -985,6 +1006,7 @@
   }
 
   function opensExpandedPlayer(target) {
+    if (target.closest(PLAYER) && target.closest(NATIVE_NOW_PLAYING_BUTTON)) return true;
     if (!enabled || expandedPlayer || !coverTrigger) return false;
     if (coverTrigger.control.contains(target)) return true;
     const {region,title,artist} = playerMetadata;
@@ -1203,8 +1225,8 @@
     }
     if (playerSongMenu.parentElement !== host) host.appendChild(playerSongMenu);
   }
-  function syncSongMenus() {
-    const player = enabled ? document.querySelector(PLAYER) : null;
+  function syncSongMenus(nativeNowPlaying) {
+    const player = enabled || expandedPlayer || expandRequest || nativeNowPlaying ? document.querySelector(PLAYER) : null;
     syncPlayerCover(player);
     syncPlayerMetadata(player);
     syncPlayerSongMenu(player);
@@ -1383,7 +1405,7 @@
   let viewport, originalViewport;
   function syncViewport() {
     if (!document.head) return;
-    if (enabled) {
+    if (enabled || expandedPlayer) {
       if (!viewport?.isConnected) {
         viewport = document.head.querySelector('meta[name="viewport"]');
         originalViewport = viewport?.getAttribute("content");
@@ -1404,7 +1426,7 @@
   }
 
   function apply() {
-    document.documentElement?.classList.toggle("onlyfy-mobile-layout", enabled);
+    document.documentElement?.classList.toggle("onlyfy-mobile-layout", enabled || !!expandedPlayer);
     syncViewport();
     syncLibrary();
     restoreTitles();
@@ -1739,7 +1761,7 @@
     requestAnimationFrame(() => {
       scanQueued = false;
       lastScan = performance.now();
-      document.documentElement?.classList.toggle("onlyfy-mobile-layout",enabled);
+      document.documentElement?.classList.toggle("onlyfy-mobile-layout",enabled || !!expandedPlayer);
       syncViewport();
       const route = location.pathname;
       if (route !== paneRoute) {
@@ -1762,7 +1784,9 @@
         }
       }
       const pane=syncPlayerPane();
-      syncSongMenus();
+      const nativeNowPlaying = hasNativeNowPlaying();
+      syncSongMenus(nativeNowPlaying);
+      redirectNativeNowPlaying(nativeNowPlaying);
       syncQueueHeader(pane);
       addToActiveMenu();
       hideProfileUpdates();
@@ -1837,7 +1861,7 @@
   let startupCandidate = null;
   let startupSettled = false;
   function phoneMenu() {
-    if (!enabled) return null;
+    if (!enabled && !expandedPlayer) return null;
     const confirmation = [...confirmations.values()].findLast(({cancel})=>visible(cancel));
     if (confirmation) return ()=>confirmation.cancel.click();
     const modal = [...fittedDialogs.values()].findLast(({root})=>
@@ -1944,6 +1968,14 @@
       phonePort = browser.runtime?.connectNative?.("onlyfy_phone") || null;
       if (!phonePort) return;
       phonePort.onMessage.addListener(message=>{
+        if (typeof message?.phoneSurface === "boolean") {
+          phoneSurface = message.phoneSurface;
+          if (!phoneSurface) {
+            expandRequest = null;
+            closeExpandedPlayer(false);
+          }
+          scheduleScan();
+        }
         if (message?.type === "back") {
           phoneMenu()?.();
           scheduleScan();

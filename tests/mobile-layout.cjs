@@ -1105,6 +1105,59 @@ async function test(browser) {
   console.log('PASS: desktop persistent menus; 5 viewports; persistent song menus; equal-height queue actions; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
 }
 
+async function testNativeNowPlaying(browser) {
+  for (const mobile of [true,false]) {
+    const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:mobile,isMobile:mobile});
+    await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:fixture}));
+    await page.goto('https://open.spotify.com/');
+    await page.evaluate(mobile=>{
+      window.browser = {
+        storage:{local:{get:async()=>({onlyfyMobileLayout:mobile})}},
+        runtime:{connectNative:()=>({
+          onMessage:{addListener:callback=>window.phoneMessage=callback},
+          onDisconnect:{addListener:()=>{}},
+          postMessage:()=>{}
+        })}
+      };
+      window.prompt = () => null;
+      const button = document.createElement('button');
+      button.dataset.testid = 'control-button-npv';
+      button.textContent = 'Spotify Now Playing';
+      button.onclick = () => window.nativeButtonClicked = true;
+      document.querySelector('#utils').append(button);
+      document.querySelector('#expanded-panel-portal').hidden = true;
+    },mobile);
+    await page.addStyleTag({path:dir+'dark.css'});
+    await page.addScriptTag({path:dir+'mobile-layout.js'});
+    const custom = page.locator('[data-onlyfy-now-playing]');
+    const native = page.locator('[data-testid="NPV_Panel_OpenDiv"]');
+    await page.evaluate(()=>{
+      window.phoneMessage({phoneSurface:false});
+      const portal = document.querySelector('#expanded-panel-portal');
+      portal.hidden = false;
+      portal.innerHTML = '<section data-testid="NPV_Panel_OpenDiv"><button>Switch to video</button></section>';
+    });
+    assert.equal(await native.count(),1);
+    assert.equal(await native.isVisible(),false);
+    assert.equal(await custom.count(),0,'The private car browser must not switch to the phone player');
+    await page.evaluate(()=>window.phoneMessage({phoneSurface:true}));
+    await custom.waitFor();
+    assert.equal(await native.isVisible(),false);
+    await custom.getByRole('button',{name:'Close Now Playing'}).click();
+    await custom.waitFor({state:'detached'});
+    await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').append(document.createElement('span')));
+    await page.waitForTimeout(150);
+    assert.equal(await custom.count(),0,'Closing the custom player must not reopen an existing native panel');
+    assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('onlyfy-mobile-layout')),mobile);
+    await page.getByTestId('control-button-npv').click();
+    await custom.waitFor();
+    assert.equal(await page.evaluate(()=>window.nativeButtonClicked),undefined,'Spotify must not receive the original trigger');
+    assert.equal(await native.isVisible(),false);
+    await page.close();
+  }
+  console.log('PASS: Spotify Now Playing redirects to the custom player in both phone layouts and stays closed in the car browser.');
+}
+
 async function testSearchVisibility(browser) {
   for(const mobile of [true,false]) {
     const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile});
@@ -1293,5 +1346,5 @@ async function testOnboardingClutter(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testSearchVisibility(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await test(browser); } finally { await browser.close(); }
 })();

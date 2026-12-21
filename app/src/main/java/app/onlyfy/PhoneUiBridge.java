@@ -27,6 +27,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         port = incoming;
         menuOpen = false;
         incoming.setDelegate(this);
+        updateSurface();
     }
 
     @Override public void onPortMessage(Object message, WebExtension.Port from) {
@@ -75,11 +76,25 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         }
     }
 
+    private boolean hasPhoneSurface() {
+        return app.activity.get() != null && !app.hasCarDisplay();
+    }
+
+    void updateSurface() {
+        if (port == null) return;
+        try {
+            port.postMessage(new JSONObject().put("phoneSurface", hasPhoneSurface()));
+        } catch (JSONException | RuntimeException error) {
+            menuOpen = false;
+        }
+    }
+
     int probe(boolean refresh) {
         if (port == null) return 0;
         int id = ++nextProbe;
         try {
-            port.postMessage(new JSONObject().put("type", "probe").put("id", id).put("refresh", refresh));
+            port.postMessage(new JSONObject().put("type", "probe").put("id", id).put("refresh", refresh)
+                .put("phoneSurface", hasPhoneSurface()));
             return id;
         } catch (JSONException | RuntimeException error) {
             return 0;
