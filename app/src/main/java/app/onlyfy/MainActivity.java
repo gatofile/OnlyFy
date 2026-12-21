@@ -25,7 +25,8 @@ public final class MainActivity extends Activity {
     private TextView startupBrandName;
     private boolean fullscreen, showingOptions, mobileLayout;
     private boolean phoneVisible, viewAttached, startupSlow;
-    private boolean viewComposited, startupRetried, foreground;
+    private boolean viewComposited, startupRetried, foreground, documentLoaded;
+    private AlertDialog playbackRecovery;
     private String lastWebDocument;
     private int webProbe, missedWebProbes;
     private final Runnable startupWatchdog = this::checkStartup;
@@ -127,12 +128,12 @@ public final class MainActivity extends Activity {
                 return null;
             }
             @Override public GeckoResult<String> onLoadError(GeckoSession s, String uri, WebRequestError error) {
-                if (!phoneVisible) return null;
-                runOnUiThread(() -> new OnlyFyDialog.Builder(MainActivity.this)
-                    .setTitle("Couldn't load Spotify")
-                    .setMessage("Check your connection, then try again.")
-                    .setPositiveButton("Retry", (d,w) -> app.session.reload())
-                    .setNegativeButton("Close", null).show());
+                if (phoneVisible) ui.post(() -> {
+                    startupSlow=true;
+                    showStartupState();
+                    if(foreground&&!app.playing&&!startupRetried)
+                        ui.postDelayed(startupWatchdog,900L);
+                });
                 return null;
             }
         });
@@ -171,10 +172,12 @@ public final class MainActivity extends Activity {
             private boolean standaloneDocument;
             @Override public void onPageStart(GeckoSession s, String url) {
                 Uri uri = Uri.parse(url == null ? "" : url);
+                documentLoaded=false;
                 standaloneDocument = showingOptions || "data".equals(uri.getScheme()) ||
                     ("https".equals(uri.getScheme()) && "accounts.spotify.com".equals(uri.getHost()));
             }
             @Override public void onPageStop(GeckoSession s, boolean success) {
+                documentLoaded=success;
                 if (success && standaloneDocument) app.phonePageReady = true;
                 if (!success && !app.phonePageReady) startupSlow = true;
                 showStartupState();
@@ -381,6 +384,13 @@ public final class MainActivity extends Activity {
 
     private void checkStartup() {
         if (!foreground || isFinishing() || webPageVisible()) return;
+        // The content script can miss a web layout variant. A completed
+        // document with real content and an attached compositor can still open.
+        if (documentLoaded && app.pagePainted && viewComposited && app.error==null) {
+            app.phonePageReady=true;
+            showStartupState();
+            return;
+        }
         if (app.navigationStarted && !app.playing && !startupRetried) {
             startupRetried = true;
             reloadBrowser();
@@ -392,10 +402,15 @@ public final class MainActivity extends Activity {
 
     private void reloadBrowser() {
         startupSlow = false;
+        documentLoaded=false;
         app.phonePageReady = false;
         app.pagePainted = false;
         missedWebProbes = 0;
         webProbe = 0;
+        if (viewAttached && !viewComposited) {
+            view.releaseSession();
+            view.setSession(app.session);
+        }
         if (!app.session.isOpen()) {
             app.session.open(app.runtime);
             String url = lastWebDocument != null ? lastWebDocument : app.lastSpotifyNavigation;
@@ -443,6 +458,15 @@ public final class MainActivity extends Activity {
             }
         }
         webProbe = 0;
+    }
+
+    void offerPlaybackRecovery() {
+        if(!foreground||!webPageVisible()||showingOptions||isFinishing()||isDestroyed()||
+            !hasWindowFocus()||playbackRecovery!=null&&playbackRecovery.isShowing())return;
+        playbackRecovery=new OnlyFyDialog.Builder(this).setTitle("Playback didn’t start")
+            .setMessage("You can reload the player and try again. Your sign-in is kept.")
+            .setPositiveButton("Reload player",(dialog,which)->reloadBrowser())
+            .setNegativeButton("Cancel",null).show();
     }
 
     void showStartupState() {
@@ -805,6 +829,7 @@ public final class MainActivity extends Activity {
         ui.removeCallbacks(webProbeTimeout);
         ui.removeCallbacks(startupWatchdog);
         updates.pause();
+        if(playbackRecovery!=null)playbackRecovery.dismiss();
         app.session.setFocused(false);
         super.onPause();
     }

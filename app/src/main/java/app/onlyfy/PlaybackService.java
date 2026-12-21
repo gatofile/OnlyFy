@@ -116,7 +116,7 @@ public final class PlaybackService extends Service {
 
     private void cancelCarStart() {
         starting=false; ui.removeCallbacks(resumeFallback); ui.removeCallbacks(startTimeout);
-        app.carBrowse.cancel();
+        app.carBrowse.cancelResume();
     }
     private void startFromCar() {
         if (starting || app.closing || app.playing) return;

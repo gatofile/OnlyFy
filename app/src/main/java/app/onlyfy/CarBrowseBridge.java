@@ -143,7 +143,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         // actual catalog execution deadline starts only when a request is sent.
         ui.postDelayed(()->{if(pending==request && request.firstSentAt==0)cancel();},50_000L);
         try{app.ensureCarDisplay();flush();}catch(RuntimeException error){cancel();}
-        if(isBrowse(request))watchForStalledLoad(request,14_000L);
+        if(isBrowse(request)||"resume".equals(request.message.optString("action")))
+            watchForStalledLoad(request,12_000L);
     }
     private boolean isBrowse(Pending request) {
         String action=request.message.optString("action");
@@ -274,6 +275,14 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         try{return new JSONObject().put("action","cancel").put("id",cancelled);}
         catch(Exception impossible){return null;}
     }
+    void cancelResume() {
+        for(Pending request:new ArrayList<>(waiting)){
+            if("resume".equals(request.message.optString("action"))&&waiting.remove(request))
+                ui.post(()->request.callback.accept(null));
+        }
+        if(pending!=null&&"resume".equals(pending.message.optString("action")))cancel();
+    }
+
     void cancel() {
         if(pending==null)return;
         Pending old=pending;cancelled=old.message.optInt("id");pending=null;
@@ -424,10 +433,21 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private GeckoResult<Object> pollReply(JSONObject reply) {
         return GeckoResult.fromValue(reply == null ? null : reply.toString());
     }
+    void browserClosed() {
+        port=null;ready=false;pollSeen=false;
+        if(pending!=null){
+            pending.previousDocument=pending.document;
+            pending.sentAt=0;
+        }
+    }
+
     @Override public void onDisconnect(WebExtension.Port from) {
         if(from!=port)return;
         port=null;ready=false;pollSeen=false;
-        if(pending!=null)pending.sentAt=0;
+        if(pending!=null){
+            pending.sentAt=0;
+            if(isBrowse(pending))watchForStalledLoad(pending,10_000L);
+        }
     }
 }
 

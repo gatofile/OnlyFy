@@ -35,6 +35,7 @@ public final class FyApp extends Application {
     int pending;
     private int extensionAttempt;
     private boolean startupRetried;
+    private long lastHeadlessRecovery;
     boolean savedMobileLayout(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("mobile_viewport",true);}
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
     private String pendingSpotifyLink;
@@ -146,10 +147,6 @@ public final class FyApp extends Application {
             activateCarBrowser();
             return;
         }
-        if (carDisplay != null) {
-            activateCarBrowser();
-            return;
-        }
         if (carDisplay == null) {
             try {
                 carDisplay = new CarBrowserDisplay(this,session);
@@ -164,7 +161,12 @@ public final class FyApp extends Application {
         if (attached != null) ui.post(() -> {
             if (carDisplay == attached && carRequested && !closing) activateCarBrowser();
         });
-        if (phone==null) session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
+        if (phone!=null) return;
+        session.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override public void onCrash(GeckoSession session) { recoverHeadlessBrowser(); }
+            @Override public void onKill(GeckoSession session) { recoverHeadlessBrowser(); }
+        });
+        session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession session,String url) {
                 Log.i("OnlyFyCar","Car page start host="+android.net.Uri.parse(url).getHost());
             }
@@ -176,15 +178,29 @@ public final class FyApp extends Application {
         });
     }
 
+    private void recoverHeadlessBrowser() {
+        browserProcessStopped();
+        carBrowse.browserClosed();
+        ui.post(()->{
+            long now=SystemClock.elapsedRealtime();
+            if(!closing&&carRequested&&activity.get()==null&&!session.isOpen()&&
+                (lastHeadlessRecovery==0||now-lastHeadlessRecovery>=15_000L)){
+                lastHeadlessRecovery=now;
+                releaseCarDisplay();
+                ensureCarDisplay();
+            }
+        });
+    }
+
     boolean recoverCarBrowser(String route) {
         if(closing||!carRequested||playing)return false;
+        if(!session.isOpen())session.open(runtime);
         if(!navigationStarted){
             if(!loading)installExtensions();
             return false;
         }
         pagePainted=false;
         phonePageReady=false;
-        if(!session.isOpen())session.open(runtime);
         activateCarBrowser();
         String url=route==null||route.isEmpty()?lastSpotifyNavigation:"https://open.spotify.com"+route;
         openSpotifyLink(url==null?"https://open.spotify.com/":url);

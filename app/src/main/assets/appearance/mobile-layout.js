@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.05";
+  const APP_VERSION = "1.5.49.06b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1884,15 +1884,14 @@
 
   function startupPageReady() {
     if (startupSettled) return true;
-    const main = document.querySelector('#main-view main,#main-view [role="main"],#main-view');
+    const main = document.querySelector('#main-view main,#main-view [role="main"],#main-view,[data-testid="main-view"],main');
     const login = document.querySelector('[data-testid="login-button"],input[type="password"]');
     const home = /^\/(?:intl-[^/]+\/?)?$/.test(location.pathname);
     const contentSelector = home
       ? 'a[href*="/playlist/"],a[href*="/album/"],a[href*="/artist/"],a[href*="/track/"],[data-encore-id="card"]'
       : 'h1,h2,[role="heading"],[data-testid="tracklist-row"],[data-testid="search-input"]';
-    const content = main && [...main.querySelectorAll(contentSelector)].find(visible);
-    const busy = main?.closest('[aria-busy="true"]') ||
-      (main && [...main.querySelectorAll('[role="progressbar"],[data-testid*="skeleton" i],[aria-busy="true"]')].some(visible));
+    const content = main && [...main.querySelectorAll(contentSelector + ',[data-testid="empty-state"],[data-testid="error-page"]')].find(visible);
+    const busy = main?.closest('[aria-busy="true"]') || content?.closest('[aria-busy="true"],[data-testid*="skeleton" i]');
     const ready = document.readyState !== "loading" && (visible(login) || (content && !busy));
     if (!ready) {
       startupCandidate = null;
@@ -1923,6 +1922,7 @@
         reportedPhoneState = "ready-via-background";
         browser.runtime.sendMessage({onlyfyPhoneReady:true}).catch(()=>{
           if (reportedPhoneState === "ready-via-background") reportedPhoneState = null;
+          if (!document.hidden) setTimeout(scheduleScan,1000);
         });
       }
       return;
@@ -1967,18 +1967,36 @@
     } catch (_) { phonePort = null; }
   }
 
-  function closeSearchAfterPlayback(fromSuggestion = false) {
-    if (!enabled || (!fromSuggestion && !isSearchPage())) return;
+  function closeSearchSuggestions() {
+    if (!enabled) return;
     setTimeout(() => {
-      if (!enabled) return;
       const input = document.querySelector(SEARCH_INPUT);
-      if (fromSuggestion) {
-        input?.closest("form")?.querySelector('[data-testid="clear-button"]')?.click();
-        input?.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", code:"Escape", bubbles:true}));
-      }
+      input?.closest("form")?.querySelector('[data-testid="clear-button"]')?.click();
+      input?.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", code:"Escape", bubbles:true}));
       input?.blur();
-      if (isSearchPage()) document.querySelector('[data-testid="home-button"]')?.click();
     }, 0);
+  }
+
+  let playbackCheck;
+  function checkPlaybackStart(control) {
+    clearTimeout(playbackCheck);
+    const label=normalized(control.getAttribute("aria-label")||control.textContent);
+    if (control.disabled || control.getAttribute("aria-disabled")==="true" ||
+        /^(pause|pausar|pausa|mettre en pause|anhalten)\b/i.test(label)) return;
+    const locationAtPlay=location.pathname;
+    playbackCheck=setTimeout(()=>{
+      if(document.hidden||location.pathname!==locationAtPlay)return;
+      const playing=()=>[...document.querySelectorAll("audio,video")].some(media=>!media.paused&&!media.ended&&media.readyState>=3);
+      let sessionPlaying=false;
+      try{sessionPlaying=navigator.mediaSession?.playbackState==="playing";}catch(_){}
+      const transport=document.querySelector('[data-testid="control-button-playpause"],[data-testid="play-pause-button"]');
+      const transportLabel=normalized(transport?.getAttribute("aria-label"));
+      if(playing()||sessionPlaying||/^(pause|pausar|pausa|mettre en pause|anhalten)\b/i.test(transportLabel))return;
+      try {
+        if(phonePort){phonePort.postMessage({playbackStalled:true});return;}
+      } catch (_) {}
+      browser.runtime?.sendMessage?.({onlyfyPhonePlaybackStalled:true})?.catch(()=>{});
+    },10000);
   }
 
   function start() {
@@ -2076,9 +2094,6 @@
         scheduleScan();
       }
     }, true);
-    document.addEventListener("dblclick", event => {
-      if (event.target.closest(SEARCH_TRACK) && !event.target.closest('button,a')) closeSearchAfterPlayback();
-    }, true);
     document.addEventListener("click", event => {
       if (opensExpandedPlayer(event.target)) {
         event.preventDefault();
@@ -2150,10 +2165,9 @@
       }
       const control = event.target.closest('button,[role="button"]');
       if (control?.matches('[data-testid="search-icon"]')) dismissPlayerPanesForSearch();
-      if (control?.closest(SEARCH_PLAY)) {
-        if (control.closest(SEARCH_DROPDOWN)) closeSearchAfterPlayback(true);
-        else if (control.closest("#main-view")) closeSearchAfterPlayback();
-      }
+      if (control?.matches(SEARCH_PLAY) && control.closest(SEARCH_DROPDOWN)) closeSearchSuggestions();
+      if(event.isTrusted&&control?.matches(SEARCH_PLAY+',[data-testid="control-button-playpause"],[data-testid="play-pause-button"]'))
+        checkPlaybackStart(control);
       scheduleScan();
     }, true);
     window.addEventListener("onlyfy:car-library-open",()=>{

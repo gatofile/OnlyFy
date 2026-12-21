@@ -545,7 +545,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             for(MediaBrowser.MediaItem item:items)if(item.getMediaId().startsWith(CarBrowseBridge.PLAY)){list=item.getMediaId().substring(CarBrowseBridge.PLAY.length());break;}
             final String playableList=list;
             final boolean artistPending=isArtistPage()&&!artistReady;
-            final boolean listControls=!tabs && !artistPending && playableList!=null && budget>=4;
+            final boolean listControls=!tabs && !artistPending && playableList!=null && budget>=3;
             if(listControls)budget=Math.max(1,budget-2);
             if(artistPending)budget=Math.max(0,budget-1);
             List<MediaBrowser.MediaItem> display=catalogRows();
@@ -643,17 +643,20 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     if(value.isEmpty()&&!query.isEmpty())submit("");
                 }
             }).setSearchHint("Songs, artists, albums").setInitialSearchText(query).setShowKeyboardByDefault(reopenSearchKeyboard);
-            if(!query.isEmpty())b.setActionStrip(new ActionStrip.Builder()
-                .addAction(new Action.Builder().setTitle("Clear").setOnClickListener(this::clearSearch).build()).build());
+            ActionStrip.Builder actions=new ActionStrip.Builder();
+            if(!query.isEmpty())
+                actions.addAction(new Action.Builder().setTitle("Clear").setOnClickListener(this::clearSearch).build());
+            if(session.controller!=null)
+                actions.addAction(new Action.Builder().setIcon(icon(getCarContext(),R.drawable.ic_car_now_playing))
+                    .setOnClickListener(session::player).build());
+            if(!query.isEmpty()||session.controller!=null)b.setActionStrip(actions.build());
             if(loading||playPending)return b.setLoading(true).build();
             ItemList.Builder list=new ItemList.Builder();
             int budget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,Integer.MAX_VALUE);
             List<MediaBrowser.MediaItem> results=items;
             int count=Math.min(results.size(),budget);
             for(int i=0;i<count;i++)list.addItem(row(results.get(i)));
-            if(count<budget&&session.controller!=null&&(query.isEmpty()||count>0))
-                list.addItem(new Row.Builder().setTitle("Now playing").setImage(session.playingIcon(getCarContext()),Row.IMAGE_TYPE_LARGE).setOnClickListener(session::player).build());
-            else if(session.failed&&count<budget)list.addItem(button("Reconnect",R.drawable.ic_car_home,session::connect));
+            if(session.failed&&count<budget)list.addItem(button("Reconnect",R.drawable.ic_car_home,session::connect));
             list.setOnItemsVisibilityChangedListener((first,last)->{
                 int start=Math.max(0,first),end=Math.min(count,last+4);
                 if(start<end&&visible&&items==results)session.loadArtwork(results.subList(start,end));

@@ -76,6 +76,7 @@ async function test(browser) {
         onDisconnect:{addListener:listener=>window.disconnectPhonePort=listener},
         postMessage:state=>{
           if ("pong" in state) {window.phonePong=state.pong; return;}
+          if(state.playbackStalled){window.phonePlaybackStalled=true;return;}
           window.reportedPhoneMenu=state.menuOpen;
           window.reportedPageReady=state.pageReady;
         }
@@ -112,6 +113,14 @@ async function test(browser) {
   await page.waitForFunction(()=>window.receivePhoneMessage!==window.oldPhoneListener);
   await page.evaluate(()=>window.receivePhoneMessage({type:"probe",id:9,refresh:true}));
   await page.waitForFunction(()=>window.phonePong===9 && window.reportedPageReady);
+  await page.evaluate(()=>{
+    const nativeTimeout=window.setTimeout;
+    window.setTimeout=(callback,delay,...args)=>nativeTimeout(callback,delay===10000?60:delay,...args);
+    window.restorePlaybackTimer=()=>{window.setTimeout=nativeTimeout;};
+  });
+  await page.locator('#play').tap();
+  await page.waitForFunction(()=>window.phonePlaybackStalled);
+  await page.evaluate(()=>window.restorePlaybackTimer());
   assert.equal(await page.locator('#footer-slot').isVisible(),false);
   assert.ok(await page.locator('footer.Root__now-playing-bar').isVisible());
   await page.evaluate(()=>document.querySelectorAll('#ready-heading,#footer-slot,#startup-track').forEach(el=>el.remove()));
@@ -570,8 +579,10 @@ async function test(browser) {
   await searchQueueButton.tap();
   await page.locator('[data-onlyfy-player-pane=queue]').waitFor({state:'hidden'});
   await page.locator('[data-testid=play-button]').tap();
+  assert.equal(await page.evaluate(()=>window.searchPlayback),true);
+  assert.match(page.url(),/\/search\/test$/);
+  await page.getByTestId("home-button").click();
   await page.waitForURL('https://open.spotify.com/');
-  assert.equal(await page.locator('[data-testid=search-input]').count(),0);
   const assertDockInViewport=async()=>{
     const bounds=await page.locator('#global-nav-bar').evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:innerWidth,scrollX:window.scrollX}));
     assert.ok(bounds.left>=-1&&bounds.right>=bounds.width-1&&bounds.right<=bounds.width+1&&bounds.scrollX===0,JSON.stringify(bounds));

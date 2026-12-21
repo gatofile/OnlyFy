@@ -36,6 +36,8 @@ extension_version = '.'.join(str(int(part)) for part in gradle_version.rstrip('b
 # Stable 1.5.49.05 replaces the bundled extension from beta 1.5.49.05b.
 if gradle_version == '1.5.49.05':
     extension_version = '1.5.49.6'
+elif gradle_version == '1.5.49.06b':
+    extension_version = '1.5.49.6.1'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
     assert ext['version'] == extension_version
