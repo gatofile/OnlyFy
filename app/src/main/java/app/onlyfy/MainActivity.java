@@ -71,7 +71,7 @@ public final class MainActivity extends Activity {
         startupWordmark.setContentDescription("OnlyFy");
         startup.addView(startupWordmark, new LinearLayout.LayoutParams(dp(240), dp(64)));
         startupBrandName = new TextView(this);
-        startupBrandName.setText("YeatFy");
+        startupBrandName.setText(R.string.yeatify_name);
         startupBrandName.setTextColor(Color.WHITE);
         startupBrandName.setTextSize(34);
         startupBrandName.setGravity(Gravity.CENTER);
@@ -324,7 +324,7 @@ public final class MainActivity extends Activity {
     }
 
     private void applyBranding(boolean yeat) {
-        String name = yeat ? "YeatFy" : "OnlyFy";
+        String name = yeat ? getString(R.string.yeatify_name) : "OnlyFy";
         startupLogo.setImageResource(yeat ? R.drawable.yeat_photo : R.drawable.loading_logo);
         startupLogo.setContentDescription(yeat ? "Photo of Yeat" : "OnlyFy logo");
         startupBrandName.setVisibility(yeat ? View.VISIBLE : View.GONE);
@@ -525,7 +525,7 @@ public final class MainActivity extends Activity {
         }
         Switch yeatFy = new Switch(this);
         yeatFy.setTag("onlyfy-yeat-fy");
-        yeatFy.setText("YeatFy");
+        yeatFy.setText(R.string.yeatify_name);
         yeatFy.setChecked(isYeatFy());
         styleSettingsSwitch(yeatFy);
         yeatFy.setOnCheckedChangeListener((button,enabled) -> setYeatFy(enabled));

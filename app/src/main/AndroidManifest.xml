@@ -60,7 +60,7 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias android:name=".YeatFyLauncher" android:targetActivity=".MainActivity"
-            android:enabled="false" android:exported="true" android:label="YeatFy" android:icon="@drawable/yeat_photo">
+            android:enabled="false" android:exported="true" android:label="@string/yeatify_name" android:icon="@drawable/yeat_photo">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

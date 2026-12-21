@@ -122,11 +122,12 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> more[0] = activity.settings());
         waitForIdleSync();
         android.widget.Switch yeat = more[0].getWindow().getDecorView().findViewWithTag("onlyfy-yeat-fy");
-        check(yeat != null && !yeat.isChecked(), "YeatFy should default off");
+        check(yeat != null && !yeat.isChecked() && "YeatiFy".contentEquals(yeat.getText()),
+            "YeatiFy should be named correctly and default off");
         checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
         try {
             runOnMainSync(() -> yeat.setChecked(true));
-            checkLauncherBrand(activity, "YeatFy", ".YeatFyLauncher");
+            checkLauncherBrand(activity, "YeatiFy", ".YeatFyLauncher");
         } finally {
             runOnMainSync(() -> { yeat.setChecked(false); more[0].dismiss(); });
         }
@@ -151,7 +152,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         var entry = entries.get(0);
         check(entry.activityInfo.name.endsWith(alias) && label.contentEquals(entry.loadLabel(pm)),
             "Wrong launcher branding for " + label);
-        if ("YeatFy".equals(label)) check(entry.getIconResource() == R.drawable.yeat_photo, "Missing YeatFy photo");
+        if ("YeatiFy".equals(label)) check(entry.getIconResource() == R.drawable.yeat_photo, "Missing YeatiFy photo");
     }
 
     private void checkBetaIndex() {
