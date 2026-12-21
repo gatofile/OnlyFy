@@ -115,6 +115,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         int nextShuffle=modes.optInt("shuffle",-1), nextRepeat=modes.optInt("repeat",-1);
         if(nextShuffle<0||nextShuffle>2)nextShuffle=-1;
         if(nextRepeat<0||nextRepeat>2)nextRepeat=-1;
+        if(nextShuffle<0)nextShuffle=shuffle;
+        if(nextRepeat<0)nextRepeat=repeat;
         if(nextShuffle!=shuffle||nextRepeat!=repeat){
             shuffle=nextShuffle;repeat=nextRepeat;
             if(CarMediaService.connected())PlaybackService.refresh();
@@ -141,10 +143,28 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         try{request.message.put("id",++sequence);}catch(Exception impossible){}
         // Allow the cold browser and extension handshake its own budget. The
         // actual catalog execution deadline starts only when a request is sent.
-        ui.postDelayed(()->{if(pending==request && request.firstSentAt==0)cancel();},50_000L);
+        boolean mode=isMode(request);
+        ui.postDelayed(()->{if(pending==request && request.firstSentAt==0)cancel();},mode?12_000L:50_000L);
         try{app.ensureCarDisplay();flush();}catch(RuntimeException error){cancel();}
-        if(isBrowse(request)||"resume".equals(request.message.optString("action")))
+        if(mode) {
+            ui.postDelayed(()->{
+                if(pending==request&&!request.recovered){
+                    request.recovered=true;
+                    try{app.refreshCarSurface();flush();}
+                    catch(RuntimeException error){cancel();}
+                }
+            },7_000L);
+        } else if(isBrowse(request)||"resume".equals(request.message.optString("action"))) {
             watchForStalledLoad(request,12_000L);
+        }
+    }
+    private boolean isMode(Pending request) {
+        String action=request.message.optString("action");
+        return "shuffle".equals(action)||"repeat".equals(action);
+    }
+    private boolean isCatalogRead(Pending request){
+        String action=request.message.optString("action");
+        return isBrowse(request)||"browsePage".equals(action)||"queueSnapshot".equals(action)||"tabSnapshot".equals(action);
     }
     private boolean isBrowse(Pending request) {
         String action=request.message.optString("action");
@@ -166,7 +186,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         request.sentAt=SystemClock.elapsedRealtime();
         if(request.firstSentAt==0){
             request.firstSentAt=request.sentAt;
-            long budget="resume".equals(request.message.optString("action"))?45_000L:65_000L;
+            long budget=isMode(request)?12_000L:"resume".equals(request.message.optString("action"))?45_000L:65_000L;
             ui.postDelayed(()->{if(pending==request)cancel();},budget);
         }
     }
@@ -261,8 +281,27 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } catch(org.json.JSONException error){callback.accept(null);}
     }
     void toggleMode(String mode,Consumer<JSONObject> callback) {
-        if(!"shuffle".equals(mode)&&!"repeat".equals(mode)){callback.accept(null);return;}
-        requestInternal(mode,"",callback,false);
+        if(app.closing||!CarMediaService.connected()||waiting.size()>=6||
+            (!"shuffle".equals(mode)&&!"repeat".equals(mode))){callback.accept(null);return;}
+        try{
+            Pending toggle=new Pending(new JSONObject().put("action",mode).put("target",""),callback);
+            if(pending!=null&&isCatalogRead(pending)&&pending.expectedRoute.isEmpty()){
+                // A background catalog read may be waiting for rows. Yield to
+                // the transport control, then restart that read with a fresh ID.
+                Pending read=pending;
+                Pending restarted=new Pending(new JSONObject(read.message.toString()),read.callback);
+                restarted.interactiveBrowse=read.interactiveBrowse;
+                pending=null;
+                cancelled=read.message.optInt("id");
+                if(port!=null)try{port.postMessage(wireMessage(cancellation()));}catch(RuntimeException ignored){}
+                waiting.addFirst(restarted);
+            }
+            ArrayDeque<Pending> modes=new ArrayDeque<>();
+            while(!waiting.isEmpty()&&isMode(waiting.peekFirst()))modes.addLast(waiting.removeFirst());
+            waiting.addFirst(toggle);
+            while(!modes.isEmpty())waiting.addFirst(modes.removeLast());
+            runNext();
+        }catch(org.json.JSONException error){callback.accept(null);}
     }
     // Gecko native callbacks accept a flat JSON object reliably. Nested context
     // and pagination objects must cross the callback as a serialized payload.
@@ -312,8 +351,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(!ready||port==null||pending==null||pending.sentAt!=0)return;
         if(!pending.previousDocument.isEmpty()&&pending.previousDocument.equals(portDocument))return;
         if(!pending.expectedRoute.isEmpty()&&!sameRoute(pending.expectedRoute,portRoute))return;
+        if(isMode(pending)&&!pending.document.isEmpty()&&!pending.document.equals(portDocument))return;
         try{
-            markSent(pending,portDocument);port.postMessage(wireMessage(pending.message));
+            port.postMessage(wireMessage(pending.message));markSent(pending,portDocument);
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+pending.message.optString("action")+" on port");
         }
         catch(RuntimeException ignored){pending.sentAt=0;}
@@ -324,7 +364,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(data.optBoolean("ready")){
             portDocument=data.optString("documentId");
             portRoute=data.optString("route",route(from));
-            updateModes(data);ready=true;flush();CarMediaService.bridgeReady();return;
+            if(pending==null||!isMode(pending))updateModes(data);
+            ready=true;flush();CarMediaService.bridgeReady();return;
         }
         response(data);
     }
@@ -414,10 +455,11 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         }
         // Keep a pending toggle atomic. The actual result updates the icon;
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
-        if(pending==null || !("shuffle".equals(pending.message.optString("action"))||"repeat".equals(pending.message.optString("action"))))updateModes(data);
+        if(pending==null||!isMode(pending))updateModes(data);
         Pending request=pending;
         if(request==null || !request.previousDocument.isEmpty()&&request.previousDocument.equals(data.optString("documentId")) ||
             !request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return idlePoll();
+        if(isMode(request)&&!request.document.isEmpty()&&!request.document.equals(data.optString("documentId")))return idlePoll();
         long now=SystemClock.elapsedRealtime();
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>1200)){
             markSent(request,data.optString("documentId"));

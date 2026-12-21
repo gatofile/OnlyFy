@@ -91,19 +91,26 @@
     const fallback=name==="shuffle" ?
       'button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[title*="aleat" i],button[aria-label*="baralh" i]' :
       'button[aria-label*="repeat" i],button[title*="repeat" i],button[aria-label*="repet" i],button[title*="repet" i]';
-    const player=document.querySelector?.('[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar');
+    const playerSelector='[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar';
+    const player=document.querySelector?.(playerSelector);
     const primary=name==="shuffle"?'[data-testid="control-button-shuffle"]':'[data-testid="control-button-repeat"]';
-    const choices=[player?.querySelector?.(primary),document.querySelector(primary),player?.querySelector?.(specific),player?.querySelector?.(fallback)];
+    const choices=new Set([
+      ...(document.querySelectorAll?.(primary)||[]),document.querySelector(primary),
+      ...(player?.querySelectorAll?.(specific+","+fallback)||[]),player?.querySelector?.(specific),player?.querySelector?.(fallback)
+    ]);
+    let unpainted=null;
     for(let b of choices){
       if(!b)continue;
       if(b.matches && !b.matches('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
       if(b && !b.closest?.('[data-testid="action-bar"],[data-testid="album-header"],[data-testid="playlist-header"]') && typeof b.click==="function" && !b.disabled && b.getAttribute?.("aria-disabled")!=="true"){
         const title=(b.getAttribute("aria-label")||b.getAttribute("title")||"");
         if(name==="shuffle" && /shuffle play|play shuffled|reproduzir.*aleat/i.test(title))continue;
-        return b;
+        if(b.closest?.('[hidden],[aria-hidden="true"]'))continue;
+        if(!b.getClientRects||b.getClientRects().length)return b;
+        unpainted ||= b;
       }
     }
-    return null;
+    return unpainted;
   }
   function mode(name,b=modeButton(name)) {
     if(!b)return -1;
@@ -126,8 +133,16 @@
   }
   const modes=()=>({shuffle:mode("shuffle"),repeat:mode("repeat")});
   async function toggleMode(name,token){
-    const button=modeButton(name), before=mode(name);
-    if(!button || token.cancelled)return {ok:false};
+    // Spotify can replace its transport when the phone view is handed to
+    // Android Auto. Wait for the real, enabled control before spending the tap.
+    const mountedBy=Date.now()+4200;
+    let button=modeButton(name);
+    while(!button&&!token.cancelled&&Date.now()<mountedBy){
+      await sleep(150);
+      button=modeButton(name);
+    }
+    if(!button||token.cancelled)return {ok:false};
+    const before=mode(name,button);
     const signature=b=>[b?.getAttribute("aria-label"),b?.getAttribute("title"),b?.getAttribute("aria-pressed"),b?.getAttribute("aria-checked"),b?.getAttribute("data-active"),b?.getAttribute("data-state")].join("|");
     const prior=signature(button);
     button.click();

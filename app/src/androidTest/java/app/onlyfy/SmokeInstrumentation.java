@@ -574,6 +574,17 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->carController.getPlaybackState().getPosition()>=6500,"Seek control did not reach player");
             carController.getTransportControls().pause();
             await(()->!app.playing,"Car pause did not reach selected track");
+            java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> interruptedBrowse=new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(()->{
+                app.carBrowse.requestLatestBrowse("browse","library",interruptedBrowse::set);
+                app.carBrowse.toggleMode("shuffle",response->{});
+                app.carBrowse.toggleMode("repeat",response->{});
+            });
+            await(()->app.carBrowse.shuffleMode()==1&&app.carBrowse.repeatMode()==1,
+                "Headless Shuffle and Loop did not wait for the temporarily disabled transport");
+            await(()->interruptedBrowse.get()!=null && interruptedBrowse.get().optBoolean("ok"),
+                "Mode actions interrupted Library browsing");
+            check(!app.playing&&app.activity.get()==null,"Mode controls resumed audio or required a phone Activity");
             carController.getTransportControls().play();
             await(()->app.playing,"Car resume did not reach selected track");
             java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> browseDuringPlayback=new java.util.concurrent.atomic.AtomicReference<>();

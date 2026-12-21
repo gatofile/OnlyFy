@@ -207,6 +207,13 @@ public final class FyApp extends Application {
         return true;
     }
 
+    void refreshCarSurface(){
+        if(closing||!carRequested)return;
+        MainActivity phone=activity.get();
+        if(phone==null||!phone.isPhoneVisible())releaseCarDisplay();
+        ensureCarDisplay();
+    }
+
     private void activateCarBrowser() {
         session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
         session.setActive(true);
