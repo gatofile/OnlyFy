@@ -1,138 +1,57 @@
 # OnlyFy
 
-OnlyFy is an independent Android app for Spotify's web player. It always loads Spotify with a **desktop user agent**. On phones, users can optionally enable a responsive layout without switching to Spotify's mobile website.
+OnlyFy is an independent Android app that runs Spotify’s desktop web player in GeckoView. It adds a phone-friendly layout, background playback with Android media controls, and a native Android Auto interface. Sign in with your existing Spotify account.
 
-## Mobile layout
+[Download the latest stable APK](https://github.com/gatofile/OnlyFy/releases/latest) · [Browse all releases](https://github.com/gatofile/OnlyFy/releases) · [Report an issue](https://github.com/gatofile/OnlyFy/issues)
 
-Tap the profile picture and switch **Mobile layout** on or off.
+## Install
 
-- **Off (default):** Spotify's original desktop layout, with no OnlyFy layout overrides.
-- **On:** fits Spotify’s original desktop web controls to the phone. Use the top navigation for Home, Search and Library. Spotify’s Lyrics and Queue buttons open their panels between the navigation and player.
+1. Download OnlyFy from the latest GitHub release. Use the **standard APK** if you’re unsure which to pick. The **ARM64 APK** is smaller and requires an ARM64 Android device.
+2. Open the APK and follow Android’s installation prompts. You may need to allow installs from the app that opened the APK.
+3. Open OnlyFy and sign in to Spotify. Install updates over the existing copy to keep your sign-in and settings.
 
-The preference is saved on the device. Spotify's desktop site and desktop user agent remain in use in both modes.
+**Requirements** — Android 8.0 or newer, an internet connection, and a Spotify account.
 
-## Download and install
+## Phone player
 
-Download the single APK from the [latest GitHub release](https://github.com/gatofile/OnlyFy/releases/latest).
+- **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. If loading stalls, the screen offers **Tap to retry**.
+- **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. Turn it off in **OnlyFy settings** to use the desktop layout.
+- **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, and a song-options menu.
+- **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
+- **More settings** includes uBlock Origin settings, Spotify link setup, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
 
-Android 8.0+ is required. Install over the existing app to preserve sign-in. Version 1.3.0.3 offers the upgrade in the app and opens the browser for the APK. Version 1.3.0.1 needs a manual download.
+To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure links**, then enable **Open supported links** for the Spotify domains Android lists. If the official Spotify app opens those links instead, disable its supported-link handling in Android settings. OnlyFy also handles standard `spotify:` content links.
 
-## Open shared Spotify links (1.3.4 and later)
+## Android Auto
 
-OnlyFy supports `open.spotify.com`, `spotify.link`, `spotify.app.link` and standard `spotify:` content links, whether OnlyFy is already running or closed.
+1. While parked, sign in to Spotify in OnlyFy on your phone.
+2. Connect your phone to Android Auto and select **OnlyFy** from the car’s media apps.
+3. Use **Home** for recommendations, **Library** for your saved items in one list, **Search** to find music, and **Queue** for upcoming tracks. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported.
 
-On Android 12 and newer, Spotify owns the web domains, so Android requires you to approve them manually once. The first time you open OnlyFy 1.3.4, tap **Activate links** on the one-time setup prompt to open Android's settings. You can reopen it later by long-pressing the OnlyFy icon and choosing **Settings → Open Spotify links → Activate links**. Then turn on **Open supported links** and select the available Spotify domains (on some devices: App info → Open by default). If the official Spotify app has claimed the domains, turn off its supported links first. Some apps that use their own embedded browser may require choosing Open in external app.
+Available buttons, artwork placement, and list sizes depend on the Android Auto host. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
 
-## Android Auto (1.4.0.0 and later)
+OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help with the legacy media entry. Android Auto applies separate eligibility rules to the newer car interface. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)
 
-OnlyFy exposes the native Android Auto media interface through a media browser connected to its existing Android media session. While parked, sign in to OnlyFy and start a song on your phone. Connect to Android Auto, then select OnlyFy in the car's media apps. The car can show the current track, artist and artwork and control play/pause, stop, next/previous and seeking when those actions are supported by the web player.
+## Updates
 
-OnlyFy is distributed as a GitHub APK, not a Play Store automotive app. If it does not appear in the Android Auto launcher, follow Google's [developer-mode and unknown sources testing instructions](https://developer.android.com/training/cars/testing#unknown-sources) while parked, then reconnect Android Auto. Only enable the testing option for APKs you trust.
+Open **OnlyFy settings** from Spotify’s profile menu.
 
-This first car integration browses the current playback session, not the complete Spotify catalog or library. A cold car connection does not launch a phone Activity, sign in, or start audio automatically; prepare music on your phone while parked first. Swiping OnlyFy away stops playback. Android Auto support is distinct from a standalone Android Automotive OS app.
+| Setting | Default | What it does |
+| --- | --- | --- |
+| **Automatically check for updates** | On | Checks GitHub during startup. If an update is ready when loading finishes, OnlyFy offers it then. A slow result can be shown at the next launch. |
+| **Beta updates** | Off | Includes GitHub pre-releases when enabled. Stable releases remain available with this setting off. |
+| **Check for updates** | Manual | Checks the selected channel even when automatic checks are off. |
 
-## Updates in 1.3.0.4 and later
+OnlyFy asks before downloading, verifies the APK’s checksum, package, version, and signing certificate, then hands installation to Android for confirmation.
 
-OnlyFy checks GitHub when opened or resumed, at most once every five minutes. Long-press the launcher icon and choose **Settings → Check for updates** to check immediately. Downloads stay in OnlyFy. The app verifies the checksum, package, version and signer before offering installation.
+## Spotify account and playback
 
-To download future updates automatically, choose **Settings → Automatic updates → Download automatically on unmetered networks**. By default the app asks first. Android may ask you to allow installations from OnlyFy and confirms the update. If you leave the app or interrupt a download, check again after reopening it.
+OnlyFy is unaffiliated with Spotify. Your Spotify account determines access to content and features, and audio quality follows Spotify’s web player. Premium features require the corresponding Spotify subscription. The app includes the uBlock Origin WebExtension and stores your Spotify sign-in in its local browser profile.
 
-## Features
+## Build and license
 
-- Persistent Spotify web sign-in
-- uBlock Origin content blocking
-- Background playback and Android lock-screen media controls
-- Optional responsive layout switch in Spotify's profile menu
-- Dark browser canvas
-- Optional warning about conflicts with the official Spotify Android app
-- In-app update checks from GitHub
+The app uses Java 17, Gradle, and Mozilla GeckoView. Its Android package is `app.onlyfi`. For the version shipped in a GitHub release, check out that release’s tag.
 
-OnlyFy uses Spotify's web player, so available streaming quality and features are subject to Spotify's web-player limits. It does not unlock Premium, offline downloads or account restrictions.
+Install JDK 17 and Android SDK Platform 37.2, then run `./gradlew :app:assembleRelease`. On Windows, run `.\gradlew.bat :app:assembleRelease`. The local release APK is unsigned by default.
 
-## Technical details
-
-| Component | Technology |
-| --- | --- |
-| App code | Java 17 |
-| Browser engine | Mozilla GeckoView 160 |
-| Content blocker | uBlock Origin 1.76.0 WebExtension |
-| Build system | Gradle / Android Gradle Plugin |
-| Package | `app.onlyfi` |
-
-## Build from source
-
-Install JDK 17 or later and Android SDK Platform 37.2. Run:
-
-```sh
-./gradlew :app:assembleRelease
-```
-
-On Windows, use `gradlew.bat`.
-
-## License
-
-The application source is licensed under the [GNU GPL v3](LICENSE). See [Third-party notices](THIRD_PARTY_NOTICES.txt) for bundled components and their licenses.
-
-## About
-
-OnlyFy is an independent app, unaffiliated with Spotify.
-
-## Experimental 1.4.1 direct browser projection
-
-This prerelease asks the car host to launch the existing `MainActivity` as a
-parked browser, using the ordinary `CAR_LAUNCHER` and `APP_BROWSER` intent
-categories. The actual GeckoView and signed-in Spotify session are reused.
-There is no screen capture, alternate web player, game classification, or
-override of driver-distraction restrictions.
-
-Google officially supports only games as projected parked activities on
-Android Auto; web browsers are supported as parked apps on Android Automotive
-OS. Therefore Android Auto may omit or reject the experimental browser entry.
-Test only while parked. The existing native media integration remains available.
-
-Install the signed prerelease manually. It does not replace the stable
-automatic-update feed. Android normally prevents installing older version
-codes over a newer app, so reverting to 1.4.0.08 may require uninstalling
-the test build (which can remove local sign-in and settings).
-
-## Experimental 1.4.1b — browser only
-
-This prerelease removes the native Android Auto media-browser declaration and the background web-to-car catalog bridge. The genuine parked browser launcher is the only requested car entry. If Android Auto rejects it, OnlyFy will not appear in the car launcher at all. The phone player and Android media notification remain supported. Test only while parked.
-
-Beta updates is an opt-in setting (off by default); when on, checks compare the newest eligible prerelease metadata with the stable update feed by Android versionCode. Turning it off leaves stable checks only, and the automatic updates setting independently controls checks on app open. The 1.4.1b test build is a prerelease, never the default stable feed.
-
-## Experimental 1.4.1.01b — reset to native media player
-
-This beta restores the Android Auto media service. It has only one Player entry
-and the car's native Now Playing display, with real artwork, title, artist,
-play/pause, next/previous and seek when supported by Spotify. No projected
-browser, Home, Library, Search or catalog synchronization. Connecting the car
-does not start music. Pressing Play resumes an existing track or opens the
-signed-in web player privately and selects an actual song/album/playlist.
-Cold starts still depend on Spotify loading and a valid signed-in account.
-Only the Android Auto host controls the final layout. Use Beta updates in
-OnlyFy settings to receive this prerelease; the stable feed is unchanged.
-
-## Experimental 1.4.1.02b — Now Playing and playback modes
-
-Removes the Player folder and active song list; the native media session
-continues to supply Now Playing. A direct, playable root item is offered only
-when idle as a cold-Play fallback for hosts that support it. Shuffle and Loop
-(custom actions in that order) reflect and change the Spotify player controls.
-Repeat cycles off, all and one. The host chooses the actual placement, order,
-overflow menu and first screen. No new browse tabs or browser projection.
-Beta opt-in only.
-
-
-## Stable 1.5.00 — native Android Auto
-
-Promotes the working 1.4.1.02b implementation without the 1.4.1.03b
-experimental template. The phone playback and native car player are unchanged
-apart from release version metadata. The newer app and extension versions allow
-an in-place update from both previous stable and beta builds. Stable updates
-are available even with Beta updates disabled. Android Auto still determines
-which controls appear and whether it initially displays the browse surface.
-
-## Experimental 1.5.01b — Android Auto library
-
-Adds native browse tabs for Home, Library (playlists, artists, albums and liked songs), Search and Queue. Browsing requests read rendered Spotify web controls, with a bounded in-memory cache; the existing GeckoView player is retained. The host chooses which categories and search controls are shown. Sign in on the phone first. Catalog navigation can be slow or incomplete on cold starts or if Spotify changes its site; some content requires a page navigation and may interrupt audio. No account restrictions are changed. This build is a prerelease; enable Beta updates to opt in.
+[GNU GPL v3](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
