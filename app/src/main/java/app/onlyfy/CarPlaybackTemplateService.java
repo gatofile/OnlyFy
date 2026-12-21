@@ -2,6 +2,7 @@ package app.onlyfy;
 
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.media.ThumbnailUtils;
 import android.net.Uri;
 import android.os.Build;
@@ -144,7 +145,9 @@ public class CarPlaybackTemplateService extends CarAppService {
                             controller.registerCallback(playerChanges,ui);
                             PlaybackService.refresh();
                             changed();
-                            if (openPlayerWhenConnected) player();
+                            if (openPlayerWhenConnected) ui.post(() -> {
+                                if (!closed && openPlayerWhenConnected && controller != null) player();
+                            });
                         } catch(Exception error) { unavailable(); }
                     }
                     @Override public void onConnectionFailed(){unavailable();}
@@ -160,6 +163,7 @@ public class CarPlaybackTemplateService extends CarAppService {
             else top.invalidate();
         }
         void player() {
+            if (closed) return;
             if (controller == null) {
                 openPlayerWhenConnected = true;
                 if (failed) connect();
@@ -206,8 +210,20 @@ public class CarPlaybackTemplateService extends CarAppService {
         }
     }
 
-    static Action playbackAction(Runnable callback) {
-        return new Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener(callback::run).build();
+    static Action playbackAction(Runnable callback,Bitmap cover) {
+        if(cover==null)return new Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener(callback::run).build();
+        int red=0,green=0,blue=0;
+        int edge=cover.getWidth()-1;
+        for(int i=0;i<8;i++){
+            int offset=i*edge/7;
+            for(int pixel:new int[]{cover.getPixel(offset,0),cover.getPixel(offset,edge),
+                cover.getPixel(0,offset),cover.getPixel(edge,offset)}){
+                red+=Color.red(pixel);green+=Color.green(pixel);blue+=Color.blue(pixel);
+            }
+        }
+        int border=Color.rgb(red/32,green/32,blue/32);
+        return new Action.Builder().setIcon(new CarIcon.Builder(IconCompat.createWithBitmap(cover)).build())
+            .setBackgroundColor(CarColor.createCustom(border,border)).setOnClickListener(callback::run).build();
     }
 
     private static CarIcon icon(CarContext c,int res) {
@@ -465,9 +481,12 @@ public class CarPlaybackTemplateService extends CarAppService {
         }
         private SectionedItemTemplate.Builder sectionTemplate() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
-            // Car API 9+ supplies its own persistent playback entry.
-            if(session.controller!=null&&getCarContext().getCarAppApiLevel()<9)
-                b.addAction(playbackAction(session::player));
+            Bitmap cover=session.currentArtwork();
+            if(session.controller!=null&&(cover!=null||getCarContext().getCarAppApiLevel()<9))
+                b.addAction(playbackAction(session::player,cover));
+            else if(session.controller!=null)
+                b.addAction(new Action.Builder().setIcon(icon(getCarContext(),R.drawable.ic_car_now_playing))
+                    .setOnClickListener(session::player).build());
             return b;
         }
         private List<MediaBrowser.MediaItem> catalogRows(){

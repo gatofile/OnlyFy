@@ -400,11 +400,24 @@
     const home=document.querySelector('[data-testid=home-button]');
     if(currentToken?.cancelled) return false;
     if(target==="/" && home) home.click();
+    else if(currentToken?.preservePlayback && target.startsWith("/artist/")){
+      const node=link||[...document.querySelectorAll('[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]')]
+        .find(node=>itemPath(node)===target && !node.closest(trackRows+","+playSelector));
+      if(!node)throw new NavigationNeeded(target);
+      clickArtist(node);
+    }
     else if(link) link.click();
     else throw new NavigationNeeded(target);
     if(await waitFor(()=>sameRoute(route(),target),3200)) return true;
     if(sameRoute(route(),target)) return true;
     throw new NavigationNeeded(target);
+  }
+  function clickArtist(node) {
+    // Let Spotify handle its client-side link but block a bare anchor reload.
+    const preventReload=event=>{if(node.contains(event.target))event.preventDefault();};
+    window.addEventListener("click",preventReload);
+    try { node.click(); }
+    finally { window.removeEventListener("click",preventReload); }
   }
   function surfaceReady(target){
     if(!sameRoute(route(),target)||!main()||document.readyState==="loading")return false;
@@ -729,7 +742,10 @@
     if(!saved)return "";
     const kind=target.split("/")[2];
     const resolved=saved.resolved;
-    if(resolved&&path(resolved)){if(!sameRoute(route(),resolved))throw new NavigationNeeded(resolved);return resolved;}
+    if(resolved&&path(resolved)){
+      if(sameRoute(route(),resolved))return resolved;
+      if(!currentToken?.preservePlayback||kind!=="artist")throw new NavigationNeeded(resolved);
+    }
     const row=await getLocal(target);
     if(!row?.isConnected)return "";
     const heading=main()?.querySelector?.('h1,[data-testid="entity-title"]');
@@ -739,7 +755,11 @@
     const parents=[];for(let n=row;n&&parents.length<6;n=n.parentElement)parents.push(n);
     const links=[...parents,...candidates(row)].filter(Boolean);
     const direct=links.map(itemPath).find(p=>p.startsWith("/"+kind+"/"));
-    if(direct){saved.resolved=direct;if(!sameRoute(route(),direct))throw new NavigationNeeded(direct);return direct;}
+    if(direct){
+      saved.resolved=direct;
+      if(sameRoute(route(),direct))return direct;
+      if(!currentToken?.preservePlayback||kind!=="artist")throw new NavigationNeeded(direct);
+    }
     const before=route(),oldRoot=main(),oldText=oldRoot?.textContent;
     const titleNode=leafTexts(row).find(x=>x.text===saved.title)?.el;
     const clickable=el=>{
@@ -750,7 +770,9 @@
     const targets=[...new Set([titleNode?.closest?.('button,[role=button],a[href]'),...parents.filter(el=>el.matches?.('[role=row],[role=button],[role=listitem],[tabindex="0"]')),titleNode,row,...(row.querySelectorAll?.('a[href],[role=button],[tabindex="0"],img')||[])].filter(clickable))];
     for(const node of targets.slice(0,5)){
       if(currentToken?.cancelled)return "";
-      node.scrollIntoView?.({block:"nearest"});node.click();
+      node.scrollIntoView?.({block:"nearest"});
+      if(currentToken?.preservePlayback&&kind==="artist")clickArtist(node);
+      else node.click();
       // Route confirmation and loading track rows are deliberately separate.
       const opened=await waitFor(()=>{const p=path(route());return p.startsWith("/"+kind+"/")&&p!==before?p:null;},2300);
       if(opened){previousSurface={target:opened,root:oldRoot,text:oldText};saved.resolved=opened;const current=localRows.get(target);if(current)current.resolved=opened;return opened;}
@@ -1036,10 +1058,13 @@
       }
       if(request.action==="browse"||request.action==="browsePage"){
         const listed=path(target);
-        // For a known library URI, bypass the sidebar overlay's SPA click
-        // and load the normal Spotify page directly in the existing session.
-        if(listed&&detailPath(listed)&&["library","playlists","albums","artists"].includes(request.entry?.source)&&!sameRoute(route(),listed))
-          throw new NavigationNeeded(listed);
+        if(listed&&detailPath(listed)&&["library","playlists","albums","artists"].includes(request.entry?.source)&&!sameRoute(route(),listed)){
+          // An artist link may only mount after opening the sidebar filter.
+          if(token.preservePlayback&&listed.startsWith("/artist/")){
+            if(!candidates(document).some(node=>itemPath(node)===listed))
+              await libraryBrowse("artists",null,false);
+          }else throw new NavigationNeeded(listed);
+        }
         nextCursor=null;
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
@@ -1062,7 +1087,9 @@
       const browsingSearch=request.action==="searchBrowse";
       const browsingHome=request.action==="browse"&&request.target==="home";
       // Reloading the document also tears down Spotify's active player.
-      if(token.preservePlayback&&(browsingSearch||browsingHome))return {ok:false,preservePlayback:true};
+      const browsingArtist=(request.action==="browse"||request.action==="browsePage") &&
+        /^\/(?:onlyfy-local\/)?artist\//.test(request.target);
+      if(token.preservePlayback&&(browsingSearch||browsingHome||browsingArtist))return {ok:false,preservePlayback:true};
       return {ok:false,redirect:error.target};
     }
     finally{currentToken=null;}

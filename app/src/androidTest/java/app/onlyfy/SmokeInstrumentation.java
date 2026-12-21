@@ -446,6 +446,21 @@ public final class SmokeInstrumentation extends Instrumentation {
             listResult.set(null);
             runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
             await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==0 && carHasTitle("Car song"),"Normal Play must start first song and disable shuffle");
+            listResult.set(null);
+            runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/artist/testartist","library",listResult::set));
+            await(()->CarBrowseBridge.items(listResult.get()).stream().anyMatch(item->
+                "Artist song".contentEquals(item.getDescription().getTitle())),"Artist page did not open during playback");
+            check(app.playing&&carHasTitle("Car song"),"Opening an artist page interrupted the current song");
+            java.util.concurrent.atomic.AtomicReference<android.media.browse.MediaBrowser.MediaItem> currentItem =
+                new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(() -> carBrowser.getItem(CarMediaService.CURRENT, new android.media.browse.MediaBrowser.ItemCallback() {
+                @Override public void onItemLoaded(android.media.browse.MediaBrowser.MediaItem item) {
+                    currentItem.set(item);
+                }
+            }));
+            await(() -> currentItem.get()!=null &&
+                "Car song".contentEquals(currentItem.get().getDescription().getTitle()),
+                "Android Auto could not load the current song");
 
             await(()->hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"library","Library",false),"Missing native Library tab");
             await(()->carController.getPlaybackState().getCustomActions().size()==2,"Missing shuffle and loop buttons");
@@ -534,17 +549,21 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     private void checkCarTemplateModels() {
         runOnMainSync(()->{
-            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{});
+            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{},null);
             check(action.getType()==androidx.car.app.model.Action.TYPE_MEDIA_PLAYBACK && action.getOnClickDelegate()!=null,
                 "Use the host media playback action with the app callback");
             androidx.car.app.model.CarIcon icon=new androidx.car.app.model.CarIcon.Builder(
                 androidx.core.graphics.drawable.IconCompat.createWithResource(getTargetContext(),R.drawable.ic_car_now_playing)).build();
-            check(action.getIcon()==null,"The host supplies the media playback action icon");
+            android.graphics.Bitmap cover=android.graphics.Bitmap.createBitmap(16,16,android.graphics.Bitmap.Config.ARGB_8888);
+            androidx.car.app.model.Action withCover=CarPlaybackTemplateService.playbackAction(()->{},cover);
+            check(withCover.getType()==androidx.car.app.model.Action.TYPE_CUSTOM &&
+                withCover.getIcon()!=null && withCover.getOnClickDelegate()!=null,
+                "The bottom shortcut must have an artwork icon and a click callback");
             androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
             androidx.car.app.model.SectionedItemTemplate populated=new androidx.car.app.model.SectionedItemTemplate.Builder()
-                .addAction(action).setScrollStatePersistenceStrategy(androidx.car.app.model.SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP)
+                .addAction(withCover).setScrollStatePersistenceStrategy(androidx.car.app.model.SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP)
                 .addSection(new androidx.car.app.model.RowSection.Builder().setTitle("Music").addItem(row).build()).build();
             androidx.car.app.model.Row largeCover=new androidx.car.app.model.Row.Builder().setTitle("Now playing")
                 .setImage(icon,androidx.car.app.model.Row.IMAGE_TYPE_LARGE).setOnClickListener(()->{}).build();

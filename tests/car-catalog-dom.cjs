@@ -134,6 +134,15 @@ const {chromium}=require("playwright-core");
    assert.ok(stable.items.some(row=>row.path==="/artist/juice"),"Artists remain available when reopening Library");
  }
  await page.evaluate(()=>openEntity('/'));
+ const artistWhilePlaying=await page.evaluate(()=>onlyfyCatalog({
+   action:"browse",target:"/artist/juice",entry:{source:"library"}
+ },{preservePlayback:true}));
+ assert.ok(artistWhilePlaying.items.some(item=>item.title==="Lucid Dreams"));
+ await page.evaluate(()=>openEntity('/'));
+ const missingArtistWhilePlaying=await page.evaluate(()=>onlyfyCatalog({
+   action:"browse",target:"/artist/missing",entry:{source:"library"}
+ },{preservePlayback:true}));
+ assert.deepEqual(missingArtistWhilePlaying,{ok:false,preservePlayback:true});
  let artist=await req("browse","/artist/juice");
  assert.deepEqual(artist.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
  assert.ok(artist.items.filter(x=>!x.playAll).every(x=>x.path.includes("/track/")));

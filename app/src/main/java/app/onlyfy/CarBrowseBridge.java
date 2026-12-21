@@ -299,8 +299,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         }
         String redirect=data.optString("redirect");
         String action=request.message.optString("action");
+        String target=request.message.optString("target");
         boolean browsingWithoutPlayback="searchBrowse".equals(action)||
-            ("browse".equals(action)&&"home".equals(request.message.optString("target")));
+            (("browse".equals(action)||"browsePage".equals(action))&&
+                ("home".equals(target)||target.startsWith("/artist/")||target.startsWith("/onlyfy-local/artist/")));
         if(app.playing&&browsingWithoutPlayback)redirect="";
         if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;

@@ -140,20 +140,23 @@
     }
     return {ok:false};
   }
+  function shuffleMatches(wanted, actual) {
+    return wanted===1 ? actual===1 || actual===2 : actual===wanted;
+  }
   async function setShuffle(wanted,token,waitForControl=false){
     if(waitForControl){
       const until=Date.now()+3500;
-      while(!token.cancelled && !modeButton("shuffle") && Date.now()<until)await sleep(150);
+      while(!token.cancelled && mode("shuffle")<0 && Date.now()<until)await sleep(150);
     }
     for(let i=0;i<3 && !token.cancelled;i++){
       const before=mode("shuffle");
-      if(before===wanted)return true;
-      if(!modeButton("shuffle"))return false;
+      if(shuffleMatches(wanted,before))return true;
+      if(before<0)return false;
       const result=await toggleMode("shuffle",token);
       if(!result.ok)return false;
     }
     const after=mode("shuffle");
-    return !token.cancelled && after===wanted;
+    return !token.cancelled && shuffleMatches(wanted,after);
   }
   // The context action bar has its own shuffle switch (separate from
   // the bottom transport). Restrict it to the selected music page.
@@ -246,7 +249,7 @@
       ? await confirmShuffledList(prepared.listPath,before,token)
       : await confirmList({...prepared,...result},token);
     if(!confirmed)return {ok:false,requested:true,reason:"playback_not_confirmed"};
-    if(shuffled)return {...result,modeApplied:mode("shuffle")===1};
+    if(shuffled)return {...result,modeApplied:shuffleMatches(1,mode("shuffle"))};
     const contextApplied=await setContextShuffle(0,token);
     const globalApplied=mode("shuffle")>=0?await setShuffle(0,token,true):null;
     const modeApplied=(contextApplied===true||globalApplied===true||(contextApplied===null&&globalApplied===null))&&globalApplied!==false;
