@@ -285,7 +285,7 @@ jobs:
           echo "$(jq -r .sha256 update.json)  OnlyFy-1.5.46b.apk" | sha256sum -c -
           gh release create v1.5.46b OnlyFy-1.5.46b.apk OnlyFy-1.5.46b-arm64.apk update.json --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "OnlyFy 1.5.46b" \
-            --notes "Android Auto’s Now Playing shortcut opens the current song directly. Shuffle Play selects regular Shuffle, and Play turns off both shuffle modes."
+            --notes "Restored the Android Auto Now Playing shortcut and screen from 1.5.40b. Shuffle Play selects regular Shuffle, and Play turns off both shuffle modes."
 
       - name: Verify prerelease does not replace stable
         env:

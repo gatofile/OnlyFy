@@ -38,8 +38,8 @@ print('PASS: no Player folder; custom actions ordered shuffle then loop')
 
 assert 'requestLatestBrowse' in template
 assert 'MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK' in template
-assert 'currentSongAction(session::currentSong,cover,shortcutIcon)' in template
-assert 'manager.push(new CurrentSongScreen(this))' in template
+assert 'playbackAction(session::player,cover)' in template
+assert 'new Action.Builder(Action.MEDIA_PLAYBACK)' in template
 assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
 assert 'CarBrowseBridge.LIBRARY_FILTERS' not in template
