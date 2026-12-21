@@ -21,6 +21,8 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private LinearLayout startup;
     private TextView startupStatus;
+    private ProgressBar startupProgress;
+    private int startupPageProgress=-1;
     private ImageView startupLogo, startupWordmark;
     private TextView startupBrandName;
     private boolean fullscreen, showingOptions, mobileLayout;
@@ -84,13 +86,25 @@ public final class MainActivity extends Activity {
         startupBrandName.setTypeface(null, android.graphics.Typeface.BOLD);
         startup.addView(startupBrandName, new LinearLayout.LayoutParams(-1, dp(64)));
         applyBranding(isYeatFy());
+        startupProgress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        startupProgress.setTag("onlyfy-startup-progress");
+        startupProgress.setContentDescription("Spotify page loading progress");
+        startupProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.brand_blue)));
+        startupProgress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.brand_blue)));
+        startupProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff303840));
+        startupProgress.setIndeterminate(true);
+        LinearLayout.LayoutParams progressSize = new LinearLayout.LayoutParams(dp(220),dp(8));
+        progressSize.topMargin=dp(22);
+        startup.addView(startupProgress,progressSize);
         startupStatus = new TextView(this);
+        startupStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         startupStatus.setTextColor(Color.rgb(148,158,168));
         startupStatus.setTextSize(14);
         startupStatus.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams statusSize = new LinearLayout.LayoutParams(-1, -2);
-        statusSize.topMargin = dp(20);
+        statusSize.topMargin = dp(10);
         startup.addView(startupStatus, statusSize);
+        startup.setOnClickListener(v -> retryStartup());
         root.addView(startup, new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -173,8 +187,15 @@ public final class MainActivity extends Activity {
             @Override public void onPageStart(GeckoSession s, String url) {
                 Uri uri = Uri.parse(url == null ? "" : url);
                 documentLoaded=false;
+                startupPageProgress=0;
+                startupSlow=false;
                 standaloneDocument = showingOptions || "data".equals(uri.getScheme()) ||
                     ("https".equals(uri.getScheme()) && "accounts.spotify.com".equals(uri.getHost()));
+                if(startup.isShown())showStartupState();
+            }
+            @Override public void onProgressChange(GeckoSession s,int progress) {
+                startupPageProgress=Math.max(startupPageProgress,Math.min(100,progress));
+                if(startup.isShown())showStartupState();
             }
             @Override public void onPageStop(GeckoSession s, boolean success) {
                 documentLoaded=success;
@@ -402,6 +423,7 @@ public final class MainActivity extends Activity {
 
     private void reloadBrowser() {
         startupSlow = false;
+        startupPageProgress=-1;
         documentLoaded=false;
         app.phonePageReady = false;
         app.pagePainted = false;
@@ -429,6 +451,7 @@ public final class MainActivity extends Activity {
         app.phonePageReady = false;
         app.pagePainted = false;
         viewComposited = false;
+        startupPageProgress=-1;
         startupSlow = true;
         showStartupState();
         if (foreground && !startupRetried) {
@@ -473,15 +496,38 @@ public final class MainActivity extends Activity {
         if (startup == null) return;
         boolean loaded=webPageVisible();
         startup.setVisibility(loaded ? View.GONE : View.VISIBLE);
-        if(loaded && foreground && isPhoneDisplay())
-            updates.finishStartup(linkSetupDialog==null || !linkSetupDialog.isShowing());
-        startupStatus.setText(app.error != null ? app.error + "\n\nTap to retry" : startupSlow ? "Still loading… Tap to retry" : "Loading…");
-        startup.setOnClickListener(v -> {
-            if(app.error!=null && !app.loading){app.installExtensions();startupSlow=false;}
-            else if(startupSlow && app.navigationStarted && !app.playing){reloadBrowser();return;}
+        if(loaded) {
+            if(foreground && isPhoneDisplay())
+                updates.finishStartup(linkSetupDialog==null || !linkSetupDialog.isShowing());
+            return;
+        }
+
+        boolean retry=app.error!=null&&!app.loading || startupSlow&&app.navigationStarted&&!app.playing;
+        startup.setClickable(retry);
+        startup.setFocusable(retry);
+        boolean finishingPage=documentLoaded||startupPageProgress>=100;
+        boolean waiting=app.error==null&&!startupSlow;
+        startupProgress.setIndeterminate(waiting&&(startupPageProgress<0||finishingPage));
+        if(!startupProgress.isIndeterminate())
+            startupProgress.setProgress(Math.max(0,startupPageProgress));
+        String status=app.error!=null?app.error:startupSlow?"Spotify is taking longer to load.":
+            !app.navigationStarted?"Starting OnlyFy…":finishingPage?"Getting the player ready…":"Loading Spotify…";
+        if(retry)status += "\nTap to retry";
+        if(!android.text.TextUtils.equals(startupStatus.getText(),status))startupStatus.setText(status);
+    }
+
+    private void retryStartup() {
+        if(app.error!=null&&!app.loading) {
+            startupSlow=false;
+            startupRetried=false;
+            startupPageProgress=-1;
+            app.installExtensions();
             showStartupState();
-            ui.removeCallbacks(startupWatchdog);ui.postDelayed(startupWatchdog,18_000L);
-        });
+            ui.removeCallbacks(startupWatchdog);
+            ui.postDelayed(startupWatchdog,18_000L);
+        } else if(startupSlow&&app.navigationStarted&&!app.playing) {
+            reloadBrowser();
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleIntent(intent); }

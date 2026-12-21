@@ -241,7 +241,7 @@ public final class FyApp extends Application {
             if(closing || !loading || extensionAttempt!=attempt)return;
             loading=false;extensionAttempt++;
             if(!startupRetried){startupRetried=true;installExtensions();return;}
-            error="Startup is taking longer than expected. Tap to retry.";
+            error="Startup is taking longer than expected.";
             MainActivity a=activity.get();if(a!=null)a.showStartupState();
         },18_000L);
         runtime.getWebExtensionController().list().accept(installed -> ui.post(() -> {if(extensionAttempt==attempt)useInstalled(installed);}),
@@ -330,7 +330,7 @@ public final class FyApp extends Application {
             if(expectedVersion != null && (extension.metaData == null || !expectedVersion.equals(extension.metaData.version))) {
                 Log.e("OnlyFy", "Bundled extension version mismatch: " + folder + " expected=" + expectedVersion +
                     " actual=" + (extension.metaData == null ? "unknown" : extension.metaData.version));
-                error = "Could not update " + folder + ". Tap Retry to try again.";
+                error = "Could not update " + folder + ".";
                 completeInstall();
                 return;
             }
@@ -338,7 +338,7 @@ public final class FyApp extends Application {
         }), exception -> ui.post(() -> {
             if(extensionAttempt!=attempt)return;
             Log.e("OnlyFy", "Extension installation failed: " + folder, exception);
-            error = "Could not start " + folder + ". Tap Retry to try again.";
+            error = "Could not start " + folder + ".";
             completeInstall();
         }));
     }

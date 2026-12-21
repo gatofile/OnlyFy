@@ -265,6 +265,34 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
     }
 
+    private void checkStartupProgress(MainActivity activity) {
+        FyApp app=(FyApp)activity.getApplication();
+        runOnMainSync(()->{
+            android.widget.ProgressBar bar=activity.getWindow().getDecorView().findViewWithTag("onlyfy-startup-progress");
+            check(bar!=null,"Missing startup progress bar");
+            app.phonePageReady=false;
+            var progress=app.session.getProgressDelegate();
+            check(progress!=null,"Missing Gecko page progress delegate");
+            progress.onPageStart(app.session,"https://open.spotify.com/");
+            progress.onProgressChange(app.session,42);
+            check(bar.isShown()&&!bar.isIndeterminate()&&bar.getProgress()==42,
+                "Loading bar must reflect the browser's progress");
+            progress.onProgressChange(app.session,30);
+            check(bar.getProgress()==42,"Progress went backwards during a document load");
+            progress.onPageStop(app.session,false);
+            check(bar.isShown()&&!bar.isIndeterminate()&&bar.getProgress()==42,
+                "Failed load should stop animating");
+            progress.onPageStart(app.session,"https://open.spotify.com/");
+            check(!bar.isIndeterminate()&&bar.getProgress()==0,"Retry should reset the progress");
+            progress.onPageStop(app.session,true);
+            check(bar.isIndeterminate(),"Preparing the player should show indeterminate progress");
+            app.navigationStarted=true;
+            app.phonePageReady=true;
+            app.session.getContentDelegate().onFirstComposite(app.session);
+            check(!bar.isShown(),"The progress bar must disappear when the player opens");
+        });
+    }
+
     private void checkUpdatePrompts(Activity activity) {
         for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values()) {
             AtomicBoolean actionCalled = new AtomicBoolean();
@@ -676,7 +704,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkStartupUpdateTiming(activity);
                 checkSharedDialogs(activity);
                 checkOnlyFySettings(activity);
-                result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\nPASS: startup update timing, no late popup, and reuse on next launch.\n");
+                checkStartupProgress(activity);
+                result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\nPASS: startup update timing, no late popup, and reuse on next launch.\nPASS: startup progress and retry states.\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }
