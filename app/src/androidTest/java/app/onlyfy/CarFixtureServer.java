@@ -89,7 +89,10 @@ final class CarFixtureServer implements AutoCloseable {
         document.querySelector('[data-testid=control-button-queue]').onclick=()=>{
           if(document.querySelector('#queue-panel'))return;
           const panel=document.createElement('div');panel.id='queue-panel';document.body.appendChild(panel);
-          setTimeout(()=>panel.innerHTML='<div data-testid="queue-track"><a href="/track/queuedtrack">Queued song</a></div>',350);
+          setTimeout(()=>{
+            const row='<div data-testid="queue-track"><a href="/track/queuedtrack">Queued song</a></div>';
+            panel.innerHTML=row+row;
+          },350);
         };
         const shuffle=document.querySelector('[data-testid=control-button-shuffle]'),repeat=document.querySelector('[data-testid=control-button-repeat]');
         let shuffleMode=0;

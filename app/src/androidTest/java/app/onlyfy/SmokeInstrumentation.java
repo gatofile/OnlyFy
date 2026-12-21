@@ -492,7 +492,12 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(library.get().stream().anyMatch(item->item.getMediaId().startsWith(CarBrowseBridge.PREFIX+"/onlyfy-local/artist/")&&
                 "Other artist".contentEquals(item.getDescription().getTitle())),"Missing linkless artist in the combined Library");
             var queue=subscribeCar(CarBrowseBridge.SECTION+"queue");
-            await(()->hasCarItem(queue.get(),CarBrowseBridge.PREFIX+"/track/queuedtrack","Queued song",true),"Missing asynchronously rendered queue track");
+            await(() -> {
+                var items = queue.get();
+                return items != null && items.stream()
+                    .filter(item -> item.isPlayable() && "Queued song".contentEquals(item.getDescription().getTitle()))
+                    .map(android.media.browse.MediaBrowser.MediaItem::getMediaId).distinct().count() == 2;
+            }, "Expected two playable occurrences of the asynchronously rendered queue track");
             var artist=subscribeCar(CarBrowseBridge.PREFIX+"/artist/testartist");
             try {
                 await(()->hasCarItem(artist.get(),CarBrowseBridge.PREFIX+"/track/artisttrack","Artist song",true),"Missing artist popular track");

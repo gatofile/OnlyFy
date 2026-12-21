@@ -307,5 +307,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          test "$(gh release view v1.5.49.16b --json isPrerelease --jq .isPrerelease)" = true
+          test "$(gh release view v1.5.49.16b --json isPrerelease,isDraft --jq '.isPrerelease and (.isDraft | not)')" = true
           test "$(gh api repos/gatofile/OnlyFy/releases/latest --jq .tag_name)" = v1.5.49.15
