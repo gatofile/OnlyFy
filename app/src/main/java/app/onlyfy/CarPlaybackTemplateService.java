@@ -1,6 +1,5 @@
 package app.onlyfy;
 
-import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -45,7 +44,8 @@ import java.util.Map;
 
 /** Car API 8 frontend. The legacy media browser and existing playback session
  * remain available; the host applies its own driving and keyboard restrictions. */
-public final class CarPlaybackTemplateService extends CarAppService {
+public class CarPlaybackTemplateService extends CarAppService {
+    public static final class YeatiFy extends CarPlaybackTemplateService {}
     private static final String SHOW_PLAYBACK = androidx.car.app.media.MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK;
 
     @Override @NonNull public HostValidator createHostValidator() {
@@ -137,7 +137,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(browser!=null)browser.disconnect();
             if(controller!=null)controller.unregisterCallback(playerChanges);
             controller=null;
-            browser = new MediaBrowserCompat(app,new ComponentName(app,CarMediaService.class),
+            browser = new MediaBrowserCompat(app,CarBranding.mediaBrowser(app),
                 new MediaBrowserCompat.ConnectionCallback() {
                     @Override public void onConnected() {
                         if(closed)return;

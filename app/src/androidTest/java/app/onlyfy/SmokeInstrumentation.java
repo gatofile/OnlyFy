@@ -128,10 +128,12 @@ public final class SmokeInstrumentation extends Instrumentation {
         try {
             runOnMainSync(() -> yeat.setChecked(true));
             checkLauncherBrand(activity, "YeatiFy", ".YeatFyLauncher");
+            checkCarBrand(activity, true);
         } finally {
             runOnMainSync(() -> { yeat.setChecked(false); more[0].dismiss(); });
         }
         checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
+        checkCarBrand(activity, false);
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-links").performClick());
@@ -153,6 +155,20 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(entry.activityInfo.name.endsWith(alias) && label.contentEquals(entry.loadLabel(pm)),
             "Wrong launcher branding for " + label);
         if ("YeatiFy".equals(label)) check(entry.getIconResource() == R.drawable.yeat_photo, "Missing YeatiFy photo");
+    }
+
+    private void checkCarBrand(android.content.Context context, boolean enabled) {
+        var pm = context.getPackageManager();
+        for (String action : new String[]{"android.media.browse.MediaBrowserService", "androidx.car.app.CarAppService"}) {
+            var services = pm.queryIntentServices(new Intent(action).setPackage(context.getPackageName()), 0);
+            check(services.size() == 1, "Expected one enabled car service for " + action);
+            var entry = services.get(0);
+            check(entry.serviceInfo.name.endsWith("$YeatiFy") == enabled, "Wrong car service for " + action);
+            if (enabled) {
+                check(entry.getIconResource() == R.drawable.yeat_photo &&
+                    "YeatiFy".contentEquals(entry.loadLabel(pm)), "Wrong YeatiFy icon or label for " + action);
+            }
+        }
     }
 
     private void checkBetaIndex() {
@@ -322,7 +338,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         AtomicBoolean connected = new AtomicBoolean();
         runOnMainSync(() -> {
             carBrowser = new android.media.browse.MediaBrowser(getTargetContext(),
-                new android.content.ComponentName(getTargetContext(), CarMediaService.class),
+                CarBranding.mediaBrowser(getTargetContext()),
                 new android.media.browse.MediaBrowser.ConnectionCallback() {
                     @Override public void onConnected() {
                         carController = new android.media.session.MediaController(getTargetContext(), carBrowser.getSessionToken());
@@ -372,7 +388,11 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void checkCarBrowse() throws Exception {
         FyApp app=(FyApp)getTargetContext().getApplicationContext();
         try(CarFixtureServer server=new CarFixtureServer()) {
-            runOnMainSync(()->app.carFixtureOrigin=server.origin());
+            runOnMainSync(() -> {
+                app.carFixtureOrigin = server.origin();
+                CarBranding.setYeatiFy(app, true);
+            });
+            checkCarBrand(app, true);
             connectCarBeforeActivity();
             await(()->hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
             check(app.runtime==null && !app.playing,"Browsing woke the player");
@@ -485,7 +505,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(allSongs.size()==65&&"Batch song 1".contentEquals(allSongs.get(1).getDescription().getTitle())&&
                 "Batch song 64".contentEquals(allSongs.get(64).getDescription().getTitle()),
                 "Loading more songs must retain the first batch and append the remaining tracks");
-            runOnMainSync(()->carBrowser.disconnect());
+            runOnMainSync(() -> {
+                carBrowser.disconnect();
+                CarBranding.setYeatiFy(app, false);
+            });
         }
     }
 

@@ -28,6 +28,21 @@
         <service android:name=".CarMediaService" android:exported="true">
             <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
         </service>
+        <service android:name=".CarPlaybackTemplateService$YeatiFy" android:enabled="false"
+            android:exported="true" android:label="@string/yeatify_name" android:icon="@drawable/yeat_photo">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <action android:name="androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK" />
+                <category android:name="androidx.car.app.category.MEDIA" />
+            </intent-filter>
+        </service>
+        <service android:name=".CarMediaService$YeatiFy" android:enabled="false"
+            android:exported="true" android:label="@string/yeatify_name" android:icon="@drawable/yeat_photo">
+            <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>
+        </service>
+        <receiver android:name=".CarBranding$OnUpgrade" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+        </receiver>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:enableOnBackInvokedCallback="true"
             android:resizeableActivity="true" android:supportsPictureInPicture="false"

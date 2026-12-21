@@ -285,7 +285,7 @@ jobs:
           echo "$(jq -r .sha256 update.json)  OnlyFy-1.5.42b.apk" | sha256sum -c -
           gh release create v1.5.42b OnlyFy-1.5.42b.apk OnlyFy-1.5.42b-arm64.apk update.json --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "OnlyFy 1.5.42b" \
-            --notes "Corrected the optional branding name to YeatiFy in settings, the launcher, and the startup screens. Existing branding preferences carry over."
+            --notes "Corrected the optional branding name to YeatiFy in settings, the launcher, and the startup screens. The YeatiFy photo also appears on the Android Auto app tile when enabled. Existing branding preferences carry over."
 
       - name: Verify prerelease does not replace stable
         env:
