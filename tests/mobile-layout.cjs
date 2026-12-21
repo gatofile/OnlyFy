@@ -1190,85 +1190,30 @@ async function testNativeNowPlaying(browser) {
     assert.equal(await native.isVisible(),false);
     if (mobile) {
       await page.evaluate(()=>{
-        window.coverSkips=[];
-        const coverArt = document.querySelector('#art');
-        const base = coverArt.src.split('#')[0];
-        const playerSong = document.querySelector('[data-testid="context-item-link"]');
-        const firstId = playerSong.pathname;
-        const skip = direction => {
-          window.coverSkips.push(direction);
-          const forward = direction === 'next';
-          setTimeout(()=>{
-            playerSong.href = forward ? '/track/nextfixture' : firstId;
-            coverArt.src = base + (forward ? '#second' : '#first');
-          },140);
-        };
-        document.querySelector('[data-testid="control-button-skip-forward"]').onclick=()=>skip('next');
-        document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>skip('previous');
-        const queue = document.querySelector('[data-testid="control-button-queue"]');
-        const rail = document.querySelector('#native-rail');
-        rail.querySelector('ol').innerHTML = '<li data-testid="queue-track"><a href="'+firstId+'">Current</a><img alt="" src="'+base+'#first"></li>'+
-          '<li data-testid="queue-track"><a href="/track/nextfixture">Next track</a><img alt="" src="'+base+'#second"></li>';
-        queue.onclick = ()=>{
-          const opening = queue.getAttribute('aria-pressed') !== 'true';
-          queue.setAttribute('aria-pressed',String(opening));
-          rail.hidden = !opening;
-        };
-        queue.setAttribute('aria-pressed','true');
-        rail.hidden = false;
+        window.trackChanges=[];
+        document.querySelector('[data-testid="control-button-skip-forward"]').onclick=()=>window.trackChanges.push('next');
+        document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>window.trackChanges.push('previous');
       });
-      const cover = custom.locator('[data-onlyfy-now-playing-cover]');
-      const strip = cover.locator('[data-onlyfy-cover-strip]');
-      const next = cover.locator('[data-onlyfy-adjacent-cover="next"]');
-      const previous = cover.locator('[data-onlyfy-adjacent-cover="previous"]');
-      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-adjacent-cover="next"]')?.src.endsWith('#second'));
+      const cover = custom.locator('[data-onlyfy-now-playing-art]');
       const frame = await cover.boundingBox();
       const client = await page.context().newCDPSession(page);
-      async function drag(fraction,vertical=false) {
-        const x = frame.x + frame.width * (vertical ? 0.5 : fraction < 0 ? 0.8 : 0.2);
-        const y = frame.y + frame.height * (vertical ? 0.8 : 0.5);
+      for (const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        const x = frame.x + frame.width * (0.5 - dx * 0.35);
+        const y = frame.y + frame.height * (0.5 - dy * 0.35);
         await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
         await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{
-          x:vertical ? x : x + fraction * frame.width,
-          y:vertical ? y + fraction * frame.height : y
+          x:x + dx * frame.width * 0.7,
+          y:y + dy * frame.height * 0.7
         }]});
-      }
-      async function end() {
         await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       }
-      async function settled() {
-        await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-cover-strip]').getAnimations().length);
-      }
-      await drag(-0.49);
-      const nextBox = await next.boundingBox();
-      const currentBox = await cover.locator('[data-onlyfy-now-playing-art]').boundingBox();
-      assert.ok(Math.abs(currentBox.x+currentBox.width-nextBox.x)<1,'Adjacent covers must touch during the drag');
-      assert.ok(nextBox.x > frame.x + frame.width/2 && nextBox.x < frame.x+frame.width*0.55);
-      await end();
-      await settled();
-      assert.deepEqual(await page.evaluate(()=>window.coverSkips),[]);
-      await drag(-0.65,true);
-      await end();
-      assert.deepEqual(await page.evaluate(()=>window.coverSkips),[],'Vertical swipes must not change tracks');
-      await drag(-0.60);
-      assert.ok((await next.boundingBox()).x < frame.x+frame.width/2);
-      await end();
-      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next']);
-      await settled();
-      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-art]').src.endsWith('#second'));
-      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-adjacent-cover="previous"]')?.hasAttribute('src'));
-      await drag(0.60);
-      assert.ok((await previous.boundingBox()).x+frame.width > frame.x+frame.width/2);
-      await end();
-      await settled();
-      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-art]').src.endsWith('#first'));
-      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','previous']);
-      await page.emulateMedia({reducedMotion:'reduce'});
-      await drag(-0.60);
-      assert.equal(await strip.evaluate(el=>el.style.transform),'');
-      await end();
-      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','previous','next']);
+      assert.deepEqual(await page.evaluate(()=>window.trackChanges),[]);
+      assert.deepEqual(await cover.boundingBox(),frame);
+      assert.equal(await cover.evaluate(el=>el.getAnimations().length),0);
       await client.detach();
+      await custom.getByTestId('control-button-skip-back').tap();
+      await custom.getByTestId('control-button-skip-forward').tap();
+      assert.deepEqual(await page.evaluate(()=>window.trackChanges),['previous','next']);
     }
     await custom.getByRole('button',{name:'Close Now Playing'}).click();
     await custom.waitFor({state:'detached'});

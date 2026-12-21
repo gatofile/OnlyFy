@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.14b2";
+  const APP_VERSION = "1.5.49.15b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -738,8 +738,8 @@
   }
 
   function syncPlayerPane() {
-    const layout = (enabled || coverQueueButton) && document.getElementById("main-view")?.parentElement;
-    const player = layout && document.querySelector(PLAYER);
+    const layout = enabled && document.getElementById("main-view")?.parentElement;
+    const player = enabled && document.querySelector(PLAYER);
     const kinds = preferredPane === "queue" ? ["queue", "lyrics"] : ["lyrics", "queue"];
     let panel = null, kind = null;
     for (const candidate of kinds) {
@@ -809,9 +809,9 @@
     }
     document.documentElement.classList.toggle("onlyfy-player-pane-open", !!panel);
     document.documentElement.classList.toggle("onlyfy-queue-open", kind === "queue" && !!panel);
-    const preparingQueue = !!coverQueueButton || (enabled && performance.now() < queuePrepareUntil);
-    document.documentElement.classList.toggle("onlyfy-queue-preparing", kind === "queue" || preparingQueue);
-    if (kind === "queue" || preparingQueue) {
+    document.documentElement.classList.toggle("onlyfy-queue-preparing", !!enabled &&
+      (kind === "queue" || performance.now() < queuePrepareUntil));
+    if (kind === "queue" || (enabled && performance.now() < queuePrepareUntil)) {
       const nav = document.querySelector(NAV)?.getBoundingClientRect();
       const bottom = (player?.closest('footer,.Root__now-playing-bar') || player)?.getBoundingClientRect();
       const root = document.documentElement;
@@ -883,9 +883,6 @@
       widget.querySelector(PLAYER_TITLE);
   }
   const PLAYER_ART = 'img[data-testid="cover-art-image"],[data-testid="cover-art"] img';
-  const coverHistory = [];
-  let coverQueueButton = null;
-  let togglingCoverQueue = false;
   let coverTrigger = null;
   let playerMetadata = {};
   let expandedPlayer = null;
@@ -893,58 +890,6 @@
   let phoneSurface = !browser.runtime?.connectNative;
   let nativeNowPlayingOpen = false;
   let phoneInteracted = false;
-
-  function toggleCoverQueue(button) {
-    togglingCoverQueue = true;
-    try { button.click(); } finally { togglingCoverQueue = false; }
-  }
-
-  function closeCoverQueue(keepOpen = false) {
-    const button = coverQueueButton;
-    if (!button) return;
-    coverQueueButton = null;
-    document.documentElement.classList.remove("onlyfy-cover-queue");
-    if (!keepOpen && isPanelActive(button)) toggleCoverQueue(button);
-  }
-
-  function coverTrack(player,image) {
-    const song = currentSong(player);
-    const title = normalized(song?.textContent);
-    const src = image?.currentSrc || image?.src;
-    const id = songPath(song) || title;
-    return id && src ? {id,title,src} : null;
-  }
-
-  function rememberCover(track) {
-    const last = coverHistory.at(-1), previous = coverHistory.at(-2);
-    if (last?.id === track.id) coverHistory[coverHistory.length-1] = track;
-    else if (previous?.id === track.id) {
-      coverHistory.pop();
-      coverHistory[coverHistory.length-1] = track;
-    } else {
-      coverHistory.push(track);
-      if (coverHistory.length > 30) coverHistory.shift();
-    }
-  }
-
-  function queuedCover(player,track) {
-    const queue = player.querySelector(PLAYER_BUTTONS.queue);
-    const layout = document.getElementById("main-view")?.parentElement;
-    if (!layout || !queue || !isPanelActive(queue)) return "";
-    const panel = findPlayerPane("queue",layout,queue);
-    if (!panel) return "";
-    for (const row of panel.querySelectorAll(SONG_ROW + ',[role="row"],[role="listitem"]')) {
-      if (row.querySelector(SONG_ROW) || row.closest('[hidden],[aria-hidden="true"]')) continue;
-      const link = row.querySelector(PLAYER_TRACK);
-      const title = row.querySelector('[data-testid="queue-track-title"],[data-testid="tracklist-row-title"]') || link;
-      const id = songPath(link);
-      if (row.closest('[data-testid="queue-current-track"],[data-testid="queue-now-playing"],[aria-current="true"]') ||
-          (id && id === track?.id) || (!id && track?.title && normalized(title?.textContent) === track.title)) continue;
-      const art = row.querySelector("img");
-      return art?.currentSrc || art?.src || "";
-    }
-    return "";
-  }
   let paneInteractionUntil = 0;
 
   function hasOtherPlayerPane(player) {
@@ -1003,7 +948,6 @@
     lowerMenu(player,expandedPlayer);
     player.removeAttribute("data-onlyfy-now-playing");
     expandedPlayer = null;
-    closeCoverQueue();
     document.documentElement.classList.toggle("onlyfy-mobile-layout",enabled);
     syncViewport();
     syncPlayerSongMenu(player);
@@ -1030,10 +974,6 @@
     art.alt = "";
     art.src = image.currentSrc || image.src;
     art.draggable = false;
-    const cover = document.createElement("div");
-    cover.setAttribute("data-onlyfy-now-playing-cover","");
-    cover.append(art);
-    const updateCover = installCoverSwipe(cover,art,player);
     const feature = document.createElement("div");
     feature.setAttribute("data-onlyfy-now-playing-feature","");
     const title = document.createElement("a");
@@ -1050,21 +990,13 @@
         title.click();
       }
     });
-    feature.append(cover,title);
+    feature.append(art,title);
     player.prepend(header,feature);
-    expandedPlayer = {player,header,feature,title,updateCover};
+    expandedPlayer = {player,header,art,feature,title};
     document.documentElement.classList.add("onlyfy-mobile-layout");
     syncViewport();
     syncExpandedTitle();
     player.setAttribute("data-onlyfy-now-playing","");
-    const queue = player.querySelector(PLAYER_BUTTONS.queue);
-    if (phoneSurface && queue && !queue.disabled && !isPanelActive(queue)) {
-      coverQueueButton = queue;
-      document.documentElement.classList.add("onlyfy-cover-queue");
-      syncPlayerPane();
-      void document.documentElement.offsetWidth;
-      toggleCoverQueue(queue);
-    }
     control.setAttribute("aria-expanded","true");
     syncPlayerSongMenu(player);
     liftMenu(player,expandedPlayer);
@@ -1149,9 +1081,8 @@
       control.setAttribute("aria-expanded",String(!!expandedPlayer));
     }
     coverTrigger.image = image;
-    const track = coverTrack(player,image);
-    if (track) rememberCover(track);
-    expandedPlayer?.updateCover(image, track);
+    const src = image.currentSrc || image.src;
+    if (expandedPlayer && expandedPlayer.art.src !== src) expandedPlayer.art.src = src;
   }
 
   let playerSongMenu = null;
@@ -1276,147 +1207,6 @@
     '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],[aria-label^="next" i]',
     '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i]'
   ];
-  function installCoverSwipe(cover,art,player) {
-    const strip = document.createElement("div");
-    strip.setAttribute("data-onlyfy-cover-strip","");
-    const cell = position=>{
-      const image = document.createElement("img");
-      image.alt = "";
-      image.draggable = false;
-      image.setAttribute("data-onlyfy-adjacent-cover",position);
-      return image;
-    };
-    const previous = cell("previous"), next = cell("next");
-    cover.append(strip);
-    strip.append(previous,art,next);
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    let start, animation, pending;
-    let displayedTrack = coverTrack(player,art);
-    let latestTrack = displayedTrack;
-    let latestSource = art.src;
-    let previousSource = "", nextSource = "";
-
-    function setImage(image,src) {
-      if (!src) {
-        image.removeAttribute("src");
-      } else if (image.getAttribute("src") !== src) {
-        image.src = src;
-      }
-    }
-
-    function position(offset) {
-      return "translate3d(calc(-100% + " + offset + "px),0,0)";
-    }
-
-    function animateTo(from,to,done) {
-      strip.style.transform = position(to);
-      if (motion.matches || Math.abs(from-to) < 1) {
-        done();
-        return;
-      }
-      animation = strip.animate([{transform:position(from)},{transform:position(to)}],
-        {duration:230,easing:"cubic-bezier(.22,.7,.25,1)"});
-      animation.onfinish = ()=>{
-        animation = null;
-        done();
-      };
-    }
-
-    function updateNeighbors() {
-      if (start || pending) return;
-      setImage(previous,previousSource);
-      setImage(next,nextSource);
-    }
-
-    function showLatest() {
-      displayedTrack = latestTrack;
-      setImage(art,latestSource);
-      strip.style.transform = "";
-      updateNeighbors();
-    }
-
-    function completeSwipe() {
-      if (!pending?.landed || !pending.changed) return;
-      clearTimeout(pending.timeout);
-      pending = null;
-      showLatest();
-    }
-
-    function settle() {
-      if (!start) return;
-      const offset = start.offset;
-      start = null;
-      animateTo(offset,0,showLatest);
-    }
-
-    cover.addEventListener("pointerdown",event=>{
-      if (animation || pending || !event.isPrimary || event.button !== 0 || event.pointerType === "mouse") return;
-      start = {id:event.pointerId,x:event.clientX,y:event.clientY,offset:0,width:cover.clientWidth};
-      cover.setPointerCapture(event.pointerId);
-    });
-    cover.addEventListener("pointermove",event=>{
-      if (start?.id !== event.pointerId) return;
-      const x = event.clientX - start.x, y = event.clientY - start.y;
-      if (!start.horizontal && Math.max(Math.abs(x),Math.abs(y)) >= 8) {
-        if (Math.abs(y) >= Math.abs(x)) {
-          settle();
-          return;
-        }
-        start.horizontal = true;
-      }
-      if (!start.horizontal) return;
-      start.offset = Math.max(-start.width,Math.min(start.width,x));
-      if (!motion.matches) strip.style.transform = position(start.offset);
-    });
-    for (const type of ["pointercancel","lostpointercapture"]) cover.addEventListener(type,event=>{
-      if (start?.id === event.pointerId) settle();
-    });
-    cover.addEventListener("pointerup",event=>{
-      if (start?.id !== event.pointerId) return;
-      const {offset,width,horizontal} = start;
-      const direction = Math.sign(offset);
-      const button = player.querySelector(TRANSPORT_CONTROLS[direction < 0 ? 3 : 1]);
-      if (!horizontal || Math.abs(offset) <= width / 2 || !button || button.disabled ||
-          button.getAttribute("aria-disabled") === "true") {
-        settle();
-        return;
-      }
-      start = null;
-      pending = {direction,landed:false,changed:false};
-      pending.timeout = setTimeout(()=>{
-        if (!pending) return;
-        pending = null;
-        animateTo(direction * width,0,showLatest);
-      },1800);
-      button.click();
-      animateTo(offset,motion.matches ? 0 : direction * width,()=>{
-        if (!pending) return;
-        pending.landed = true;
-        completeSwipe();
-      });
-    });
-
-    return (image,track)=>{
-      const src = image.currentSrc || image.src;
-      if (src && image.complete && image.naturalWidth) {
-        latestSource = src;
-        latestTrack = track;
-      }
-      previousSource = coverHistory.at(-2)?.src || "";
-      nextSource = queuedCover(player,track);
-      if (pending) {
-        const changed = latestTrack?.id !== displayedTrack?.id || latestSource !== art.src;
-        if (changed) {
-          const preview = pending.direction < 0 ? next : previous;
-          pending.changed = true;
-          if (!motion.matches) setImage(preview,latestSource);
-          completeSwipe();
-        }
-      } else if (!start && !animation) {
-        showLatest();
-      }
-    };
-  }
   let lastShuffleTap = null;
   function guardShuffleTap(event) {
     if (!enabled || !event.isTrusted) return;
@@ -1476,11 +1266,6 @@
   }
   function syncSongMenus(nativeNowPlaying) {
     const player = enabled || expandedPlayer || expandRequest || nativeNowPlaying ? document.querySelector(PLAYER) : null;
-    if (!player) {
-      const desktopPlayer = document.querySelector(PLAYER);
-      const track = coverTrack(desktopPlayer,desktopPlayer?.querySelector(PLAYER_ART));
-      if (track) rememberCover(track);
-    }
     syncPlayerCover(player);
     syncPlayerMetadata(player);
     syncPlayerSongMenu(player);
@@ -2493,16 +2278,6 @@
         for (const [kind, selector] of Object.entries(PLAYER_BUTTONS)) {
           const button = event.target.closest(selector);
           if (!button) continue;
-          if (togglingCoverQueue) return;
-          if (kind === "queue" && expandedPlayer && button === coverQueueButton && isPanelActive(button)) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            preferredPane = kind;
-            closeCoverQueue(true);
-            closeExpandedPlayer(false);
-            scheduleScan();
-            return;
-          }
           if (event.isTrusted) {
             expandRequest = null;
             paneInteractionUntil = performance.now() + 2000;
