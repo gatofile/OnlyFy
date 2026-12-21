@@ -682,6 +682,7 @@ html.onlyfy-mobile-layout [data-onlyfy-now-playing-feature] {
   text-align: center;
 }
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-cover] {
+  width: 100%;
   overflow: hidden;
   border-radius: 16px;
   box-shadow: 0 12px 32px #0006;
