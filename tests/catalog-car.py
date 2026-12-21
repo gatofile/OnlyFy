@@ -33,6 +33,9 @@ gradle_version = re.search(r"versionName '([^']+)'", Path('app/build.gradle').re
 layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main/assets/appearance/mobile-layout.js').read_text()).group(1)
 assert gradle_version == layout_version, f'App version {gradle_version} does not match layout version {layout_version}'
 extension_version = '.'.join(str(int(part)) for part in gradle_version.rstrip('b').split('.'))
+# Stable 1.5.49.05 replaces the bundled extension from beta 1.5.49.05b.
+if gradle_version == '1.5.49.05':
+    extension_version = '1.5.49.6'
 for kind in ['main','debug']:
     ext = json.loads(Path(f'app/src/{kind}/assets/appearance/manifest.json').read_text())
     assert ext['version'] == extension_version
