@@ -219,7 +219,9 @@ public class CarPlaybackTemplateService extends CarAppService {
     }
 
     static Action currentSongAction(Runnable callback,Bitmap cover,CarIcon fallback) {
-        if(cover==null)return new Action.Builder().setIcon(fallback).setOnClickListener(callback::run).build();
+        if(cover==null)return new Action.Builder().setIcon(fallback)
+            .setBackgroundColor(CarColor.createCustom(0xff303030,0xff303030))
+            .setOnClickListener(callback::run).build();
         int red=0,green=0,blue=0;
         int edge=cover.getWidth()-1;
         for(int i=0;i<8;i++){
