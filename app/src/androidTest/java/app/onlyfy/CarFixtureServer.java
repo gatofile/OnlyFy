@@ -73,10 +73,8 @@ final class CarFixtureServer implements AutoCloseable {
           const contextShuffle=main.querySelector('[data-testid=context-shuffle-button]');
           if(contextShuffle)contextShuffle.onclick=()=>contextShuffle.setAttribute('aria-pressed',contextShuffle.getAttribute('aria-pressed')==='false'?'true':'false');
           main.querySelectorAll('button:not([data-testid=context-shuffle-button])').forEach(b=>b.onclick=()=>{
-            const row=b.closest('[data-testid=tracklist-row]');
-            const title=row?.querySelector('a')?.textContent||
-              (shuffleMode===1&&contextShuffle?.getAttribute('aria-pressed')==='false'?'Shuffle song':'Car song');
-            play(title);
+            const title=b.closest('[data-testid=tracklist-row]')?.querySelector('a')?.textContent||'Car song';
+            play(title==='Shuffle song'&&contextShuffle?.getAttribute('aria-pressed')!=='true'?'Wrong shuffle mode':title);
           });
         }
         document.querySelector('[data-testid=control-button-queue]').onclick=()=>{
@@ -86,11 +84,7 @@ final class CarFixtureServer implements AutoCloseable {
         };
         const shuffle=document.querySelector('[data-testid=control-button-shuffle]'),repeat=document.querySelector('[data-testid=control-button-repeat]');
         let shuffleMode=0;
-        shuffle.onclick=()=>{
-          if(!navigator.mediaSession.metadata)return;
-          shuffleMode=(shuffleMode+1)%3;
-          shuffle.setAttribute('aria-pressed',['false','true','mixed'][shuffleMode]);
-        };
+        shuffle.onclick=()=>{shuffleMode=(shuffleMode+1)%3;shuffle.setAttribute('aria-pressed',['false','true','mixed'][shuffleMode]);};
         let repeatMode=0;
         repeat.onclick=()=>{repeatMode=(repeatMode+1)%3;repeat.setAttribute('aria-label',['Enable repeat','Enable repeat one','Disable repeat'][repeatMode]);};
         render();document.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();history.pushState({},'',a.getAttribute('href'));render();}});

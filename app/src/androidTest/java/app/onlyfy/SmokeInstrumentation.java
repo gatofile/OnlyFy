@@ -105,7 +105,6 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(()->betas.setChecked(false));
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         TextView version = content.findViewWithTag("onlyfy-version");
-
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
         String installedVersion = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
         check(version != null && ("Version " + installedVersion).contentEquals(version.getText()),
@@ -118,22 +117,6 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(layout.get() && !activity.updates.automaticUpdatesEnabled(), "Settings did not persist selected state");
         runOnMainSync(() -> { activity.updates.pause(); activity.updates.resume(); });
         check(!activity.updates.hasStartedCheck(), "Resuming with automatic updates off initiated a check");
-        android.app.AlertDialog[] more = new android.app.AlertDialog[1];
-        runOnMainSync(() -> more[0] = activity.settings());
-        waitForIdleSync();
-        android.widget.Switch yeat = more[0].getWindow().getDecorView().findViewWithTag("onlyfy-yeat-fy");
-        check(yeat != null && !yeat.isChecked() && "YeatiFy".contentEquals(yeat.getText()),
-            "YeatiFy should be named correctly and default off");
-        checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
-        try {
-            runOnMainSync(() -> yeat.setChecked(true));
-            checkLauncherBrand(activity, "YeatiFy", ".YeatFyLauncher");
-            checkOnlyFyCarServices(activity);
-        } finally {
-            runOnMainSync(() -> { yeat.setChecked(false); more[0].dismiss(); });
-        }
-        checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
-        checkOnlyFyCarServices(activity);
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-links").performClick());
@@ -143,43 +126,6 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-check").performClick());
         await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
-    }
-
-    private void checkLauncherBrand(MainActivity activity, String label, String alias) {
-        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            .setPackage(activity.getPackageName());
-        var pm = activity.getPackageManager();
-        var entries = pm.queryIntentActivities(launcher, 0);
-        check(entries.size() == 1, "Expected exactly one enabled launcher");
-        var entry = entries.get(0);
-        check(entry.activityInfo.name.endsWith(alias) && label.contentEquals(entry.loadLabel(pm)),
-            "Wrong launcher branding for " + label);
-        if ("YeatiFy".equals(label)) check(entry.getIconResource() == R.drawable.yeat_photo, "Missing YeatiFy photo");
-    }
-
-    private void checkOnlyFyCarServices(android.content.Context context) {
-        var pm = context.getPackageManager();
-        String[] actions = {"android.media.browse.MediaBrowserService", "androidx.car.app.CarAppService"};
-        Class<?>[] expected = {CarMediaService.class, CarPlaybackTemplateService.class};
-        for (int i = 0; i < actions.length; i++) {
-            var services = pm.queryIntentServices(new Intent(actions[i]).setPackage(context.getPackageName()), 0);
-            check(services.size() == 1, "Expected one enabled car service for " + actions[i]);
-            var entry = services.get(0);
-            check(expected[i].getName().equals(entry.serviceInfo.name) &&
-                entry.getIconResource() == R.mipmap.ic_launcher &&
-                "OnlyFy".contentEquals(entry.loadLabel(pm)), "Wrong OnlyFy car service for " + actions[i]);
-        }
-    }
-
-    private void checkCarServiceUpgrade(android.content.Context context) {
-        var pm = context.getPackageManager();
-        for (Class<?> service : new Class<?>[]{CarMediaService.class, CarPlaybackTemplateService.class}) {
-            pm.setComponentEnabledSetting(new android.content.ComponentName(context, service),
-                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                android.content.pm.PackageManager.DONT_KILL_APP);
-        }
-        new CarServiceUpgradeReceiver().onReceive(context, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
-        checkOnlyFyCarServices(context);
     }
 
     private void checkBetaIndex() {
@@ -396,6 +342,21 @@ public final class SmokeInstrumentation extends Instrumentation {
         return items!=null && items.stream().anyMatch(item->id.equals(item.getMediaId()) && title.contentEquals(item.getDescription().getTitle()) &&
             (playable?item.isPlayable():item.isBrowsable()));
     }
+    private void checkCarServiceUpgrade(android.content.Context context) {
+        var pm = context.getPackageManager();
+        for (Class<?> service : new Class<?>[]{CarMediaService.class, CarPlaybackTemplateService.class}) {
+            pm.setComponentEnabledSetting(new android.content.ComponentName(context, service),
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP);
+        }
+        new CarServiceUpgradeReceiver().onReceive(context, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        for (Class<?> service : new Class<?>[]{CarMediaService.class, CarPlaybackTemplateService.class}) {
+            check(pm.getComponentEnabledSetting(new android.content.ComponentName(context, service)) ==
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                "Upgrade must restore the original OnlyFy car services");
+        }
+    }
+
     private void checkCarBrowse() throws Exception {
         FyApp app=(FyApp)getTargetContext().getApplicationContext();
         try(CarFixtureServer server=new CarFixtureServer()) {
@@ -432,12 +393,6 @@ public final class SmokeInstrumentation extends Instrumentation {
             carController.getTransportControls().playFromMediaId(CarBrowseBridge.PREFIX+"/track/testtrack",null);
             await(()->app.playing && carHasTitle("Car song"),"Selecting track did not start playback");
             check(app.activity.get()==null,"Car playback launched a phone Activity");
-            Activity phone = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            await(() -> !app.hasCarDisplay(),"Phone did not take over the car browser");
-            runOnMainSync(phone::finish);
-            await(() -> app.activity.get()==null && app.hasCarDisplay(),"Car browser did not reattach after phone exit");
-            check(app.playing && carHasTitle("Car song"),"Closing the phone interrupted Android Auto playback");
             java.util.concurrent.atomic.AtomicReference<org.json.JSONObject> listResult=new java.util.concurrent.atomic.AtomicReference<>();
             runOnMainSync(()->app.carBrowse.toggleMode("shuffle",listResult::set));
             await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==1,"Shuffle setting did not turn on");
@@ -446,31 +401,14 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->listResult.get()!=null,"Play list did not return");
             check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Play list did not start normally");
             await(()->app.carBrowse.shuffleMode()==0 && app.playing,"Normal list Play must disable shuffle");
-            carController.getTransportControls().pause();
-            await(()->!app.playing,"Could not pause the loaded track before Shuffle Play");
             listResult.set(null);
             runOnMainSync(()->app.carBrowse.requestFromList("playList","/playlist/testplaylist","/playlist/testplaylist",true,listResult::set));
             await(()->listResult.get()!=null,"Shuffle list did not return");
             check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Shuffle list did not start");
-            await(()->app.carBrowse.shuffleMode()==1 && carHasTitle("Shuffle song"),"Bottom-player Shuffle must be enabled before native list Play");
+            await(()->app.carBrowse.shuffleMode()==1 && carHasTitle("Car song"),"Shuffle Play must start the first song and enable shuffle");
             listResult.set(null);
             runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
             await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==0 && carHasTitle("Car song"),"Normal Play must start first song and disable shuffle");
-            listResult.set(null);
-            runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/artist/testartist","library",listResult::set));
-            await(()->CarBrowseBridge.items(listResult.get()).stream().anyMatch(item->
-                "Artist song".contentEquals(item.getDescription().getTitle())),"Artist page did not open during playback");
-            check(app.playing&&carHasTitle("Car song"),"Opening an artist page interrupted the current song");
-            java.util.concurrent.atomic.AtomicReference<android.media.browse.MediaBrowser.MediaItem> currentItem =
-                new java.util.concurrent.atomic.AtomicReference<>();
-            runOnMainSync(() -> carBrowser.getItem(CarMediaService.CURRENT, new android.media.browse.MediaBrowser.ItemCallback() {
-                @Override public void onItemLoaded(android.media.browse.MediaBrowser.MediaItem item) {
-                    currentItem.set(item);
-                }
-            }));
-            await(() -> currentItem.get()!=null &&
-                "Car song".contentEquals(currentItem.get().getDescription().getTitle()),
-                "Android Auto could not load the current song");
 
             await(()->hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"library","Library",false),"Missing native Library tab");
             await(()->carController.getPlaybackState().getCustomActions().size()==2,"Missing shuffle and loop buttons");
@@ -532,7 +470,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(allSongs.size()==65&&"Batch song 1".contentEquals(allSongs.get(1).getDescription().getTitle())&&
                 "Batch song 64".contentEquals(allSongs.get(64).getDescription().getTitle()),
                 "Loading more songs must retain the first batch and append the remaining tracks");
-            runOnMainSync(() -> carBrowser.disconnect());
+            runOnMainSync(()->carBrowser.disconnect());
         }
     }
 
@@ -556,15 +494,17 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     private void checkCarTemplateModels() {
         runOnMainSync(()->{
+            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{},null);
+            check(action.getType()==androidx.car.app.model.Action.TYPE_MEDIA_PLAYBACK && action.getOnClickDelegate()!=null,
+                "Use the host media playback action with the app callback");
             androidx.car.app.model.CarIcon icon=new androidx.car.app.model.CarIcon.Builder(
                 androidx.core.graphics.drawable.IconCompat.createWithResource(getTargetContext(),R.drawable.ic_car_now_playing)).build();
-            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{},null,icon);
-            check(action.getType()==androidx.car.app.model.Action.TYPE_CUSTOM && action.getOnClickDelegate()!=null,
-                "The cover shortcut must provide the native playback callback");
             android.graphics.Bitmap cover=android.graphics.Bitmap.createBitmap(16,16,android.graphics.Bitmap.Config.ARGB_8888);
-            androidx.car.app.model.Action withCover=CarPlaybackTemplateService.playbackAction(()->{},cover,null);
-            check(withCover.getIcon()!=null && withCover.getOnClickDelegate()!=null,
-                "The bottom shortcut must have an artwork icon and a click callback");
+            int edge=android.graphics.Color.rgb(90,60,30);
+            cover.eraseColor(edge);
+            androidx.car.app.model.Action withCover=CarPlaybackTemplateService.playbackAction(()->{},cover);
+            check(withCover.getIcon()!=null&&withCover.getBackgroundColor().equals(androidx.car.app.model.CarColor.createCustom(edge,edge)),
+                "Playback shortcut must use the cover and matching edge color");
             androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();

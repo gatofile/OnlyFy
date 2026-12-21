@@ -8,8 +8,6 @@
         <item name="android:colorAccent">#00AFF0</item>
     </style>
     <style name="AppTheme" parent="BaseAppTheme" />
-    <style name="YeatFySplashTheme" parent="AppTheme" />
-    <string name="yeatify_name">YeatiFy</string>
     <string name="settings_label">Settings</string>
     <string name="home_label">Spotify home</string>
 </resources>

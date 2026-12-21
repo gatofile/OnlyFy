@@ -143,12 +143,12 @@
   async function setShuffle(wanted,token,waitForControl=false){
     if(waitForControl){
       const until=Date.now()+3500;
-      while(!token.cancelled && mode("shuffle")<0 && Date.now()<until)await sleep(150);
+      while(!token.cancelled && !modeButton("shuffle") && Date.now()<until)await sleep(150);
     }
     for(let i=0;i<3 && !token.cancelled;i++){
       const before=mode("shuffle");
       if(before===wanted)return true;
-      if(before<0)return false;
+      if(!modeButton("shuffle"))return false;
       const result=await toggleMode("shuffle",token);
       if(!result.ok)return false;
     }
@@ -216,41 +216,23 @@
     }
     return false;
   }
-  async function confirmShuffledList(target,before,token){
-    const until=Date.now()+6500;
-    while(!token.cancelled && Date.now()<until){
-      if(playing()){
-        const state=await globalThis.onlyfyCatalog({action:"listState",target},token);
-        const current=mediaSignature();
-        if(state.ok&&(state.active||(current&&current!==before)))return true;
-      }
-      await sleep(250);
-    }
-    return false;
-  }
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
-    const shuffled=data.shuffle===true;
-    if(shuffled){
-      if(!await setShuffle(1,token,true))
-        return {ok:false,reason:mediaSignature()||playing()?"shuffle_not_ready":"shuffle_needs_track"};
-    }else{
-      await setContextShuffle(0,token);
-      if(mode("shuffle")>0)await setShuffle(0,token);
-    }
+    const wanted=data.shuffle===true?1:0;
+    // Do not wait for shuffle controls to mount before starting the list.
+    // The catalog always selects the first song, even for Shuffle Play.
+    if(!wanted)await setContextShuffle(0,token);
     if(token.cancelled)return {ok:false};
-    const before=shuffled?mediaSignature():"";
     const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath},token);
     if(!result.ok||token.cancelled)return result;
-    const confirmed=result.listButton
-      ? await confirmShuffledList(prepared.listPath,before,token)
-      : await confirmList({...prepared,...result},token);
-    if(!confirmed)return {ok:false,requested:true,reason:"playback_not_confirmed"};
-    if(shuffled)return {...result,modeApplied:await setShuffle(1,token,true)};
-    const contextApplied=await setContextShuffle(0,token);
-    const globalApplied=mode("shuffle")>=0?await setShuffle(0,token,true):null;
-    const modeApplied=(contextApplied===true||globalApplied===true||(contextApplied===null&&globalApplied===null))&&globalApplied!==false;
+    if(!await confirmList({...prepared,...result},token))return {ok:false,requested:true,reason:"playback_not_confirmed"};
+    // Once playback exists, the selected page and transport controls can
+    // be configured reliably. Use the actual active transport as fallback
+    // when the page header has no usable shuffle switch.
+    const contextApplied=await setContextShuffle(wanted,token);
+    const globalApplied=mode("shuffle")>=0||wanted===1?await setShuffle(wanted,token,true):null;
+    const modeApplied=(contextApplied===true||globalApplied===true||(wanted===0&&contextApplied===null&&globalApplied===null))&&globalApplied!==false;
     return {...result,modeApplied,contextApplied:contextApplied===true};
   }
   function decodeMessage(raw) {
@@ -308,13 +290,19 @@
     poll();
   }
   // GeckoView versions without a content native port use the background relay.
-  let phoneLayoutRevision=0;
+  let lastLibrarySnapshot=0,phoneLayoutRevision=0;
   async function poll() {
     connectPort();
     let delay=port?1000:350;
     try {
       {
-        const message=decodeMessage(await rpc({type:"poll",documentId,phoneLayoutRevision,route:route(),busy:!!active,busyId:active?.id,modes:modes()}));
+        let snapshot;
+        if(document.readyState!=="loading"&&!active && Date.now()-lastLibrarySnapshot>=8000){
+          lastLibrarySnapshot=Date.now();
+          const rows=globalThis.onlyfyLibrarySnapshot?.();
+          if(rows?.length)snapshot=rows;
+        }
+        const message=decodeMessage(await rpc({type:"poll",documentId,phoneLayoutRevision,route:route(),busy:!!active,busyId:active?.id,modes:modes(),...(snapshot?{libraryItems:snapshot}:{})}));
         if(message?.phoneLayoutRevision>phoneLayoutRevision&&typeof globalThis.onlyfyRestorePhoneLayout==="function"){
           globalThis.onlyfyRestorePhoneLayout(message.mobileLayout===true);
           phoneLayoutRevision=message.phoneLayoutRevision;

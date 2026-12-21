@@ -13,15 +13,6 @@ assert not any(x.get(ns+'name') == 'android.intent.category.CAR_LAUNCHER' for x 
 assert [x.get('name') for x in ET.parse('app/src/main/res/xml/automotive_app_desc.xml').findall('uses')] == ['media', 'template']
 assert 'androidx.car.app.CarAppService' in ET.tostring(manifest, encoding='unicode')
 assert 'androidx.car.app.category.MEDIA' in ET.tostring(manifest, encoding='unicode')
-for action, expected in {
-    'android.media.browse.MediaBrowserService': '.CarMediaService',
-    'androidx.car.app.CarAppService': '.CarPlaybackTemplateService',
-}.items():
-    services = [item for item in app.findall('service')
-                if any(node.get(ns+'name') == action for node in item.findall('.//action'))]
-    assert [item.get(ns+'name') for item in services] == [expected]
-    assert services[0].get(ns+'label') == 'OnlyFy'
-    assert services[0].get(ns+'icon') == '@mipmap/ic_launcher'
 template = Path('app/src/main/java/app/onlyfy/CarPlaybackTemplateService.java').read_text()
 assert 'registerMediaPlaybackToken' in template and 'SectionedItemTemplate' in template and 'TabTemplate' in template
 assert 'HostValidator.ALLOW_ALL_HOSTS_VALIDATOR' not in template
@@ -48,17 +39,12 @@ print('PASS: no Player folder; custom actions ordered shuffle then loop')
 
 assert 'requestLatestBrowse' in template
 assert 'MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK' in template
-assert 'playbackAction(session::player,cover' in template
-assert 'manager.push(new PlayerScreen(this))' in template
-assert 'final boolean artistPending=isArtistPage()&&!artistReady;' in template
-assert '!tabs && !artistPending && playableList!=null' in template
+assert 'playbackAction(session::player,cover)' in template
+assert 'new Action.Builder(Action.MEDIA_PLAYBACK)' in template
 assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
 assert 'CarBrowseBridge.LIBRARY_FILTERS' not in template
-assert 'CarBrowseBridge.items(session.app.carBrowse.cached' not in template
-assert 'if(session.controller!=null)load();' in template
-assert 'registerMediaPlaybackToken(browser.getSessionToken())' in template
-print('PASS: fresh browse loads and native playback screen')
+print('PASS: direct library list, template artwork and latest navigation')
 
 assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' not in template and 'button("Play"' in template

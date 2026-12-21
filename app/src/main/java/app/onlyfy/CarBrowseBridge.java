@@ -35,8 +35,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     static boolean isSection(String target) {
         return SECTIONS.containsKey(target) || LIBRARY_FILTERS.containsKey(target);
     }
-    // Keep references for track actions and the active pagination cursor only.
-    private final Map<String,JSONObject> actionResults=new LinkedHashMap<>();
+    private final Map<String,JSONObject> browseCache=new LinkedHashMap<>();
     private final Map<String,String> resolvedPaths=new LinkedHashMap<>();
     private final ArrayDeque<Pending> waiting=new ArrayDeque<>();
     private int phoneLayoutRevision, pendingPhoneLayout;
@@ -49,8 +48,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     static boolean realPath(String value) {
         return value != null && (value.equals("/") || value.equals("/search") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/search/[^/?#]{1,1800}"));
     }
-    MediaBrowser.MediaItem knownItem(String mediaId) {
-        for(JSONObject response:actionResults.values()){
+    JSONObject cached(String target) { return browseCache.get(target); }
+    MediaBrowser.MediaItem cachedItem(String mediaId) {
+        for(JSONObject response:browseCache.values()){
             JSONArray rows=response.optJSONArray("items");if(rows==null)continue;
             for(int i=0;i<rows.length();i++){
                 JSONObject row=rows.optJSONObject(i);if(row==null)continue;
@@ -194,8 +194,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                 String resolved=resolvedPaths.get(target);
                 if(resolved!=null)message.put("resolvedRoute",resolved);
                 List<JSONObject> sources=new ArrayList<>();
-                if(preferredSource!=null&&actionResults.containsKey(preferredSource))sources.add(actionResults.get(preferredSource));
-                sources.addAll(actionResults.values());
+                if(preferredSource!=null&&browseCache.containsKey(preferredSource))sources.add(browseCache.get(preferredSource));
+                sources.addAll(browseCache.values());
                 for(JSONObject cached:sources){
                     JSONArray rows=cached.optJSONArray("items");
                     if(rows==null)continue;
@@ -218,7 +218,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         }catch(Exception e){callback.accept(null);}
     }
     void clearCatalog(){
-        actionResults.clear();resolvedPaths.clear();
+        browseCache.clear();resolvedPaths.clear();
         while(!waiting.isEmpty())waiting.removeFirst().callback.accept(null);
         if(pending!=null&&pending.interactiveBrowse)cancel();
     }
@@ -299,10 +299,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         }
         String redirect=data.optString("redirect");
         String action=request.message.optString("action");
-        String target=request.message.optString("target");
         boolean browsingWithoutPlayback="searchBrowse".equals(action)||
-            (("browse".equals(action)||"browsePage".equals(action))&&
-                ("home".equals(target)||target.startsWith("/artist/")||target.startsWith("/onlyfy-local/artist/")));
+            ("browse".equals(action)&&"home".equals(request.message.optString("target")));
         if(app.playing&&browsingWithoutPlayback)redirect="";
         if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;
@@ -317,12 +315,14 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             app.openSpotifyLink("https://open.spotify.com"+redirect);return;
         }
         pending=null;updateModes(data);
-        if("browsePage".equals(action)&&data.optBoolean("ok")){
-            JSONObject previous=actionResults.get(request.message.optString("target"));
+        boolean extendLibrary="browse".equals(action)&&"library".equals(request.message.optString("target"))&&
+            data.optJSONArray("items")!=null&&data.optJSONArray("items").length()>0;
+        if(("browsePage".equals(action)||extendLibrary)&&data.optBoolean("ok")){
+            JSONObject previous=browseCache.get(request.message.optString("target"));
             if(previous!=null){
                 JSONArray combined=new JSONArray();Set<String> seen=new HashSet<>();
-                JSONArray first=previous.optJSONArray("items");
-                JSONArray second=data.optJSONArray("items");
+                JSONArray first=extendLibrary?data.optJSONArray("items"):previous.optJSONArray("items");
+                JSONArray second=extendLibrary?previous.optJSONArray("items"):data.optJSONArray("items");
                 for(JSONArray part:new JSONArray[]{first,second}){
                     if(part==null)continue;
                     for(int i=0;i<part.length()&&combined.length()<10001;i++){
@@ -334,7 +334,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             }
         }
         if(("browse".equals(action)||"browsePage".equals(action)||"searchBrowse".equals(action)||"queueSnapshot".equals(action)) && data.optBoolean("ok")){
-            actionResults.put(request.message.optString("target"),data);
+            browseCache.put(request.message.optString("target"),data);
             if(request.message.optString("target").startsWith("/onlyfy-local/")){
                 JSONArray rows=data.optJSONArray("items");
                 JSONObject first=rows==null?null:rows.optJSONObject(0);
@@ -343,7 +343,11 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                     if(resolvedPaths.size()>300)resolvedPaths.remove(resolvedPaths.keySet().iterator().next());
                 }
             }
-            while(actionResults.size()>35)actionResults.remove(actionResults.keySet().iterator().next());
+            JSONArray libraryItems=data.optJSONArray("libraryItems");
+            if("home".equals(request.message.optString("target")) && libraryItems!=null && libraryItems.length()>0&&!browseCache.containsKey("library")) {
+                try {browseCache.put("library",new JSONObject().put("ok",true).put("items",libraryItems));} catch(Exception ignored){}
+            }
+            while(browseCache.size()>35)browseCache.remove(browseCache.keySet().iterator().next());
         }
         request.callback.accept(data);ui.post(this::runNext);
     }
@@ -370,6 +374,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(!pollSeen){pollSeen=true;
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Received first browser poll");
             CarMediaService.bridgeReady();
+        }
+        JSONArray snapshot=data.optJSONArray("libraryItems");
+        if(snapshot!=null && snapshot.length()>0 && snapshot.length()<=100&&!browseCache.containsKey("library")){
+            try {
+                JSONObject candidate=new JSONObject().put("ok",true).put("items",snapshot);
+                if(!items(candidate).isEmpty())browseCache.put("library",candidate);
+            }catch(org.json.JSONException ignored){}
         }
         // Keep a pending toggle atomic. The actual result updates the icon;
         // unsolicited poll snapshots cannot publish a halfway-complete toggle.
