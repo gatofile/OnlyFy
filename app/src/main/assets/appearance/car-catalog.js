@@ -52,6 +52,7 @@
   const titleSelector='[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-testid=list-row-title],[data-testid=library-item-title],[data-testid=queue-track-title],[data-testid=track-title],[data-encore-id=text]';
   const playSelector='[data-testid=play-button],[data-testid=play-track-button],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i],button[aria-label^="Pause " i],button[aria-label^="Pausar " i]';
   const actionPlay='[data-testid=action-bar] [data-testid=play-button],[data-testid=action-bar] button[aria-label^="Play" i],[data-testid=action-bar] button[aria-label^="Reproduzir" i],[data-testid=action-bar] button[aria-label^="Pause" i],[data-testid=action-bar] button[aria-label^="Pausar" i]';
+  const listPlaying = b => !!b && /^(pause|pausar|pausa|mettre en pause|anhalten|pausieren)\b/i.test(b.getAttribute("aria-label")||"");
   function listPlayButton(root){
     if(!root)return null;
     const asButton=el=>!el||!el.matches?el:el.matches('button,[role="button"]')?el:el.querySelector?.('button,[role="button"]')||el.closest?.('button,[role="button"]');
@@ -996,12 +997,7 @@
       }
       if(request.action==="listState"){
         const p=path(target),button=listPlayButton(main());
-        const metadata=typeof navigator!=="undefined"?navigator.mediaSession?.metadata:null;
-        const tracks=entries(main(),"track",p);
-        const current=document.querySelector?.('[data-testid="now-playing-widget"] a[href*="/track/"],[data-testid="now-playing-bar"] a[href*="/track/"]');
-        const currentPath=itemPath(current);
-        const containsCurrent=tracks.some(x=>currentPath?x.path===currentPath:!!metadata?.title&&clean(metadata.title).toLowerCase()===x.title.toLowerCase()&&(!x.subtitle||!metadata.artist||clean(metadata.artist).toLowerCase()===x.subtitle.toLowerCase()));
-        return {ok:!!p&&sameRoute(route(),p),active:!!button&&/^(pause|pausar|pausa)/i.test(button.getAttribute("aria-label")||""),containsCurrent};
+        return {ok:!!p&&sameRoute(route(),p),active:listPlaying(button)};
       }
       if(request.action==="prepareList"){
         let p=path(target);
@@ -1022,13 +1018,21 @@
       if(request.action==="playList"){
         const p=path(target);
         if(!p||!detailPath(p)||!surfaceReady(p))return {ok:false};
+        if(request.shuffle===true){
+          const button=listPlayButton(main());
+          if(button){
+            const active=listPlaying(button);
+            if(!active)button.click();
+            return {ok:true,requested:!active,listButton:true};
+          }
+        }
         const scroll=scrollOwner(detailRoot(p));if(scroll&&scroll.scrollTop>0){scroll.scrollTop=0;await sleep(350);}
-        const first=(await settledRows(p,6000))?.[0];
+        const rows=await settledRows(p,6000);
+        const first=rows?.[0];
         if(!first || (request.firstPath&&request.firstPath!==first.path))return {ok:false};
-        // Both list actions explicitly start the first song. Shuffle is
-        // configured after playback is confirmed by the player bridge.
-        const ok=await play(first.path,{...first,source:p,scrollTop:0});
-        return {ok,requested:ok,firstPath:first.path,firstTitle:first.title,firstArtist:first.subtitle};
+        const selected=request.shuffle===true?rows[Math.floor(Math.random()*rows.length)]:first;
+        const ok=await play(selected.path,{...selected,source:p,scrollTop:0});
+        return {ok,requested:ok,firstPath:selected.path,firstTitle:selected.title,firstArtist:selected.subtitle};
       }
       if(request.action==="browse"||request.action==="browsePage"){
         const listed=path(target);

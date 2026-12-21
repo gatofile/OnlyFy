@@ -317,13 +317,20 @@ const {chromium}=require("playwright-core");
  assert.equal(await page.evaluate(()=>window.lastPlayed),7);
  assert.equal((await req("playList","/playlist/longlist")).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),0);
- await page.evaluate(()=>{window.originalRandom=Math.random;Math.random=()=>0.999999;});
  const shuffled=await req("prepareList","/playlist/longlist",{shuffle:true});
+ const started=await req("playList","/playlist/longlist",{shuffle:true,firstPath:shuffled.firstPath});
+ assert.equal(started.ok,true);
+ assert.equal(started.listButton,true);
+ assert.equal(await page.evaluate(()=>window.listPlays),1);
+ await page.evaluate(()=>{
+   document.querySelector('[data-testid="action-bar"]').remove();
+   window.originalRandom=Math.random;Math.random=()=>0.999999;
+ });
+ const fallback=await req("playList","/playlist/longlist",{shuffle:true,firstPath:shuffled.firstPath});
  await page.evaluate(()=>{Math.random=window.originalRandom;});
- assert.equal(shuffled.firstPath,"/track/long0","Shuffle Play must select the first track");
- assert.equal((await req("playList","/playlist/longlist",{shuffle:true,firstPath:shuffled.firstPath,selected:shuffled.selected})).ok,true);
- assert.equal(await page.evaluate(()=>window.lastPlayed),0);
- assert.equal(await page.evaluate(()=>window.listPlays),0);
+ assert.equal(fallback.ok,true);
+ assert.equal(fallback.firstPath,"/track/long419");
+ assert.equal(await page.evaluate(()=>window.lastPlayed),419);
  // Virtualized lists swap actual rows as the viewport scrolls.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/virtual");

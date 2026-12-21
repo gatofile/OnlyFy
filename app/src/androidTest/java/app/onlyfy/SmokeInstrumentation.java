@@ -436,11 +436,13 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->listResult.get()!=null,"Play list did not return");
             check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Play list did not start normally");
             await(()->app.carBrowse.shuffleMode()==0 && app.playing,"Normal list Play must disable shuffle");
+            carController.getTransportControls().pause();
+            await(()->!app.playing,"Could not pause the loaded track before Shuffle Play");
             listResult.set(null);
             runOnMainSync(()->app.carBrowse.requestFromList("playList","/playlist/testplaylist","/playlist/testplaylist",true,listResult::set));
             await(()->listResult.get()!=null,"Shuffle list did not return");
             check(listResult.get().optBoolean("ok") && listResult.get().optBoolean("modeApplied"),"Shuffle list did not start");
-            await(()->app.carBrowse.shuffleMode()==1 && carHasTitle("Car song"),"Shuffle Play must start the first song and enable shuffle");
+            await(()->app.carBrowse.shuffleMode()==1 && carHasTitle("Shuffle song"),"Bottom-player Shuffle must be enabled before native list Play");
             listResult.set(null);
             runOnMainSync(()->app.carBrowse.request("playList","/playlist/testplaylist",listResult::set));
             await(()->listResult.get()!=null && app.carBrowse.shuffleMode()==0 && carHasTitle("Car song"),"Normal Play must start first song and disable shuffle");

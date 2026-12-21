@@ -329,7 +329,18 @@ public class CarPlaybackTemplateService extends CarAppService {
                 if(response!=null&&response.optBoolean("ok")){
                     session.player();
                     if(!response.optBoolean("modeApplied",true))androidx.car.app.CarToast.makeText(getCarContext(),"Playback started; shuffle could not be changed",androidx.car.app.CarToast.LENGTH_SHORT).show();
-                } else androidx.car.app.CarToast.makeText(getCarContext(),response!=null&&"shuffle_not_ready".equals(response.optString("reason"))?"Shuffle is not ready. Tap Shuffle again.":response!=null&&response.optBoolean("requested")?"Playback requested; waiting for music":"Could not start list",androidx.car.app.CarToast.LENGTH_SHORT).show();
+                } else {
+                    String message = "Could not start list";
+                    if (response != null) {
+                        message = switch (response.optString("reason")) {
+                            case "shuffle_needs_track" -> "Start a song, then try Shuffle Play again";
+                            case "shuffle_not_ready" -> "Shuffle is not ready. Tap Shuffle Play again.";
+                            case "playback_not_confirmed" -> "Playback requested; waiting for music";
+                            default -> message;
+                        };
+                    }
+                    androidx.car.app.CarToast.makeText(getCarContext(),message,androidx.car.app.CarToast.LENGTH_SHORT).show();
+                }
             }));
         }
         void loadMoreSongs(){

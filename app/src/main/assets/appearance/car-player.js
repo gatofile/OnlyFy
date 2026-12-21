@@ -216,23 +216,40 @@
     }
     return false;
   }
+  async function confirmShuffledList(target,before,token){
+    const until=Date.now()+6500;
+    while(!token.cancelled && Date.now()<until){
+      if(playing()){
+        const state=await globalThis.onlyfyCatalog({action:"listState",target},token);
+        const current=mediaSignature();
+        if(state.ok&&(state.active||(current&&current!==before)))return true;
+      }
+      await sleep(250);
+    }
+    return false;
+  }
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
-    const wanted=data.shuffle===true?1:0;
-    // Do not wait for shuffle controls to mount before starting the list.
-    // The catalog always selects the first song, even for Shuffle Play.
-    if(!wanted)await setContextShuffle(0,token);
+    const shuffled=data.shuffle===true;
+    if(shuffled){
+      if(!await setShuffle(1,token,true))
+        return {ok:false,reason:mediaSignature()||playing()?"shuffle_not_ready":"shuffle_needs_track"};
+    }else{
+      await setContextShuffle(0,token);
+    }
     if(token.cancelled)return {ok:false};
+    const before=shuffled?mediaSignature():"";
     const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath},token);
     if(!result.ok||token.cancelled)return result;
-    if(!await confirmList({...prepared,...result},token))return {ok:false,requested:true,reason:"playback_not_confirmed"};
-    // Once playback exists, the selected page and transport controls can
-    // be configured reliably. Use the actual active transport as fallback
-    // when the page header has no usable shuffle switch.
-    const contextApplied=await setContextShuffle(wanted,token);
-    const globalApplied=mode("shuffle")>=0||wanted===1?await setShuffle(wanted,token,true):null;
-    const modeApplied=(contextApplied===true||globalApplied===true||(wanted===0&&contextApplied===null&&globalApplied===null))&&globalApplied!==false;
+    const confirmed=result.listButton
+      ? await confirmShuffledList(prepared.listPath,before,token)
+      : await confirmList({...prepared,...result},token);
+    if(!confirmed)return {ok:false,requested:true,reason:"playback_not_confirmed"};
+    if(shuffled)return {...result,modeApplied:mode("shuffle")===1};
+    const contextApplied=await setContextShuffle(0,token);
+    const globalApplied=mode("shuffle")>=0?await setShuffle(0,token,true):null;
+    const modeApplied=(contextApplied===true||globalApplied===true||(contextApplied===null&&globalApplied===null))&&globalApplied!==false;
     return {...result,modeApplied,contextApplied:contextApplied===true};
   }
   function decodeMessage(raw) {
