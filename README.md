@@ -14,9 +14,10 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 
 ## Phone player
 
+- **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. If loading stalls, the screen offers **Tap to retry**.
 - **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. Turn it off in **OnlyFy settings** to use the desktop layout.
 - **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, and a song-options menu.
-- **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends the playback session.
+- **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
 - **More settings** includes uBlock Origin settings, Spotify link setup, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
 
 To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure links**, then enable **Open supported links** for the Spotify domains Android lists. If the official Spotify app opens those links instead, disable its supported-link handling in Android settings. OnlyFy also handles standard `spotify:` content links.
@@ -25,9 +26,9 @@ To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure lin
 
 1. While parked, sign in to Spotify in OnlyFy on your phone.
 2. Connect your phone to Android Auto and select **OnlyFy** from the car’s media apps.
-3. Use **Home** for recommendations, **Library** for your saved items in one list, **Search** to find music, and **Queue** for upcoming tracks. Open **Now Playing** for the current song, artwork, and playback controls.
+3. Use **Home** for recommendations, **Library** for your saved items in one list, **Search** to find music, and **Queue** for upcoming tracks. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported.
 
-Available buttons, artwork placement, and list sizes depend on the Android Auto host. Streaming and browsing use the signed-in Spotify web session, so a cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
+Available buttons, artwork placement, and list sizes depend on the Android Auto host. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
 
 OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help with the legacy media entry. Android Auto applies separate eligibility rules to the newer car interface. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)
 
