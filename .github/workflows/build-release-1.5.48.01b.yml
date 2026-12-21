@@ -216,7 +216,8 @@ jobs:
           curl --retry 3 -fLsS "https://github.com/gatofile/OnlyFy/releases/download/v$PREVIOUS_VERSION/OnlyFy-$PREVIOUS_VERSION.apk" -o previous.apk
           echo "$PREVIOUS_SHA256  previous.apk" | sha256sum -c -
           extension_version=$(unzip -p "OnlyFy-$NEW_VERSION.apk" assets/appearance/manifest.json | jq -r .version)
-          test "$extension_version" = "${NEW_VERSION%b}"
+          expected_extension=$(jq -rn --arg version "${NEW_VERSION%b}" '$version | split(".") | map(tonumber | tostring) | join(".")')
+          test "$extension_version" = "$expected_extension"
           echo "EXPECTED_EXTENSION_VERSION=$extension_version" >> "$GITHUB_ENV"
           sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
       - name: Upgrade the existing app on Android 15
