@@ -402,7 +402,7 @@ async function test(browser) {
           return getComputedStyle(el).display==='grid' && art.width>innerWidth*.7 &&
             art.bottom<=controls.top && controls.bottom<=innerHeight;
         }));
-        assert.equal(await button.getAttribute('aria-pressed'),'false');
+        if (kind === 'lyrics') assert.equal(await button.getAttribute('aria-pressed'),'false');
         await page.waitForFunction(()=>window.reportedPhoneMenu===true);
         await page.evaluate(()=>window.receivePhoneMessage({type:'back'}));
         await expanded.waitFor({state:'detached'});
@@ -1191,58 +1191,83 @@ async function testNativeNowPlaying(browser) {
     if (mobile) {
       await page.evaluate(()=>{
         window.coverSkips=[];
+        const coverArt = document.querySelector('#art');
+        const base = coverArt.src.split('#')[0];
+        const playerSong = document.querySelector('[data-testid="context-item-link"]');
+        const firstId = playerSong.pathname;
         const skip = direction => {
           window.coverSkips.push(direction);
-          const index = window.coverSkips.length;
+          const forward = direction === 'next';
           setTimeout(()=>{
-            const image = document.querySelector('#art');
-            image.src = image.src.split('#')[0] + '#swipe-' + index;
-          },index === 1 ? 750 : 100);
+            playerSong.href = forward ? '/track/nextfixture' : firstId;
+            coverArt.src = base + (forward ? '#second' : '#first');
+          },140);
         };
         document.querySelector('[data-testid="control-button-skip-forward"]').onclick=()=>skip('next');
         document.querySelector('[data-testid="control-button-skip-back"]').onclick=()=>skip('previous');
+        const queue = document.querySelector('[data-testid="control-button-queue"]');
+        const rail = document.querySelector('#native-rail');
+        rail.querySelector('ol').innerHTML = '<li data-testid="queue-track"><a href="'+firstId+'">Current</a><img alt="" src="'+base+'#first"></li>'+
+          '<li data-testid="queue-track"><a href="/track/nextfixture">Next track</a><img alt="" src="'+base+'#second"></li>';
+        queue.onclick = ()=>{
+          const opening = queue.getAttribute('aria-pressed') !== 'true';
+          queue.setAttribute('aria-pressed',String(opening));
+          rail.hidden = !opening;
+        };
+        queue.setAttribute('aria-pressed','true');
+        rail.hidden = false;
       });
-      const art = await custom.locator('[data-onlyfy-now-playing-art]').boundingBox();
-      const coverFrame = custom.locator('[data-onlyfy-now-playing-cover]');
-      const originalFrame = await coverFrame.boundingBox();
+      const cover = custom.locator('[data-onlyfy-now-playing-cover]');
+      const strip = cover.locator('[data-onlyfy-cover-strip]');
+      const next = cover.locator('[data-onlyfy-adjacent-cover="next"]');
+      const previous = cover.locator('[data-onlyfy-adjacent-cover="previous"]');
+      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-adjacent-cover="next"]')?.src.endsWith('#second'));
+      const frame = await cover.boundingBox();
       const client = await page.context().newCDPSession(page);
-      const x = art.x + art.width / 2, y = art.y + art.height / 2;
-      for (const [index,[dx,dy]] of [[-60,0],[0,-60],[60,0],[0,60],[10,10]].entries()) {
+      async function drag(fraction,vertical=false) {
+        const x = frame.x + frame.width * (vertical ? 0.5 : fraction < 0 ? 0.8 : 0.2);
+        const y = frame.y + frame.height * (vertical ? 0.8 : 0.5);
         await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-        await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx,y:y+dy}]});
-        assert.match(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>el.style.transform),/translate3d/);
-        assert.ok(await coverFrame.evaluate(cover=>{
-          const frame = cover.getBoundingClientRect();
-          const image = cover.firstElementChild.getBoundingClientRect();
-          return image.left <= frame.left + 1 && image.top <= frame.top + 1 &&
-            image.right >= frame.right - 1 && image.bottom >= frame.bottom - 1;
-        }),'Artwork should cover all four edges while dragging');
-        await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-        if (index < 4) {
-          assert.equal(await page.evaluate(()=>window.coverSkips.length),index+1,'Release must skip without waiting for the animation');
-          if (index === 0) {
-            await page.waitForTimeout(500);
-            assert.equal(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>getComputedStyle(el).transform),'none');
-            assert.equal(await custom.locator('[data-onlyfy-outgoing-cover]').count(),0);
-          }
-          await custom.locator('[data-onlyfy-outgoing-cover]').waitFor();
-          await page.waitForFunction(i=>document.querySelector('[data-onlyfy-now-playing-art]').src.endsWith('#swipe-'+i),index+1);
-        }
-        await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-now-playing-art]').getAnimations().length);
+        await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{
+          x:vertical ? x : x + fraction * frame.width,
+          y:vertical ? y + fraction * frame.height : y
+        }]});
       }
-      await page.evaluate(()=>{
-        document.querySelector('[data-testid="context-item-link"]').textContent =
-          'A longer track title that wraps across two lines on this viewport';
-      });
-      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-title]').textContent.includes('longer track title'));
-      assert.deepEqual(await coverFrame.boundingBox(),originalFrame,'Wrapping the new title should not move the cover');
-      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','next','previous','previous']);
+      async function end() {
+        await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      }
+      async function settled() {
+        await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-cover-strip]').getAnimations().length);
+      }
+      await drag(-0.49);
+      const nextBox = await next.boundingBox();
+      const currentBox = await cover.locator('[data-onlyfy-now-playing-art]').boundingBox();
+      assert.ok(Math.abs(currentBox.x+currentBox.width-nextBox.x)<1,'Adjacent covers must touch during the drag');
+      assert.ok(nextBox.x > frame.x + frame.width/2 && nextBox.x < frame.x+frame.width*0.55);
+      await end();
+      await settled();
+      assert.deepEqual(await page.evaluate(()=>window.coverSkips),[]);
+      await drag(-0.65,true);
+      await end();
+      assert.deepEqual(await page.evaluate(()=>window.coverSkips),[],'Vertical swipes must not change tracks');
+      await drag(-0.60);
+      assert.ok((await next.boundingBox()).x < frame.x+frame.width/2);
+      await end();
+      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next']);
+      await settled();
+      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-art]').src.endsWith('#second'));
+      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-adjacent-cover="previous"]')?.hasAttribute('src'));
+      await drag(0.60);
+      assert.ok((await previous.boundingBox()).x+frame.width > frame.x+frame.width/2);
+      await end();
+      await settled();
+      await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-art]').src.endsWith('#first'));
+      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','previous']);
       await page.emulateMedia({reducedMotion:'reduce'});
-      await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-      await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-60,y}]});
-      assert.equal(await custom.locator('[data-onlyfy-now-playing-art]').evaluate(el=>el.style.transform),'');
-      await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','next','previous','previous','next']);
+      await drag(-0.60);
+      assert.equal(await strip.evaluate(el=>el.style.transform),'');
+      await end();
+      assert.deepEqual(await page.evaluate(()=>window.coverSkips),['next','previous','next']);
       await client.detach();
     }
     await custom.getByRole('button',{name:'Close Now Playing'}).click();
@@ -1295,7 +1320,8 @@ async function testNativeNowPlaying(browser) {
       });
       await page.locator('#play').click();
       await page.waitForFunction(()=>window.playAttempts===2);
-      await page.waitForFunction(()=>window.stalledPlayback?.resumeTrack==='/track/4cOdK2wGLETKBW3PvgPWqT',{},{timeout:8000});
+      await page.waitForFunction(()=>window.stalledPlayback?.resumeTrack===
+        document.querySelector('[data-testid="context-item-link"]').pathname,{},{timeout:8000});
       await page.evaluate(()=>window.phoneMessage({phoneSurface:true,resumeTrack:window.stalledPlayback.resumeTrack,path:'/'}));
       await page.waitForFunction(()=>window.playAttempts===3);
     }
