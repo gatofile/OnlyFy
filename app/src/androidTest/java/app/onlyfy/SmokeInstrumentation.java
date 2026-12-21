@@ -549,16 +549,24 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     private void checkCarTemplateModels() {
         runOnMainSync(()->{
-            androidx.car.app.model.Action action=CarPlaybackTemplateService.playbackAction(()->{},null);
-            check(action.getType()==androidx.car.app.model.Action.TYPE_MEDIA_PLAYBACK && action.getOnClickDelegate()!=null,
-                "Use the host media playback action with the app callback");
             androidx.car.app.model.CarIcon icon=new androidx.car.app.model.CarIcon.Builder(
                 androidx.core.graphics.drawable.IconCompat.createWithResource(getTargetContext(),R.drawable.ic_car_now_playing)).build();
+            androidx.car.app.model.Action action=CarPlaybackTemplateService.currentSongAction(()->{},null,icon);
+            check(action.getType()==androidx.car.app.model.Action.TYPE_CUSTOM && action.getOnClickDelegate()!=null,
+                "The shortcut must open the app's current-song screen");
             android.graphics.Bitmap cover=android.graphics.Bitmap.createBitmap(16,16,android.graphics.Bitmap.Config.ARGB_8888);
-            androidx.car.app.model.Action withCover=CarPlaybackTemplateService.playbackAction(()->{},cover);
-            check(withCover.getType()==androidx.car.app.model.Action.TYPE_CUSTOM &&
-                withCover.getIcon()!=null && withCover.getOnClickDelegate()!=null,
+            androidx.car.app.model.Action withCover=CarPlaybackTemplateService.currentSongAction(()->{},cover,null);
+            check(withCover.getIcon()!=null && withCover.getOnClickDelegate()!=null,
                 "The bottom shortcut must have an artwork icon and a click callback");
+            androidx.car.app.model.Action play=new androidx.car.app.model.Action.Builder()
+                .setTitle("Play").setOnClickListener(()->{}).build();
+            androidx.car.app.model.PaneTemplate current=CarPlaybackTemplateService.currentSongTemplate(
+                "Car song","Car artist",icon,play,play,play);
+            check(current.getPane().getRows().get(0).getTitle().toString().equals("Car song") &&
+                current.getPane().getRows().get(0).getTexts().get(0).toString().equals("Car artist") &&
+                current.getPane().getImage().equals(icon) && current.getPane().getActions().size()==2 &&
+                current.getHeader().getEndHeaderActions().size()==1,
+                "The shortcut must show the current song, cover and playback controls");
             androidx.car.app.model.SectionedItemTemplate loading=new androidx.car.app.model.SectionedItemTemplate.Builder()
                 .addAction(action).setLoading(true).build();
             androidx.car.app.model.Row row=new androidx.car.app.model.Row.Builder().setTitle("Music").setOnClickListener(()->{}).build();
