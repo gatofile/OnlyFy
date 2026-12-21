@@ -2,7 +2,6 @@ package app.onlyfy;
 
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.media.ThumbnailUtils;
 import android.net.Uri;
 import android.os.Build;
@@ -207,21 +206,8 @@ public class CarPlaybackTemplateService extends CarAppService {
         }
     }
 
-    static Action playbackAction(Runnable callback,Bitmap cover) {
-        Action.Builder action = new Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener(callback::run);
-        if(cover==null)return action.build();
-        int red=0,green=0,blue=0;
-        int edge=cover.getWidth()-1;
-        for(int i=0;i<8;i++){
-            int offset=i*edge/7;
-            for(int pixel:new int[]{cover.getPixel(offset,0),cover.getPixel(offset,edge),
-                cover.getPixel(0,offset),cover.getPixel(edge,offset)}){
-                red+=Color.red(pixel);green+=Color.green(pixel);blue+=Color.blue(pixel);
-            }
-        }
-        int border=Color.rgb(red/32,green/32,blue/32);
-        return action.setIcon(new CarIcon.Builder(IconCompat.createWithBitmap(cover)).build())
-            .setBackgroundColor(CarColor.createCustom(border,border)).build();
+    static Action playbackAction(Runnable callback) {
+        return new Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener(callback::run).build();
     }
 
     private static CarIcon icon(CarContext c,int res) {
@@ -481,7 +467,7 @@ public class CarPlaybackTemplateService extends CarAppService {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
             // Car API 9+ supplies its own persistent playback entry.
             if(session.controller!=null&&getCarContext().getCarAppApiLevel()<9)
-                b.addAction(playbackAction(session::player,session.currentArtwork()));
+                b.addAction(playbackAction(session::player));
             return b;
         }
         private List<MediaBrowser.MediaItem> catalogRows(){

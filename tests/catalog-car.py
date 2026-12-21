@@ -38,7 +38,7 @@ print('PASS: no Player folder; custom actions ordered shuffle then loop')
 
 assert 'requestLatestBrowse' in template
 assert 'MediaConstants.ACTION_SHOW_MEDIA_PLAYBACK' in template
-assert 'playbackAction(session::player,session.currentArtwork())' in template
+assert 'playbackAction(session::player)' in template
 assert 'new Action.Builder(Action.MEDIA_PLAYBACK)' in template
 assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
