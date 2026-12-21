@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.00b";
+  const APP_VERSION = "1.5.49.01b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -803,7 +803,8 @@
   const MORE_BUTTON=SONG_MORE + ',button[aria-haspopup="menu"]';
   const songRows=new Set(), songMenuNodes=new Set();
   function findNativeSongMenu(row, selector = MORE_BUTTON) {
-    const valid=el=>!el.matches('[data-onlyfy-song-fallback],[data-onlyfy-player-song-menu]') && !el.closest('[role="menu"],[role="dialog"]');
+    const valid=el=>!el.matches('[data-onlyfy-song-fallback],[data-onlyfy-player-song-menu],:disabled,[aria-disabled="true"]') &&
+      !el.closest('[role="menu"],[role="dialog"]');
     const buttons=[...row.querySelectorAll(selector)].filter(valid);
     return buttons.find(el=>el.matches('[data-testid="more-button"],[data-testid="context-menu-button"],[data-testid="context-menu-button"] button')) || buttons[0] || null;
   }
@@ -1046,7 +1047,7 @@
       [...(playerMetadata.artist?.querySelectorAll('a[href*="/artist/"]') || [])];
     const actions = [
       [add?.getAttribute("aria-label") || "Add to playlist",add],
-      ["Open song",playerMetadata.action],
+      ["Open song",playerMetadata.action || currentSong(player)?.closest("a[href],button")],
       ...artists.map(artist=>["Go to " + artist.textContent.trim(),artist])
     ];
     for (const [label,control] of actions) {
@@ -1084,22 +1085,34 @@
     const expanded = expandedPlayer;
     if (openingPlayerSongMenu || !expanded) return;
     const {player} = expanded;
+    const trigger = event.currentTarget;
     const song = currentSong(player);
-    if (!song) return;
+    const path = songPath(song);
+    const title = normalized(song?.textContent);
     openingPlayerSongMenu = true;
-    playerSongMenu.setAttribute("aria-busy","true");
-    const originalMenus = new Set(menuSurfaces().filter(visible));
-    const rect = event.currentTarget.getBoundingClientRect();
+    trigger.setAttribute("aria-busy","true");
+    const menuText = menu=>[...menu.querySelectorAll(MENU_ITEM)].map(item=>normalized(item.textContent)).join("|");
+    const originalMenus = new Map(menuSurfaces().filter(visible).map(menu=>[menu,menuText(menu)]));
+    const rect = trigger.getBoundingClientRect();
     const point = {bubbles:true,cancelable:true,button:2,buttons:2,
       clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2};
-    const stillCurrent = ()=>expandedPlayer===expanded && currentSong(player)===song;
-    const context = target=>target.dispatchEvent(new MouseEvent("contextmenu",point));
+    const stillCurrent = ()=>{
+      if(expandedPlayer!==expanded)return false;
+      const current=currentSong(player);
+      const currentPath=songPath(current);
+      if(path&&currentPath)return path===currentPath;
+      const currentTitle=normalized(current?.textContent);
+      return !title||!currentTitle||title===currentTitle;
+    };
+    const context = target=>target?.dispatchEvent(new MouseEvent("contextmenu",point));
+    const menuOpened = ()=>menuSurfaces().some(menu=>visible(menu) &&
+      (!originalMenus.has(menu) || originalMenus.get(menu)!==menuText(menu)));
     const waitForMenu = async () => {
-      for (let i=0;i<6;i++) {
-        if (!stillCurrent() || menuSurfaces().some(menu=>!originalMenus.has(menu) && visible(menu))) return true;
+      for (let i=0;i<8;i++) {
+        if (!stillCurrent() || menuOpened()) return true;
         await new Promise(resolve=>setTimeout(resolve,30));
       }
-      return !stillCurrent() || menuSurfaces().some(menu=>!originalMenus.has(menu) && visible(menu));
+      return !stillCurrent() || menuOpened();
     };
     try {
       const native = findNativeSongMenu(player,SONG_MORE);
@@ -1107,9 +1120,10 @@
         native.click();
         if (await waitForMenu()) return;
       }
-      context(song);
+      // Spotify can replace the metadata while the native menu mounts.
+      // Re-read the live node so the context event reaches the active widget.
+      context(currentSong(player) || playerMetadata.title || player.querySelector('[data-testid="now-playing-widget"]'));
       if (await waitForMenu()) return;
-      const path = songPath(song);
       const row = path && [...document.querySelectorAll(SONG_ROW)].find(row=>visible(row) &&
         [...row.querySelectorAll('a[href]')].some(link=>songPath(link)===path));
       if (row) {
@@ -1121,7 +1135,7 @@
       if (stillCurrent()) showPlayerSongFallback(player);
     } finally {
       openingPlayerSongMenu = false;
-      playerSongMenu.removeAttribute("aria-busy");
+      trigger.removeAttribute("aria-busy");
     }
   }
 

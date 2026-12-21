@@ -413,6 +413,13 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(destroyed||session.closed||session.controller==null||loading)return;
             final boolean search="search".equals(target);
             final String wanted=search?query:target;
+            if(tabs&&"library".equals(wanted)){
+                session.app.carBrowse.cancelInteractiveBrowse();
+                loaded=true;
+                items=CarBrowseBridge.libraryChoices();
+                invalidate();
+                return;
+            }
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
             nextCursor=null;loadingMore=false;resetPages();
@@ -428,7 +435,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     invalidate();
                     // A header can mount before the song rows; keep Play available
                     // and refresh the details once more without another tap.
-                    if((!ok&&(tabs&&!search||isArtistPage()) || ok&&((depth>0 && items.size()==1 && items.get(0).getMediaId().startsWith(CarBrowseBridge.PLAY)) || (search && items.isEmpty() && response.optBoolean("needsRefresh")))) && lateRefreshes++<2)
+                    if(response!=null&&(!ok&&(tabs&&!search||isArtistPage()) || ok&&((depth>0 && items.size()==1 && items.get(0).getMediaId().startsWith(CarBrowseBridge.PLAY)) || (search && items.isEmpty() && response.optBoolean("needsRefresh")))) && lateRefreshes++<2)
                         session.ui.postDelayed(()->{if(visible&&!destroyed&&token==generation&&!loading)load();},1200L);
                 });
             });
@@ -460,6 +467,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     if(response!=null&&response.optBoolean("ok"))session.player();
                     else androidx.car.app.CarToast.makeText(getCarContext(),"Could not play song",androidx.car.app.CarToast.LENGTH_SHORT).show();
                 }));
+            } else if (tabs && "library".equals(target) && item.getMediaId().startsWith(CarBrowseBridge.SECTION)) {
+                String filter=item.getMediaId().substring(CarBrowseBridge.SECTION.length());
+                String label=CarBrowseBridge.libraryFilterTitle(filter);
+                if(label!=null)getScreenManager().push(new CatalogScreen(session,filter,label,depth+1));
             } else if(depth<3 && item.getMediaId().startsWith(CarBrowseBridge.PREFIX)) {
                 CatalogScreen detail=new CatalogScreen(session,item.getMediaId().substring(CarBrowseBridge.PREFIX.length()),
                     text(item.getDescription().getTitle()),depth+1);
@@ -469,6 +480,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         Row row(MediaBrowser.MediaItem item) {
             MediaDescription d=item.getDescription();
+            if(tabs&&"library".equals(target)&&item.getMediaId().startsWith(CarBrowseBridge.SECTION))
+                return button(text(d.getTitle()),R.drawable.ic_car_library,()->choose(item));
             Row.Builder row=new Row.Builder().setTitle(text(d.getTitle()))
                 .setImage(artwork(session,getCarContext(),d),Row.IMAGE_TYPE_SMALL);
             if("search".equals(target)){

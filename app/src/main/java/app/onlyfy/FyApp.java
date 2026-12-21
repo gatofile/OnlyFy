@@ -140,6 +140,7 @@ public final class FyApp extends Application {
     void ensureCarDisplay() {
         carRequested = true;
         initialize();
+        if(!session.isOpen())recoverCarBrowser(null);
         MainActivity phone = activity.get();
         if (phone != null && !phone.detachForCar()) {
             activateCarBrowser();
@@ -169,10 +170,25 @@ public final class FyApp extends Application {
             }
             @Override public void onPageStop(GeckoSession session,boolean success) {
                 Log.i("OnlyFyCar","Car page loaded="+success);
-                if(success)pagePainted=true;
+                pagePainted=success;
                 session.setActive(true);
             }
         });
+    }
+
+    boolean recoverCarBrowser(String route) {
+        if(closing||!carRequested||playing)return false;
+        if(!navigationStarted){
+            if(!loading)installExtensions();
+            return false;
+        }
+        pagePainted=false;
+        phonePageReady=false;
+        if(!session.isOpen())session.open(runtime);
+        activateCarBrowser();
+        String url=route==null||route.isEmpty()?lastSpotifyNavigation:"https://open.spotify.com"+route;
+        openSpotifyLink(url==null?"https://open.spotify.com/":url);
+        return true;
     }
 
     private void activateCarBrowser() {

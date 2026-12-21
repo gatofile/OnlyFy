@@ -415,8 +415,15 @@ public final class SmokeInstrumentation extends Instrumentation {
             checkBundledExtensions(app);
             check(!app.playing,"Browsing unexpectedly started music");
             var library=subscribeCar(CarBrowseBridge.SECTION+"library");
-            await(()->hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/album/testalbum","Car album",false),"Missing rendered library album");
-            await(()->hasCarItem(library.get(),CarBrowseBridge.PREFIX+"/artist/testartist","Car artist",false),"Missing artist loaded through the Library filter");
+            await(()->hasCarItem(library.get(),CarBrowseBridge.SECTION+"playlists","Playlists",false)&&
+                hasCarItem(library.get(),CarBrowseBridge.SECTION+"artists","Artists",false),"Missing Library choices");
+            check(library.get().size()==2,"Library should contain only the two browse choices");
+            var playlists=subscribeCar(CarBrowseBridge.SECTION+"playlists");
+            await(()->hasCarItem(playlists.get(),CarBrowseBridge.PREFIX+"/playlist/testplaylist","Car playlist",false),"Missing rendered playlist");
+            check(playlists.get().stream().allMatch(item->item.getMediaId().contains("/playlist/")),"Non-playlist shown in Playlists");
+            var artists=subscribeCar(CarBrowseBridge.SECTION+"artists");
+            await(()->hasCarItem(artists.get(),CarBrowseBridge.PREFIX+"/artist/testartist","Car artist",false),"Missing artist loaded through the Library filter");
+            check(artists.get().size()==1,"Artists should contain only one copy of the rendered artist");
             var queue=subscribeCar(CarBrowseBridge.SECTION+"queue");
             await(()->hasCarItem(queue.get(),CarBrowseBridge.PREFIX+"/track/queuedtrack","Queued song",true),"Missing asynchronously rendered queue track");
             var artist=subscribeCar(CarBrowseBridge.PREFIX+"/artist/testartist");

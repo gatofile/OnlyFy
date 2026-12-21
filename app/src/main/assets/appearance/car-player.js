@@ -300,7 +300,7 @@
       port=browser.runtime.connectNative("onlyfy_car");
       port.onMessage.addListener(command);
       port.onDisconnect.addListener(()=>{port=null;});
-      port.postMessage({ready:true,documentId,modes:modes()});
+      port.postMessage({ready:true,documentId,route:route(),modes:modes()});
     } catch (_) { port=null; }
   }
   function startBridge(){
@@ -325,9 +325,9 @@
     } catch (_) {}
     setTimeout(poll,delay);
   }
-  if(document.readyState==="loading"&&document.addEventListener)
-    document.addEventListener("DOMContentLoaded",startBridge,{once:true});
-  else startBridge();
+  // Start the transport during parsing. Catalog operations wait for the
+  // requested surface themselves, and a stalled document can still reply.
+  startBridge();
 })();
 
 

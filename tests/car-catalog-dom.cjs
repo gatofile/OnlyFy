@@ -145,6 +145,12 @@ const {chromium}=require("playwright-core");
  });
  const captured=await req("browse","library");
  assert.ok(captured.items.some(item=>item.path==="/artist/seen"),"Keep artists already rendered before clearing the filter");
+ for(const filter of ["artists","playlists","artists"]){
+   const list=await req("browse",filter);
+   assert.ok(list.ok,filter+" loads after switching Library filters");
+   if(filter==="artists")assert.deepEqual(list.items.map(row=>row.path),["/artist/juice"]);
+   else assert.deepEqual(list.items.map(row=>row.path),["/playlist/music","/collection/tracks"]);
+ }
  await page.evaluate(()=>openEntity('/'));
  const artistWhilePlaying=await page.evaluate(()=>onlyfyCatalog({
    action:"browse",target:"/artist/juice",entry:{source:"library"}

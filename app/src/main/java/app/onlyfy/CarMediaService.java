@@ -120,6 +120,10 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if (!CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
             result.sendResult(null); return;
         }
+        if ("library".equals(target)) {
+            result.sendResult(compat(CarBrowseBridge.libraryChoices()));
+            return;
+        }
         requested.add(actual);
         if(parentId.startsWith(RETRY))requested.add(parentId);
         List<MediaBrowser.MediaItem> late=lateReplies.remove(parentId);

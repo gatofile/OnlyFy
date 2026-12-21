@@ -11,7 +11,7 @@ async function fixture(path,kind) {
   if(kind==="contextList"||kind==="shuffleBefore")main.querySelectorAll=()=>[headerShuffle];
   const modeButton={shuffle:{getAttribute:n=>n==='aria-pressed'?(shuffle===2?'mixed':String(!!shuffle)):null,click:()=>{shuffle=(shuffle+1)%3;toggles++}},
     repeat:{getAttribute:n=>n==='aria-label'?['Enable repeat','Enable repeat one','Disable repeat'][repeat]:null,click:()=>{repeat=(repeat+1)%3;toggles++}}};
-  const document={querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):
+  const document={readyState:'loading',addEventListener(){},querySelector:s=>s.includes('control-button-playpause')?(kind==='resume'?button:null):
     s.includes('control-button-shuffle')?((['modes','list','contextList','shuffleBefore','shuffleAlreadyOn','smartAlreadyOn','smartPlainPlay','noHeaderShuffle'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.shuffle:null):
     s.includes('control-button-repeat')?((['modes','list','contextList','shuffleBefore','shuffleAlreadyOn','smartAlreadyOn','smartPlainPlay','noHeaderShuffle'].includes(kind)||(kind==='coldList'&&clicks>0))?modeButton.repeat:null):main,querySelectorAll:()=>[]};
   const port={onMessage:{addListener:fn=>receiver=fn},onDisconnect:{addListener(){}},postMessage:r=>results.push(r)};
@@ -48,6 +48,8 @@ async function fixture(path,kind) {
   if(kind==='wire')context.onlyfyCatalog=async request=>{wireRequest=request;return {ok:true};};
   vm.runInNewContext(script,context);
   await new Promise(setImmediate);assert.equal(clicks,0,'no autoplay');
+  assert.equal(!!receiver,true,'car transport connects before DOMContentLoaded');
+  assert.equal(results[0].route,path);
   if(kind==='phoneRestore'){
     await pollAgain();
     assert.deepEqual(restores,[true]);

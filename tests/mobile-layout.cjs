@@ -804,7 +804,11 @@ async function test(browser) {
     const more=document.createElement('button');
     more.setAttribute('data-testid','more-button');
     more.hidden=true;
-    more.onclick=()=>{window.openedNativeCurrentSongMenu=true};
+    more.onclick=()=>{
+      window.openedNativeCurrentSongMenu=true;
+      const link=widget.querySelector('a[href^="/track/"]');
+      link.replaceWith(link.cloneNode(true));
+    };
     widget.append(more);
   });
   await nowPlayingDots.tap();

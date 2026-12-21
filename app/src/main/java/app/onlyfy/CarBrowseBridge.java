@@ -32,6 +32,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         LIBRARY_FILTERS.put("albums", "Albums");
         LIBRARY_FILTERS.put("songs", "Liked Songs");
     }
+    static String libraryFilterTitle(String target) {
+        return "playlists".equals(target)||"artists".equals(target)?LIBRARY_FILTERS.get(target):null;
+    }
+    static List<MediaBrowser.MediaItem> libraryChoices() {
+        return Arrays.asList(item(SECTION+"playlists","Playlists","",false),
+            item(SECTION+"artists","Artists","",false));
+    }
     static boolean isSection(String target) {
         return SECTIONS.containsKey(target) || LIBRARY_FILTERS.containsKey(target);
     }
@@ -101,6 +108,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private final Handler ui=new Handler(Looper.getMainLooper());
     private WebExtension.Port port;
     private boolean ready, pollSeen;
+    private String portDocument="",portRoute="";
     private int sequence, cancelled;
     private int shuffle=-1, repeat=-1;
     int shuffleMode(){return shuffle;}
@@ -122,7 +130,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         final Consumer<JSONObject> callback;
         long sentAt, firstSentAt;
         int redirects;
-        boolean interactiveBrowse;
+        boolean interactiveBrowse, recovered;
+        String document="";
         String expectedRoute="";
         String previousDocument="";
         Pending(JSONObject message,Consumer<JSONObject> callback){this.message=message;this.callback=callback;}
@@ -138,8 +147,25 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         // actual catalog execution deadline starts only when a request is sent.
         ui.postDelayed(()->{if(pending==request && request.firstSentAt==0)cancel();},50_000L);
         try{app.ensureCarDisplay();flush();}catch(RuntimeException error){cancel();}
+        if(isBrowse(request))watchForStalledLoad(request,14_000L);
     }
-    private void markSent(Pending request) {
+    private boolean isBrowse(Pending request) {
+        String action=request.message.optString("action");
+        return "browse".equals(action)||"searchBrowse".equals(action);
+    }
+    private void watchForStalledLoad(Pending request,long delay) {
+        String expected=request.expectedRoute;
+        ui.postDelayed(()->{
+            if(pending!=request||request.sentAt!=0||request.recovered||
+                !expected.equals(request.expectedRoute)||app.playing)return;
+            request.recovered=true;
+            ready=false;
+            request.previousDocument=request.document.isEmpty()?portDocument:request.document;
+            try{app.recoverCarBrowser(expected);}catch(RuntimeException error){cancel();}
+        },delay);
+    }
+    private void markSent(Pending request,String document) {
+        request.document=document;
         request.sentAt=SystemClock.elapsedRealtime();
         if(request.firstSentAt==0){
             request.firstSentAt=request.sentAt;
@@ -271,15 +297,15 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     @Override public void onConnect(WebExtension.Port incoming) {
         if(!trusted(incoming.sender)){incoming.disconnect();return;}
         port=incoming;ready=false;incoming.setDelegate(this);
+        portDocument="";portRoute=route(incoming);
         if(pending!=null)pending.sentAt=0;
     }
-    private String portDocument="";
     private void flush() {
         if(!ready||port==null||pending==null||pending.sentAt!=0)return;
         if(!pending.previousDocument.isEmpty()&&pending.previousDocument.equals(portDocument))return;
-        if(!pending.expectedRoute.isEmpty()&&!sameRoute(pending.expectedRoute,route(port)))return;
+        if(!pending.expectedRoute.isEmpty()&&!sameRoute(pending.expectedRoute,portRoute))return;
         try{
-            markSent(pending);port.postMessage(wireMessage(pending.message));
+            markSent(pending,portDocument);port.postMessage(wireMessage(pending.message));
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+pending.message.optString("action")+" on port");
         }
         catch(RuntimeException ignored){pending.sentAt=0;}
@@ -287,12 +313,17 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     @Override public void onPortMessage(Object msg,WebExtension.Port from) {
         if(from!=port||!(msg instanceof JSONObject))return;
         JSONObject data=(JSONObject)msg;
-        if(data.optBoolean("ready")){portDocument=data.optString("documentId");updateModes(data);ready=true;flush();CarMediaService.bridgeReady();return;}
+        if(data.optBoolean("ready")){
+            portDocument=data.optString("documentId");
+            portRoute=data.optString("route",route(from));
+            updateModes(data);ready=true;flush();CarMediaService.bridgeReady();return;
+        }
         response(data);
     }
     private void response(JSONObject data) {
         Pending request=pending;
-        if(request==null||data.optInt("id",-1)!=request.message.optInt("id"))return;
+        if(request==null||data.optInt("id",-1)!=request.message.optInt("id")||
+            !request.document.isEmpty()&&!request.document.equals(data.optString("documentId")))return;
         if (app.isCarFixture(Uri.parse(app.carFixtureOrigin==null?"":app.carFixtureOrigin))) {
             JSONArray rows=data.optJSONArray("items");
             android.util.Log.i("OnlyFyCarTest","Catalog "+request.message.optString("action")+" "+request.message.optString("target")+" ok="+data.optBoolean("ok")+" redirect="+data.optString("redirect")+" rows="+(rows==null?"none":rows.toString()));
@@ -314,7 +345,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                 }catch(org.json.JSONException ignored){}
             }
             try{request.message.put("id",++sequence);}catch(Exception impossible){}
-            app.openSpotifyLink("https://open.spotify.com"+redirect);return;
+            app.openSpotifyLink("https://open.spotify.com"+redirect);
+            if(isBrowse(request))watchForStalledLoad(request,16_000L);
+            return;
         }
         pending=null;updateModes(data);
         if("browsePage".equals(action)&&data.optBoolean("ok")){
@@ -379,7 +412,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             !request.expectedRoute.isEmpty()&&!sameRoute(request.expectedRoute,data.optString("route")))return idlePoll();
         long now=SystemClock.elapsedRealtime();
         if(request.sentAt==0||(!data.optBoolean("busy")&&now-request.sentAt>1200)){
-            markSent(request);
+            markSent(request,data.optString("documentId"));
             if(app.carFixtureOrigin!=null)android.util.Log.i("OnlyFyCarTest","Sending "+request.message.optString("action")+" id="+request.message.optInt("id"));
             return pollReply(request.message);
         }
