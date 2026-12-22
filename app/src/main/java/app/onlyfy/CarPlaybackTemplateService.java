@@ -437,8 +437,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(loading||loadingMore||restoringPage||playPending||nextCursor==null||session.controller==null||(isArtistPage()&&!artistReady))return;
             JSONObject cursor=nextCursor;
             int token=generation;
+            int tracks=!tabs&&requestedPage>=0?requestedTracks-(catalogRows().size()-requestedPage):CatalogPagination.DETAIL_TRACK_LIMIT;
             loadingMore=true;
-            session.app.carBrowse.requestNextPage(target,cursor,response->session.ui.post(()->{
+            session.app.carBrowse.requestNextPage(target,cursor,tracks,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
                 loadingMore=false;
                 boolean ok=response!=null&&response.optBoolean("ok");
@@ -527,7 +528,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
             invalidate();
         }
         private void restoreDetailPage(EarlierDetailPage page,JSONObject cursor,Map<String,MediaBrowser.MediaItem> rows,int token){
-            session.app.carBrowse.requestNextPage(target,cursor,response->session.ui.post(()->{
+            int remaining=page.tracks()-(int)rows.keySet().stream().filter(id->!id.startsWith(CarBrowseBridge.PLAY)).count();
+            session.app.carBrowse.requestNextPage(target,cursor,remaining,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
                 boolean ok=response!=null&&response.optBoolean("ok");
                 if(ok)for(MediaBrowser.MediaItem item:CarBrowseBridge.items(response))
@@ -763,13 +765,14 @@ public final class CarPlaybackTemplateService extends CarAppService {
                         }else{
                             scrollActivity.observe(first,last,android.os.SystemClock.uptimeMillis());
                             if(refreshPending)scheduleScrollRefresh();
+                            return;
                         }
                         int buffered=catalogRows().size()-end;
                         boolean nearEnd=CatalogPagination.shouldPrefetch(last,controls,count,buffered,nextCursor!=null);
                         if(!nearEnd)loadMoreFailed=false;
                         if(nearEnd&&!loadMoreFailed&&!loadingMore&&requestedPage<0)
                             session.ui.post(()->{
-                                if(visible&&!destroyed&&token==generation&&revision==pageRevision&&start==listStart&&(items==rendered||!tabs)&&
+                                if(visible&&!destroyed&&token==generation&&revision==pageRevision&&start==listStart&&items==rendered&&
                                     !loadingMore&&!playPending&&requestedPage<0)loadMoreSongs();
                             });
                     });

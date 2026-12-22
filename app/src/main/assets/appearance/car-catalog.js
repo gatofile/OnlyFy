@@ -1216,7 +1216,7 @@
         nextCursor=null;
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
-        const batchSize=request.trackBatchSize===100?100:50;
+        const batchSize=Number.isInteger(request.trackBatchSize)?Math.max(1,Math.min(50,request.trackBatchSize)):50;
         const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor,batchSize);
         return {ok:items.length>0 || (["library","playlists","artists","albums"].includes(target) && emptyLibrary()) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{})};
       }

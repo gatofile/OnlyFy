@@ -369,22 +369,22 @@ const {chromium}=require("playwright-core");
  assert.equal(long.ok,true);assert.equal(long.items[1].title,"Song 1");assert.equal(long.items[8].title,"Song 8");
  assert.equal(long.items.length,51);assert.ok(long.nextCursor);
  let batch=await req("browse","/playlist/longlist",{trackBatchSize:100});
- assert.equal(batch.items.length,101);
+ assert.equal(batch.items.length,51);
  const songs=batch.items.slice(1);
- for(let offset=100;offset<420;offset+=100){
+ for(let offset=50;offset<420;offset+=50){
    assert.ok(batch.nextCursor);
-   batch=await req("browsePage","/playlist/longlist",{cursor:batch.nextCursor,trackBatchSize:100});
+   batch=await req("browsePage","/playlist/longlist",{cursor:batch.nextCursor,trackBatchSize:50});
    assert.ok(batch.ok);
-   assert.equal(batch.items.length,Math.min(100,420-offset)+1);
+   assert.equal(batch.items.length,Math.min(50,420-offset)+1);
    songs.push(...batch.items.slice(1));
  }
  assert.equal(batch.nextCursor,undefined);
  assert.deepEqual(songs.map(x=>x.title),Array.from({length:420},(_,i)=>"Song "+(i+1)));
  const bookmark=songs[325];
  const earlier=await req("browsePage","/playlist/longlist",{
-   cursor:{scroll:bookmark.scrollTop,skip:bookmark.pageSkip},trackBatchSize:100
+   cursor:{scroll:bookmark.scrollTop,skip:bookmark.pageSkip},trackBatchSize:25
  });
- assert.deepEqual(earlier.items.slice(1).map(x=>x.title),songs.slice(325).map(x=>x.title));
+ assert.deepEqual(earlier.items.slice(1).map(x=>x.title),songs.slice(325,350).map(x=>x.title));
  assert.equal((await req("play","/track/long7",{entry:long.items[8]})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),7);
  assert.equal((await req("playList","/playlist/longlist")).ok,true);
@@ -443,7 +443,7 @@ const {chromium}=require("playwright-core");
  const far=[...virtualSongs.values()].find(x=>x.title==="Virtual 74");assert.ok(far.scrollTop>0);
  assert.equal((await req("play",far.path,{entry:far})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),73);
- console.log("PASS: 420 ordered tracks in batches of 100, deferred virtual loading and late-track playback");
+ console.log("PASS: 420 ordered tracks in batches of 50, deferred virtual loading and late-track playback");
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  await page.evaluate(()=>{
    openEntity("/");

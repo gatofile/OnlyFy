@@ -81,6 +81,7 @@ assert 'Browse all tracks' not in template and 'CatalogPagination.shouldPrefetch
 visible_callback = template.split('section.setOnItemVisibilityChangedListener', 1)[1].split('b.addSection', 1)[0]
 assert 'loadMoreSongs()' in visible_callback and 'nextPage(' not in visible_callback
 assert 'scrollActivity.observe' in visible_callback and 'scheduleScrollRefresh();' in visible_callback
+assert visible_callback.index('return;', visible_callback.index('scrollActivity.observe')) < visible_callback.index('loadMoreSongs()')
 assert 'CatalogPagination.DETAIL_ROW_LIMIT' in template
 assert 'replaceDetailItems(CarBrowseBridge.pageItems(items,tracks,start))' in template
 assert 'retainPageItems(target,page)' in template and 'restoreDetailPage(page,page.cursor()' in template

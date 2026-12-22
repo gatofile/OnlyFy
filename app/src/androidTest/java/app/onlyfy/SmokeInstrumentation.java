@@ -615,10 +615,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->searchResult.get()!=null,"First playlist batch did not return");
             org.json.JSONObject earlierPage = null;
             var retained = new java.util.ArrayList<android.media.browse.MediaBrowser.MediaItem>();
-            for (int first = 0; first < 420; first += 100) {
+            for (int first = 0; first < 420; first += 50) {
                 var response = searchResult.get();
                 var batch = CarBrowseBridge.items(response);
-                int tracks = Math.min(100, 420 - first);
+                int tracks = Math.min(50, 420 - first);
                 check(batch.size() == tracks + 1, "Expected only the new tracks and Play All");
                 for (int offset = 0; offset < tracks; offset++)
                     check(("Batch song " + (first + offset + 1)).contentEquals(batch.get(offset + 1).getDescription().getTitle()),
@@ -649,7 +649,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             runOnMainSync(() -> app.carBrowse.requestNextPage("/playlist/batchfixture",bookmark,searchResult::set));
             await(() -> searchResult.get() != null,"Previous playlist page did not reload");
             var restored = CarBrowseBridge.items(searchResult.get());
-            check(restored.size()==96 && "Batch song 326".contentEquals(restored.get(1).getDescription().getTitle()),
+            check(restored.size()==51 && "Batch song 326".contentEquals(restored.get(1).getDescription().getTitle()),
                 "Previous playlist bookmark did not reopen at the expected track");
             runOnMainSync(() -> carBrowser.disconnect());
         }

@@ -239,7 +239,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         requestInternal(action,target,callback,false,source,null,shuffle);
     }
     void requestNextPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
-        requestInternal("browsePage",target,callback,true,target,cursor);
+        requestNextPage(target,cursor,CatalogPagination.DETAIL_TRACK_LIMIT,callback);
+    }
+    void requestNextPage(String target,JSONObject cursor,int tracks,Consumer<JSONObject> callback){
+        requestInternal("browsePage",target,callback,true,target,cursor,false,tracks);
     }
     void requestLibraryPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
         requestInternal("browsePage",target,callback,false,target,cursor);
@@ -251,6 +254,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         requestInternal(action,target,callback,interactiveBrowse,preferredSource,cursor,false);
     }
     private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor,boolean shuffle){
+        requestInternal(action,target,callback,interactiveBrowse,preferredSource,cursor,shuffle,CatalogPagination.DETAIL_TRACK_LIMIT);
+    }
+    private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor,boolean shuffle,int tracks){
         if(app.closing||waiting.size()>=4||target==null||
             !((("browse".equals(action)||"browsePage".equals(action))&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
@@ -279,7 +285,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             if(interactiveBrowse){
                 message.put("refresh",true);
                 if("browse".equals(action)||"browsePage".equals(action))
-                    message.put("trackBatchSize",CatalogPagination.DETAIL_TRACK_LIMIT);
+                    message.put("trackBatchSize",Math.max(1,Math.min(tracks,CatalogPagination.DETAIL_TRACK_LIMIT)));
             }
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"playList".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){

@@ -2,7 +2,7 @@ package app.onlyfy;
 
 /** Android Auto reports the end of the visible range as an exclusive index. */
 final class CatalogPagination {
-    static final int DETAIL_TRACK_LIMIT = 100;
+    static final int DETAIL_TRACK_LIMIT = 50;
     // Play, Shuffle, Previous songs, and Next songs each need a row.
     static final int DETAIL_ROW_LIMIT = DETAIL_TRACK_LIMIT + 4;
 
@@ -49,9 +49,11 @@ final class CatalogPagination {
 
     static Window window(int available, int rowBudget, boolean hasCursor, boolean failed, boolean detail) {
         int tracks = visibleTracks(available, rowBudget, hasCursor);
-        int trackLimit = detail ? DETAIL_TRACK_LIMIT : rowBudget;
-        tracks = Math.min(tracks, trackLimit);
-        boolean hasNextPage = available > tracks || hasCursor && available >= Math.min(rowBudget, trackLimit);
+        if (detail) {
+            int trackBudget = hasCursor && rowBudget > 1 ? rowBudget - 1 : rowBudget;
+            tracks = Math.min(tracks, Math.min(DETAIL_TRACK_LIMIT, trackBudget));
+        }
+        boolean hasNextPage = available > tracks || hasCursor && (detail || available >= rowBudget);
         return new Window(tracks, hasNextPage, !hasNextPage && hasCursor && failed && tracks < rowBudget);
     }
 
