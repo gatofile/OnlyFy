@@ -82,6 +82,7 @@ visible_callback = template.split('section.setOnItemVisibilityChangedListener', 
 assert 'loadMoreSongs()' in visible_callback and 'nextPage(' not in visible_callback
 assert 'scrollActivity.observe' in visible_callback and 'scheduleScrollRefresh();' in visible_callback
 assert 'CatalogPagination.DETAIL_ROW_LIMIT' in template
+assert 'nextPage(end,nextPageTracks)' in template and template.count('CatalogPagination.canOpenPage(') == 2
 assert 'renderedDetailWindow.equals' in template
 assert 'catalog.refreshCatalog();' in template
 assert 'Next results' not in template and 'Previous results' not in template

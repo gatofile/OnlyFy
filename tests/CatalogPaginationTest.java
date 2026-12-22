@@ -12,6 +12,14 @@ public final class CatalogPaginationTest {
             throw new AssertionError("Previous songs displaced a song on a full-size page");
         if (!laterPage.equals(CatalogPagination.window(150, 101, true, false, true)))
             throw new AssertionError("Prefetch changed an already full playlist page");
+        int nextCapacity = CatalogPagination.nextDetailTracks(104, true);
+        if (nextCapacity != 100 || CatalogPagination.canOpenPage(50, nextCapacity, true)
+                || !CatalogPagination.canOpenPage(100, nextCapacity, true)
+                || !CatalogPagination.canOpenPage(20, nextCapacity, false)
+                || CatalogPagination.canOpenPage(0, nextCapacity, false))
+            throw new AssertionError("Next songs must await a full page unless the playlist ends");
+        if (CatalogPagination.nextDetailTracks(30, true) != 26)
+            throw new AssertionError("Page readiness did not account for the car's row limit");
         if (CatalogPagination.shouldPrefetch(41, 2, 50, 0, true))
             throw new AssertionError("Fetched more than ten rows before the end");
         if (!CatalogPagination.shouldPrefetch(42, 2, 50, 0, true))

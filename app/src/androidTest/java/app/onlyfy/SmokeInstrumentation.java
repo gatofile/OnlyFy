@@ -613,10 +613,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             searchResult.set(null);
             runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",searchResult::set));
             await(()->searchResult.get()!=null,"First playlist batch did not return");
-            for (int first = 0; first < 420; first += 50) {
+            for (int first = 0; first < 420; first += 100) {
                 var response = searchResult.get();
                 var batch = CarBrowseBridge.items(response);
-                int tracks = Math.min(50, 420 - first);
+                int tracks = Math.min(100, 420 - first);
                 check(batch.size() == tracks + 1, "Expected only the new tracks and Play All");
                 for (int offset = 0; offset < tracks; offset++)
                     check(("Batch song " + (first + offset + 1)).contentEquals(batch.get(offset + 1).getDescription().getTitle()),

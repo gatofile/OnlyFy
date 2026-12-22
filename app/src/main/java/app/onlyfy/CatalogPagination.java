@@ -37,6 +37,16 @@ final class CatalogPagination {
 
     record Window(int tracks, boolean hasNextPage, boolean canRetry) {}
 
+    static int nextDetailTracks(int hostLimit, boolean playableList) {
+        int previous = hostLimit > 1 ? 1 : 0;
+        int playback = playableList && hostLimit >= 4 ? 2 : 0;
+        return window(Integer.MAX_VALUE, hostLimit - previous - playback, true, false, true).tracks();
+    }
+
+    static boolean canOpenPage(int buffered, int capacity, boolean hasCursor) {
+        return buffered > 0 && (buffered >= capacity || !hasCursor);
+    }
+
     static Window window(int available, int rowBudget, boolean hasCursor, boolean failed, boolean detail) {
         int tracks = visibleTracks(available, rowBudget, hasCursor);
         int trackLimit = detail ? DETAIL_TRACK_LIMIT : rowBudget;

@@ -246,7 +246,11 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             }
             MainActivity phone=app.activity.get();
             message.put("allowScroll",phone==null || !phone.isPhoneVisible());
-            if(interactiveBrowse)message.put("refresh",true);
+            if(interactiveBrowse){
+                message.put("refresh",true);
+                if("browse".equals(action)||"browsePage".equals(action))
+                    message.put("trackBatchSize",CatalogPagination.DETAIL_TRACK_LIMIT);
+            }
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"playList".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){
                 if(pending!=null&&pending.interactiveBrowse)cancel();

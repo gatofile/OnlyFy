@@ -368,11 +368,14 @@ const {chromium}=require("playwright-core");
  const long=await req("browse","/playlist/longlist");
  assert.equal(long.ok,true);assert.equal(long.items[1].title,"Song 1");assert.equal(long.items[8].title,"Song 8");
  assert.equal(long.items.length,51);assert.ok(long.nextCursor);
- const songs=long.items.slice(1);
- let batch=long;
- for(let i=0;batch.nextCursor&&i<20;i++){
-   batch=await req("browsePage","/playlist/longlist",{cursor:batch.nextCursor});
-   assert.ok(batch.ok&&batch.items.length<=51);
+ let batch=await req("browse","/playlist/longlist",{trackBatchSize:100});
+ assert.equal(batch.items.length,101);
+ const songs=batch.items.slice(1);
+ for(let offset=100;offset<420;offset+=100){
+   assert.ok(batch.nextCursor);
+   batch=await req("browsePage","/playlist/longlist",{cursor:batch.nextCursor,trackBatchSize:100});
+   assert.ok(batch.ok);
+   assert.equal(batch.items.length,Math.min(100,420-offset)+1);
    songs.push(...batch.items.slice(1));
  }
  assert.equal(batch.nextCursor,undefined);
@@ -435,7 +438,7 @@ const {chromium}=require("playwright-core");
  const far=[...virtualSongs.values()].find(x=>x.title==="Virtual 74");assert.ok(far.scrollTop>0);
  assert.equal((await req("play",far.path,{entry:far})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),73);
- console.log("PASS: 420 ordered tracks in batches of 50, deferred virtual loading and late-track playback");
+ console.log("PASS: 420 ordered tracks in batches of 100, deferred virtual loading and late-track playback");
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  await page.evaluate(()=>{
    openEntity("/");

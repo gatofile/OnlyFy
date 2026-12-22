@@ -555,15 +555,14 @@
   }
   // Read virtualised lists in bounded batches. The next cursor is an actual
   // scroll position, not a guessed song ID; static lists use the skip index.
-  const TRACK_BATCH_SIZE=50;
-  async function collectDetail(p,cursor){
+  async function collectDetail(p,cursor,batchSize){
     const root=detailRoot(p);
     const grid=root?.closest?.("[aria-rowcount]")||root?.querySelector?.("[aria-rowcount]");
     const declared=Number(grid?.getAttribute("aria-rowcount"));
     if(declared>0&&!cursor?.scroll){
       const rows=entries(root,"track",p);
       if(rows.length>=declared){
-        const start=Math.max(0,Number(cursor?.skip)||0),end=start+TRACK_BATCH_SIZE;
+        const start=Math.max(0,Number(cursor?.skip)||0),end=start+batchSize;
         nextCursor=end<rows.length?{scroll:0,skip:end}:null;
         return rows.slice(start,end).map(row=>({...row,source:p,scrollTop:0}));
       }
@@ -607,11 +606,11 @@
         for(let j=skip;j<rows.length;j++){
           const entry=rows[j];
           if(beforeCursor.has(entry.path)||out.has(entry.path))continue;
-          if(out.size>=TRACK_BATCH_SIZE){nextCursor={scroll:top,skip:j};return [...out.values()];}
+          if(out.size>=batchSize){nextCursor={scroll:top,skip:j};return [...out.values()];}
           out.set(entry.path,{...entry,source:p,scrollTop:top});
         }
         const end=scroll?Math.max(0,scroll.scrollHeight-scroll.clientHeight):0;
-        if(out.size===TRACK_BATCH_SIZE&&scroll&&(top<end-4||!cursor)){
+        if(out.size===batchSize&&scroll&&(top<end-4||!cursor)){
           nextCursor={scroll:top,skip:rows.length};
           break;
         }
@@ -892,7 +891,7 @@
     }
     return "";
   }
-  async function browse(target,progress=null,allowScroll=true,refresh=false,cursor=null) {
+  async function browse(target,progress=null,allowScroll=true,refresh=false,cursor=null,batchSize=50) {
     if(["library","playlists","artists","albums"].includes(target))
       return libraryBrowse(target,progress,allowScroll||target==="library"||target==="playlists"||target==="artists",cursor);
     if(target==="queue")return queueBrowse(allowScroll);
@@ -908,7 +907,7 @@
     if(detail){
       // A spinner or header alone is not a successful detail load.
       if(!await settledRows(p))throw new NavigationNeeded(p);
-      const items=await collectDetail(p,cursor);
+      const items=await collectDetail(p,cursor,batchSize);
       if(!items.length&&!cursor)throw new NavigationNeeded(p);
       return [{path:p,title:"Play all",subtitle:"",playAll:true},...items];
     }
@@ -1217,7 +1216,8 @@
         nextCursor=null;
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
-        const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor);
+        const batchSize=request.trackBatchSize===100?100:50;
+        const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor,batchSize);
         return {ok:items.length>0 || (["library","playlists","artists","albums"].includes(target) && emptyLibrary()) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{})};
       }
       if(request.action==="searchBrowse"){
