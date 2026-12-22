@@ -2,24 +2,36 @@ package app.onlyfy;
 
 public final class CatalogPaginationTest {
     public static void main(String[] args) {
-        for(int hostLimit=5;hostLimit<=100;hostLimit++) {
-            int budget=hostLimit-2; // Play and Shuffle
-            int total=420, next=0;
-            boolean[] seen=new boolean[total];
-            while(next<total){
-                int end=Math.min(total,next+budget);
-                int rows=2+(end-next);
-                if(rows>hostLimit||end<=next)throw new AssertionError("Invalid page size");
-                if(CatalogPagination.reachedTail(0,rows-1,2,end-next,true))throw new AssertionError("Advanced early");
-                if(!CatalogPagination.reachedTail(1,rows,2,end-next,true))throw new AssertionError("Tail did not advance");
-                for(int i=next;i<end;i++)seen[i]=true;
-                next=end;
+        int total = 420;
+        for (int hostLimit = 1; hostLimit <= 100; hostLimit++) {
+            int controls = hostLimit >= 3 ? 2 : 0;
+            int budget = hostLimit - controls;
+            int start = 0, loaded = 50;
+            while (start < total) {
+                int available = loaded - start;
+                boolean hasCursor = loaded < total;
+                int shown = CatalogPagination.visibleTracks(available, budget, hasCursor);
+                boolean nextPage = available > shown || hasCursor && available >= budget;
+                int footer = nextPage && budget > 1 ? 1 : 0;
+                if (shown <= 0 || shown + controls + footer > hostLimit)
+                    throw new AssertionError("Invalid number of rows for host limit " + hostLimit);
+
+                if (CatalogPagination.shouldPrefetch(shown + controls, controls, shown, available - shown, hasCursor)) {
+                    loaded = Math.min(total, loaded + 50);
+                    int afterFetch = CatalogPagination.visibleTracks(loaded - start, budget, loaded < total);
+                    if (afterFetch < shown) throw new AssertionError("Prefetch removed visible songs");
+                }
+                if (nextPage || loaded == total) start += shown;
             }
-            for(boolean value:seen)if(!value)throw new AssertionError("Missing track");
+            if (start != total) throw new AssertionError("Missing tracks for host limit " + hostLimit);
         }
-        if(!CatalogPagination.reachedTail(0,7,2,5,false))throw new AssertionError("A short visible batch cannot append");
-        if(CatalogPagination.reachedTail(0,7,2,5,true))throw new AssertionError("A full window must wait for scrolling");
-        System.out.println("PASS: all 420 tracks reachable as the visible range reaches the end");
+        if (CatalogPagination.shouldPrefetch(41, 2, 50, 0, true))
+            throw new AssertionError("Fetched more than ten rows before the end");
+        if (!CatalogPagination.shouldPrefetch(42, 2, 50, 0, true))
+            throw new AssertionError("Did not prefetch ahead of the end");
+        if (CatalogPagination.shouldPrefetch(52, 2, 50, 50, true))
+            throw new AssertionError("Prefetched despite having another batch cached");
+        System.out.println("PASS: 420 ordered tracks, early prefetch and valid page sizes at host limits 1–100");
     }
 }
 

@@ -67,15 +67,17 @@ assert 'Catalog template rejected' in template
 assert 'CarArtworkProvider.thumbnail' in template
 assert 'CarBrowseBridge.LIBRARY_FILTERS' not in template
 assert 'CarBrowseBridge.items(session.app.carBrowse.cached' not in template
-assert 'if(session.controller!=null)load();' in template
+assert 'if(session.controller!=null&&(tabs||!loaded||failed))load();' in template
 assert 'registerMediaPlaybackToken(browser.getSessionToken())' in template
 print('PASS: fresh browse loads and native playback screen')
 
 assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' not in template and 'button("Play"' in template
-assert 'Next songs' not in template and 'Previous songs' not in template
+assert '"Next songs"' in template and 'button(label,R.drawable.ic_car_next_page,advance)' in template
 assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in template
-assert 'Browse all tracks' not in template and 'button("More"' not in template and 'CatalogPagination.reachedTail' in template
+assert 'Browse all tracks' not in template and 'CatalogPagination.shouldPrefetch' in template
+visible_callback = template.split('section.setOnItemVisibilityChangedListener', 1)[1].split('b.addSection', 1)[0]
+assert 'loadMoreSongs()' in visible_callback and 'nextPage(' not in visible_callback
 assert 'Next results' not in template and 'Previous results' not in template
 assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in template
 assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template
