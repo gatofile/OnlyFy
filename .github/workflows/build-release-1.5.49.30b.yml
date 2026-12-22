@@ -88,7 +88,7 @@ jobs:
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb logcat -c
             adb shell am instrument -w -e carBrowse true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-browse.txt
-            grep -F 'PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.' car-browse.txt || { adb logcat -d -b crash; adb logcat -d | grep -Ei 'OnlyFy|GeckoConsole|GeckoView|geckoview|androidruntime|native messag|extension|127.0.0.1' | tail -250; exit 1; }
+            grep -F 'PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.' car-browse.txt || { echo "::error::Car test: $(head -c 600 car-browse.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d | grep -Ei 'OnlyFy|GeckoConsole|GeckoView|geckoview|androidruntime|native messag|extension|127.0.0.1' | tail -250; exit 1; }
             grep -F 'PASS: Android Auto template models and playback action validated.' car-browse.txt
   release:
     needs: [phone-review, car-proof]
@@ -278,7 +278,7 @@ jobs:
             adb shell am force-stop app.onlyfi
             adb logcat -c
             adb shell am instrument -w -e carEnd true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-end.txt
-            if grep -F 'FAIL:' car-end.txt; then exit 1; fi
+            if grep -F 'FAIL:' car-end.txt; then echo "::error::Closing test: $(head -c 600 car-end.txt | tr '\n' ' ')"; exit 1; fi
             adb logcat -d -s OnlyFyCarTest:I | grep -F 'Leaving the car'
             adb logcat -d -s OnlyFyCar:I | grep -F 'Closing after Android Auto'
             sleep 5
