@@ -113,6 +113,9 @@ assert 'requestFromList("playList",list,target,shuffled' in template
 catalog = Path('app/src/main/assets/appearance/car-catalog.js').read_text()
 # Long numbered lists are read by row number, with the bounded reader as fallback.
 assert 'const whole=await collectWhole(p,cursor,batchSize);' in catalog and 'if(!gap)' not in catalog
+# Covers download while the next songs are read, and the list waits for them.
+assert 'DETAIL_BATCH = 150;' in Path('app/src/main/java/app/onlyfy/CatalogPagination.java').read_text(encoding='utf-8')
+assert 'arrived.get()+stallMs' in Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text(encoding='utf-8')
 assert 'listComplete=!gap' in catalog and 'Math.min(1000,request.trackBatchSize)' in catalog
 assert 'for(let i=0;i<80' in catalog and 'nextCursor={scroll:' in catalog
 assert 'function searchSectionKind(row)' in catalog

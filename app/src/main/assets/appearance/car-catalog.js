@@ -577,6 +577,7 @@
   // songs have mounted, so there is no fixed wait after scrolling. Each step
   // starts at the last row read, so a slow row is never jumped over.
   // Returns null when the page does not number its rows.
+  let listOrigin=null;
   async function collectWhole(p,cursor,batchSize){
     const gridOf=root=>root?.closest?.("[aria-rowcount]")||root?.querySelector?.("[aria-rowcount]");
     const scroll=scrollOwner(detailRoot(p)),expected=Number(gridOf(detailRoot(p))?.getAttribute("aria-rowcount"));
@@ -596,7 +597,9 @@
     const named=row=>linked(row)||/\p{L}/u.test(row.el.textContent);
     if(!mounted())return null;
     const from=Math.max(0,Math.min(10000000,Number(cursor?.scroll)||0));
-    const oldTop=scroll.scrollTop,normal=scroll.clientHeight;
+    const normal=scroll.clientHeight;
+    // Stay in place between parts; return to the original position after the last.
+    if(!cursor||listOrigin?.path!==p)listOrigin={path:p,top:cursor?0:scroll.scrollTop};
     const out=new Map(),deadline=Date.now()+16000;
     let last=0,gap=false;
     try{
@@ -668,7 +671,7 @@
       if(out.size)nextCursor={scroll:scroll.scrollTop,skip:0};
       return out.size?[...out.values()]:null;
     }finally{
-      if(scroll.isConnected)scroll.scrollTop=oldTop;
+      if(scroll.isConnected&&(!nextCursor||currentToken?.cancelled))scroll.scrollTop=listOrigin.top;
     }
   }
   // Read virtualised lists in bounded batches. The next cursor is an actual
@@ -1031,7 +1034,9 @@
     const kind=detail?"track":null;
     if(detail){
       // A spinner or header alone is not a successful detail load.
-      if(!await settledRows(p))throw new NavigationNeeded(p);
+      // The next part of a list that is already open needs no settling time.
+      const open=cursor&&batchSize>50&&surfaceReady(p)&&detailRoot(p)?.querySelector?.("[aria-rowindex] a[href*='/track/']");
+      if(!open&&!await settledRows(p))throw new NavigationNeeded(p);
       const items=await collectDetail(p,cursor,batchSize);
       if(!items.length&&!cursor)throw new NavigationNeeded(p);
       return [{path:p,title:"Play all",subtitle:"",playAll:true},...items];

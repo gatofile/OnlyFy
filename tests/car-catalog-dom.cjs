@@ -487,12 +487,13 @@ const {chromium}=require("playwright-core");
  assert.ok(whole.every(x=>x.artwork),"A row was read before its cover");
  console.log("PASS: whole 420-track playlist read in "+wholeRequests+" requests, "+(Date.now()-wholeStarted)+" ms");
  // Split reads meet exactly, and each saved position shows its song again.
- batch=await req("browse","/playlist/whole",{trackBatchSize:200});
+ batch=await req("browse","/playlist/whole",{trackBatchSize:150});
  const parts=batch.items.slice(1);
  for(let i=0;batch.nextCursor&&i<5;i++){
-   batch=await req("browsePage","/playlist/whole",{cursor:batch.nextCursor,trackBatchSize:200});parts.push(...batch.items.slice(1));
+   batch=await req("browsePage","/playlist/whole",{cursor:batch.nextCursor,trackBatchSize:150});parts.push(...batch.items.slice(1));
  }
  assert.deepEqual(parts.map(x=>x.path),whole.map(x=>x.path));
+ assert.equal(await page.evaluate(()=>document.querySelector("#whole").scrollTop),0,"The page did not return to the top");
  for(const i of [0,9,210,419])assert.equal(await page.evaluate(async item=>{
    const scroller=document.querySelector("#whole");scroller.scrollTop=item.scrollTop;
    await new Promise(r=>setTimeout(r,250));

@@ -143,7 +143,10 @@ public final class CarArtworkProvider extends ContentProvider {
             workers.execute(()->{
                 byte[] bytes=null;
                 try {
-                    bytes=download(url);
+                    // A cover that is missing when its row is drawn is downloaded
+                    // during scrolling, so try a failed one again now.
+                    for(int attempt=0;attempt<2&&bytes==null;attempt++)
+                        try{bytes=download(url);}catch(IOException retry){}
                     if(bytes!=null)store(cached(context,key),bytes);
                 } catch(Exception ignored) {
                 } finally {
@@ -165,26 +168,35 @@ public final class CarArtworkProvider extends ContentProvider {
         if(!partial.renameTo(file))partial.delete();
     }
 
-    /** Put covers on disk before their rows are shown. Always calls back once on
-     * the handler, at the latest after the timeout; late covers keep loading. */
-    static void prefetch(Context context,Collection<Uri> uris,long timeoutMs,android.os.Handler handler,Runnable done) {
+    /** Put covers on disk before their rows are shown. Calls back once on the handler
+     * when all are done, or when no cover has arrived for stallMs (lost connection). */
+    static void prefetch(Context context,Collection<Uri> uris,long stallMs,android.os.Handler handler,Runnable done) {
         Set<Uri> unique=new LinkedHashSet<>(uris);
         unique.remove(null);
         java.util.concurrent.atomic.AtomicBoolean finished=new java.util.concurrent.atomic.AtomicBoolean();
         Runnable finish=()->{if(finished.compareAndSet(false,true))done.run();};
+        java.util.concurrent.atomic.AtomicLong arrived=new java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.elapsedRealtime());
         PIPES.execute(()->{
             List<CompletableFuture<byte[]>> downloads=new ArrayList<>();
             for(Uri uri:unique) {
                 if(!AUTHORITY.equals(uri.getAuthority())||uri.getLastPathSegment()==null)continue;
                 String key=uri.getLastPathSegment(),url=sources.get(key);
                 if(url==null||cached(context,key).length()>0)continue;
-                try{downloads.add(fetch(context,key,url));}
+                try{
+                    CompletableFuture<byte[]> cover=fetch(context,key,url);
+                    cover.thenAccept(bytes->{if(bytes!=null)arrived.set(android.os.SystemClock.elapsedRealtime());});
+                    downloads.add(cover);
+                }
                 catch(RejectedExecutionException busy){break;}
             }
             CompletableFuture.allOf(downloads.toArray(new CompletableFuture[0]))
                 .whenComplete((ignored,error)->handler.post(finish));
         });
-        handler.postDelayed(finish,timeoutMs);
+        handler.postDelayed(new Runnable(){@Override public void run(){
+            if(finished.get())return;
+            long left=arrived.get()+stallMs-android.os.SystemClock.elapsedRealtime();
+            if(left<=0)finish.run();else handler.postDelayed(this,left);
+        }},stallMs);
     }
 
     private static byte[] download(String address) throws IOException {

@@ -268,7 +268,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         boolean reopenSearchKeyboard, resetSearchTemplate;
         // A playlist or album stays on the loading screen until every track and cover is ready.
         boolean preparingList;
-        static final long COVER_WAIT_MS=4_000L, LOAD_RETRY_MS=1_000L;
+        static final long COVER_STALL_MS=5_000L, LOAD_RETRY_MS=1_000L;
         static final int LOAD_ATTEMPTS=3;
         int failedLoads;
         int pageRevision;
@@ -515,7 +515,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             List<Uri> covers=new ArrayList<>();
             for(MediaBrowser.MediaItem item:items.subList(Math.min(start,items.size()),items.size()))
                 if(item.getDescription().getIconUri()!=null)covers.add(item.getDescription().getIconUri());
-            CarArtworkProvider.prefetch(session.app,covers,COVER_WAIT_MS,session.ui,ready);
+            CarArtworkProvider.prefetch(session.app,covers,COVER_STALL_MS,session.ui,ready);
         }
         private void openPage(int start){
             goToPage(start);
