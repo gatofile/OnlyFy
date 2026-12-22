@@ -1104,6 +1104,11 @@ async function test(browser) {
   await desktopNative.click(); await desktopFallback.click();
   await page.waitForFunction(()=>window.desktopMenuActions.length===2);
   assert.deepEqual(await page.evaluate(()=>window.desktopMenuActions),['native','fallback']);
+  // The app's own More settings switch reaches the page through the phone port.
+  await page.evaluate(()=>window.receivePhoneMessage({type:'layout',mobile:true}));
+  await page.waitForFunction(()=>window.mode==='mobile'&&window.setting===true&&document.documentElement.classList.contains('onlyfy-mobile-layout'));
+  await page.evaluate(()=>window.receivePhoneMessage({type:'layout',mobile:false}));
+  await page.waitForFunction(()=>window.mode==='desktop'&&window.setting===false&&!document.documentElement.classList.contains('onlyfy-mobile-layout'));
   console.log('PASS: desktop persistent menus; 5 viewports; persistent song menus; equal-height queue actions; no horizontal page shift; interactive announcements; native Queue and Lyrics; search menus, nested Share / playlist flyouts, clear-queue cancel/confirm at five sizes, native modal form and dismissal, queue actions and dismissal; device strip and desktop restoration');
 }
 
@@ -1436,6 +1441,7 @@ async function testOnboardingClutter(browser) {
       getComputedStyle(document.querySelector('#nested-frame'),'::after').content==='none' &&
       getComputedStyle(document.querySelector('#profile-shell'),'::before').content==='none');
     assert.ok(await page.locator('#avatar-core').isVisible());
+    assert.equal(await page.locator('#real-profile').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
     assert.equal(await page.locator('#avatar-core').textContent(),'T');
     assert.equal(await page.locator('#avatar-core').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 113, 61)');
     await page.locator('#real-profile').click();await page.locator('#notifications').click();
@@ -1473,6 +1479,12 @@ async function testOnboardingClutter(browser) {
       assert.ok(await page.locator('#checklist-initial').isVisible());
       assert.equal(await page.locator('#checklist-initial').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 113, 61)');
       assert.ok(await page.locator('#notifications').isVisible());
+      // No gray circle is left behind the avatar, at rest or while hovered.
+      await page.waitForFunction(()=>['#checklist-pill','#checklist-avatar'].every(id=>getComputedStyle(document.querySelector(id)).backgroundColor==='rgba(0, 0, 0, 0)'));
+      await page.locator('#checklist-avatar').hover();
+      assert.equal(await page.locator('#checklist-pill').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert.notEqual(await page.locator('#notifications').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+      assert.notEqual(await page.locator('[data-testid=home-button]').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
       await page.locator('#checklist-avatar').click();
       assert.equal(await page.evaluate(()=>window.actions.at(-1)),'checklist-avatar');
     }

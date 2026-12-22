@@ -243,7 +243,9 @@ public final class MainActivity extends Activity {
                         s.exitFullScreen();
                     settings.setUserAgentMode(userAgent);
                     settings.setViewportMode(viewport);
-                    app.saveMobileLayout(viewport==GeckoSessionSettings.VIEWPORT_MODE_MOBILE);
+                    boolean mobile = viewport==GeckoSessionSettings.VIEWPORT_MODE_MOBILE;
+                    app.saveMobileLayout(mobile);
+                    app.phoneUi.layoutApplied(mobile);
                     result.complete(p.dismiss());
                     if (changed) ui.post(()->{if(!app.closing)s.reload();});
                     return result;
@@ -608,12 +610,6 @@ public final class MainActivity extends Activity {
         heading.setText("OnlyFy settings"); heading.setTextColor(Color.WHITE);
         heading.setTextSize(23); heading.setTypeface(null, android.graphics.Typeface.BOLD);
         addSettingsRow(content,heading);
-        Switch layout = new Switch(this);
-        layout.setText("Mobile layout");
-        layout.setTag("onlyfy-layout");
-        layout.setChecked(mobile);
-        layout.setMinHeight(dp(56));
-        styleSettingsSwitch(layout); addSettingsRow(content,layout);
         Switch automatic = new Switch(this);
         automatic.setText("Automatically check for updates");
         automatic.setTag("onlyfy-automatic");
@@ -621,32 +617,12 @@ public final class MainActivity extends Activity {
         automatic.setMinHeight(dp(56));
         automatic.setOnCheckedChangeListener((button, checked) -> updates.setAutomaticUpdates(checked));
         styleSettingsSwitch(automatic); addSettingsRow(content,automatic);
-        Switch betas = new Switch(this);
-        betas.setText("Beta updates");
-        betas.setTag("onlyfy-beta-updates");
-        betas.setChecked(updates.betaUpdatesEnabled());
-        betas.setMinHeight(dp(56));
-        betas.setOnCheckedChangeListener((button, checked) -> updates.setBetaUpdates(checked));
-        styleSettingsSwitch(betas); addSettingsRow(content,betas);
-        Switch closeAfterCar = new Switch(this);
-        closeAfterCar.setText("Close app when Android Auto ends");
-        closeAfterCar.setTag("onlyfy-close-after-car");
-        closeAfterCar.setChecked(app.closeAfterCar());
-        closeAfterCar.setMinHeight(dp(56));
-        closeAfterCar.setOnCheckedChangeListener((button, checked) -> app.saveCloseAfterCar(checked));
-        styleSettingsSwitch(closeAfterCar); addSettingsRow(content,closeAfterCar);
         Button check = new Button(this);
         check.setText("Check for updates");
         check.setAllCaps(false);
         check.setTag("onlyfy-check");
         check.setMinHeight(dp(48));
         styleSettingsButton(check,false); addSettingsRow(content,check);
-        Button links = new Button(this);
-        links.setText("Configure links");
-        links.setAllCaps(false);
-        links.setTag("onlyfy-links");
-        links.setMinHeight(dp(48));
-        styleSettingsButton(links,false); addSettingsRow(content,links);
         TextView version = new TextView(this);
         version.setText("Version " + installedVersion());
         version.setTag("onlyfy-version");
@@ -659,13 +635,41 @@ public final class MainActivity extends Activity {
             .setNeutralButton("More settings",(d,w) -> ui.post(this::settings)).create();
         dialog.setOnDismissListener(d -> {
             onlyFySettingsDialog=null;
-            applied.accept(layout.isChecked());
+            // The layout is changed in More settings; tell the page nothing changed here.
+            applied.accept(mobile);
         });
         check.setOnClickListener(v -> { dialog.dismiss(); ui.post(() -> updates.check(true)); });
-        links.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::openLinkSettings); });
         onlyFySettingsDialog=dialog;
         dialog.show();
         return dialog;
+    }
+
+    private Switch settingsSwitch(String text, String tag, boolean checked) {
+        Switch toggle = new Switch(this);
+        toggle.setText(text);
+        toggle.setTag(tag);
+        toggle.setChecked(checked);
+        toggle.setMinHeight(dp(56));
+        styleSettingsSwitch(toggle);
+        return toggle;
+    }
+
+    AlertDialog androidAutoSettings() {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20),dp(12),dp(20),dp(8));
+        Switch closeAfterCar = settingsSwitch("Close app when Android Auto ends","onlyfy-close-after-car",app.closeAfterCar());
+        closeAfterCar.setOnCheckedChangeListener((button, checked) -> app.saveCloseAfterCar(checked));
+        addSettingsRow(content,closeAfterCar);
+        TextView help = new TextView(this);
+        help.setText("When this is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.");
+        help.setTextColor(0xffaeb9c4);
+        help.setTextSize(15);
+        help.setPadding(dp(4),dp(6),dp(4),dp(4));
+        content.addView(help,new LinearLayout.LayoutParams(-1,-2));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        return new OnlyFyDialog.Builder(this).setTitle("Android Auto").setView(scroll).setPositiveButton("Close",null).show();
     }
 
     AlertDialog settings() {
@@ -699,11 +703,9 @@ public final class MainActivity extends Activity {
                 .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
                 .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
                 .setNegativeButton("Cancel",null).show();
-            if (which == 9) new OnlyFyDialog.Builder(this).setTitle("Android Auto")
-                .setMessage("Sign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto. To remove the player when you leave the car, turn on Close app when Android Auto ends in OnlyFy settings.")
-                .setPositiveButton("Close", null).show();
+            if (which == 9) androidAutoSettings();
             if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
-                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Turn on Beta updates in More settings to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
                 .setPositiveButton("Close", null).show();
         };
         for (int i=0; i<entries.length; i++) {
@@ -713,6 +715,17 @@ public final class MainActivity extends Activity {
             row.setOnClickListener(v -> { menu.dismiss(); action.accept(index); });
             addSettingsRow(content,row);
         }
+        Switch layout = settingsSwitch("Mobile layout","onlyfy-layout",app.savedMobileLayout());
+        addSettingsRow(content,layout);
+        Switch betas = settingsSwitch("Beta updates","onlyfy-beta-updates",updates.betaUpdatesEnabled());
+        betas.setOnCheckedChangeListener((button, checked) -> updates.setBetaUpdates(checked));
+        addSettingsRow(content,betas);
+        // Changing the layout reloads the page, so do it once, when the menu closes.
+        menu.setOnDismissListener(d -> {
+            if (layout.isChecked() == app.savedMobileLayout()) return;
+            app.saveMobileLayout(layout.isChecked());
+            app.phoneUi.changeLayout(layout.isChecked());
+        });
         Switch yeatFy = new Switch(this);
         yeatFy.setTag("onlyfy-yeat-fy");
         yeatFy.setText(R.string.yeatify_name);

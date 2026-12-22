@@ -20,6 +20,8 @@ public final class CarArtworkProvider extends ContentProvider {
     private static final String AUTHORITY="app.onlyfi.carart";
     private static final int MAX_BYTES=2*1024*1024;
     private static final Map<String,String> sources=Collections.synchronizedMap(new LinkedHashMap<>());
+    // Room for several long playlists.
+    private static final long MAX_CACHE_BYTES=64L*1024*1024;
     private static final long PRUNE_INTERVAL_MS=10*60_000L;
     // Every cover of a playlist is fetched before its rows are shown, so allow a
     // long list plus the host's own requests to wait here.
@@ -98,8 +100,7 @@ public final class CarArtworkProvider extends ContentProvider {
         try {
             if(file.isFile() && file.length()>0) {
                 // Marks the cover as recently used; no need to write it for every row shown.
-                long now=System.currentTimeMillis();
-                if(now-file.lastModified()>600_000L)file.setLastModified(now);
+                touch(file);
                 return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);}
             ParcelFileDescriptor[] pipe=ParcelFileDescriptor.createPipe();
             try {
@@ -127,6 +128,11 @@ public final class CarArtworkProvider extends ContentProvider {
         if(!CarMediaService.trustedCaller(context,caller,uid))return false;
         approved.put(key,now+60_000L);
         return true;
+    }
+
+    private static void touch(File file) {
+        long now=System.currentTimeMillis();
+        if(now-file.lastModified()>600_000L)file.setLastModified(now);
     }
 
     private static File cached(Context context,String key) {
@@ -177,7 +183,11 @@ public final class CarArtworkProvider extends ContentProvider {
             for(Uri uri:unique) {
                 if(!AUTHORITY.equals(uri.getAuthority())||uri.getLastPathSegment()==null)continue;
                 String key=uri.getLastPathSegment(),url=sources.get(key);
-                if(url==null||cached(context,key).length()>0)continue;
+                if(url==null)continue;
+                File file=cached(context,key);
+                // Covers saved earlier are in use again. Without this they look like the
+                // oldest ones and can be removed while their list is being scrolled.
+                if(file.length()>0){touch(file);continue;}
                 try{downloads.add(fetch(context,key,url));}
                 catch(RejectedExecutionException busy){break;}
             }
@@ -233,8 +243,8 @@ public final class CarArtworkProvider extends ContentProvider {
         List<CachedFile> entries=new ArrayList<>(files.length);
         long bytes=0;
         for(File f:files){CachedFile entry=new CachedFile(f,f.lastModified(),f.length());entries.add(entry);bytes+=entry.length();}
-        if(bytes<=24L*1024*1024)return;
+        if(bytes<=MAX_CACHE_BYTES)return;
         entries.sort(Comparator.comparingLong(CachedFile::modified));
-        for(CachedFile entry:entries){if(bytes<=24L*1024*1024)break;if(entry.file().delete())bytes-=entry.length();}
+        for(CachedFile entry:entries){if(bytes<=MAX_CACHE_BYTES)break;if(entry.file().delete())bytes-=entry.length();}
     }
 }

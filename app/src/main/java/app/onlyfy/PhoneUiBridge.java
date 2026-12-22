@@ -11,6 +11,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
     private WebExtension.Port port;
     private boolean menuOpen;
     private boolean homeRequested;
+    private Boolean pendingLayout;
     private JSONObject pendingResume;
     private long resumeDeadline;
     private int nextProbe, lastPong;
@@ -31,6 +32,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         menuOpen = false;
         incoming.setDelegate(this);
         updateSurface();
+        sendLayout();
         if (pendingResume != null && android.os.SystemClock.elapsedRealtime() < resumeDeadline) {
             try {
                 incoming.postMessage(pendingResume);
@@ -107,6 +109,25 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
 
     private boolean hasPhoneSurface() {
         return app.activity.get() != null && !app.hasCarDisplay();
+    }
+
+    /** The page owns the layout setting; a page that is still loading gets it on connecting. */
+    void changeLayout(boolean mobile) {
+        pendingLayout = mobile;
+        sendLayout();
+    }
+
+    void layoutApplied(boolean mobile) {
+        if (pendingLayout != null && pendingLayout == mobile) pendingLayout = null;
+    }
+
+    private void sendLayout() {
+        if (port == null || pendingLayout == null) return;
+        try {
+            port.postMessage(new JSONObject().put("type", "layout").put("mobile", pendingLayout.booleanValue()));
+        } catch (JSONException | RuntimeException ignored) {
+            // Kept for the next page that connects.
+        }
     }
 
     void requestHome() {

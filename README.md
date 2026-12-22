@@ -15,12 +15,12 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 ## Phone player
 
 - **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. If loading stalls, the screen offers **Tap to retry**.
-- **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. Turn it off in **OnlyFy settings** to use the desktop layout.
+- **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. Turn it off in **OnlyFy settings → More settings** to use the desktop layout.
 - **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, and a song-options menu.
 - **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
-- **More settings** includes uBlock Origin settings, Spotify link setup, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
+- **More settings** includes the Mobile layout and Beta updates switches, uBlock Origin settings, Spotify link setup, Android Auto options, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
 
-To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure links**, then enable **Open supported links** for the Spotify domains Android lists. If the official Spotify app opens those links instead, disable its supported-link handling in Android settings. OnlyFy also handles standard `spotify:` content links.
+To use OnlyFy for shared Spotify links, open **OnlyFy settings → More settings → Open Spotify links**, then enable **Open supported links** for the Spotify domains Android lists. If the official Spotify app opens those links instead, disable its supported-link handling in Android settings. OnlyFy also handles standard `spotify:` content links.
 
 ## Android Auto
 
@@ -29,6 +29,8 @@ To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure lin
 3. Use **Home** for recommendations, **Library** for your saved items in one list, **Search** to find music, and **Queue** for upcoming tracks. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported.
 
 Available buttons, artwork placement, and list sizes depend on the Android Auto host. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
+
+To close OnlyFy and remove its player when you leave the car, turn on **OnlyFy settings → More settings → Android Auto → Close app when Android Auto ends**.
 
 OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help with the legacy media entry. Android Auto applies separate eligibility rules to the newer car interface. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)
 
@@ -39,7 +41,7 @@ Open **OnlyFy settings** from Spotify’s profile menu.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | **Automatically check for updates** | On | Checks GitHub during startup. If an update is ready when loading finishes, OnlyFy offers it then. A slow result can be shown at the next launch. |
-| **Beta updates** | Off | Includes GitHub pre-releases when enabled. Stable releases remain available with this setting off. |
+| **More settings → Beta updates** | Off | Includes GitHub pre-releases when enabled. Stable releases remain available with this setting off. |
 | **Check for updates** | Manual | Checks the selected channel even when automatic checks are off. |
 
 OnlyFy asks before downloading, verifies the APK’s checksum, package, version, and signing certificate, then hands installation to Android for confirmation.

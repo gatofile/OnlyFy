@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.30b";
+  const APP_VERSION = "1.5.49.31b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1479,6 +1479,14 @@
   }
 
   let settingRevision=0;
+  async function changeLayout(mobile) {
+    settingRevision++;
+    enabled = mobile;
+    apply();
+    // Persist before the viewport changes and reloads the document.
+    try { await browser.storage.local.set({[KEY]: enabled}); } catch (_) {}
+    requestNativeMode();
+  }
   function loadSetting(attempt=0) {
     const revision=settingRevision;
     try {
@@ -1567,13 +1575,7 @@
       try { mode = window.prompt(NATIVE_SETTINGS_PROMPT, enabled ? "mobile" : "desktop"); } catch (_) {}
       if (mode !== "mobile" && mode !== "desktop") return;
       const next = mode === "mobile";
-      if (next === enabled) return;
-      settingRevision++;
-      enabled = next;
-      apply();
-      // Persist before the viewport changes and reloads the document.
-      try { await browser.storage.local.set({[KEY]: enabled}); } catch (_) {}
-      requestNativeMode();
+      if (next !== enabled) changeLayout(next);
     });
     menu.appendChild(item);
   }
@@ -1692,7 +1694,7 @@
   // of that visual all the way up to the dedicated account wrapper. Progress
   // rings can be plain SVG arcs, absolutely positioned layers, borders, or
   // CSS pseudo-elements without any stable class or test ID.
-  function cleanProfileDecorations(ring, gradient, frames, before, after, hidden, pill) {
+  function cleanProfileDecorations(ring, gradient, frames, before, after, hidden, pill, backing) {
     const controls = new Set();
     for (const widget of document.querySelectorAll(PROFILE)) {
       const nav = widget.closest(NAV);
@@ -1720,6 +1722,8 @@
         if (other || parent.querySelector('[role="menu"],[role="dialog"]')) break;
         layers.add(parent);
       }
+      // The gray circle around the avatar is the background of these wrappers.
+      if (avatar) for (const el of layers) if (el !== avatar) backing.add(el);
       if (avatar && control.contains(avatar)) {
         for (let el = avatar; el && el !== control; el = el.parentElement) layers.add(el);
       }
@@ -1771,7 +1775,7 @@
     const hidden = new Set();
     const ring = new Set();
     const gradient = new Set();
-    const frames = new Set(), before = new Set(), after = new Set(), pill = new Set();
+    const frames = new Set(), before = new Set(), after = new Set(), pill = new Set(), backing = new Set();
     const home = document.querySelector('[data-testid="home-page"]') ||
       (location.pathname === "/" ? document.querySelector('#main-view') : null);
     for (const el of document.querySelectorAll(EDUCATION)) {
@@ -1798,7 +1802,7 @@
       if (!shelf || shelf === home || shelf.querySelector('[data-testid="tracklist-row"]')) continue;
       if (TIP_COPY.test(shelf.textContent) || !shelf.querySelector('a[href*="/playlist/"],a[href*="/album/"],a[href*="/track/"],a[href*="/artist/"]')) hidden.add(shelf);
     }
-    cleanProfileDecorations(ring, gradient, frames, before, after, hidden, pill);
+    cleanProfileDecorations(ring, gradient, frames, before, after, hidden, pill, backing);
     for (const [attribute, targets] of [
       ["data-onlyfy-onboarding-hidden",hidden],
       ["data-onlyfy-onboarding-ring",ring],
@@ -1806,7 +1810,8 @@
       ["data-onlyfy-profile-frame",frames],
       ["data-onlyfy-profile-before",before],
       ["data-onlyfy-profile-after",after],
-      ["data-onlyfy-profile-pill",pill]
+      ["data-onlyfy-profile-pill",pill],
+      ["data-onlyfy-profile-backing",backing]
     ]) {
       document.querySelectorAll("["+attribute+"]").forEach(el => {if (!targets.has(el)) el.removeAttribute(attribute);});
       targets.forEach(el => {if (!el.hasAttribute(attribute)) el.setAttribute(attribute,"");});
@@ -2073,7 +2078,9 @@
           }
           scheduleScan();
         }
-        if (message?.type === "back") {
+        if (message?.type === "layout") {
+          changeLayout(message.mobile === true);
+        } else if (message?.type === "back") {
           phoneMenu()?.();
           scheduleScan();
         } else if (message?.type === "probe") {
