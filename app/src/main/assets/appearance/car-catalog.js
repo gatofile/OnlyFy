@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   if(window!==window.top)return;
-  let currentToken, previousSurface=null, nextCursor=null;
+  let currentToken, previousSurface=null, nextCursor=null, listComplete=false;
   const main = () => document.querySelector("#main-view") || document.querySelector("[data-testid=main-view],[data-testid=main-view-container],main,.Root__main-view");
   const libraryRoots = () => {
     const control=document.querySelector("#onlyfy-library")?.getAttribute?.("aria-controls");
@@ -619,6 +619,8 @@
             // Return the mounted start immediately. Only check for late
             // playlist rows when the car has reached this batch.
             if(scroll&&(playlist||indexed)&&rows.length)nextCursor={scroll:top,skip:rows.length};
+            // The grid counts its header, so every declared track is mounted.
+            listComplete=declared>1&&rows.length>=declared-1;
             break;
           }
           if(!tailSince||out.size>oldSize)tailSince=Date.now();
@@ -1213,12 +1215,12 @@
             await libraryBrowse(source,null,false);
           }
         }
-        nextCursor=null;
+        nextCursor=null;listComplete=false;
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
         const batchSize=Number.isInteger(request.trackBatchSize)?Math.max(1,Math.min(50,request.trackBatchSize)):50;
         const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor,batchSize);
-        return {ok:items.length>0 || (["library","playlists","artists","albums"].includes(target) && emptyLibrary()) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{})};
+        return {ok:items.length>0 || (["library","playlists","artists","albums"].includes(target) && emptyLibrary()) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(listComplete?{complete:true}:{})};
       }
       if(request.action==="searchBrowse"){
         const items=await searchBrowse(target,request.allowScroll===true);

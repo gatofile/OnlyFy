@@ -268,6 +268,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
         boolean resetScroll, loadMoreFailed, artistReady;
         boolean reopenSearchKeyboard, resetSearchTemplate;
         boolean restoringPage;
+        // The first page stays on the loading screen until its tracks and covers are ready.
+        boolean preparingPage;
+        static final long PAGE_WAIT_MS=8_000L, COVER_WAIT_MS=3_000L;
         int pageRevision;
         record EarlierDetailPage(JSONObject cursor, int tracks) {}
         final java.util.ArrayDeque<EarlierDetailPage> earlierDetailPages=new java.util.ArrayDeque<>();
@@ -347,7 +350,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             return target.startsWith("/artist/") || target.startsWith("/onlyfy-local/artist/");
         }
         void connectionChanged(){
-            if(session.controller==null){generation++;loading=false;loadingMore=false;restoringPage=false;loaded=false;failed=true;artistReady=false;}
+            if(session.controller==null){generation++;loading=false;loadingMore=false;restoringPage=false;preparingPage=false;loaded=false;failed=true;artistReady=false;}
             else if(!loaded && !loading)load();
             invalidate();
         }
@@ -437,7 +440,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(loading||loadingMore||restoringPage||playPending||nextCursor==null||session.controller==null||(isArtistPage()&&!artistReady))return;
             JSONObject cursor=nextCursor;
             int token=generation;
-            int tracks=!tabs&&requestedPage>=0?requestedTracks-(catalogRows().size()-requestedPage):CatalogPagination.DETAIL_TRACK_LIMIT;
+            int tracks=!tabs&&requestedPage>=0?requestedTracks-(catalogRows().size()-requestedPage):
+                preparingPage?firstPageTracks()-catalogRows().size():CatalogPagination.DETAIL_TRACK_LIMIT;
             loadingMore=true;
             session.app.carBrowse.requestNextPage(target,cursor,tracks,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
@@ -454,11 +458,14 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     JSONObject continuation=response.optJSONObject("nextCursor");
                     nextCursor=continuation!=null&&!cursor.toString().equals(continuation.toString())?continuation:null;
                 }
+                if(preparingPage){
+                    prepareFirstPage(token,ok);
+                    return;
+                }
                 if(visible&&!playPending&&ok&&requestedPage>=0){
                     int buffered=catalogRows().size()-requestedPage;
                     if(CatalogPagination.canOpenPage(buffered,requestedTracks,nextCursor!=null)){
-                        goToPage(requestedPage);
-                        invalidate();
+                        openPage(requestedPage,requestedTracks);
                         return;
                     }
                     if(nextCursor!=null){
@@ -472,6 +479,47 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     CatalogPagination.window(catalogRows().size()-listStart,renderedDetailBudget,nextCursor!=null,loadMoreFailed,true)))
                     refreshCatalog();
             }));
+        }
+        private int firstPageTracks(){
+            return CatalogPagination.nextDetailTracks(
+                limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,CatalogPagination.DETAIL_ROW_LIMIT),true);
+        }
+        /** Fill the first page, then its covers, before replacing the loading screen. */
+        private void prepareFirstPage(int token,boolean canContinue){
+            if(!preparingPage)return;
+            if(canContinue&&CatalogPagination.needsMoreTracks(catalogRows().size(),firstPageTracks(),nextCursor!=null)){
+                loadMoreSongs();
+                if(loadingMore)return;
+            }
+            loadCovers(0,firstPageTracks(),()->{if(token==generation)showFirstPage();});
+        }
+        private void showFirstPage(){
+            if(!preparingPage||destroyed||session.closed)return;
+            preparingPage=false;
+            invalidate();
+        }
+        private void loadCovers(int start,int tracks,Runnable ready){
+            List<MediaBrowser.MediaItem> rows=catalogRows();
+            List<Uri> covers=new ArrayList<>();
+            for(MediaBrowser.MediaItem item:rows.subList(Math.min(start,rows.size()),Math.min(rows.size(),start+tracks)))
+                if(item.getDescription().getIconUri()!=null)covers.add(item.getDescription().getIconUri());
+            CarArtworkProvider.prefetch(session.app,covers,COVER_WAIT_MS,session.ui,ready);
+        }
+        /** Keep the current page on screen until the next one has its covers. */
+        private void openPage(int start,int tracks){
+            if(tabs){
+                goToPage(start);
+                invalidate();
+                return;
+            }
+            requestedPage=start;
+            int token=generation,revision=pageRevision;
+            loadCovers(start,tracks,()->{
+                if(destroyed||session.closed||token!=generation||revision!=pageRevision||requestedPage!=start)return;
+                if(!visible||playPending){requestedPage=-1;return;}
+                goToPage(start);
+                invalidate();
+            });
         }
         private void resetPages(){
             resetScrollRefresh();
@@ -561,8 +609,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         private void nextPage(int end,int tracks){
             if(requestedPage>=0||restoringPage)return;
             if(CatalogPagination.canOpenPage(catalogRows().size()-end,tracks,nextCursor!=null)){
-                goToPage(end);
-                invalidate();
+                openPage(end,tracks);
             }else if(nextCursor!=null){
                 requestedPage=end;
                 requestedTracks=tracks;
@@ -576,7 +623,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             final String wanted=search?query:target;
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
-            nextCursor=null;loadingMore=false;resetPages();
+            nextCursor=null;loadingMore=false;preparingPage=false;resetPages();
             items=Collections.emptyList();
             loading=true;failed=false;loaded=true;artistReady=false;
             session.app.carBrowse.requestLatestBrowse(search?"searchBrowse":"browse",wanted,browseSource,response->{
@@ -591,7 +638,11 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     }
                     artistReady=ok&&isArtistPage();
                     loading=false;failed=!ok&&(items.isEmpty()||isArtistPage());
-                    invalidate();
+                    if(ok&&!tabs&&!catalogRows().isEmpty()){
+                        preparingPage=true;
+                        session.ui.postDelayed(()->{if(token==generation)showFirstPage();},PAGE_WAIT_MS);
+                        prepareFirstPage(token,!response.optBoolean("complete"));
+                    }else invalidate();
                     // A header can mount before the song rows; keep Play available
                     // and refresh the details once more without another tap.
                     if(response!=null&&(!ok&&(tabs&&!search||isArtistPage()) || ok&&((depth>0 && items.size()==1 && items.get(0).getMediaId().startsWith(CarBrowseBridge.PLAY)) || (search && items.isEmpty() && response.optBoolean("needsRefresh")))) && lateRefreshes++<2)
@@ -691,7 +742,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 else b.setLoading(true);
                 return b.build();
             }
-            if((loading&&items.isEmpty())||playPending)return b.setLoading(true).build();
+            if((loading&&items.isEmpty())||playPending||preparingPage)return b.setLoading(true).build();
             // The library, queue and entity detail screens are plain lists.
             // Home alone uses the original shelf order with image tiles.
             final boolean home="home".equals(target);

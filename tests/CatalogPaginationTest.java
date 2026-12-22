@@ -20,6 +20,9 @@ public final class CatalogPaginationTest {
             throw new AssertionError("Next songs must await a full page unless the playlist ends");
         if (CatalogPagination.nextDetailTracks(30, true) != 26)
             throw new AssertionError("Page readiness did not account for the car's row limit");
+        if (!CatalogPagination.needsMoreTracks(12, 50, true) || CatalogPagination.needsMoreTracks(50, 50, true)
+                || CatalogPagination.needsMoreTracks(12, 50, false))
+            throw new AssertionError("The first page must fill up unless the playlist ends");
         if (CatalogPagination.shouldPrefetch(41, 2, 50, 0, true))
             throw new AssertionError("Fetched more than ten rows before the end");
         if (!CatalogPagination.shouldPrefetch(42, 2, 50, 0, true))

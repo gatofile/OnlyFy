@@ -444,6 +444,17 @@ const {chromium}=require("playwright-core");
  assert.equal((await req("play",far.path,{entry:far})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),73);
  console.log("PASS: 420 ordered tracks in batches of 50, deferred virtual loading and late-track playback");
+ // A fully mounted short playlist opens without waiting for more tracks.
+ for(const [declared,complete] of [[13,true],[80,undefined]]){
+   await page.evaluate(declared=>{
+     history.pushState({},"","/playlist/short"+declared);
+     document.querySelector("main").innerHTML='<div data-onlyfy-scroll-owner style="height:380px;overflow:auto"><div role="grid" aria-rowcount="'+declared+'" data-testid="playlist-tracklist">'+
+       Array.from({length:12},(_,i)=>'<div role="row" aria-rowindex="'+(i+2)+'" data-testid="tracklist-row" style="height:50px"><a href="/track/short'+i+'">Short '+(i+1)+'</a></div>').join("")+'</div></div>';
+   },declared);
+   const short=await req("browse","/playlist/short"+declared);
+   assert.equal(short.items.length,13);assert.equal(short.complete,complete);
+   assert.ok(short.nextCursor,"Late rows must stay reachable");
+ }
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  await page.evaluate(()=>{
    openEntity("/");

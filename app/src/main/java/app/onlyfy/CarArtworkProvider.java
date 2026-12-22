@@ -20,7 +20,14 @@ public final class CarArtworkProvider extends ContentProvider {
     private static final String AUTHORITY="app.onlyfi.carart";
     private static final int MAX_BYTES=2*1024*1024;
     private static final Map<String,String> sources=Collections.synchronizedMap(new LinkedHashMap<>());
-    private static final ExecutorService workers=new ThreadPoolExecutor(2,3,20,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64));
+    private static final long PRUNE_INTERVAL_MS=10*60_000L;
+    // A page of covers is fetched before its rows are shown, so allow a whole
+    // page plus the host's own requests to wait here.
+    private static final ThreadPoolExecutor workers=new ThreadPoolExecutor(6,6,20,TimeUnit.SECONDS,new ArrayBlockingQueue<>(128));
+    static { workers.allowCoreThreadTimeOut(true); }
+    // The host and the page loader share one download per cover.
+    private static final Map<String,CompletableFuture<byte[]>> active=new HashMap<>();
+    private static long nextPrune=android.os.SystemClock.elapsedRealtime()+60_000L;
     private static boolean allowedArtwork(String url) {
         if(url==null||url.length()>1200)return false;
         URI uri;
@@ -87,28 +94,81 @@ public final class CarArtworkProvider extends ContentProvider {
             throw new FileNotFoundException();
         String key=uri.getLastPathSegment(),url=sources.get(key);
         if(url==null)throw new FileNotFoundException();
-        File dir=new File(context.getCacheDir(),"car-art"),file=new File(dir,key);
+        File file=cached(context,key);
         try {
             if(file.isFile() && file.length()>0) {file.setLastModified(System.currentTimeMillis());return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);}
             ParcelFileDescriptor[] pipe=ParcelFileDescriptor.createPipe();
             try {
-                workers.execute(()->{
+                fetch(context,key,url).whenCompleteAsync((bytes,error)->{
                     try(ParcelFileDescriptor.AutoCloseOutputStream output=new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) {
-                        byte[] bytes=download(url);
-                        if(bytes!=null) {
-                            dir.mkdirs();
-                            File partial=File.createTempFile("art-",".tmp",dir);
-                            try(FileOutputStream cache=new FileOutputStream(partial)){cache.write(bytes);}
-                            if(!partial.renameTo(file))partial.delete();
-                            output.write(bytes);
-                            prune(dir);
-                        }
+                        if(bytes!=null)output.write(bytes);
                     } catch(Exception ignored){}
-                });
+                },PIPES);
             } catch(RejectedExecutionException error){pipe[0].close();pipe[1].close();throw new FileNotFoundException("Artwork busy");}
             return pipe[0];
         } catch(IOException error){throw new FileNotFoundException("Artwork unavailable");}
     }
+    // Pipe writes can block on a slow reader and must not hold up downloads.
+    private static final Executor PIPES=Executors.newCachedThreadPool();
+
+    private static File cached(Context context,String key) {
+        return new File(new File(context.getCacheDir(),"car-art"),key);
+    }
+
+    /** Joins an existing download. Throws RejectedExecutionException when the queue is full. */
+    private static CompletableFuture<byte[]> fetch(Context context,String key,String url) {
+        CompletableFuture<byte[]> result;
+        synchronized(active) {
+            result=active.get(key);
+            if(result!=null)return result;
+            CompletableFuture<byte[]> started=new CompletableFuture<>();
+            workers.execute(()->{
+                byte[] bytes=null;
+                try {
+                    bytes=download(url);
+                    if(bytes!=null)store(cached(context,key),bytes);
+                } catch(Exception ignored) {
+                } finally {
+                    synchronized(active){active.remove(key);}
+                    started.complete(bytes);
+                }
+                pruneOccasionally(new File(context.getCacheDir(),"car-art"));
+            });
+            active.put(key,started);
+            return started;
+        }
+    }
+
+    private static void store(File file,byte[] bytes) throws IOException {
+        File dir=file.getParentFile();
+        dir.mkdirs();
+        File partial=File.createTempFile("art-",".tmp",dir);
+        try(FileOutputStream cache=new FileOutputStream(partial)){cache.write(bytes);}
+        if(!partial.renameTo(file))partial.delete();
+    }
+
+    /** Put covers on disk before their rows are shown. Always calls back once on
+     * the handler, at the latest after the timeout; late covers keep loading. */
+    static void prefetch(Context context,Collection<Uri> uris,long timeoutMs,android.os.Handler handler,Runnable done) {
+        Set<Uri> unique=new LinkedHashSet<>(uris);
+        unique.remove(null);
+        java.util.concurrent.atomic.AtomicBoolean finished=new java.util.concurrent.atomic.AtomicBoolean();
+        Runnable finish=()->{if(finished.compareAndSet(false,true))done.run();};
+        PIPES.execute(()->{
+            List<CompletableFuture<byte[]>> downloads=new ArrayList<>();
+            for(Uri uri:unique) {
+                if(!AUTHORITY.equals(uri.getAuthority())||uri.getLastPathSegment()==null)continue;
+                String key=uri.getLastPathSegment(),url=sources.get(key);
+                if(url==null||cached(context,key).length()>0)continue;
+                try{downloads.add(fetch(context,key,url));}
+                catch(RejectedExecutionException busy){break;}
+            }
+            CompletableFuture.allOf(downloads.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored,error)->handler.post(finish));
+        });
+        handler.postDelayed(finish,timeoutMs);
+    }
+
     private static byte[] download(String address) throws IOException {
         for(int hops=0;hops<=2&&allowedArtwork(address);hops++){
             URL url=new URL(address);
@@ -139,10 +199,24 @@ public final class CarArtworkProvider extends ContentProvider {
         }
         return null;
     }
-    private static synchronized void prune(File dir) {
-        File[] files=dir.listFiles(f->f.isFile()&&f.getName().matches("[a-f0-9]{64}"));
-        if(files==null)return;Arrays.sort(files,Comparator.comparingLong(File::lastModified));
-        long bytes=0;for(File f:files)bytes+=f.length();
-        for(File f:files){if(bytes<=24L*1024*1024)break;long length=f.length();if(f.delete())bytes-=length;}
+    // Listing the cache costs more as it grows, so never do it per download.
+    private static void pruneOccasionally(File dir) {
+        synchronized(CarArtworkProvider.class) {
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(now<nextPrune)return;
+            nextPrune=now+PRUNE_INTERVAL_MS;
+        }
+        prune(dir);
+    }
+    private record CachedFile(File file,long modified,long length) {}
+    private static void prune(File dir) {
+        File[] files=dir.listFiles(f->f.getName().matches("[a-f0-9]{64}"));
+        if(files==null)return;
+        List<CachedFile> entries=new ArrayList<>(files.length);
+        long bytes=0;
+        for(File f:files){CachedFile entry=new CachedFile(f,f.lastModified(),f.length());entries.add(entry);bytes+=entry.length();}
+        if(bytes<=24L*1024*1024)return;
+        entries.sort(Comparator.comparingLong(CachedFile::modified));
+        for(CachedFile entry:entries){if(bytes<=24L*1024*1024)break;if(entry.file().delete())bytes-=entry.length();}
     }
 }

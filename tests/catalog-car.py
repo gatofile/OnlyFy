@@ -87,6 +87,12 @@ assert 'replaceDetailItems(CarBrowseBridge.pageItems(items,tracks,start))' in te
 assert 'retainPageItems(target,page)' in template and 'restoreDetailPage(page,page.cursor()' in template
 assert 'nextPage(end,nextPageTracks)' in template and template.count('CatalogPagination.canOpenPage(') == 2
 assert 'renderedDetailWindow.equals' in template
+# Rows are shown only once their tracks and covers are ready, and the cover
+# cache is never rescanned for each download.
+assert '||playPending||preparingPage)return b.setLoading(true)' in template
+assert template.count('openPage(') == 3 and 'CarArtworkProvider.prefetch(' in template
+artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
+assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2
 assert 'catalog.refreshCatalog();' in template
 assert 'Next results' not in template and 'Previous results' not in template
 assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in template

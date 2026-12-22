@@ -651,8 +651,23 @@ public final class SmokeInstrumentation extends Instrumentation {
             var restored = CarBrowseBridge.items(searchResult.get());
             check(restored.size()==51 && "Batch song 326".contentEquals(restored.get(1).getDescription().getTitle()),
                 "Previous playlist bookmark did not reopen at the expected track");
+            checkCoverPrefetch(app);
             runOnMainSync(() -> carBrowser.disconnect());
         }
+    }
+
+    // Missing covers or no network must not leave the car on its loading screen.
+    private void checkCoverPrefetch(FyApp app) throws Exception {
+        var handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        var covers = new java.util.ArrayList<android.net.Uri>();
+        for (int i = 0; i < 50; i++) covers.add(CarArtworkProvider.register("https://i.scdn.co/image/onlyfymissing" + i));
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        CarArtworkProvider.prefetch(app, java.util.List.of(), 60_000L, handler, calls::incrementAndGet);
+        await(() -> calls.get() == 1, "A page without covers was held back");
+        CarArtworkProvider.prefetch(app, covers, 500L, handler, calls::incrementAndGet);
+        await(() -> calls.get() == 2, "Missing covers blocked the playlist page");
+        Thread.sleep(1500);
+        check(calls.get() == 2, "A page was opened twice for the same covers");
     }
 
     private static org.mozilla.geckoview.GeckoView findGeckoView(View view) {

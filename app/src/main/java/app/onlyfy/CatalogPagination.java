@@ -47,6 +47,11 @@ final class CatalogPagination {
         return buffered > 0 && (buffered >= capacity || !hasCursor);
     }
 
+    /** A page still missing tracks that Spotify can supply is not ready to show. */
+    static boolean needsMoreTracks(int buffered, int capacity, boolean hasCursor) {
+        return hasCursor && buffered < capacity;
+    }
+
     static Window window(int available, int rowBudget, boolean hasCursor, boolean failed, boolean detail) {
         int tracks = visibleTracks(available, rowBudget, hasCursor);
         if (detail) {
