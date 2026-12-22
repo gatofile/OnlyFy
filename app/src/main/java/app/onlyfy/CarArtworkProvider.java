@@ -23,12 +23,8 @@ public final class CarArtworkProvider extends ContentProvider {
     private static final long PRUNE_INTERVAL_MS=10*60_000L;
     // Every cover of a playlist is fetched before its rows are shown, so allow a
     // long list plus the host's own requests to wait here.
-    private static final ThreadPoolExecutor workers=new ThreadPoolExecutor(12,12,20,TimeUnit.SECONDS,new LinkedBlockingQueue<>(12_000));
-    static {
-        workers.allowCoreThreadTimeOut(true);
-        // Let every worker keep its connection for the next cover.
-        if(System.getProperty("http.maxConnections")==null)System.setProperty("http.maxConnections","12");
-    }
+    private static final ThreadPoolExecutor workers=new ThreadPoolExecutor(6,6,20,TimeUnit.SECONDS,new LinkedBlockingQueue<>(12_000));
+    static { workers.allowCoreThreadTimeOut(true); }
     // The host and the page loader share one download per cover.
     private static final Map<String,CompletableFuture<byte[]>> active=new HashMap<>();
     private static long nextPrune=android.os.SystemClock.elapsedRealtime()+60_000L;
@@ -143,10 +139,7 @@ public final class CarArtworkProvider extends ContentProvider {
             workers.execute(()->{
                 byte[] bytes=null;
                 try {
-                    // A cover that is missing when its row is drawn is downloaded
-                    // during scrolling, so try a failed one again now.
-                    for(int attempt=0;attempt<2&&bytes==null;attempt++)
-                        try{bytes=download(url);}catch(IOException retry){}
+                    bytes=download(url);
                     if(bytes!=null)store(cached(context,key),bytes);
                 } catch(Exception ignored) {
                 } finally {
@@ -168,35 +161,26 @@ public final class CarArtworkProvider extends ContentProvider {
         if(!partial.renameTo(file))partial.delete();
     }
 
-    /** Put covers on disk before their rows are shown. Calls back once on the handler
-     * when all are done, or when no cover has arrived for stallMs (lost connection). */
-    static void prefetch(Context context,Collection<Uri> uris,long stallMs,android.os.Handler handler,Runnable done) {
+    /** Put covers on disk before their rows are shown. Always calls back once on
+     * the handler, at the latest after the timeout; late covers keep loading. */
+    static void prefetch(Context context,Collection<Uri> uris,long timeoutMs,android.os.Handler handler,Runnable done) {
         Set<Uri> unique=new LinkedHashSet<>(uris);
         unique.remove(null);
         java.util.concurrent.atomic.AtomicBoolean finished=new java.util.concurrent.atomic.AtomicBoolean();
         Runnable finish=()->{if(finished.compareAndSet(false,true))done.run();};
-        java.util.concurrent.atomic.AtomicLong arrived=new java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.elapsedRealtime());
         PIPES.execute(()->{
             List<CompletableFuture<byte[]>> downloads=new ArrayList<>();
             for(Uri uri:unique) {
                 if(!AUTHORITY.equals(uri.getAuthority())||uri.getLastPathSegment()==null)continue;
                 String key=uri.getLastPathSegment(),url=sources.get(key);
                 if(url==null||cached(context,key).length()>0)continue;
-                try{
-                    CompletableFuture<byte[]> cover=fetch(context,key,url);
-                    cover.thenAccept(bytes->{if(bytes!=null)arrived.set(android.os.SystemClock.elapsedRealtime());});
-                    downloads.add(cover);
-                }
+                try{downloads.add(fetch(context,key,url));}
                 catch(RejectedExecutionException busy){break;}
             }
             CompletableFuture.allOf(downloads.toArray(new CompletableFuture[0]))
                 .whenComplete((ignored,error)->handler.post(finish));
         });
-        handler.postDelayed(new Runnable(){@Override public void run(){
-            if(finished.get())return;
-            long left=arrived.get()+stallMs-android.os.SystemClock.elapsedRealtime();
-            if(left<=0)finish.run();else handler.postDelayed(this,left);
-        }},stallMs);
+        handler.postDelayed(finish,timeoutMs);
     }
 
     private static byte[] download(String address) throws IOException {
@@ -205,7 +189,6 @@ public final class CarArtworkProvider extends ContentProvider {
             HttpURLConnection conn=(HttpURLConnection)url.openConnection();
             conn.setConnectTimeout(2500);conn.setReadTimeout(3000);conn.setInstanceFollowRedirects(false);
             conn.setRequestProperty("Accept","image/webp,image/png,image/jpeg,image/*;q=0.8");
-            boolean reusable=false;
             try {
                 int status=conn.getResponseCode();
                 if(status==301||status==302||status==303||status==307||status==308){
@@ -221,13 +204,12 @@ public final class CarArtworkProvider extends ContentProvider {
                 try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                     byte[] buffer=new byte[8192];int n;
                     while((n=in.read(buffer))!=-1){if(out.size()+n>MAX_BYTES)return null;out.write(buffer,0,n);}
-                    reusable=true;
                     byte[] image=out.toByteArray();
                     android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();
                     bounds.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(image,0,image.length,bounds);
                     return bounds.outWidth>0&&bounds.outHeight>0&&bounds.outWidth<=4096&&bounds.outHeight<=4096?image:null;
                 }
-            }finally{if(!reusable)conn.disconnect();}
+            }finally{conn.disconnect();}
         }
         return null;
     }

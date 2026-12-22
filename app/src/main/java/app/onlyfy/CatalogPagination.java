@@ -3,9 +3,8 @@ package app.onlyfy;
 /** Android Auto reports the end of the visible range as an exclusive index. */
 final class CatalogPagination {
     static final int DEFAULT_BATCH = 50;
-    // Playlists and albums are read whole. Batches let the covers of the songs
-    // already read download while the next songs are being read.
-    static final int DETAIL_BATCH = 150;
+    // Playlists and albums are read whole; larger batches need fewer round trips.
+    static final int DETAIL_BATCH = 200;
 
     private CatalogPagination() {}
 

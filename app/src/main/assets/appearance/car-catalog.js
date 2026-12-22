@@ -573,107 +573,6 @@
     const last=Number(rows.at(-1).getAttribute("aria-rowindex"));
     return last>0?{last,expected}:null;
   }
-  // Read a long numbered list quickly. The row numbers show at once when the next
-  // songs have mounted, so there is no fixed wait after scrolling. Each step
-  // starts at the last row read, so a slow row is never jumped over.
-  // Returns null when the page does not number its rows.
-  let listOrigin=null;
-  async function collectWhole(p,cursor,batchSize){
-    const gridOf=root=>root?.closest?.("[aria-rowcount]")||root?.querySelector?.("[aria-rowcount]");
-    const scroll=scrollOwner(detailRoot(p)),expected=Number(gridOf(detailRoot(p))?.getAttribute("aria-rowcount"));
-    if(!scroll||!(expected>0))return null;
-    const mounted=()=>{
-      const root=detailRoot(p),box=scroll.getBoundingClientRect().top,rows=[];
-      for(const el of gridOf(root)?.querySelectorAll(trackRows)||[]){
-        const index=Number((el.closest("[aria-rowindex]")||el.querySelector("[aria-rowindex]"))?.getAttribute("aria-rowindex"));
-        if(!(index>0))return null;
-        const rect=el.getBoundingClientRect();
-        rows.push({el,index,top:scroll.scrollTop+rect.top-box,bottom:scroll.scrollTop+rect.bottom-box});
-      }
-      return rows.length?rows:null;
-    };
-    const linked=row=>!!row.el.querySelector('a[href*="/track/"]');
-    // A placeholder has at most its number; local files have a title but no link.
-    const named=row=>linked(row)||/\p{L}/u.test(row.el.textContent);
-    if(!mounted())return null;
-    const from=Math.max(0,Math.min(10000000,Number(cursor?.scroll)||0));
-    const normal=scroll.clientHeight;
-    // Stay in place between parts; return to the original position after the last.
-    if(!cursor||listOrigin?.path!==p)listOrigin={path:p,top:cursor?0:scroll.scrollTop};
-    const out=new Map(),deadline=Date.now()+16000;
-    let last=0,gap=false;
-    try{
-      scroll.scrollTop=from;
-      for(let step=0;step<400&&!currentToken?.cancelled;step++){
-        // Wait for the row after the last one read, then for names and covers.
-        let rows=null,signature="",since=Date.now(),nudged=false;
-        const started=since;
-        while(!currentToken?.cancelled){
-          if(!scroll.isConnected||!surfaceReady(p))break;
-          rows=mounted();
-          const shown=(rows||[]).filter(row=>row.bottom>scroll.scrollTop&&row.top<scroll.scrollTop+scroll.clientHeight);
-          const reached=!!rows&&(!last||rows.some(row=>row.index===last+1)||rows.at(-1).index<=last&&last>=expected);
-          const blank=shown.filter(row=>!named(row)).length;
-          const bare=shown.filter(row=>!row.el.querySelector("img[src]")).length;
-          const filled=rows&&(rows.at(-1).index>=expected||rows.at(-1).bottom>=scroll.scrollTop+scroll.clientHeight-4);
-          if(reached&&filled&&!blank&&!bare)break;
-          const next=[rows?.length,rows?.[0].index,blank,bare].join("|");
-          if(next!==signature){signature=next;since=Date.now();}
-          const quiet=Date.now()-since;
-          if(quiet>=(!reached||blank?2500:bare?260:120)||Date.now()-started>=6000)break;
-          if(!reached&&quiet>=300&&!nudged){
-            // Spotify adds rows when its list markers enter the scroll area.
-            // Leaving and returning lets a missed marker enter it again.
-            nudged=true;
-            const place=scroll.scrollTop;
-            scroll.scrollTop=Math.max(0,place-2*scroll.clientHeight);await sleep(80);
-            scroll.scrollTop=place;
-          }
-          await sleep(40);
-        }
-        if(currentToken?.cancelled||!rows||!scroll.isConnected||!surfaceReady(p))break;
-        const top=scroll.scrollTop,places=new Map();
-        for(const row of rows)for(const link of candidates(row.el)){
-          const id=itemPath(link);
-          if(id.startsWith("/track/")&&!places.has(id))places.set(id,row);
-        }
-        const found=entries(detailRoot(p),"track",p);
-        for(let j=0;j<found.length;j++){
-          const entry=found[j],row=places.get(entry.path)||(found.length===rows.length?rows[j]:null);
-          if(out.has(entry.path)||row&&row.bottom<=from+4)continue;
-          const place=Math.max(0,Math.floor(row?row.top:top));
-          if(out.size>=batchSize){nextCursor={scroll:place,skip:0};return [...out.values()];}
-          // Playing a song later scrolls here.
-          out.set(entry.path,{...entry,source:p,scrollTop:Math.max(0,place-Math.floor(normal/4)),pageSkip:0});
-        }
-        // Continue below the last row in an unbroken, named run.
-        let edge=null;
-        if(last&&!rows.some(row=>row.index<=last+1))gap=true;
-        for(const row of rows){
-          if(row.index<=last){edge=row;continue;}
-          if(edge&&row.index!==edge.index+1||!named(row))break;
-          edge=row;
-        }
-        const before=last;
-        if(edge)last=Math.max(last,edge.index);
-        const tail=rows.at(-1),end=Math.max(0,scroll.scrollHeight-scroll.clientHeight);
-        if(edge===tail&&last>=expected){listComplete=!gap;return [...out.values()];}
-        if(last===before){
-          // This row never appeared. Step past it, but do not report a full list.
-          gap=true;last=Math.max(last,tail.index);
-        }
-        const next=Math.min(end,Math.max(top+Math.floor(normal/2),Math.floor((edge||tail).top)));
-        if(next<=top+1)break;
-        if(Date.now()>deadline){nextCursor={scroll:next,skip:0};return [...out.values()];}
-        scroll.scrollTop=next;
-      }
-      // The ordinary reader checks the end of the list for late rows.
-      if(out.size)nextCursor={scroll:scroll.scrollTop,skip:0};
-      return out.size?[...out.values()]:null;
-    }finally{
-      if(scroll.isConnected&&(!nextCursor||currentToken?.cancelled))scroll.scrollTop=listOrigin.top;
-    }
-  }
   // Read virtualised lists in bounded batches. The next cursor is an actual
   // scroll position, not a guessed song ID; static lists use the skip index.
   async function collectDetail(p,cursor,batchSize){
@@ -687,11 +586,6 @@
         nextCursor=end<rows.length?{scroll:0,skip:end}:null;
         return rows.slice(start,end).map((row,index)=>({...row,source:p,scrollTop:0,pageSkip:start+index}));
       }
-    }
-    if(batchSize>50&&!cursor?.skip){
-      const whole=await collectWhole(p,cursor,batchSize);
-      if(whole)return whole;
-      nextCursor=null;
     }
     let scroll;
     const restore=new Map();
@@ -1034,9 +928,7 @@
     const kind=detail?"track":null;
     if(detail){
       // A spinner or header alone is not a successful detail load.
-      // The next part of a list that is already open needs no settling time.
-      const open=cursor&&batchSize>50&&surfaceReady(p)&&detailRoot(p)?.querySelector?.("[aria-rowindex] a[href*='/track/']");
-      if(!open&&!await settledRows(p))throw new NavigationNeeded(p);
+      if(!await settledRows(p))throw new NavigationNeeded(p);
       const items=await collectDetail(p,cursor,batchSize);
       if(!items.length&&!cursor)throw new NavigationNeeded(p);
       return [{path:p,title:"Play all",subtitle:"",playAll:true},...items];
@@ -1346,7 +1238,7 @@
         nextCursor=null;listComplete=false;
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
-        const batchSize=Number.isInteger(request.trackBatchSize)?Math.max(1,Math.min(1000,request.trackBatchSize)):50;
+        const batchSize=Number.isInteger(request.trackBatchSize)?Math.max(1,Math.min(200,request.trackBatchSize)):50;
         const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor,batchSize);
         return {ok:items.length>0 || (["library","playlists","artists","albums"].includes(target) && emptyLibrary()) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(listComplete?{complete:true}:{})};
       }
