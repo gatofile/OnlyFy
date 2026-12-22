@@ -380,6 +380,11 @@ const {chromium}=require("playwright-core");
  }
  assert.equal(batch.nextCursor,undefined);
  assert.deepEqual(songs.map(x=>x.title),Array.from({length:420},(_,i)=>"Song "+(i+1)));
+ const bookmark=songs[325];
+ const earlier=await req("browsePage","/playlist/longlist",{
+   cursor:{scroll:bookmark.scrollTop,skip:bookmark.pageSkip},trackBatchSize:100
+ });
+ assert.deepEqual(earlier.items.slice(1).map(x=>x.title),songs.slice(325).map(x=>x.title));
  assert.equal((await req("play","/track/long7",{entry:long.items[8]})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),7);
  assert.equal((await req("playList","/playlist/longlist")).ok,true);

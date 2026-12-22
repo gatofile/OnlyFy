@@ -20,6 +20,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     static final String PREFIX = "onlyfy:item:";
     static final String SECTION = "onlyfy:section:";
     static final String PLAY = "onlyfy:play:";
+    private static final String PAGE_SCROLL = "app.onlyfy.pageScroll";
+    private static final String PAGE_SKIP = "app.onlyfy.pageSkip";
     static final Map<String,String> SECTIONS = new LinkedHashMap<>();
     static final Map<String,String> LIBRARY_FILTERS = new LinkedHashMap<>();
     static {
@@ -61,13 +63,17 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         return null;
     }
     static MediaBrowser.MediaItem item(String id, String title, String subtitle, boolean playable) {
-        return styledItem(id,title,subtitle,playable,"","");
+        return styledItem(id,title,subtitle,playable,"","",null);
     }
-    private static MediaBrowser.MediaItem styledItem(String id,String title,String subtitle,boolean playable,String artwork,String group){
+    private static MediaBrowser.MediaItem styledItem(String id,String title,String subtitle,boolean playable,String artwork,String group,JSONObject row){
         MediaDescription.Builder b=new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle);
         Uri image=CarArtworkProvider.register(artwork);
         if(image!=null)b.setIconUri(image);
         Bundle extras=new Bundle();
+        if(row!=null && row.has("pageSkip")){
+            extras.putInt(PAGE_SCROLL,row.optInt("scrollTop"));
+            extras.putInt(PAGE_SKIP,row.optInt("pageSkip"));
+        }
         if(group!=null && !group.isEmpty())extras.putString(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,group.substring(0,Math.min(120,group.length())));
         extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
             !playable && image!=null?MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM:MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
@@ -91,9 +97,33 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             String id=(playAll ? PLAY : PREFIX)+href;
             if (!seen.add(id)) continue;
             result.add(styledItem(id, title.substring(0,Math.min(title.length(),200)),
-                subtitle.substring(0,Math.min(subtitle.length(),200)), playAll || isTrack(href),row.optString("artwork"),row.optString("group")));
+                subtitle.substring(0,Math.min(subtitle.length(),200)), playAll || isTrack(href),row.optString("artwork"),row.optString("group"),row));
         }
         return result;
+    }
+
+    static JSONObject pageCursor(MediaBrowser.MediaItem item) {
+        Bundle extras=item.getDescription().getExtras();
+        if(extras==null||!extras.containsKey(PAGE_SKIP))return null;
+        try {
+            return new JSONObject().put("scroll",extras.getInt(PAGE_SCROLL)).put("skip",extras.getInt(PAGE_SKIP));
+        } catch(org.json.JSONException impossible){return null;}
+    }
+
+    static List<MediaBrowser.MediaItem> pageItems(List<MediaBrowser.MediaItem> items,List<MediaBrowser.MediaItem> tracks,int first) {
+        List<MediaBrowser.MediaItem> page=new ArrayList<>(tracks.size()-first+1);
+        for(MediaBrowser.MediaItem item:items)
+            if(item.getMediaId().startsWith(PLAY))page.add(item);
+        page.addAll(tracks.subList(first,tracks.size()));
+        return page;
+    }
+
+    void retainPageItems(String target, List<MediaBrowser.MediaItem> items) {
+        Map<String,JSONObject> cached=actionResults.get(target);
+        if(cached==null)return;
+        Set<String> retained=new HashSet<>();
+        for(MediaBrowser.MediaItem item:items)retained.add(item.getMediaId());
+        cached.keySet().retainAll(retained);
     }
 
     private final FyApp app;

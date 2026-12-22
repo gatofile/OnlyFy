@@ -564,7 +564,7 @@
       if(rows.length>=declared){
         const start=Math.max(0,Number(cursor?.skip)||0),end=start+batchSize;
         nextCursor=end<rows.length?{scroll:0,skip:end}:null;
-        return rows.slice(start,end).map(row=>({...row,source:p,scrollTop:0}));
+        return rows.slice(start,end).map((row,index)=>({...row,source:p,scrollTop:0,pageSkip:start+index}));
       }
     }
     let scroll;
@@ -607,7 +607,7 @@
           const entry=rows[j];
           if(beforeCursor.has(entry.path)||out.has(entry.path))continue;
           if(out.size>=batchSize){nextCursor={scroll:top,skip:j};return [...out.values()];}
-          out.set(entry.path,{...entry,source:p,scrollTop:top});
+          out.set(entry.path,{...entry,source:p,scrollTop:top,pageSkip:j});
         }
         const end=scroll?Math.max(0,scroll.scrollHeight-scroll.clientHeight):0;
         if(out.size===batchSize&&scroll&&(top<end-4||!cursor)){
