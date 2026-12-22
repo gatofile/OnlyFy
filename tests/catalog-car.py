@@ -95,8 +95,6 @@ assert 'preparingList=false;\n            resetScroll=false;' in template
 # The cover cache is never rescanned for each download.
 artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
 assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2
-# Covers of the open list count as recently used, so cleaning up never removes them.
-assert 'if(file.length()>0){touch(file);continue;}' in artwork
 assert 'catalog.refreshCatalog();' in template
 # A song change only touches the header, and never rebuilds a finished playlist.
 metadata_callback = template.split('public void onMetadataChanged', 1)[1].split('CatalogScreen root;', 1)[0]

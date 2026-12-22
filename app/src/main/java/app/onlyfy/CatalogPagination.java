@@ -12,8 +12,7 @@ final class CatalogPagination {
         static final long QUIET_MS = 250;
         // The host can keep gliding after its last report, so a refresh that is
         // only cosmetic waits much longer than one that adds songs.
-        // Long enough that a pause between two swipes does not trigger it.
-        static final long COSMETIC_QUIET_MS = 10_000;
+        static final long COSMETIC_QUIET_MS = 3_000;
         private int first = -1, last = -1;
         private long movedAt;
         private boolean moved;

@@ -1862,9 +1862,7 @@ html [data-onlyfy-profile-after]::after {
 }
 /* No gray circle behind the avatar, also while it is pressed or open. The
    picture or initial inside keeps its own colour. */
-html [data-onlyfy-profile-backing][data-onlyfy-profile-backing],
-html #global-nav-bar [data-testid="user-widget-link"]:has([data-testid="username-first-letter"],img),
-html #global-nav-bar div:has(> div > [style*="--onboarding-circle-percentage"]) {
+html [data-onlyfy-profile-backing][data-onlyfy-profile-backing] {
   background-color: transparent !important;
 }
 /* The new-account checklist ring ("3/5") behind the avatar, hidden before the
