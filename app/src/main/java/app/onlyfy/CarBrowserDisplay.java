@@ -7,7 +7,6 @@ import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.ImageReader;
 import android.os.Handler;
-import android.os.Looper;
 import android.view.WindowManager;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
@@ -20,6 +19,8 @@ import org.mozilla.geckoview.GeckoView;
 final class CarBrowserDisplay implements AutoCloseable {
     private static final int WIDTH=1080, HEIGHT=900;
     private ImageReader sink;
+    // Discard browser frames away from the thread that serves the car screen.
+    private final android.os.HandlerThread frames=new android.os.HandlerThread("OnlyFy car frames",android.os.Process.THREAD_PRIORITY_BACKGROUND);
     private VirtualDisplay display;
     private Presentation presentation;
     private GeckoView view;
@@ -27,11 +28,12 @@ final class CarBrowserDisplay implements AutoCloseable {
 
     CarBrowserDisplay(Context context, GeckoSession session) {
         try {
+            frames.start();
             sink=ImageReader.newInstance(WIDTH,HEIGHT,PixelFormat.RGBA_8888,3);
             sink.setOnImageAvailableListener(reader->{
                 try(android.media.Image image=reader.acquireLatestImage()) { }
                 catch(IllegalStateException ignored) { }
-            },new Handler(Looper.getMainLooper()));
+            },new Handler(frames.getLooper()));
             DisplayManager manager=context.getSystemService(DisplayManager.class);
             if(manager==null) throw new IllegalStateException("Display manager unavailable");
             display=manager.createVirtualDisplay("OnlyFy car browser",WIDTH,HEIGHT,160,sink.getSurface(),
@@ -65,5 +67,6 @@ final class CarBrowserDisplay implements AutoCloseable {
         view=null;
         if(display!=null) { display.release(); display=null; }
         if(sink!=null) { sink.close(); sink=null; }
+        frames.quitSafely();
     }
 }

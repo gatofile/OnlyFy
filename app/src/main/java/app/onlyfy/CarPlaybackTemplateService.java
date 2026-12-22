@@ -302,6 +302,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(event==Lifecycle.Event.ON_START) {
                     visible=true;
                     if(session.controller!=null&&(tabs||!loaded||failed))load();
+                    else if(!tabs)session.ui.post(this::prefetchNextPage);
                     scheduleQueue();
                 } else if(event==Lifecycle.Event.ON_STOP || event==Lifecycle.Event.ON_DESTROY) {
                     visible=false;
@@ -441,13 +442,15 @@ public final class CarPlaybackTemplateService extends CarAppService {
             JSONObject cursor=nextCursor;
             int token=generation;
             int tracks=!tabs&&requestedPage>=0?requestedTracks-(catalogRows().size()-requestedPage):
-                preparingPage?firstPageTracks()-catalogRows().size():CatalogPagination.DETAIL_TRACK_LIMIT;
+                preparingPage?firstPageTracks()-catalogRows().size():
+                tabs?CatalogPagination.DETAIL_TRACK_LIMIT:firstPageTracks()-bufferedTracks();
             loadingMore=true;
             session.app.carBrowse.requestNextPage(target,cursor,tracks,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
                 loadingMore=false;
                 boolean ok=response!=null&&response.optBoolean("ok");
                 loadMoreFailed=!ok;
+                int before=items.size();
                 if(ok){
                     List<MediaBrowser.MediaItem> merged=new ArrayList<>(items);
                     Set<String> seen=new HashSet<>();
@@ -478,11 +481,30 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(tabs || renderedDetailWindow==null || !renderedDetailWindow.equals(
                     CatalogPagination.window(catalogRows().size()-listStart,renderedDetailBudget,nextCursor!=null,loadMoreFailed,true)))
                     refreshCatalog();
+                if(!tabs&&items.size()>before){
+                    if(visible)loadCovers(pageEnd(),firstPageTracks(),()->{});
+                    prefetchNextPage();
+                }
             }));
         }
         private int firstPageTracks(){
             return CatalogPagination.nextDetailTracks(
                 limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,CatalogPagination.DETAIL_ROW_LIMIT),true);
+        }
+        private int pageEnd(){
+            return Math.min(catalogRows().size(),listStart+firstPageTracks());
+        }
+        private int bufferedTracks(){
+            return catalogRows().size()-pageEnd();
+        }
+        /** Read one page ahead while the current one is on screen, so Next songs
+         * opens at once. Never scroll the web page while the phone is showing it. */
+        private void prefetchNextPage(){
+            if(tabs||!visible||destroyed||session.closed||!loaded||loading||failed||preparingPage||
+                requestedPage>=0||loadMoreFailed||catalogRows().isEmpty())return;
+            MainActivity phone=session.app.activity.get();
+            if(phone!=null&&phone.isPhoneVisible())return;
+            if(CatalogPagination.needsMoreTracks(bufferedTracks(),firstPageTracks(),nextCursor!=null))loadMoreSongs();
         }
         /** Fill the first page, then its covers, before replacing the loading screen. */
         private void prepareFirstPage(int token,boolean canContinue){
@@ -497,6 +519,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(!preparingPage||destroyed||session.closed)return;
             preparingPage=false;
             invalidate();
+            prefetchNextPage();
         }
         private void loadCovers(int start,int tracks,Runnable ready){
             List<MediaBrowser.MediaItem> rows=catalogRows();
@@ -519,6 +542,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(!visible||playPending){requestedPage=-1;return;}
                 goToPage(start);
                 invalidate();
+                prefetchNextPage();
             });
         }
         private void resetPages(){
@@ -604,6 +628,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     if(visible)androidx.car.app.CarToast.makeText(getCarContext(),"Could not load previous songs",androidx.car.app.CarToast.LENGTH_SHORT).show();
                 }
                 invalidate();
+                prefetchNextPage();
             }));
         }
         private void nextPage(int end,int tracks){

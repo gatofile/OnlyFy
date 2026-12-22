@@ -444,6 +444,27 @@ const {chromium}=require("playwright-core");
  assert.equal((await req("play",far.path,{entry:far})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),73);
  console.log("PASS: 420 ordered tracks in batches of 50, deferred virtual loading and late-track playback");
+ // Rows that render late after each scroll must neither be skipped nor slow paging down.
+ await page.evaluate(()=>{
+   history.pushState({},"","/playlist/late");
+   document.querySelector("main").innerHTML='<div id="late" data-onlyfy-scroll-owner style="height:600px;overflow:auto"><div data-testid="playlist-tracklist" style="height:11200px;position:relative"></div></div>';
+   const scroller=document.querySelector("#late"),space=scroller.firstElementChild;
+   const rows=()=>{const first=Math.max(0,Math.floor(scroller.scrollTop/56)-1);
+     space.innerHTML=Array.from({length:Math.min(14,200-first)},(_,k)=>{const i=first+k;return '<div data-testid="tracklist-row" style="position:absolute;width:100%;top:'+i*56+'px;height:56px"><img src="https://i.scdn.co/image/late'+i+'"><a href="/track/late'+i+'">Late '+(i+1)+'</a></div>'}).join("");};
+   scroller.addEventListener("scroll",()=>setTimeout(rows,90));rows();
+ });
+ batch=await req("browse","/playlist/late");
+ const late=batch.items.slice(1);
+ const pageTimes=[];
+ while(batch.nextCursor&&pageTimes.length<8){
+   const started=Date.now();
+   batch=await req("browsePage","/playlist/late",{cursor:batch.nextCursor});
+   pageTimes.push(Date.now()-started);assert.ok(batch.ok);
+   late.push(...batch.items.slice(1));
+ }
+ assert.deepEqual(late.map(x=>x.title),Array.from({length:200},(_,i)=>"Late "+(i+1)));
+ assert.ok(late.every(x=>x.artwork),"A row was read before its cover");
+ console.log("PASS: 200 late-rendering rows in order with covers; page times "+pageTimes.join(", ")+" ms");
  // A fully mounted short playlist opens without waiting for more tracks.
  for(const [declared,complete] of [[13,true],[80,undefined]]){
    await page.evaluate(declared=>{

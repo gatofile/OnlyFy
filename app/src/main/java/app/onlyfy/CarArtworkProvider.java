@@ -90,7 +90,7 @@ public final class CarArtworkProvider extends ContentProvider {
             !uri.getLastPathSegment().matches("[a-f0-9]{64}"))throw new FileNotFoundException();
         int uid=Binder.getCallingUid();
         String caller=getCallingPackage();
-        if(uid!=Process.myUid() && uid!=Process.SYSTEM_UID && !CarMediaService.trustedCaller(context,caller,uid))
+        if(uid!=Process.myUid() && uid!=Process.SYSTEM_UID && !trusted(context,caller,uid))
             throw new FileNotFoundException();
         String key=uri.getLastPathSegment(),url=sources.get(key);
         if(url==null)throw new FileNotFoundException();
@@ -110,6 +110,20 @@ public final class CarArtworkProvider extends ContentProvider {
     }
     // Pipe writes can block on a slow reader and must not hold up downloads.
     private static final Executor PIPES=Executors.newCachedThreadPool();
+
+    // The host opens a cover for every row it draws; avoid repeating the package
+    // lookups each time. Only approvals are kept, and only briefly.
+    private static final Map<String,Long> approved=new ConcurrentHashMap<>();
+    private static boolean trusted(Context context,String caller,int uid) {
+        String key=uid+":"+caller;
+        long now=android.os.SystemClock.elapsedRealtime();
+        Long until=approved.get(key);
+        if(until!=null&&now<until)return true;
+        approved.remove(key);
+        if(!CarMediaService.trustedCaller(context,caller,uid))return false;
+        approved.put(key,now+60_000L);
+        return true;
+    }
 
     private static File cached(Context context,String key) {
         return new File(new File(context.getCacheDir(),"car-art"),key);

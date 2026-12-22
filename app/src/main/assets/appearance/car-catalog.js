@@ -544,6 +544,26 @@
       return Date.now()-since>=300?rows:null;
     },timeout);
   }
+  // True once linked rows with covers fill the viewport, so nothing is skipped.
+  function rowsCover(root,scroll){
+    const box=scroll.getBoundingClientRect();
+    let edge=null;
+    for(const row of root?.querySelectorAll?.(trackRows)||[]){
+      const rect=row.getBoundingClientRect();
+      if(rect.bottom<=box.top||rect.top>=box.bottom)continue;
+      if(rect.top>(edge??box.top)+4)return false;
+      if(!row.querySelector('a[href*="/track/"]')||!row.querySelector("img[src]"))return false;
+      edge=rect.bottom;
+    }
+    return edge!==null&&edge>=box.bottom-4;
+  }
+  async function scrollSettled(p,scroll){
+    const until=Date.now()+260;
+    while(Date.now()<until&&!currentToken?.cancelled){
+      await sleep(40);
+      if(rowsCover(detailRoot(p),scroll))return;
+    }
+  }
   function indexedTrackWindow(root){
     const grid=root?.closest?.("[aria-rowcount]")||root?.querySelector?.("[aria-rowcount]");
     if(!grid)return null;
@@ -584,7 +604,7 @@
       if(findScroll(detailRoot(p))){
         scroll.scrollTop=start;
         if(Math.abs(scroll.scrollTop-start)>4)skip=0;
-        await sleep(260);
+        await scrollSettled(p,scroll);
       }
       // Virtualized Spotify rows only exist after scrolling them into view.
       // Keep a continuation at the last real scroll position when needed.
@@ -635,7 +655,7 @@
         const next=Math.min(end,top+Math.floor(scroll.clientHeight*0.8));
         if(next<=top+1)break;
         if(Date.now()>deadline){nextCursor={scroll:next,skip:0};break;}
-        scroll.scrollTop=next;await sleep(260);
+        scroll.scrollTop=next;await scrollSettled(p,scroll);
         if(indexed&&scroll.scrollTop>top+1){
           await waitFor(()=>indexedTrackWindow(detailRoot(p))?.last!==indexed.last,850);
         }

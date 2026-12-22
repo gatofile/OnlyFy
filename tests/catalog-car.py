@@ -92,6 +92,9 @@ assert 'renderedDetailWindow.equals' in template
 assert '||playPending||preparingPage)return b.setLoading(true)' in template
 assert template.count('openPage(') == 3 and 'CarArtworkProvider.prefetch(' in template
 artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
+# Every way of opening a page reads the next one ahead.
+assert template.count('prefetchNextPage(') == 5 and 'this::prefetchNextPage' in template
+assert 'phone.isPhoneVisible())return;' in template
 assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2
 assert 'catalog.refreshCatalog();' in template
 assert 'Next results' not in template and 'Previous results' not in template
