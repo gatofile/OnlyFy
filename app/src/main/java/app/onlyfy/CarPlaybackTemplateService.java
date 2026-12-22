@@ -332,7 +332,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
 
         /** The header shows the playing cover. Nothing else here depends on the song. */
         void refreshHeader() {
-            if (!CarBrowseBridge.LIST_COVERS || !visible || destroyed || session.closed) return;
+            if (!visible || destroyed || session.closed) return;
             Bitmap cover = session.currentArtwork();
             if (cover == shownCover) return;
             if (tabs) {
@@ -673,9 +673,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         Row row(MediaBrowser.MediaItem item) {
             MediaDescription d=item.getDescription();
             Row.Builder row=new Row.Builder().setTitle(text(d.getTitle()));
-            if(!CarBrowseBridge.LIST_COVERS){
-                // Text only.
-            }else if(!tabs){
+            if(!tabs){
                 Uri uri=d.getIconUri();
                 CarIcon image=uri!=null&&"content".equals(uri.getScheme())
                     ?new CarIcon.Builder(IconCompat.createWithContentUri(uri)).build():icon(getCarContext(),R.drawable.ic_car_library);
@@ -703,7 +701,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         private SectionedItemTemplate.Builder sectionTemplate() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
-            Bitmap cover=CarBrowseBridge.LIST_COVERS?session.currentArtwork():null;
+            Bitmap cover=session.currentArtwork();
             shownCover=cover;
             // API 9 supplies its own playback entry when we have no cover.
             if (session.controller!=null)
@@ -834,11 +832,11 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 for(int offset=0;offset<display.size()&&remaining>0;){
                     MediaBrowser.MediaItem first=display.get(offset);
                     String heading=group(first.getDescription(),"");
-                    boolean tiles=CarBrowseBridge.LIST_COVERS&&first.isBrowsable()&&!isHomeSection(first)&&depth<3&&gridBudget>0;
+                    boolean tiles=first.isBrowsable()&&!isHomeSection(first)&&depth<3&&gridBudget>0;
                     int end=offset+1;
                     while(end<display.size()&&end-offset<remaining&&
                           group(display.get(end).getDescription(),"").equals(heading)&&
-                          (CarBrowseBridge.LIST_COVERS&&display.get(end).isBrowsable()&&!isHomeSection(display.get(end))&&depth<3&&gridBudget>0)==tiles)end++;
+                          (display.get(end).isBrowsable()&&!isHomeSection(display.get(end))&&depth<3&&gridBudget>0)==tiles)end++;
                     int count=Math.min(end-offset,remaining);
                     if(tiles) {
                         if(count>gridBudget){end=offset+gridBudget;count=gridBudget;}

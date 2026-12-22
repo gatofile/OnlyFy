@@ -42,6 +42,9 @@ elif gradle_version == '1.5.49.08':
     extension_version = '1.5.49.8.1'
 elif gradle_version == '1.5.49.14b2':
     extension_version = '1.5.49.14.2'
+# 1.5.49.32b2 also replaces the bundled extension from beta 1.5.49.33b.
+elif gradle_version == '1.5.49.32b2':
+    extension_version = '1.5.49.33.1'
 elif gradle_version == '1.5.49.15':
     extension_version = '1.5.49.15.1'
 for kind in ['main','debug']:
@@ -92,13 +95,6 @@ assert 'if(!tabs&&!playPending)b.setScrollStatePersistenceStrategy' in template
 assert template.count('showList();') == 1 and template.count('preparingList=false;') == 3
 # The finished list must not ask the host to reset its scroll position.
 assert 'preparingList=false;\n            resetScroll=false;' in template
-# With covers off, no car list may load or draw one, and a song change redraws nothing.
-bridge = Path('app/src/main/java/app/onlyfy/CarBrowseBridge.java').read_text()
-assert 'LIST_COVERS=false;' in bridge and 'LIST_COVERS?CarArtworkProvider.register(artwork):null' in bridge
-assert bridge.count('CarArtworkProvider.') == 1
-assert 'if(!CarBrowseBridge.LIST_COVERS){' in template and 'tiles=CarBrowseBridge.LIST_COVERS&&' in template
-assert 'cover=CarBrowseBridge.LIST_COVERS?session.currentArtwork():null;' in template
-assert 'if (!CarBrowseBridge.LIST_COVERS || !visible' in template
 # The cover cache is never rescanned for each download.
 artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
 assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2
