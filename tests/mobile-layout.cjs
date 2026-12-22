@@ -1451,6 +1451,32 @@ async function testOnboardingClutter(browser) {
     await page.keyboard.press('Tab');
     await page.locator('#real-profile').focus();
     assert.equal(await page.locator('#real-profile').evaluate(e=>getComputedStyle(e).outlineStyle),'solid');
+    // Spotify's current checklist: a "3/5" gradient ring button behind the
+    // avatar, in a pill that widens while the avatar is hovered or open.
+    for (const variant of ['styled','renamed']) {
+      await page.evaluate(variant=>{
+        document.querySelector('#checklist-pill')?.remove();
+        if(!document.querySelector('#checklist-css')){
+          const style=document.createElement('style');style.id='checklist-css';
+          style.textContent='.pill{background:#1f1f1f;border-radius:100px;width:48px;height:48px;position:relative}.pill:hover,.pill:focus-within,.pill.open{width:88px}.side{position:absolute;top:0;left:0}.side+.side{left:auto;right:0}.side::after{content:"";position:absolute;bottom:4px;width:12px;height:2px;background:#1ed760}#checklist-ring{background:conic-gradient(#1ed760 60%,transparent 0deg);width:40px;height:40px;border-radius:40px;margin:4px;padding:0}#checklist-avatar{width:48px;height:48px;background:none}';
+          document.head.append(style);
+        }
+        const pill=document.createElement('div');pill.id='checklist-pill';pill.className='pill open';
+        pill.innerHTML='<div class="side" id="checklist-side"><button id="checklist-ring" aria-label="Tarefas" aria-expanded="false"'+(variant==='styled'?' style="--onboarding-circle-percentage:60%"':'')+'><span id="checklist-count">3/5</span></button></div><div class="side"><button id="checklist-avatar" data-testid="user-widget-link" aria-label="T" aria-expanded="true"><span id="checklist-initial" data-testid="username-first-letter" style="background-color:#ff713d">T</span></button></div>';
+        document.querySelector('#notifications').after(pill);
+        document.querySelector('#checklist-avatar').onclick=()=>window.actions.push('checklist-avatar');
+      },variant);
+      await page.locator('#checklist-count').waitFor({state:'hidden'});
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('#checklist-side')).display==='none'&&
+        document.querySelector('#checklist-pill').getBoundingClientRect().width===48&&
+        getComputedStyle(document.querySelector('#checklist-avatar').parentElement,'::after').content==='none');
+      assert.ok(await page.locator('#checklist-initial').isVisible());
+      assert.equal(await page.locator('#checklist-initial').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 113, 61)');
+      assert.ok(await page.locator('#notifications').isVisible());
+      await page.locator('#checklist-avatar').click();
+      assert.equal(await page.evaluate(()=>window.actions.at(-1)),'checklist-avatar');
+    }
+    await page.evaluate(()=>document.querySelector('#checklist-pill').remove());
     // New account tips may arrive late, change language or be remounted.
     await page.evaluate(()=>{const tips=document.querySelector('#tips');const late=tips.cloneNode(true);late.id='late-education';late.removeAttribute('data-onlyfy-onboarding-hidden');late.querySelector('h2').textContent='Primeiros passos';late.querySelector('h3').textContent='Experimenta o miniplayer';tips.replaceWith(late);});
     await page.locator('#late-education').waitFor({state:'hidden'});

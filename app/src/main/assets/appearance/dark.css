@@ -1860,6 +1860,14 @@ html [data-onlyfy-profile-after]::after {
   content: none !important;
   display: none !important;
 }
+/* The new-account checklist ring ("3/5") behind the avatar, hidden before the
+   first scan. Its shared pill must not widen without it. */
+html #global-nav-bar [style*="--onboarding-circle-percentage"] {
+  display: none !important;
+}
+html [data-onlyfy-profile-pill] {
+  width: 48px !important;
+}
 /* Competing native layout rules must not restore a hidden ring or popup. */
 html [data-onlyfy-onboarding-ring][data-onlyfy-onboarding-ring],
 html [data-onlyfy-onboarding-hidden][data-onlyfy-onboarding-hidden] {

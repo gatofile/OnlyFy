@@ -9,24 +9,33 @@ final class CatalogPagination {
     private CatalogPagination() {}
 
     static final class ScrollActivity {
-        private static final long QUIET_MS = 250;
+        static final long QUIET_MS = 250;
+        // The host can keep gliding after its last report, so a refresh that is
+        // only cosmetic waits much longer than one that adds songs.
+        static final long COSMETIC_QUIET_MS = 3_000;
         private int first = -1, last = -1;
-        private long quietAt;
+        private long movedAt;
+        private boolean moved;
 
         void observe(int first, int last, long now) {
             if (this.first == first && this.last == last) return;
             this.first = first;
             this.last = last;
-            quietAt = now + QUIET_MS;
+            movedAt = now;
+            moved = true;
         }
 
         long remaining(long now) {
-            return Math.max(0, quietAt - now);
+            return remaining(now, QUIET_MS);
+        }
+
+        long remaining(long now, long quiet) {
+            return moved ? Math.max(0, movedAt + quiet - now) : 0;
         }
 
         void reset() {
             first = last = -1;
-            quietAt = 0;
+            moved = false;
         }
     }
 

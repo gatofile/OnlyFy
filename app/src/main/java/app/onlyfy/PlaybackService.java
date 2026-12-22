@@ -20,6 +20,9 @@ public final class PlaybackService extends Service {
     private boolean foreground, started, stopped, stateKnown, lastPlaying, lastAvailable;
     private String lastTitle, lastArtist;
     private long lastDuration = -1;
+    // What the car and the system were last told, to avoid repeating it.
+    private java.util.List<Object> publishedState;
+    private long publishedPosition, publishedAt;
     private android.graphics.Bitmap lastArtwork;
     private boolean waitingForNext, starting;
     private final Runnable resumeFallback = () -> { if (!app.playing && CarMediaService.connected()) startFromCar(); };
@@ -56,6 +59,8 @@ public final class PlaybackService extends Service {
         return canResume() && (current.app.playing || current.app.duration > 0 ||
             (current.app.title != null && !current.app.title.isEmpty() && !"Spotify".equals(current.app.title)));
     }
+    /** Remove the player before the process ends; a paused notification would outlive it. */
+    static void close() { if (current != null) current.finishPlayback(); }
     static void carDisconnected() { if (current != null) { current.cancelCarStart(); current.update(false); } }
     final class LocalBinder extends Binder {
         MediaSessionCompat.Token token() { return session.getSessionToken(); }
@@ -147,6 +152,7 @@ public final class PlaybackService extends Service {
     }
 
     private void unavailable() {
+        publishedState=null;
         boolean car=CarMediaService.connected();
         if(car) session.setMetadata(new MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID,CarMediaService.CURRENT)
@@ -193,7 +199,7 @@ public final class PlaybackService extends Service {
         }
         if (!session.isActive()) session.setActive(true);
         boolean metadataChanged = !lastAvailable || !java.util.Objects.equals(lastTitle, app.title) ||
-            !java.util.Objects.equals(lastArtist, app.artist) || lastDuration != durationMs() || lastArtwork != app.artwork;
+            !java.util.Objects.equals(lastArtist, app.artist) || durationChanged() || lastArtwork != app.artwork;
         if (metadataChanged) {
             MediaMetadataCompat.Builder metadata = new MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, CarMediaService.CURRENT)
@@ -214,7 +220,8 @@ public final class PlaybackService extends Service {
         if ((app.mediaFeatures & Feature.NEXT_TRACK) != 0) actions |= PlaybackStateCompat.ACTION_SKIP_TO_NEXT;
         if ((app.mediaFeatures & Feature.PREVIOUS_TRACK) != 0) actions |= PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS;
         PlaybackStateCompat.Builder state = new PlaybackStateCompat.Builder().setActions(actions);
-        if(CarMediaService.connected()){
+        boolean car=CarMediaService.connected();
+        if(car){
             int shuffle=app.carBrowse.shuffleMode(), repeat=app.carBrowse.repeatMode();
             // The host lays out native previous/play/next and inserts these
             // additional actions in this order, if it has enough space.
@@ -223,9 +230,18 @@ public final class PlaybackService extends Service {
             state.addCustomAction(CAR_REPEAT,repeat<0?"Loop":repeat==0?"Loop off":repeat==1?"Loop all":"Loop one",
                 repeat<=0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
         }
-        session.setPlaybackState(state.setState(app.playing ? PlaybackStateCompat.STATE_PLAYING : starting ? PlaybackStateCompat.STATE_BUFFERING : PlaybackStateCompat.STATE_PAUSED,
-                Math.max(0, (long)(app.position*1000)), app.playing ? (float)app.playbackRate : 0f,
-                app.positionUpdatedAt).build());
+        int playbackState=app.playing ? PlaybackStateCompat.STATE_PLAYING : starting ? PlaybackStateCompat.STATE_BUFFERING : PlaybackStateCompat.STATE_PAUSED;
+        long position=Math.max(0, (long)(app.position*1000));
+        float speed=app.playing ? (float)app.playbackRate : 0f;
+        // Listeners advance the position themselves. Repeating an unchanged state
+        // wakes the car screen, and this app's main thread, for nothing.
+        java.util.List<Object> next=java.util.Arrays.asList(playbackState,actions,speed,car,
+            car?app.carBrowse.shuffleMode():-1,car?app.carBrowse.repeatMode():-1);
+        long expected=publishedPosition+(long)((app.positionUpdatedAt-publishedAt)*speed);
+        if(metadataChanged || !next.equals(publishedState) || Math.abs(position-expected)>=750) {
+            session.setPlaybackState(state.setState(playbackState,position,speed,app.positionUpdatedAt).build());
+            publishedState=next; publishedPosition=position; publishedAt=app.positionUpdatedAt;
+        }
         boolean changed = metadataChanged || !stateKnown || lastPlaying != app.playing;
         // A browser connection without playback must not post a notification
         // or promote the bound-only private service to foreground.
@@ -243,6 +259,11 @@ public final class PlaybackService extends Service {
         stateKnown = true; lastPlaying = app.playing;
     }
 
+    /** The page rounds the length differently from one report to the next. */
+    private boolean durationChanged() {
+        long now=durationMs();
+        return (now==0)!=(lastDuration<=0) || Math.abs(now-lastDuration)>=1000;
+    }
     private long durationMs() { return Double.isFinite(app.duration) && app.duration > 0 ? (long)(app.duration*1000) : 0; }
     private PendingIntent openApp() {
         return PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class)

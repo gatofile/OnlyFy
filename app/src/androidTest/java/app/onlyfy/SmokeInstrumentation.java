@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
@@ -23,7 +23,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         spotifyLinkTest = arguments != null && "true".equals(arguments.getString("spotifyLinks"));
         dialogLayoutTest = arguments != null && "true".equals(arguments.getString("dialogLayout"));
         carMediaTest = arguments != null && "true".equals(arguments.getString("carMedia"));
-        phoneMediaTest = arguments != null && "true".equals(arguments.getString("phoneMedia"));
+        carEndTest = arguments != null && "true".equals(arguments.getString("carEnd"));
+        phoneMediaTest = carEndTest || arguments != null && "true".equals(arguments.getString("phoneMedia"));
         carBrowseTest = arguments != null && "true".equals(arguments.getString("carBrowse"));
         start();
     }
@@ -104,6 +105,13 @@ public final class SmokeInstrumentation extends Instrumentation {
         checkBetaIndex();
         runOnMainSync(()->betas.setChecked(false));
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
+        android.widget.Switch afterCar = content.findViewWithTag("onlyfy-close-after-car");
+        FyApp settingsApp = (FyApp)activity.getApplication();
+        check(afterCar!=null && !afterCar.isChecked() && !settingsApp.closeAfterCar(),"Closing after Android Auto should default off");
+        runOnMainSync(()->afterCar.setChecked(true));
+        check(settingsApp.closeAfterCar(),"Closing after Android Auto was not persisted");
+        runOnMainSync(()->afterCar.setChecked(false));
+        check(!settingsApp.closeAfterCar(),"Closing after Android Auto could not be turned off");
         TextView version = content.findViewWithTag("onlyfy-version");
 
         check(mobile != null && automatic != null && !mobile.isChecked() && !automatic.isChecked(), "Settings switches do not reflect current state");
@@ -978,6 +986,23 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> !app.playing, "Lock-screen pause did not pause the browser video");
             await(() -> controller.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED,
                 "Android player did not report paused");
+            if (carEndTest) {
+                // The paused player is what stays behind when the car disconnects. Closing
+                // ends this process too, so the caller checks what is left from outside.
+                check(notifications.getActiveNotifications().length == 1, "The paused player should still be shown");
+                runOnMainSync(() -> {
+                    app.saveCloseAfterCar(true);
+                    app.ensureCarDisplay();
+                });
+                SystemClock.sleep(3_000L);
+                runOnMainSync(() -> app.carConnection(true));
+                SystemClock.sleep(8_000L);
+                check(!app.closing, "OnlyFy closed while the car was connected");
+                android.util.Log.i("OnlyFyCarTest", "Leaving the car");
+                runOnMainSync(() -> app.carConnection(false));
+                SystemClock.sleep(30_000L);
+                throw new AssertionError("OnlyFy stayed open after leaving the car");
+            }
             if (carMediaTest) carController.getTransportControls().playFromMediaId(CarMediaService.CURRENT, null);
             else controller.getTransportControls().play();
             await(() -> app.playing, "Lock-screen play did not resume the browser video in the background");

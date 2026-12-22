@@ -31,6 +31,8 @@ public final class CatalogPaginationTest {
         scroll.observe(39, 44, 950);
         if (scroll.remaining(1000) == 0)
             throw new AssertionError("A reverse fling was treated as idle");
+        if (scroll.remaining(1200) != 0 || scroll.remaining(1200, CatalogPagination.ScrollActivity.COSMETIC_QUIET_MS) == 0)
+            throw new AssertionError("A cover change redrew the list right after scrolling");
         scroll.reset();
         if (scroll.remaining(1000) != 0)
             throw new AssertionError("A new page inherited the previous scroll delay");

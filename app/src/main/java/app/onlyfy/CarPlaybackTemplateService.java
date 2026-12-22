@@ -76,12 +76,18 @@ public final class CarPlaybackTemplateService extends CarAppService {
         Bitmap artworkSource, artworkIcon;
         Bitmap currentArtwork(){
             if(controller==null)return null;
-            android.support.v4.media.MediaMetadataCompat metadata=controller.getMetadata();
-            Bitmap bitmap=metadata==null?null:metadata.getBitmap(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM_ART);
+            // Asking the controller would copy the whole cover from the system on every
+            // call, always as a new bitmap. This is the same cover, already in memory.
+            Bitmap bitmap=PlaybackService.hasTrack()?app.artwork:null;
+            // Keep the last cover while the next song has none yet, to recognise it again.
+            if(bitmap==null)return null;
             if(bitmap!=artworkSource){
+                boolean same=artworkSource!=null&&bitmap.sameAs(artworkSource);
                 artworkSource=bitmap;
+                // Songs of one album share a cover; keep the icon already on screen.
+                if(same)return artworkIcon;
                 Bitmap cover=bitmap;
-                if(Build.VERSION.SDK_INT>=26&&bitmap!=null&&bitmap.getConfig()==Bitmap.Config.HARDWARE)
+                if(Build.VERSION.SDK_INT>=26&&bitmap.getConfig()==Bitmap.Config.HARDWARE)
                     cover=bitmap.copy(Bitmap.Config.ARGB_8888,false);
                 artworkIcon=cover==null?null:ThumbnailUtils.extractThumbnail(cover,352,352);
             }
@@ -103,7 +109,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             @Override public void onMetadataChanged(android.support.v4.media.MediaMetadataCompat metadata){
                 if(!closed&&controller!=null){
                     Screen top=getCarContext().getCarService(ScreenManager.class).getTop();
-                    if(top instanceof CatalogScreen catalog)catalog.refreshCatalog();
+                    if(top instanceof CatalogScreen catalog)catalog.refreshHeader();
                 }
             }
         };
@@ -273,7 +279,13 @@ public final class CarPlaybackTemplateService extends CarAppService {
         int failedLoads;
         int pageRevision;
         final CatalogPagination.ScrollActivity scrollActivity = new CatalogPagination.ScrollActivity();
-        boolean refreshPending;
+        boolean refreshPending, headerPending;
+        Bitmap shownCover;
+        // A finished playlist is built once. Refreshing the header reuses it, so
+        // hundreds of rows are not rebuilt on the thread that serves them.
+        RowSection builtSection;
+        List<Object> builtFrom;
+        List<MediaBrowser.MediaItem> builtItems;
         final Runnable refreshAfterScroll = this::applyScrollRefresh;
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
@@ -318,19 +330,42 @@ public final class CarPlaybackTemplateService extends CarAppService {
             scheduleScrollRefresh();
         }
 
+        /** The header shows the playing cover. Nothing else here depends on the song. */
+        void refreshHeader() {
+            if (!visible || destroyed || session.closed) return;
+            Bitmap cover = session.currentArtwork();
+            if (cover == shownCover) return;
+            if (tabs) {
+                invalidate();
+                return;
+            }
+            // Between two songs there is briefly no cover; wait for the real one.
+            if (cover == null) return;
+            headerPending = true;
+            scheduleScrollRefresh();
+        }
+
+        private long refreshDelay() {
+            return scrollActivity.remaining(android.os.SystemClock.uptimeMillis(), refreshPending
+                ? CatalogPagination.ScrollActivity.QUIET_MS : CatalogPagination.ScrollActivity.COSMETIC_QUIET_MS);
+        }
+
         private void scheduleScrollRefresh() {
             session.ui.removeCallbacks(refreshAfterScroll);
-            session.ui.postDelayed(refreshAfterScroll, scrollActivity.remaining(android.os.SystemClock.uptimeMillis()));
+            session.ui.postDelayed(refreshAfterScroll, refreshDelay());
         }
 
         private void applyScrollRefresh() {
             if (!visible || destroyed || session.closed) return;
-            if (scrollActivity.remaining(android.os.SystemClock.uptimeMillis()) > 0) {
+            if (refreshDelay() > 0) {
                 scheduleScrollRefresh();
                 return;
             }
-            if (refreshPending) {
+            Bitmap cover = headerPending ? session.currentArtwork() : null;
+            boolean headerChanged = cover != null && cover != shownCover;
+            if (refreshPending || headerChanged) {
                 refreshPending = false;
+                headerPending = false;
                 invalidate();
             }
         }
@@ -339,6 +374,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             session.ui.removeCallbacks(refreshAfterScroll);
             scrollActivity.reset();
             refreshPending = false;
+            headerPending = false;
         }
 
         private boolean isArtistPage() {
@@ -666,6 +702,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         private SectionedItemTemplate.Builder sectionTemplate() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
             Bitmap cover=session.currentArtwork();
+            shownCover=cover;
             // API 9 supplies its own playback entry when we have no cover.
             if (session.controller!=null)
                 b.addAction(playbackAction(session::player,cover,icon(getCarContext(),R.drawable.ic_car_now_playing)));
@@ -730,6 +767,13 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 List<MediaBrowser.MediaItem> rendered=items;
                 int token=generation;
                 int revision=pageRevision;
+                List<Object> source=java.util.Arrays.asList(token,revision,start,end,controls,hasNextPage,canRetry);
+                // Identity of the list itself matters: a new list always means new rows.
+                boolean reusable=!tabs&&!artistPending&&budget>1;
+                if(reusable&&builtSection!=null&&builtItems==rendered&&source.equals(builtFrom)){
+                    b.addSection(builtSection);
+                    return b.build();
+                }
                 if(!tabs)section.setTitle(title);
                 if(artistPending){
                     if (loading) section.addItem(new Row.Builder().setTitle("Opening artist…").build());
@@ -763,7 +807,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                             if(from<to)session.loadArtwork(display.subList(from,to));
                         }else{
                             scrollActivity.observe(first,last,android.os.SystemClock.uptimeMillis());
-                            if(refreshPending)scheduleScrollRefresh();
+                            if(refreshPending||headerPending)scheduleScrollRefresh();
                             return;
                         }
                         int buffered=catalogRows().size()-end;
@@ -775,7 +819,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
                                     !loadingMore&&!playPending&&requestedPage<0)loadMoreSongs();
                             });
                     });
-                    b.addSection(section.build());
+                    RowSection built=section.build();
+                    boolean keep=reusable&&count>0;
+                    builtSection=keep?built:null;
+                    builtFrom=keep?source:null;
+                    builtItems=keep?rendered:null;
+                    b.addSection(built);
                 }
             } else {
                 // Consecutive groups preserve the page's actual section order.

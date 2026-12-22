@@ -96,7 +96,11 @@ public final class CarArtworkProvider extends ContentProvider {
         if(url==null)throw new FileNotFoundException();
         File file=cached(context,key);
         try {
-            if(file.isFile() && file.length()>0) {file.setLastModified(System.currentTimeMillis());return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);}
+            if(file.isFile() && file.length()>0) {
+                // Marks the cover as recently used; no need to write it for every row shown.
+                long now=System.currentTimeMillis();
+                if(now-file.lastModified()>600_000L)file.setLastModified(now);
+                return ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);}
             ParcelFileDescriptor[] pipe=ParcelFileDescriptor.createPipe();
             try {
                 fetch(context,key,url).whenCompleteAsync((bytes,error)->{

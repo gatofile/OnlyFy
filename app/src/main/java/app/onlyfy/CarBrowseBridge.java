@@ -464,7 +464,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         return idlePoll();
     }
     private GeckoResult<Object> idlePoll(){
-        try{return pollReply(new JSONObject().put("pollDelay",app.carRequested?(pending!=null?250:550):2500));}
+        try{return pollReply(new JSONObject().put("pollDelay",app.carRequested?(pending!=null?250:ready&&port!=null?1000:550):2500));}
         catch(org.json.JSONException ignored){return GeckoResult.fromValue(null);}
     }
     private GeckoResult<Object> pollReply(JSONObject reply) {

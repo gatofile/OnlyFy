@@ -96,6 +96,13 @@ assert 'preparingList=false;\n            resetScroll=false;' in template
 artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
 assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2
 assert 'catalog.refreshCatalog();' in template
+# A song change only touches the header, and never rebuilds a finished playlist.
+metadata_callback = template.split('public void onMetadataChanged', 1)[1].split('CatalogScreen root;', 1)[0]
+assert 'catalog.refreshHeader();' in metadata_callback and 'refreshCatalog' not in metadata_callback
+assert 'controller.getMetadata()' not in template and 'b.addSection(builtSection);' in template
+assert 'builtItems==rendered&&source.equals(builtFrom)' in template
+playback = Path('app/src/main/java/app/onlyfy/PlaybackService.java').read_text()
+assert '!next.equals(publishedState)' in playback and 'publishedState=null;' in playback
 assert 'Next results' not in template and 'Previous results' not in template
 assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in template
 assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template

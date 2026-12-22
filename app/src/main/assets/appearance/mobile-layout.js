@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.29b";
+  const APP_VERSION = "1.5.49.30b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1680,11 +1680,19 @@
     return PROFILE_TIP.test([el.getAttribute("aria-label"),el.getAttribute("title"),el.getAttribute("data-testid"),el.textContent].filter(Boolean).join(" ").replace(/[-_]/g," "));
   }
 
+  // Spotify's new-account checklist sits behind the avatar as its own button:
+  // a gradient ring with a "3/5" count that slides out when the avatar is used.
+  const CHECKLIST = '[style*="--onboarding-circle-percentage"]';
+  function checklistCounter(el) {
+    return !el.matches(PROFILE) && !el.querySelector(PROFILE) &&
+      (el.matches(CHECKLIST) || !!el.querySelector(CHECKLIST) || /^\s*\d{1,2}\s*\/\s*\d{1,2}\s*$/.test(el.textContent));
+  }
+
   // Find the actual avatar picture or initial, then strip decorative siblings
   // of that visual all the way up to the dedicated account wrapper. Progress
   // rings can be plain SVG arcs, absolutely positioned layers, borders, or
   // CSS pseudo-elements without any stable class or test ID.
-  function cleanProfileDecorations(ring, gradient, frames, before, after, hidden) {
+  function cleanProfileDecorations(ring, gradient, frames, before, after, hidden, pill) {
     const controls = new Set();
     for (const widget of document.querySelectorAll(PROFILE)) {
       const nav = widget.closest(NAV);
@@ -1708,7 +1716,7 @@
       // notifications, connect controls, or another account menu.
       for (let parent = control.parentElement; parent && parent !== nav; parent = parent.parentElement) {
         const other = [...parent.querySelectorAll(PROFILE_CONTROL)].some(el =>
-          el !== control && !control.contains(el) && !el.contains(control) && !profileEducationText(el));
+          el !== control && !control.contains(el) && !el.contains(control) && !profileEducationText(el) && !checklistCounter(el));
         if (other || parent.querySelector('[role="menu"],[role="dialog"]')) break;
         layers.add(parent);
       }
@@ -1730,6 +1738,7 @@
           if (child === control || child.contains(control) || child === avatar || (avatar && child.contains(avatar))) continue;
           if (child.matches(PROFILE) || child.querySelector(PROFILE)) continue;
           if (child.matches('[role="menu"],[role="dialog"]') || child.querySelector('[role="menu"],[role="dialog"]')) continue;
+          if (checklistCounter(child)) { ring.add(child); pill.add(el); continue; }
           if (profileEducationText(child)) { ring.add(child); continue; }
           if (child.matches(PROFILE_CONTROL) || child.querySelector(PROFILE_CONTROL)) continue;
           // Known separate avatar visual: unlabelled empty/SVG/canvas siblings
@@ -1762,7 +1771,7 @@
     const hidden = new Set();
     const ring = new Set();
     const gradient = new Set();
-    const frames = new Set(), before = new Set(), after = new Set();
+    const frames = new Set(), before = new Set(), after = new Set(), pill = new Set();
     const home = document.querySelector('[data-testid="home-page"]') ||
       (location.pathname === "/" ? document.querySelector('#main-view') : null);
     for (const el of document.querySelectorAll(EDUCATION)) {
@@ -1789,14 +1798,15 @@
       if (!shelf || shelf === home || shelf.querySelector('[data-testid="tracklist-row"]')) continue;
       if (TIP_COPY.test(shelf.textContent) || !shelf.querySelector('a[href*="/playlist/"],a[href*="/album/"],a[href*="/track/"],a[href*="/artist/"]')) hidden.add(shelf);
     }
-    cleanProfileDecorations(ring, gradient, frames, before, after, hidden);
+    cleanProfileDecorations(ring, gradient, frames, before, after, hidden, pill);
     for (const [attribute, targets] of [
       ["data-onlyfy-onboarding-hidden",hidden],
       ["data-onlyfy-onboarding-ring",ring],
       ["data-onlyfy-onboarding-gradient",gradient],
       ["data-onlyfy-profile-frame",frames],
       ["data-onlyfy-profile-before",before],
-      ["data-onlyfy-profile-after",after]
+      ["data-onlyfy-profile-after",after],
+      ["data-onlyfy-profile-pill",pill]
     ]) {
       document.querySelectorAll("["+attribute+"]").forEach(el => {if (!targets.has(el)) el.removeAttribute(attribute);});
       targets.forEach(el => {if (!el.hasAttribute(attribute)) el.setAttribute(attribute,"");});

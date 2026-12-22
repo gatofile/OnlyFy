@@ -38,6 +38,14 @@ public final class FyApp extends Application {
     private long lastHeadlessRecovery;
     boolean savedMobileLayout(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("mobile_viewport",true);}
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
+    boolean closeAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("close_after_car",false);}
+    void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("close_after_car",close).apply();}
+    // Long enough for a wireless connection that drops and returns at once.
+    private static final long CAR_END_GRACE_MS=5_000L;
+    private final CarSessionEnd carSession=new CarSessionEnd();
+    private androidx.lifecycle.LiveData<Integer> carConnection;
+    private android.os.PowerManager.WakeLock carEndLock;
+    private final Runnable carEnded=this::finishAfterCar;
     private String pendingSpotifyLink;
     // Accessible only to instrumentation of a debuggable APK; a release can
     // never accept a local origin as Spotify or change its startup address.
@@ -140,6 +148,8 @@ public final class FyApp extends Application {
      * private virtual Android display, not a raw Gecko compositor surface. */
     void ensureCarDisplay() {
         carRequested = true;
+        carSession.used();
+        watchCarConnection();
         initialize();
         if(!session.isOpen())recoverCarBrowser(null);
         MainActivity phone = activity.get();
@@ -222,6 +232,54 @@ public final class FyApp extends Application {
         if (navigationStarted) runtime.getWebExtensionController().setTabActive(session, true);
     }
 
+    /** Android reports the car connection itself, whichever app is on the car screen. */
+    private void watchCarConnection() {
+        if (carConnection != null) return;
+        try {
+            carConnection = new androidx.car.app.connection.CarConnection(this).getType();
+            carConnection.observeForever(type -> {
+                carConnection(type != null &&
+                    type != androidx.car.app.connection.CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
+            });
+        } catch (RuntimeException error) {
+            Log.w("OnlyFyCar", "Car connection state unavailable", error);
+        }
+    }
+
+    void carConnection(boolean connected) {
+        if (carSession.connection(connected)) scheduleCarEnd();
+    }
+
+    private void scheduleCarEnd() {
+        if (closing || !closeAfterCar()) return;
+        // The phone may be asleep in a pocket: stay awake just long enough to close.
+        if (carEndLock == null) {
+            carEndLock = getSystemService(android.os.PowerManager.class)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "OnlyFy:carEnded");
+            carEndLock.setReferenceCounted(false);
+        }
+        carEndLock.acquire(CAR_END_GRACE_MS + 10_000L);
+        ui.removeCallbacks(carEnded);
+        ui.postDelayed(carEnded, CAR_END_GRACE_MS);
+    }
+
+    private void finishAfterCar() {
+        MainActivity phone = activity.get();
+        if (closing || !carSession.shouldClose(closeAfterCar(), CarMediaService.connected(),
+                phone != null && phone.isPhoneVisible(), playing)) {
+            if (carEndLock != null && carEndLock.isHeld()) carEndLock.release();
+            return;
+        }
+        Log.i("OnlyFyCar", "Closing after Android Auto");
+        cancelFocusResume();
+        if (media != null) media.pause();
+        playing = false;
+        PlaybackService.close();
+        closeApp();
+        for (android.app.ActivityManager.AppTask task : getSystemService(android.app.ActivityManager.class).getAppTasks())
+            task.finishAndRemoveTask();
+    }
+
     boolean hasCarDisplay() { return carDisplay != null; }
 
     void releaseCarDisplay() {
@@ -239,6 +297,7 @@ public final class FyApp extends Application {
         MainActivity phone=activity.get();
         if(phone!=null)phone.restorePhoneViewport();
         if (!playing && session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+        scheduleCarEnd();
     }
 
     void installExtensions() {

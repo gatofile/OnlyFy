@@ -628,6 +628,13 @@ public final class MainActivity extends Activity {
         betas.setMinHeight(dp(56));
         betas.setOnCheckedChangeListener((button, checked) -> updates.setBetaUpdates(checked));
         styleSettingsSwitch(betas); addSettingsRow(content,betas);
+        Switch closeAfterCar = new Switch(this);
+        closeAfterCar.setText("Close app when Android Auto ends");
+        closeAfterCar.setTag("onlyfy-close-after-car");
+        closeAfterCar.setChecked(app.closeAfterCar());
+        closeAfterCar.setMinHeight(dp(56));
+        closeAfterCar.setOnCheckedChangeListener((button, checked) -> app.saveCloseAfterCar(checked));
+        styleSettingsSwitch(closeAfterCar); addSettingsRow(content,closeAfterCar);
         Button check = new Button(this);
         check.setText("Check for updates");
         check.setAllCaps(false);
@@ -693,7 +700,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
                 .setNegativeButton("Cancel",null).show();
             if (which == 9) new OnlyFyDialog.Builder(this).setTitle("Android Auto")
-                .setMessage("Sign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.")
+                .setMessage("Sign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto. To remove the player when you leave the car, turn on Close app when Android Auto ends in OnlyFy settings.")
                 .setPositiveButton("Close", null).show();
             if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
                 .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Enable Beta updates to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
