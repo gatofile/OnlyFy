@@ -268,7 +268,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         boolean reopenSearchKeyboard, resetSearchTemplate;
         // A playlist or album stays on the loading screen until every track and cover is ready.
         boolean preparingList;
-        static final long COVER_WAIT_MS=8_000L, LOAD_RETRY_MS=1_000L;
+        static final long COVER_WAIT_MS=4_000L, LOAD_RETRY_MS=1_000L;
         static final int LOAD_ATTEMPTS=3;
         int failedLoads;
         int pageRevision;

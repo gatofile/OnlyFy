@@ -23,8 +23,12 @@ public final class CarArtworkProvider extends ContentProvider {
     private static final long PRUNE_INTERVAL_MS=10*60_000L;
     // Every cover of a playlist is fetched before its rows are shown, so allow a
     // long list plus the host's own requests to wait here.
-    private static final ThreadPoolExecutor workers=new ThreadPoolExecutor(6,6,20,TimeUnit.SECONDS,new LinkedBlockingQueue<>(12_000));
-    static { workers.allowCoreThreadTimeOut(true); }
+    private static final ThreadPoolExecutor workers=new ThreadPoolExecutor(12,12,20,TimeUnit.SECONDS,new LinkedBlockingQueue<>(12_000));
+    static {
+        workers.allowCoreThreadTimeOut(true);
+        // Let every worker keep its connection for the next cover.
+        if(System.getProperty("http.maxConnections")==null)System.setProperty("http.maxConnections","12");
+    }
     // The host and the page loader share one download per cover.
     private static final Map<String,CompletableFuture<byte[]>> active=new HashMap<>();
     private static long nextPrune=android.os.SystemClock.elapsedRealtime()+60_000L;
@@ -189,6 +193,7 @@ public final class CarArtworkProvider extends ContentProvider {
             HttpURLConnection conn=(HttpURLConnection)url.openConnection();
             conn.setConnectTimeout(2500);conn.setReadTimeout(3000);conn.setInstanceFollowRedirects(false);
             conn.setRequestProperty("Accept","image/webp,image/png,image/jpeg,image/*;q=0.8");
+            boolean reusable=false;
             try {
                 int status=conn.getResponseCode();
                 if(status==301||status==302||status==303||status==307||status==308){
@@ -204,12 +209,13 @@ public final class CarArtworkProvider extends ContentProvider {
                 try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                     byte[] buffer=new byte[8192];int n;
                     while((n=in.read(buffer))!=-1){if(out.size()+n>MAX_BYTES)return null;out.write(buffer,0,n);}
+                    reusable=true;
                     byte[] image=out.toByteArray();
                     android.graphics.BitmapFactory.Options bounds=new android.graphics.BitmapFactory.Options();
                     bounds.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(image,0,image.length,bounds);
                     return bounds.outWidth>0&&bounds.outHeight>0&&bounds.outWidth<=4096&&bounds.outHeight<=4096?image:null;
                 }
-            }finally{conn.disconnect();}
+            }finally{if(!reusable)conn.disconnect();}
         }
         return null;
     }

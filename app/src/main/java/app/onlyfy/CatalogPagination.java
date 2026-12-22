@@ -4,7 +4,7 @@ package app.onlyfy;
 final class CatalogPagination {
     static final int DEFAULT_BATCH = 50;
     // Playlists and albums are read whole; larger batches need fewer round trips.
-    static final int DETAIL_BATCH = 200;
+    static final int DETAIL_BATCH = 1_000;
 
     private CatalogPagination() {}
 
