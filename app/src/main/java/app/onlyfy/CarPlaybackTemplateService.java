@@ -70,7 +70,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             artRefreshQueued = false;
             if (this.closed || controller == null) return;
             Screen top = getCarContext().getCarService(ScreenManager.class).getTop();
-            if (top instanceof CatalogScreen) top.invalidate();
+            if (top instanceof CatalogScreen catalog) catalog.refreshCatalog();
         };
         int lastShuffle=-2,lastRepeat=-2;
         Bitmap artworkSource, artworkIcon;
@@ -103,7 +103,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             @Override public void onMetadataChanged(android.support.v4.media.MediaMetadataCompat metadata){
                 if(!closed&&controller!=null){
                     Screen top=getCarContext().getCarService(ScreenManager.class).getTop();
-                    if(top instanceof CatalogScreen)top.invalidate();
+                    if(top instanceof CatalogScreen catalog)catalog.refreshCatalog();
                 }
             }
         };
@@ -266,6 +266,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
         int listStart, requestedPage=-1;
         boolean resetScroll, loadMoreFailed, artistReady;
         boolean reopenSearchKeyboard, resetSearchTemplate;
+        final CatalogPagination.ScrollActivity scrollActivity = new CatalogPagination.ScrollActivity();
+        List<MediaBrowser.MediaItem> visibleArtwork = Collections.emptyList();
+        boolean refreshPending;
+        final Runnable refreshAfterScroll = this::applyScrollRefresh;
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed(){
@@ -273,6 +277,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 requestedPage=-1;
                 setEnabled(!earlierPages.isEmpty());
                 resetScroll=true;
+                resetScrollRefresh();
                 invalidate();
             }
         };
@@ -293,10 +298,51 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     visible=true;
                     if(session.controller!=null&&(tabs||!loaded||failed))load();
                     scheduleQueue();
-                } else if(event==Lifecycle.Event.ON_STOP) {visible=false;session.ui.removeCallbacks(refreshQueue);}
-                else if(event==Lifecycle.Event.ON_DESTROY) {visible=false;destroyed=true;generation++;session.ui.removeCallbacks(refreshQueue);}
+                } else if(event==Lifecycle.Event.ON_STOP || event==Lifecycle.Event.ON_DESTROY) {
+                    visible=false;
+                    session.ui.removeCallbacks(refreshQueue);
+                    resetScrollRefresh();
+                    if(event==Lifecycle.Event.ON_DESTROY){destroyed=true;generation++;}
+                }
             });
         }
+
+        void refreshCatalog() {
+            if (!visible || destroyed || session.closed) return;
+            if (tabs) {
+                invalidate();
+                return;
+            }
+            refreshPending = true;
+            scheduleScrollRefresh();
+        }
+
+        private void scheduleScrollRefresh() {
+            session.ui.removeCallbacks(refreshAfterScroll);
+            session.ui.postDelayed(refreshAfterScroll, scrollActivity.remaining(android.os.SystemClock.uptimeMillis()));
+        }
+
+        private void applyScrollRefresh() {
+            if (!visible || destroyed || session.closed) return;
+            if (scrollActivity.remaining(android.os.SystemClock.uptimeMillis()) > 0) {
+                scheduleScrollRefresh();
+                return;
+            }
+            session.loadArtwork(visibleArtwork);
+            visibleArtwork = Collections.emptyList();
+            if (refreshPending) {
+                refreshPending = false;
+                invalidate();
+            }
+        }
+
+        private void resetScrollRefresh() {
+            session.ui.removeCallbacks(refreshAfterScroll);
+            scrollActivity.reset();
+            visibleArtwork = Collections.emptyList();
+            refreshPending = false;
+        }
+
         private boolean isArtistPage() {
             return target.startsWith("/artist/") || target.startsWith("/onlyfy-local/artist/");
         }
@@ -407,19 +453,22 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     JSONObject continuation=response.optJSONObject("nextCursor");
                     nextCursor=continuation!=null&&!cursor.toString().equals(continuation.toString())?continuation:null;
                 }
-                boolean requested=requestedPage>=0;
-                if(requested){
-                    if(visible&&ok&&catalogRows().size()>requestedPage)goToPage(requestedPage);
-                    else requestedPage=-1;
+                if(visible&&ok&&requestedPage>=0&&catalogRows().size()>requestedPage){
+                    goToPage(requestedPage);
+                    invalidate();
+                    return;
                 }
-                if(visible&&requested&&!ok)androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more tracks",androidx.car.app.CarToast.LENGTH_SHORT).show();
-                invalidate();
+                if(visible&&requestedPage>=0&&!ok)androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more tracks",androidx.car.app.CarToast.LENGTH_SHORT).show();
+                requestedPage=-1;
+                refreshCatalog();
             }));
         }
         private void resetPages(){
+            resetScrollRefresh();
             listStart=0;requestedPage=-1;earlierPages.clear();pageBack.setEnabled(false);resetScroll=true;loadMoreFailed=false;
         }
         private void goToPage(int start){
+            resetScrollRefresh();
             earlierPages.addLast(listStart);listStart=start;requestedPage=-1;
             pageBack.setEnabled(true);resetScroll=true;loadMoreFailed=false;
         }
@@ -445,7 +494,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 session.ui.post(()->{
                     if(destroyed||session.closed||token!=generation)return;
                     boolean ok=response!=null&&response.optBoolean("ok");
-                    if(ok){items=CarBrowseBridge.items(response);nextCursor=response.optJSONObject("nextCursor");listSignature=String.valueOf(response.optJSONArray("items"));session.loadArtwork(items);}
+                    if(ok){
+                        items=CarBrowseBridge.items(response);
+                        nextCursor=response.optJSONObject("nextCursor");
+                        listSignature=String.valueOf(response.optJSONArray("items"));
+                        if(tabs)session.loadArtwork(items);
+                    }
                     artistReady=ok&&isArtistPage();
                     loading=false;failed=!ok&&(items.isEmpty()||isArtistPage());
                     invalidate();
@@ -593,9 +647,18 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 }
                 if(count>0||controls>0||canRetry||artistPending){
                     section.setOnItemVisibilityChangedListener((first,last)->{
-                        if(!visible||destroyed||token!=generation||start!=listStart||items!=rendered||artistPending)return;
+                        if(!visible||destroyed||token!=generation||start!=listStart||artistPending)return;
                         int from=start+Math.max(0,first-controls),to=Math.min(end,start+last-controls+4);
-                        if(from<to)session.loadArtwork(display.subList(from,to));
+                        if(tabs){
+                            if(items==rendered&&from<to)session.loadArtwork(display.subList(from,to));
+                        }else{
+                            // The old rows remain on the host until the deferred refresh is sent.
+                            // Their callbacks still tell us whether the user is scrolling.
+                            scrollActivity.observe(first,last,android.os.SystemClock.uptimeMillis());
+                            visibleArtwork=from<to?display.subList(from,to):Collections.emptyList();
+                            scheduleScrollRefresh();
+                        }
+                        if(items!=rendered)return;
                         boolean nearEnd=CatalogPagination.shouldPrefetch(last,controls,count,available-count,hasCursor);
                         if(!nearEnd)loadMoreFailed=false;
                         if(nearEnd&&!loadMoreFailed&&!loadingMore&&requestedPage<0)

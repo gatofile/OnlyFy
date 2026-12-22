@@ -78,6 +78,9 @@ assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in
 assert 'Browse all tracks' not in template and 'CatalogPagination.shouldPrefetch' in template
 visible_callback = template.split('section.setOnItemVisibilityChangedListener', 1)[1].split('b.addSection', 1)[0]
 assert 'loadMoreSongs()' in visible_callback and 'nextPage(' not in visible_callback
+assert 'scrollActivity.observe' in visible_callback and 'scheduleScrollRefresh();' in visible_callback
+assert visible_callback.index('scrollActivity.observe') < visible_callback.index('if(items!=rendered)return;')
+assert 'catalog.refreshCatalog();' in template
 assert 'Next results' not in template and 'Previous results' not in template
 assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in template
 assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template
