@@ -39,7 +39,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         return SECTIONS.containsKey(target) || LIBRARY_FILTERS.containsKey(target);
     }
     // Keep references for track actions and the active pagination cursor only.
-    private final Map<String,JSONObject> actionResults=new LinkedHashMap<>();
+    private final Map<String,Map<String,JSONObject>> actionResults=new LinkedHashMap<>();
     private final Map<String,String> resolvedPaths=new LinkedHashMap<>();
     private final ArrayDeque<Pending> waiting=new ArrayDeque<>();
     private int phoneLayoutRevision, pendingPhoneLayout;
@@ -53,14 +53,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         return value != null && (value.equals("/") || value.equals("/search") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/search/[^/?#]{1,1800}"));
     }
     MediaBrowser.MediaItem knownItem(String mediaId) {
-        for(JSONObject response:actionResults.values()){
-            JSONArray rows=response.optJSONArray("items");if(rows==null)continue;
-            for(int i=0;i<rows.length();i++){
-                JSONObject row=rows.optJSONObject(i);if(row==null)continue;
-                String href=row.optString("path");
-                if(!mediaId.equals((row.optBoolean("playAll")?PLAY:PREFIX)+href))continue;
-                try{return items(new JSONObject().put("items",new JSONArray().put(row))).stream().findFirst().orElse(null);}catch(org.json.JSONException ignored){}
-            }
+        for(Map<String,JSONObject> rows:actionResults.values()){
+            JSONObject row=rows.get(mediaId);
+            if(row==null)continue;
+            try{return items(new JSONObject().put("items",new JSONArray().put(row))).stream().findFirst().orElse(null);}catch(org.json.JSONException ignored){}
         }
         return null;
     }
@@ -239,17 +235,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             if(target.startsWith("/onlyfy-local/")||"play".equals(action)||("browse".equals(action)&&path(target))){
                 String resolved=resolvedPaths.get(target);
                 if(resolved!=null)message.put("resolvedRoute",resolved);
-                List<JSONObject> sources=new ArrayList<>();
+                List<Map<String,JSONObject>> sources=new ArrayList<>();
                 if(preferredSource!=null&&actionResults.containsKey(preferredSource))sources.add(actionResults.get(preferredSource));
                 sources.addAll(actionResults.values());
-                for(JSONObject cached:sources){
-                    JSONArray rows=cached.optJSONArray("items");
-                    if(rows==null)continue;
-                    for(int i=0;i<rows.length();i++){
-                        JSONObject row=rows.optJSONObject(i);
-                        if(row!=null && target.equals(row.optString("path"))){message.put("entry",row);break;}
-                    }
-                    if(message.has("entry"))break;
+                for(Map<String,JSONObject> cached:sources){
+                    JSONObject row=cached.get(PREFIX+target);
+                    if(row==null)row=cached.get(PLAY+target);
+                    if(row!=null){message.put("entry",row);break;}
                 }
             }
             MainActivity phone=app.activity.get();
@@ -399,29 +391,19 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             return;
         }
         pending=null;updateModes(data);
-        if("browsePage".equals(action)&&request.interactiveBrowse&&data.optBoolean("ok")){
-            JSONObject previous=actionResults.get(request.message.optString("target"));
-            if(previous!=null){
-                JSONArray combined=new JSONArray();Set<String> seen=new HashSet<>();
-                JSONArray first=previous.optJSONArray("items");
-                JSONArray second=data.optJSONArray("items");
-                for(JSONArray part:new JSONArray[]{first,second}){
-                    if(part==null)continue;
-                    for(int i=0;i<part.length()&&combined.length()<10001;i++){
-                        JSONObject row=part.optJSONObject(i);
-                        if(row!=null&&seen.add(row.optString("path")+"|"+row.optBoolean("playAll")))combined.put(row);
-                    }
-                }
-                try{data.put("items",combined);}catch(org.json.JSONException ignored){}
-            }
-        }
         if(("browse".equals(action)||"browsePage".equals(action)||"searchBrowse".equals(action)||"queueSnapshot".equals(action)) && data.optBoolean("ok")){
-            actionResults.put(request.message.optString("target"),data);
-            if(request.message.optString("target").startsWith("/onlyfy-local/")){
-                JSONArray rows=data.optJSONArray("items");
+            boolean append="browsePage".equals(action)&&request.interactiveBrowse;
+            if(!append)actionResults.remove(target);
+            Map<String,JSONObject> cached=actionResults.computeIfAbsent(target,key->new LinkedHashMap<>());
+            JSONArray rows=data.optJSONArray("items");
+            if(rows!=null)for(int i=0;i<rows.length()&&cached.size()<10001;i++){
+                JSONObject row=rows.optJSONObject(i);
+                if(row!=null)cached.putIfAbsent((row.optBoolean("playAll")?PLAY:PREFIX)+row.optString("path"),row);
+            }
+            if(target.startsWith("/onlyfy-local/")){
                 JSONObject first=rows==null?null:rows.optJSONObject(0);
                 if(first!=null&&first.optBoolean("playAll")&&realPath(first.optString("path"))){
-                    resolvedPaths.put(request.message.optString("target"),first.optString("path"));
+                    resolvedPaths.put(target,first.optString("path"));
                     if(resolvedPaths.size()>300)resolvedPaths.remove(resolvedPaths.keySet().iterator().next());
                 }
             }

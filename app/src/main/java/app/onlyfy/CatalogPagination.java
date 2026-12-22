@@ -2,6 +2,9 @@ package app.onlyfy;
 
 /** Android Auto reports the end of the visible range as an exclusive index. */
 final class CatalogPagination {
+    // Two playback controls and one continuation row fit alongside 50 songs.
+    static final int DETAIL_ROW_LIMIT = 53;
+
     private CatalogPagination() {}
 
     static final class ScrollActivity {
@@ -29,6 +32,16 @@ final class CatalogPagination {
     static int visibleTracks(int available, int rowBudget, boolean hasCursor) {
         boolean needsNextPage = available > rowBudget || (hasCursor && available == rowBudget);
         return Math.min(available, needsNextPage && rowBudget > 1 ? rowBudget - 1 : rowBudget);
+    }
+
+    record Window(int tracks, boolean hasNextPage, boolean canRetry) {}
+
+    static Window window(int available, int rowBudget, boolean hasCursor, boolean failed, boolean detail) {
+        int tracks = visibleTracks(available, rowBudget, hasCursor);
+        int trackLimit = detail ? DETAIL_ROW_LIMIT - 3 : rowBudget;
+        tracks = Math.min(tracks, trackLimit);
+        boolean hasNextPage = available > tracks || hasCursor && available >= Math.min(rowBudget, trackLimit);
+        return new Window(tracks, hasNextPage, !hasNextPage && hasCursor && failed && tracks < rowBudget);
     }
 
     static boolean shouldPrefetch(int last, int controls, int visible, int buffered, boolean hasCursor) {

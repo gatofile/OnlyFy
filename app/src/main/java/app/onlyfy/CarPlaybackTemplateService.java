@@ -70,7 +70,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             artRefreshQueued = false;
             if (this.closed || controller == null) return;
             Screen top = getCarContext().getCarService(ScreenManager.class).getTop();
-            if (top instanceof CatalogScreen catalog) catalog.refreshCatalog();
+            if (top instanceof CatalogScreen catalog && catalog.tabs) catalog.refreshCatalog();
         };
         int lastShuffle=-2,lastRepeat=-2;
         Bitmap artworkSource, artworkIcon;
@@ -267,8 +267,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
         boolean resetScroll, loadMoreFailed, artistReady;
         boolean reopenSearchKeyboard, resetSearchTemplate;
         final CatalogPagination.ScrollActivity scrollActivity = new CatalogPagination.ScrollActivity();
-        List<MediaBrowser.MediaItem> visibleArtwork = Collections.emptyList();
         boolean refreshPending;
+        int renderedDetailBudget;
+        CatalogPagination.Window renderedDetailWindow;
         final Runnable refreshAfterScroll = this::applyScrollRefresh;
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
@@ -289,6 +290,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }};
         int generation=0, lateRefreshes=0;
         List<MediaBrowser.MediaItem> items=Collections.emptyList();
+        List<MediaBrowser.MediaItem> catalogSource, catalogTracks;
         CatalogScreen(CarSession session,String target,String title,int depth) {
             super(session.getCarContext());
             this.session=session;this.target=target;this.title=title;this.depth=depth;tabs=depth==0;
@@ -328,8 +330,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 scheduleScrollRefresh();
                 return;
             }
-            session.loadArtwork(visibleArtwork);
-            visibleArtwork = Collections.emptyList();
             if (refreshPending) {
                 refreshPending = false;
                 invalidate();
@@ -339,8 +339,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
         private void resetScrollRefresh() {
             session.ui.removeCallbacks(refreshAfterScroll);
             scrollActivity.reset();
-            visibleArtwork = Collections.emptyList();
             refreshPending = false;
+            renderedDetailWindow = null;
         }
 
         private boolean isArtistPage() {
@@ -460,7 +460,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 }
                 if(visible&&requestedPage>=0&&!ok)androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more tracks",androidx.car.app.CarToast.LENGTH_SHORT).show();
                 requestedPage=-1;
-                refreshCatalog();
+                if(tabs || renderedDetailWindow==null || !renderedDetailWindow.equals(
+                    CatalogPagination.window(catalogRows().size()-listStart,renderedDetailBudget,nextCursor!=null,loadMoreFailed,true)))
+                    refreshCatalog();
             }));
         }
         private void resetPages(){
@@ -552,7 +554,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
         Row row(MediaBrowser.MediaItem item) {
             MediaDescription d=item.getDescription();
             Row.Builder row=new Row.Builder().setTitle(text(d.getTitle()));
-            if(!isHomeSection(item))row.setImage(artwork(session,getCarContext(),d),Row.IMAGE_TYPE_SMALL);
+            if(!tabs){
+                Uri uri=d.getIconUri();
+                CarIcon image=uri!=null&&"content".equals(uri.getScheme())
+                    ?new CarIcon.Builder(IconCompat.createWithContentUri(uri)).build():icon(getCarContext(),R.drawable.ic_car_library);
+                row.setImage(image,Row.IMAGE_TYPE_SMALL);
+            }else if(!isHomeSection(item))row.setImage(artwork(session,getCarContext(),d),Row.IMAGE_TYPE_SMALL);
             if("search".equals(target)){
                 String href=item.getMediaId().startsWith(CarBrowseBridge.PREFIX)
                     ?item.getMediaId().substring(CarBrowseBridge.PREFIX.length()):"";
@@ -582,9 +589,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
             return b;
         }
         private List<MediaBrowser.MediaItem> catalogRows(){
+            if(catalogSource==items)return catalogTracks;
             List<MediaBrowser.MediaItem> rows=new ArrayList<>();
             for(MediaBrowser.MediaItem item:items)
                 if(!item.getMediaId().startsWith(CarBrowseBridge.PLAY))rows.add(item);
+            catalogSource=items;
+            catalogTracks=rows;
             return rows;
         }
         SectionedItemTemplate sections() {
@@ -598,7 +608,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
             // The library, queue and entity detail screens are plain lists.
             // Home alone uses the original shelf order with image tiles.
             final boolean home="home".equals(target);
-            int budget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,home?24:Integer.MAX_VALUE);
+            int budget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,
+                home?24:tabs?Integer.MAX_VALUE:CatalogPagination.DETAIL_ROW_LIMIT);
             int gridBudget=limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID,18);
             String list=null;
             for(MediaBrowser.MediaItem item:items)if(item.getMediaId().startsWith(CarBrowseBridge.PLAY)){list=item.getMediaId().substring(CarBrowseBridge.PLAY.length());break;}
@@ -617,10 +628,15 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 int start=listStart;
                 int available=display.size()-start;
                 boolean hasCursor=nextCursor!=null;
-                int count=CatalogPagination.visibleTracks(available,budget,hasCursor);
+                CatalogPagination.Window window=CatalogPagination.window(available,budget,hasCursor,loadMoreFailed,!tabs);
+                if(!tabs){
+                    renderedDetailBudget=budget;
+                    renderedDetailWindow=window;
+                }
+                int count=window.tracks();
                 int end=start+count;
-                boolean hasNextPage=end<display.size()||(hasCursor&&available>=budget);
-                boolean canRetry=hasCursor&&loadMoreFailed&&count<budget;
+                boolean hasNextPage=window.hasNextPage();
+                boolean canRetry=window.canRetry();
                 List<MediaBrowser.MediaItem> rendered=items;
                 int controls=listControls?2:0;
                 int token=generation;
@@ -648,22 +664,20 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(count>0||controls>0||canRetry||artistPending){
                     section.setOnItemVisibilityChangedListener((first,last)->{
                         if(!visible||destroyed||token!=generation||start!=listStart||artistPending)return;
-                        int from=start+Math.max(0,first-controls),to=Math.min(end,start+last-controls+4);
                         if(tabs){
-                            if(items==rendered&&from<to)session.loadArtwork(display.subList(from,to));
+                            if(items!=rendered)return;
+                            int from=start+Math.max(0,first-controls),to=Math.min(end,start+last-controls+4);
+                            if(from<to)session.loadArtwork(display.subList(from,to));
                         }else{
-                            // The old rows remain on the host until the deferred refresh is sent.
-                            // Their callbacks still tell us whether the user is scrolling.
                             scrollActivity.observe(first,last,android.os.SystemClock.uptimeMillis());
-                            visibleArtwork=from<to?display.subList(from,to):Collections.emptyList();
-                            scheduleScrollRefresh();
+                            if(refreshPending)scheduleScrollRefresh();
                         }
-                        if(items!=rendered)return;
-                        boolean nearEnd=CatalogPagination.shouldPrefetch(last,controls,count,available-count,hasCursor);
+                        int buffered=catalogRows().size()-end;
+                        boolean nearEnd=CatalogPagination.shouldPrefetch(last,controls,count,buffered,nextCursor!=null);
                         if(!nearEnd)loadMoreFailed=false;
                         if(nearEnd&&!loadMoreFailed&&!loadingMore&&requestedPage<0)
                             session.ui.post(()->{
-                                if(visible&&!destroyed&&token==generation&&start==listStart&&items==rendered&&
+                                if(visible&&!destroyed&&token==generation&&start==listStart&&(items==rendered||!tabs)&&
                                     !loadingMore&&!playPending&&requestedPage<0)loadMoreSongs();
                             });
                     });

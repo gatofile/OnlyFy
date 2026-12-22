@@ -2,29 +2,13 @@ package app.onlyfy;
 
 public final class CatalogPaginationTest {
     public static void main(String[] args) {
-        int total = 420;
-        for (int hostLimit = 1; hostLimit <= 100; hostLimit++) {
-            int controls = hostLimit >= 3 ? 2 : 0;
-            int budget = hostLimit - controls;
-            int start = 0, loaded = 50;
-            while (start < total) {
-                int available = loaded - start;
-                boolean hasCursor = loaded < total;
-                int shown = CatalogPagination.visibleTracks(available, budget, hasCursor);
-                boolean nextPage = available > shown || hasCursor && available >= budget;
-                int footer = nextPage && budget > 1 ? 1 : 0;
-                if (shown <= 0 || shown + controls + footer > hostLimit)
-                    throw new AssertionError("Invalid number of rows for host limit " + hostLimit);
-
-                if (CatalogPagination.shouldPrefetch(shown + controls, controls, shown, available - shown, hasCursor)) {
-                    loaded = Math.min(total, loaded + 50);
-                    int afterFetch = CatalogPagination.visibleTracks(loaded - start, budget, loaded < total);
-                    if (afterFetch < shown) throw new AssertionError("Prefetch removed visible songs");
-                }
-                if (nextPage || loaded == total) start += shown;
-            }
-            if (start != total) throw new AssertionError("Missing tracks for host limit " + hostLimit);
+        for (int total : new int[]{300, 301, 420, 1000}) {
+            for (int hostLimit : new int[]{1, 2, 3, 10, 30, 50, 53, 100, 300, 1000})
+                verifyPlaylist(total, hostLimit);
         }
+        var firstPage = CatalogPagination.window(50, 51, true, false, true);
+        if (!firstPage.equals(CatalogPagination.window(100, 51, true, false, true)))
+            throw new AssertionError("Prefetch changed an already full playlist page");
         if (CatalogPagination.shouldPrefetch(41, 2, 50, 0, true))
             throw new AssertionError("Fetched more than ten rows before the end");
         if (!CatalogPagination.shouldPrefetch(42, 2, 50, 0, true))
@@ -47,8 +31,38 @@ public final class CatalogPaginationTest {
         scroll.reset();
         if (scroll.remaining(1000) != 0)
             throw new AssertionError("A new page inherited the previous scroll delay");
-        System.out.println("PASS: 420 ordered tracks, early prefetch and valid page sizes at host limits 1–100");
+        System.out.println("PASS: 300–1000 ordered tracks and stable prefetch with host limits up to 1000");
         System.out.println("PASS: refresh waits through rapid scroll and resumes after the range settles");
+    }
+
+    private static void verifyPlaylist(int total, int hostLimit) {
+        int detailLimit = Math.min(hostLimit, CatalogPagination.DETAIL_ROW_LIMIT);
+        int controls = detailLimit >= 3 ? 2 : 0;
+        int budget = detailLimit - controls;
+        int start = 0, loaded = 50;
+        boolean[] seen = new boolean[total];
+        while (start < total) {
+            var window = CatalogPagination.window(loaded - start, budget, loaded < total, false, true);
+            int shown = window.tracks();
+            int footer = window.hasNextPage() && budget > 1 ? 1 : 0;
+            if (shown < 1 || shown > 50 || shown + controls + footer > detailLimit)
+                throw new AssertionError("Invalid number of rows for host limit " + hostLimit);
+
+            if (CatalogPagination.shouldPrefetch(shown + controls, controls, shown, loaded - start - shown, loaded < total)) {
+                loaded = Math.min(total, loaded + 50);
+                var withPrefetch = CatalogPagination.window(loaded - start, budget, loaded < total, false, true);
+                if (withPrefetch.tracks() < shown) throw new AssertionError("Prefetch removed visible songs");
+                if (!window.hasNextPage() && shown < budget) continue;
+            }
+            if (!window.hasNextPage() && start + shown != total)
+                throw new AssertionError("Continuation unavailable before last song");
+            for (int i = start; i < start + shown; i++) {
+                if (seen[i]) throw new AssertionError("Track already visited");
+                seen[i] = true;
+            }
+            start += shown;
+        }
+        for (boolean visited : seen) if (!visited) throw new AssertionError("Missing track");
     }
 }
 

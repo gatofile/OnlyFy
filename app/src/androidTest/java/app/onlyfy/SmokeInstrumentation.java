@@ -613,15 +613,26 @@ public final class SmokeInstrumentation extends Instrumentation {
             searchResult.set(null);
             runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",searchResult::set));
             await(()->searchResult.get()!=null,"First playlist batch did not return");
-            org.json.JSONObject cursor=searchResult.get().optJSONObject("nextCursor");
-            check(cursor!=null&&CarBrowseBridge.items(searchResult.get()).size()==51,"Expected 50 tracks and Play All in the initial batch");
-            searchResult.set(null);
-            runOnMainSync(()->app.carBrowse.requestNextPage("/playlist/batchfixture",cursor,searchResult::set));
-            await(()->searchResult.get()!=null,"Second playlist batch did not return");
-            java.util.List<android.media.browse.MediaBrowser.MediaItem> allSongs=CarBrowseBridge.items(searchResult.get());
-            check(allSongs.size()==65&&"Batch song 1".contentEquals(allSongs.get(1).getDescription().getTitle())&&
-                "Batch song 64".contentEquals(allSongs.get(64).getDescription().getTitle()),
-                "Loading more songs must retain the first batch and append the remaining tracks");
+            for (int first = 0; first < 420; first += 50) {
+                var response = searchResult.get();
+                var batch = CarBrowseBridge.items(response);
+                int tracks = Math.min(50, 420 - first);
+                check(batch.size() == tracks + 1, "Expected only the new tracks and Play All");
+                for (int offset = 0; offset < tracks; offset++)
+                    check(("Batch song " + (first + offset + 1)).contentEquals(batch.get(offset + 1).getDescription().getTitle()),
+                        "Playlist batch lost its order");
+                var cursor = response.optJSONObject("nextCursor");
+                check((cursor != null) == (first + tracks < 420), "Unexpected playlist continuation");
+                if (cursor != null) {
+                    searchResult.set(null);
+                    runOnMainSync(() -> app.carBrowse.requestNextPage("/playlist/batchfixture",cursor,searchResult::set));
+                    await(() -> searchResult.get() != null,"Next playlist batch did not return");
+                }
+            }
+            runOnMainSync(() -> {
+                check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX+"/track/batch0") != null,"First song is no longer available");
+                check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX+"/track/batch419") != null,"Last song is unavailable");
+            });
             runOnMainSync(() -> carBrowser.disconnect());
         }
     }
