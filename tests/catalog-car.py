@@ -92,6 +92,13 @@ assert 'if(!tabs&&!playPending)b.setScrollStatePersistenceStrategy' in template
 assert template.count('showList();') == 1 and template.count('preparingList=false;') == 3
 # The finished list must not ask the host to reset its scroll position.
 assert 'preparingList=false;\n            resetScroll=false;' in template
+# With covers off, no car list may load or draw one, and a song change redraws nothing.
+bridge = Path('app/src/main/java/app/onlyfy/CarBrowseBridge.java').read_text()
+assert 'LIST_COVERS=false;' in bridge and 'LIST_COVERS?CarArtworkProvider.register(artwork):null' in bridge
+assert bridge.count('CarArtworkProvider.') == 1
+assert 'if(!CarBrowseBridge.LIST_COVERS){' in template and 'tiles=CarBrowseBridge.LIST_COVERS&&' in template
+assert 'cover=CarBrowseBridge.LIST_COVERS?session.currentArtwork():null;' in template
+assert 'if (!CarBrowseBridge.LIST_COVERS || !visible' in template
 # The cover cache is never rescanned for each download.
 artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
 assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2

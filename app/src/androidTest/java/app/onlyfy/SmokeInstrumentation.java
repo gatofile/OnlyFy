@@ -510,7 +510,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 throw new AssertionError("Missing rendered home playlist; received "+home.get()+" browserReady="+app.ready+" navigationStarted="+app.navigationStarted+" pagePainted="+app.pagePainted+" error="+app.error,failure);
             }
             check(home.get().stream().anyMatch(item->(CarBrowseBridge.PREFIX+"/playlist/testplaylist").equals(item.getMediaId())&&
-                item.getDescription().getIconUri()!=null),"Missing Pickasso recommendation artwork URI");
+                (item.getDescription().getIconUri()!=null)==CarBrowseBridge.LIST_COVERS),"Unexpected cover state in the car lists");
             check(home.get().stream().noneMatch(item->item.getMediaId().contains("/section/recommended")),
                 "Home should omit the Show all row");
             checkBundledExtensions(app);
