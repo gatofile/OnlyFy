@@ -74,6 +74,8 @@ print('PASS: fresh browse loads and native playback screen')
 assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' not in template and 'button("Play"' in template
 assert '"Next songs"' in template and 'button(label,R.drawable.ic_car_next_page,advance)' in template
+assert template.index('section.addItem(button("Shuffle"') < template.index('section.addItem(button("Previous songs"') < template.index('section.addItem(row(display.get(i)))')
+assert 'listStart=earlierPages.removeLast();' in template and 'handleOnBackPressed(){\n                previousPage();' in template
 assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in template
 assert 'Browse all tracks' not in template and 'CatalogPagination.shouldPrefetch' in template
 visible_callback = template.split('section.setOnItemVisibilityChangedListener', 1)[1].split('b.addSection', 1)[0]

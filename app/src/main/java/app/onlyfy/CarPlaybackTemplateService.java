@@ -274,12 +274,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed(){
-                listStart=earlierPages.removeLast();
-                requestedPage=-1;
-                setEnabled(!earlierPages.isEmpty());
-                resetScroll=true;
-                resetScrollRefresh();
-                invalidate();
+                previousPage();
             }
         };
         String listSignature="";
@@ -474,6 +469,16 @@ public final class CarPlaybackTemplateService extends CarAppService {
             earlierPages.addLast(listStart);listStart=start;requestedPage=-1;
             pageBack.setEnabled(true);resetScroll=true;loadMoreFailed=false;
         }
+        private void previousPage(){
+            if(earlierPages.isEmpty())return;
+            resetScrollRefresh();
+            listStart=earlierPages.removeLast();
+            requestedPage=-1;
+            pageBack.setEnabled(!earlierPages.isEmpty());
+            resetScroll=true;
+            loadMoreFailed=false;
+            invalidate();
+        }
         private void nextPage(int end){
             if(end<catalogRows().size()){
                 goToPage(end);
@@ -615,13 +620,16 @@ public final class CarPlaybackTemplateService extends CarAppService {
             for(MediaBrowser.MediaItem item:items)if(item.getMediaId().startsWith(CarBrowseBridge.PLAY)){list=item.getMediaId().substring(CarBrowseBridge.PLAY.length());break;}
             final String playableList=list;
             final boolean artistPending=isArtistPage()&&!artistReady;
-            final boolean listControls=!tabs && !artistPending && playableList!=null && budget>=3;
-            if(listControls)budget=Math.max(1,budget-2);
-            if(artistPending)budget=Math.max(0,budget-1);
             List<MediaBrowser.MediaItem> display=catalogRows();
+            boolean listControls=false;
             if(!home){
                 RowSection.Builder section=new RowSection.Builder();
                 if(listStart>0&&listStart>=display.size())resetPages();
+                boolean previousSongs=!tabs&&!artistPending&&!earlierPages.isEmpty()&&budget>=2;
+                listControls=!tabs && !artistPending && playableList!=null && budget>=(previousSongs?4:3);
+                int controls=(listControls?2:0)+(previousSongs?1:0);
+                budget-=controls;
+                if(artistPending)budget=Math.max(0,budget-1);
                 b.setScrollStatePersistenceStrategy(resetScroll?SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP:
                     SectionedItemTemplate.SCROLL_STATE_PRESERVE_INDEX);
                 resetScroll=false;
@@ -638,7 +646,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 boolean hasNextPage=window.hasNextPage();
                 boolean canRetry=window.canRetry();
                 List<MediaBrowser.MediaItem> rendered=items;
-                int controls=listControls?2:0;
                 int token=generation;
                 if(!tabs)section.setTitle(title);
                 if(artistPending){
@@ -649,6 +656,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     section.addItem(button("Play",R.drawable.ic_play,()->playList(playableList,false)));
                     section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
                 }
+                if(previousSongs)section.addItem(button("Previous songs",R.drawable.ic_car_previous_page,()->{
+                    if(visible&&!destroyed&&token==generation&&start==listStart&&!playPending)previousPage();
+                }));
                 for(int i=start;i<end;i++)section.addItem(row(display.get(i)));
                 if(!artistPending&&hasNextPage){
                     String label=CarBrowseBridge.isLibraryList(target)?"Next items":"Next songs";

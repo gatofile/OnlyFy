@@ -3,11 +3,14 @@ package app.onlyfy;
 public final class CatalogPaginationTest {
     public static void main(String[] args) {
         for (int total : new int[]{300, 301, 420, 1000}) {
-            for (int hostLimit : new int[]{1, 2, 3, 10, 30, 50, 53, 100, 300, 1000})
+            for (int hostLimit : new int[]{1, 2, 3, 4, 10, 30, 50, 100, 103, 104, 300, 1000})
                 verifyPlaylist(total, hostLimit);
         }
-        var firstPage = CatalogPagination.window(50, 51, true, false, true);
-        if (!firstPage.equals(CatalogPagination.window(100, 51, true, false, true)))
+        var firstPage = CatalogPagination.window(100, 102, true, false, true);
+        var laterPage = CatalogPagination.window(100, 101, true, false, true);
+        if (firstPage.tracks() != 100 || !firstPage.equals(laterPage))
+            throw new AssertionError("Previous songs displaced a song on a full-size page");
+        if (!laterPage.equals(CatalogPagination.window(150, 101, true, false, true)))
             throw new AssertionError("Prefetch changed an already full playlist page");
         if (CatalogPagination.shouldPrefetch(41, 2, 50, 0, true))
             throw new AssertionError("Fetched more than ten rows before the end");
@@ -37,15 +40,16 @@ public final class CatalogPaginationTest {
 
     private static void verifyPlaylist(int total, int hostLimit) {
         int detailLimit = Math.min(hostLimit, CatalogPagination.DETAIL_ROW_LIMIT);
-        int controls = detailLimit >= 3 ? 2 : 0;
-        int budget = detailLimit - controls;
         int start = 0, loaded = 50;
         boolean[] seen = new boolean[total];
         while (start < total) {
+            boolean previous = start > 0 && detailLimit >= 2;
+            int controls = (detailLimit >= (previous ? 4 : 3) ? 2 : 0) + (previous ? 1 : 0);
+            int budget = detailLimit - controls;
             var window = CatalogPagination.window(loaded - start, budget, loaded < total, false, true);
             int shown = window.tracks();
             int footer = window.hasNextPage() && budget > 1 ? 1 : 0;
-            if (shown < 1 || shown > 50 || shown + controls + footer > detailLimit)
+            if (shown < 1 || shown > 100 || shown + controls + footer > detailLimit)
                 throw new AssertionError("Invalid number of rows for host limit " + hostLimit);
 
             if (CatalogPagination.shouldPrefetch(shown + controls, controls, shown, loaded - start - shown, loaded < total)) {
