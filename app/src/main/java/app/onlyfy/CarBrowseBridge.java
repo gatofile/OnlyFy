@@ -20,8 +20,6 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     static final String PREFIX = "onlyfy:item:";
     static final String SECTION = "onlyfy:section:";
     static final String PLAY = "onlyfy:play:";
-    private static final String PAGE_SCROLL = "app.onlyfy.pageScroll";
-    private static final String PAGE_SKIP = "app.onlyfy.pageSkip";
     static final Map<String,String> SECTIONS = new LinkedHashMap<>();
     static final Map<String,String> LIBRARY_FILTERS = new LinkedHashMap<>();
     static {
@@ -70,10 +68,6 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         Uri image=CarArtworkProvider.register(artwork);
         if(image!=null)b.setIconUri(image);
         Bundle extras=new Bundle();
-        if(row!=null && row.has("pageSkip")){
-            extras.putInt(PAGE_SCROLL,row.optInt("scrollTop"));
-            extras.putInt(PAGE_SKIP,row.optInt("pageSkip"));
-        }
         if(group!=null && !group.isEmpty())extras.putString(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,group.substring(0,Math.min(120,group.length())));
         extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
             !playable && image!=null?MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM:MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
@@ -100,30 +94,6 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                 subtitle.substring(0,Math.min(subtitle.length(),200)), playAll || isTrack(href),row.optString("artwork"),row.optString("group"),row));
         }
         return result;
-    }
-
-    static JSONObject pageCursor(MediaBrowser.MediaItem item) {
-        Bundle extras=item.getDescription().getExtras();
-        if(extras==null||!extras.containsKey(PAGE_SKIP))return null;
-        try {
-            return new JSONObject().put("scroll",extras.getInt(PAGE_SCROLL)).put("skip",extras.getInt(PAGE_SKIP));
-        } catch(org.json.JSONException impossible){return null;}
-    }
-
-    static List<MediaBrowser.MediaItem> pageItems(List<MediaBrowser.MediaItem> items,List<MediaBrowser.MediaItem> tracks,int first) {
-        List<MediaBrowser.MediaItem> page=new ArrayList<>(tracks.size()-first+1);
-        for(MediaBrowser.MediaItem item:items)
-            if(item.getMediaId().startsWith(PLAY))page.add(item);
-        page.addAll(tracks.subList(first,tracks.size()));
-        return page;
-    }
-
-    void retainPageItems(String target, List<MediaBrowser.MediaItem> items) {
-        Map<String,JSONObject> cached=actionResults.get(target);
-        if(cached==null)return;
-        Set<String> retained=new HashSet<>();
-        for(MediaBrowser.MediaItem item:items)retained.add(item.getMediaId());
-        cached.keySet().retainAll(retained);
     }
 
     private final FyApp app;
@@ -218,8 +188,11 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){requestLatestBrowse(action,target,null,callback);}
     void requestLatestBrowse(String action,String target,String source,Consumer<JSONObject> callback){
+        requestLatestBrowse(action,target,source,CatalogPagination.DEFAULT_BATCH,callback);
+    }
+    void requestLatestBrowse(String action,String target,String source,int tracks,Consumer<JSONObject> callback){
         cancelInteractiveBrowse();
-        requestInternal(action,target,callback,true,source,null);
+        requestInternal(action,target,callback,true,source,null,false,tracks);
     }
     void cancelInteractiveBrowse(){
         // Only queued template navigation is superseded; never cancel playback or legacy subscriptions.
@@ -239,7 +212,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         requestInternal(action,target,callback,false,source,null,shuffle);
     }
     void requestNextPage(String target,JSONObject cursor,Consumer<JSONObject> callback){
-        requestNextPage(target,cursor,CatalogPagination.DETAIL_TRACK_LIMIT,callback);
+        requestNextPage(target,cursor,CatalogPagination.DEFAULT_BATCH,callback);
     }
     void requestNextPage(String target,JSONObject cursor,int tracks,Consumer<JSONObject> callback){
         requestInternal("browsePage",target,callback,true,target,cursor,false,tracks);
@@ -254,7 +227,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         requestInternal(action,target,callback,interactiveBrowse,preferredSource,cursor,false);
     }
     private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor,boolean shuffle){
-        requestInternal(action,target,callback,interactiveBrowse,preferredSource,cursor,shuffle,CatalogPagination.DETAIL_TRACK_LIMIT);
+        requestInternal(action,target,callback,interactiveBrowse,preferredSource,cursor,shuffle,CatalogPagination.DEFAULT_BATCH);
     }
     private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor,boolean shuffle,int tracks){
         if(app.closing||waiting.size()>=4||target==null||
@@ -285,7 +258,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             if(interactiveBrowse){
                 message.put("refresh",true);
                 if("browse".equals(action)||"browsePage".equals(action))
-                    message.put("trackBatchSize",Math.max(1,Math.min(tracks,CatalogPagination.DETAIL_TRACK_LIMIT)));
+                    message.put("trackBatchSize",Math.max(1,Math.min(tracks,CatalogPagination.DETAIL_BATCH)));
             }
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"playList".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){

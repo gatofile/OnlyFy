@@ -646,7 +646,7 @@
           if(!tailSince||out.size>oldSize)tailSince=Date.now();
           const waitingForRows=indexed&&indexed.expected>indexed.last;
           if(!scroll&&out.size&&!waitingForRows)break;
-          if(Date.now()-tailSince>=(waitingForRows?6500:playlist?3500:1750))break;
+          if(Date.now()-tailSince>=(waitingForRows?6500:indexed?700:playlist?3500:1750))break;
           if(Date.now()>deadline){if(scroll)nextCursor={scroll:top,skip};break;}
           await sleep(350);
           continue;
@@ -1238,7 +1238,7 @@
         nextCursor=null;listComplete=false;
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
-        const batchSize=Number.isInteger(request.trackBatchSize)?Math.max(1,Math.min(50,request.trackBatchSize)):50;
+        const batchSize=Number.isInteger(request.trackBatchSize)?Math.max(1,Math.min(200,request.trackBatchSize)):50;
         const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor,batchSize);
         return {ok:items.length>0 || (["library","playlists","artists","albums"].includes(target) && emptyLibrary()) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(listComplete?{complete:true}:{})};
       }

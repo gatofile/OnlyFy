@@ -82,19 +82,18 @@ visible_callback = template.split('section.setOnItemVisibilityChangedListener', 
 assert 'loadMoreSongs()' in visible_callback and 'nextPage(' not in visible_callback
 assert 'scrollActivity.observe' in visible_callback and 'scheduleScrollRefresh();' in visible_callback
 assert visible_callback.index('return;', visible_callback.index('scrollActivity.observe')) < visible_callback.index('loadMoreSongs()')
-assert 'CatalogPagination.DETAIL_ROW_LIMIT' in template
-assert 'replaceDetailItems(CarBrowseBridge.pageItems(items,tracks,start))' in template
-assert 'retainPageItems(target,page)' in template and 'restoreDetailPage(page,page.cursor()' in template
-assert 'nextPage(end,nextPageTracks)' in template and template.count('CatalogPagination.canOpenPage(') == 2
-assert 'renderedDetailWindow.equals' in template
-# Rows are shown only once their tracks and covers are ready, and the cover
-# cache is never rescanned for each download.
-assert '||playPending||preparingPage)return b.setLoading(true)' in template
-assert template.count('openPage(') == 3 and 'CarArtworkProvider.prefetch(' in template
+# A playlist is one list, limited only by the car itself, and is shown only once
+# every track and cover is ready.
+assert 'home?24:Integer.MAX_VALUE' in template and 'CatalogPagination.DETAIL_BATCH' in template
+assert '||playPending||preparingList){' in template and 'CarArtworkProvider.prefetch(' in template
+prepare = template.split('private void prepareList(', 1)[1].split('private void showList(', 1)[0]
+assert prepare.index('if(nextCursor!=null)') < prepare.index('loadMoreSongs();') < prepare.index('showList();')
+assert 'if(!tabs&&!playPending)b.setScrollStatePersistenceStrategy' in template
+assert template.count('showList();') == 1 and template.count('preparingList=false;') == 3
+# The finished list must not ask the host to reset its scroll position.
+assert 'preparingList=false;\n            resetScroll=false;' in template
+# The cover cache is never rescanned for each download.
 artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
-# Every way of opening a page reads the next one ahead.
-assert template.count('prefetchNextPage(') == 5 and 'this::prefetchNextPage' in template
-assert 'phone.isPhoneVisible())return;' in template
 assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2
 assert 'catalog.refreshCatalog();' in template
 assert 'Next results' not in template and 'Previous results' not in template

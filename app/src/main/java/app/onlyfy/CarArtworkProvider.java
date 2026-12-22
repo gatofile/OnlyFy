@@ -21,9 +21,9 @@ public final class CarArtworkProvider extends ContentProvider {
     private static final int MAX_BYTES=2*1024*1024;
     private static final Map<String,String> sources=Collections.synchronizedMap(new LinkedHashMap<>());
     private static final long PRUNE_INTERVAL_MS=10*60_000L;
-    // A page of covers is fetched before its rows are shown, so allow a whole
-    // page plus the host's own requests to wait here.
-    private static final ThreadPoolExecutor workers=new ThreadPoolExecutor(6,6,20,TimeUnit.SECONDS,new ArrayBlockingQueue<>(128));
+    // Every cover of a playlist is fetched before its rows are shown, so allow a
+    // long list plus the host's own requests to wait here.
+    private static final ThreadPoolExecutor workers=new ThreadPoolExecutor(6,6,20,TimeUnit.SECONDS,new LinkedBlockingQueue<>(12_000));
     static { workers.allowCoreThreadTimeOut(true); }
     // The host and the page loader share one download per cover.
     private static final Map<String,CompletableFuture<byte[]>> active=new HashMap<>();
@@ -49,7 +49,7 @@ public final class CarArtworkProvider extends ContentProvider {
             String key=id.toString();
             synchronized(sources) {
                 sources.put(key,url);
-                if(sources.size()>1500)sources.remove(sources.keySet().iterator().next());
+                if(sources.size()>12_000)sources.remove(sources.keySet().iterator().next());
             }
             return Uri.parse("content://"+AUTHORITY+"/"+key);
         } catch(Exception ignored) {return null;}

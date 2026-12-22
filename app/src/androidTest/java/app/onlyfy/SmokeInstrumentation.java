@@ -613,8 +613,6 @@ public final class SmokeInstrumentation extends Instrumentation {
             searchResult.set(null);
             runOnMainSync(()->app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",searchResult::set));
             await(()->searchResult.get()!=null,"First playlist batch did not return");
-            org.json.JSONObject earlierPage = null;
-            var retained = new java.util.ArrayList<android.media.browse.MediaBrowser.MediaItem>();
             for (int first = 0; first < 420; first += 50) {
                 var response = searchResult.get();
                 var batch = CarBrowseBridge.items(response);
@@ -623,14 +621,6 @@ public final class SmokeInstrumentation extends Instrumentation {
                 for (int offset = 0; offset < tracks; offset++)
                     check(("Batch song " + (first + offset + 1)).contentEquals(batch.get(offset + 1).getDescription().getTitle()),
                         "Playlist batch lost its order");
-                if (first == 300) earlierPage = CarBrowseBridge.pageCursor(batch.get(26));
-                var buffered = new java.util.ArrayList<>(retained);
-                buffered.addAll(batch.subList(1,batch.size()));
-                if (buffered.size() == tracks) buffered.add(0,batch.get(0));
-                var page = CarBrowseBridge.pageItems(buffered,buffered.subList(1,buffered.size()),buffered.size()-tracks-1);
-                check(page.size() == tracks+1 && page.get(1).equals(batch.get(1)), "Completed pages were retained");
-                runOnMainSync(() -> app.carBrowse.retainPageItems("/playlist/batchfixture",page));
-                retained = new java.util.ArrayList<>(page);
                 var cursor = response.optJSONObject("nextCursor");
                 check((cursor != null) == (first + tracks < 420), "Unexpected playlist continuation");
                 if (cursor != null) {
@@ -639,18 +629,30 @@ public final class SmokeInstrumentation extends Instrumentation {
                     await(() -> searchResult.get() != null,"Next playlist batch did not return");
                 }
             }
+            // The car reads the whole playlist in large batches before showing it.
+            searchResult.set(null);
+            runOnMainSync(() -> app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",null,
+                CatalogPagination.DETAIL_BATCH,searchResult::set));
+            var whole = new java.util.ArrayList<String>();
+            for (int request = 0; request < 5; request++) {
+                await(() -> searchResult.get() != null,"Whole playlist batch did not return");
+                var response = searchResult.get();
+                check(response.optBoolean("ok"),"Whole playlist batch failed");
+                for (var item : CarBrowseBridge.items(response))
+                    if (!item.getMediaId().startsWith(CarBrowseBridge.PLAY)) whole.add(item.getMediaId());
+                var cursor = response.optJSONObject("nextCursor");
+                if (cursor == null) break;
+                searchResult.set(null);
+                runOnMainSync(() -> app.carBrowse.requestNextPage("/playlist/batchfixture",cursor,
+                    CatalogPagination.DETAIL_BATCH,searchResult::set));
+            }
+            check(whole.size() == 420,"Expected all 420 tracks, got " + whole.size());
+            for (int i = 0; i < 420; i++)
+                check((CarBrowseBridge.PREFIX+"/track/batch"+i).equals(whole.get(i)),"Whole playlist lost its order");
             runOnMainSync(() -> {
-                check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX+"/track/batch0") == null,"First song still occupies the playback cache");
+                check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX+"/track/batch0") != null,"First song is unavailable");
                 check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX+"/track/batch419") != null,"Last song is unavailable");
             });
-            var bookmark = earlierPage;
-            check(bookmark != null,"Missing bookmark inside the fourth playlist batch");
-            searchResult.set(null);
-            runOnMainSync(() -> app.carBrowse.requestNextPage("/playlist/batchfixture",bookmark,searchResult::set));
-            await(() -> searchResult.get() != null,"Previous playlist page did not reload");
-            var restored = CarBrowseBridge.items(searchResult.get());
-            check(restored.size()==51 && "Batch song 326".contentEquals(restored.get(1).getDescription().getTitle()),
-                "Previous playlist bookmark did not reopen at the expected track");
             checkCoverPrefetch(app);
             runOnMainSync(() -> carBrowser.disconnect());
         }
