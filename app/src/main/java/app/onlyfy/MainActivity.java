@@ -606,6 +606,7 @@ public final class MainActivity extends Activity {
         list.entry(R.drawable.ic_settings_car, "Android Auto", "List size, and closing after a drive", "onlyfy-android-auto", leave.apply(this::androidAutoSettings));
         list.entry(R.drawable.ic_settings_link, "Configure links", "Open Spotify links in OnlyFy", "onlyfy-links", leave.apply(this::openLinkSettings));
         list.group(null);
+        list.entry(R.drawable.ic_settings_news, "What's new", "What every version added", "onlyfy-whats-new", leave.apply(this::whatsNew));
         list.entry(R.drawable.ic_settings_more, "More settings", "Updates, playback, look and tools", "onlyfy-more", leave.apply(this::settings));
         list.entry(R.drawable.ic_settings_report, "Report a problem", "Tell us what went wrong", "onlyfy-report", leave.apply(this::reportProblem));
         Button support = settingsButton("\u2665  Support OnlyFy on Ko-fi","onlyfy-kofi",true);
@@ -817,7 +818,6 @@ public final class MainActivity extends Activity {
         automatic.setOnCheckedChangeListener((button, checked) -> updates.setAutomaticUpdates(checked));
         Switch betas = list.toggle(R.drawable.ic_settings_beta, "Beta updates", "Get new things early, with more bugs", "onlyfy-beta-updates", updates.betaUpdatesEnabled());
         betas.setOnCheckedChangeListener((button, checked) -> updates.setBetaUpdates(checked));
-        list.entry(R.drawable.ic_settings_news, "What's new", "What every version added", "onlyfy-whats-new", leave.apply(this::whatsNew));
         list.group("Playback");
         list.entry(R.drawable.ic_settings_background, "Background playback", "How music keeps playing", "onlyfy-background", leave.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Background playback")
             .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")

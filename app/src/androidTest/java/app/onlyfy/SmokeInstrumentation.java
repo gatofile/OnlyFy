@@ -151,7 +151,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(()->betas.setChecked(false));
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         checkWhatsNew(activity, false);
-        check(rows(more[0], "What's new").size() == 1, "What's new should be in More settings");
+        check(moreContent.findViewWithTag("onlyfy-whats-new") == null, "What's new should be in OnlyFy settings");
         check(moreContent.findViewWithTag("onlyfy-report") == null, "Report a problem should be in OnlyFy settings");
         FyApp settingsApp = (FyApp)activity.getApplication();
         for (String moved : new String[]{"onlyfy-layout", "onlyfy-android-auto", "onlyfy-links"})
@@ -206,6 +206,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         TextView support = content.findViewWithTag("onlyfy-kofi");
         View report = content.findViewWithTag("onlyfy-report");
         check(report != null && report.hasOnClickListeners(), "OnlyFy settings should offer to report a problem");
+        View news = content.findViewWithTag("onlyfy-whats-new");
+        check(news != null && news.hasOnClickListeners(), "OnlyFy settings should offer What's new");
         checkProblemReport(activity, installedVersion);
         check(support != null && support.hasOnClickListeners() && "https://ko-fi.com/gatofile".equals(MainActivity.KOFI),
             "Settings should offer the Ko-fi link");

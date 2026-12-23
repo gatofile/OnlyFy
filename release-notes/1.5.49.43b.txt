@@ -1,0 +1,3 @@
+• What's new is now in the main OnlyFy settings.
+• Updates download the small file again (about 100 MB instead of 256 MB) when your phone can use it. Other phones still get the normal file.
+• Android may ask to scan the app when you install the small file. That question comes from Google Play Protect; tap Scan app to let it check.

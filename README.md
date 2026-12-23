@@ -16,11 +16,12 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 
 - **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. If loading stalls, the screen offers **Tap to retry**.
 - **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. Turn it off in **OnlyFy settings** to use the desktop layout.
-- **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer** that stops the music after 15, 30 or 60 minutes or at the end of the song.
+- **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer** that stops the music after 15, 30, 45 or 60 minutes or at the end of the song.
 - **Swipes**: left or right on the big cover in the expanded player changes the song. Down closes the expanded player, Lyrics or Queue.
 - **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**.
 - **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
-- **More settings** includes the update options, **What’s new** with the changes in each version, uBlock Origin settings, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
+- **What’s new** in OnlyFy settings lists the changes in each version.
+- **More settings** includes the update options, uBlock Origin settings, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
 
 To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure links**, then enable **Open supported links** for the Spotify domains Android lists. If the official Spotify app opens those links instead, disable its supported-link handling in Android settings. OnlyFy also handles standard `spotify:` content links.
 
