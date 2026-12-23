@@ -33,7 +33,10 @@ final class SleepTimer {
     /** Up to a whole day. */
     static boolean offered(int minutes) { return minutes >= 1 && minutes <= 24 * 60; }
 
-    void startMinutes(int minutes) { start(minutes * 60_000L); }
+    void startMinutes(int minutes) {
+        app.saveSleepMinutes(minutes);
+        start(minutes * 60_000L);
+    }
 
     void start(long milliseconds) {
         clear();
@@ -162,7 +165,7 @@ final class SleepTimer {
     }
 
     JSONObject state() throws JSONException {
-        return new JSONObject().put("type", "sleepTimer").put("song", song)
+        return new JSONObject().put("type", "sleepTimer").put("song", song).put("last", app.sleepMinutes())
             .put("left", until > 0 ? Math.max(0, until - SystemClock.elapsedRealtime()) : 0);
     }
 }

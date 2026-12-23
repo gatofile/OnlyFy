@@ -1111,6 +1111,18 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(app.playing && app.sleepTimer.volume() == 1, "A sleep timer that was turned off paused the music or kept it quiet");
         for (int minutes=-1; minutes<=1500; minutes++)
             check(SleepTimer.offered(minutes) == (minutes > 0 && minutes <= 1440), "Wrong sleep timer choice " + minutes);
+        // The next time starts with the time used last; the end of a song is not a time.
+        runOnMainSync(() -> {
+            try {
+                app.sleepTimer.startMinutes(79);
+                app.sleepTimer.cancel();
+                app.sleepTimer.startEndOfSong();
+                app.sleepTimer.cancel();
+                check(new SleepTimer(app).state().getInt("last") == 79, "The last sleep timer was not saved");
+                app.saveSleepMinutes(0);
+                check(app.sleepTimer.state().getInt("last") == 30, "A wrong saved sleep timer was used");
+            } catch (org.json.JSONException error) { throw new AssertionError(error); }
+        });
         // The widget's own buttons, pressed as the home screen does.
         for (int press=0; press<2; press++) {
             boolean playing = app.playing;

@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.5.49.49b";
+  const APP_VERSION = "1.5.49.50b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2757,6 +2757,9 @@
         if (message?.type === "sleepTimer") {
           const left = Number(message.left);
           sleepTimer = {song:message.song === true,until:left > 0 ? performance.now()+left : 0};
+          // The time that was used last, also before a restart.
+          const last = message.last;
+          if (Number.isInteger(last) && last >= 1 && last <= 1440) sleepChoice = {hours:Math.floor(last/60),minutes:last%60};
           syncSleepButton();
         }
         if (message?.type === "layout") {

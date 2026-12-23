@@ -1714,6 +1714,14 @@ async function testSleepTimerAndSwipes(browser) {
   await sleep.tap();
   await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:0}));
   assert.equal(await color(),off);
+  // After a restart the app tells which time was used last; nonsense changes nothing.
+  for (const [last,shown] of [[95,[1,35]],[0,[1,35]],[1441,[1,35]],['45',[1,35]],[1440,[24,0]],[45,[0,45]]]) {
+    await page.evaluate(last=>window.phoneMessage({type:'sleepTimer',song:false,left:0,last}),last);
+    await sleep.tap();
+    await settledMenu();
+    assert.deepEqual(await time(),shown,'The menu did not open with the last time: ' + last);
+    await sleep.tap();
+  }
 
   await drag([200,300],[205,440]);
   await full.waitFor({state:'detached'});

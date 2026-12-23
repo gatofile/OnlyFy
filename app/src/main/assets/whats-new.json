@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.5.49.50b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T23:20:43Z",
+  "body": "• The sleep timer remembers the last time you used, also after closing or updating OnlyFy. Open it and tap Start timer."
+ },
+ {
   "tag_name": "v1.5.49.49b",
   "draft": false,
   "prerelease": true,

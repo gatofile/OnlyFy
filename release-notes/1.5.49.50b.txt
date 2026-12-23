@@ -1,0 +1,1 @@
+• The sleep timer remembers the last time you used, also after closing or updating OnlyFy. Open it and tap Start timer.

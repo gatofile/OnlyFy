@@ -51,6 +51,9 @@ public final class FyApp extends Application {
     /** Songs per page in Android Auto lists, or CatalogPagination.WHOLE_LIST. */
     int carListSize(){return CatalogPagination.pageSize(getSharedPreferences("onlyfy",MODE_PRIVATE).getInt("car_list_size",CatalogPagination.DEFAULT_PAGE));}
     void saveCarListSize(int songs){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putInt("car_list_size",CatalogPagination.pageSize(songs)).apply();}
+    /** The time the sleep timer was last set to, which its menu opens with. */
+    int sleepMinutes(){int minutes=getSharedPreferences("onlyfy",MODE_PRIVATE).getInt("sleep_minutes",30);return SleepTimer.offered(minutes)?minutes:30;}
+    void saveSleepMinutes(int minutes){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putInt("sleep_minutes",minutes).apply();}
     boolean animations(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("player_animation",true);}
     void saveAnimations(boolean animate){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("player_animation",animate).apply();}
     // Long enough for a wireless connection that drops and returns at once.
