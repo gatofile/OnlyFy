@@ -618,18 +618,17 @@ public final class MainActivity extends Activity {
         automatic.setMinHeight(dp(56));
         automatic.setOnCheckedChangeListener((button, checked) -> updates.setAutomaticUpdates(checked));
         styleSettingsSwitch(automatic); addSettingsRow(content,automatic);
-        Button check = new Button(this);
-        check.setText("Check for updates");
-        check.setAllCaps(false);
-        check.setTag("onlyfy-check");
-        check.setMinHeight(dp(48));
-        styleSettingsButton(check,false); addSettingsRow(content,check);
-        Button support = new Button(this);
-        support.setText("Support OnlyFy on Ko-fi");
-        support.setAllCaps(false);
-        support.setTag("onlyfy-kofi");
-        support.setMinHeight(dp(48));
-        styleSettingsButton(support,false); addSettingsRow(content,support);
+        Switch layout = settingsSwitch("Mobile layout","onlyfy-layout",mobile);
+        addSettingsRow(content,layout);
+        Button check = settingsButton("Check for updates","onlyfy-check",false);
+        addSettingsRow(content,check);
+        Button car = settingsButton("Android Auto","onlyfy-android-auto",false);
+        addSettingsRow(content,car);
+        Button links = settingsButton("Configure links","onlyfy-links",false);
+        addSettingsRow(content,links);
+        Button support = settingsButton("\u2665  Support OnlyFy on Ko-fi","onlyfy-kofi",true);
+        support.setContentDescription("Support OnlyFy on Ko-fi");
+        addSettingsRow(content,support);
         TextView version = new TextView(this);
         version.setText("Version " + installedVersion());
         version.setTag("onlyfy-version");
@@ -642,10 +641,12 @@ public final class MainActivity extends Activity {
             .setNeutralButton("More settings",(d,w) -> ui.post(this::settings)).create();
         dialog.setOnDismissListener(d -> {
             onlyFySettingsDialog=null;
-            // The layout is changed in More settings; tell the page nothing changed here.
-            applied.accept(mobile);
+            // The page saves the layout and reloads once, when the menu closes.
+            applied.accept(layout.isChecked());
         });
         check.setOnClickListener(v -> { dialog.dismiss(); ui.post(() -> updates.check(true)); });
+        car.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::androidAutoSettings); });
+        links.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::openLinkSettings); });
         support.setOnClickListener(v -> { dialog.dismiss(); openExternal(KOFI); });
         onlyFySettingsDialog=dialog;
         dialog.show();
@@ -662,6 +663,20 @@ public final class MainActivity extends Activity {
         return toggle;
     }
 
+    private Button settingsButton(String text, String tag, boolean primary) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setAllCaps(false);
+        button.setTag(tag);
+        button.setMinHeight(dp(48));
+        styleSettingsButton(button,primary);
+        return button;
+    }
+
+    private static String listSizeText(int size) {
+        return size == CatalogPagination.WHOLE_LIST ? "Infinite (whole list)" : size + " songs per page";
+    }
+
     AlertDialog androidAutoSettings() {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -669,8 +684,35 @@ public final class MainActivity extends Activity {
         Switch closeAfterCar = settingsSwitch("Close app when Android Auto ends","onlyfy-close-after-car",app.closeAfterCar());
         closeAfterCar.setOnCheckedChangeListener((button, checked) -> app.saveCloseAfterCar(checked));
         addSettingsRow(content,closeAfterCar);
+        TextView sizeLabel = new TextView(this);
+        sizeLabel.setTag("onlyfy-list-size-text");
+        sizeLabel.setTextColor(Color.WHITE);
+        sizeLabel.setTextSize(16);
+        sizeLabel.setPadding(dp(4),dp(6),dp(4),0);
+        sizeLabel.setText("List size: " + listSizeText(app.carListSize()));
+        content.addView(sizeLabel,new LinearLayout.LayoutParams(-1,-2));
+        SeekBar size = new SeekBar(this);
+        size.setTag("onlyfy-list-size");
+        size.setContentDescription("List size");
+        size.setMax(CatalogPagination.LAST_POSITION);
+        size.setProgress(CatalogPagination.positionOf(app.carListSize()));
+        size.setMinimumHeight(dp(48));
+        size.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff00aff0));
+        size.setThumbTintList(android.content.res.ColorStateList.valueOf(0xff00aff0));
+        if (Build.VERSION.SDK_INT >= 30) size.setStateDescription(listSizeText(app.carListSize()));
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int position, boolean fromUser) {
+                int songs = CatalogPagination.sizeAt(position);
+                app.saveCarListSize(songs);
+                sizeLabel.setText("List size: " + listSizeText(songs));
+                if (Build.VERSION.SDK_INT >= 30) bar.setStateDescription(listSizeText(songs));
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        addSettingsRow(content,size);
         TextView help = new TextView(this);
-        help.setText("When this is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.");
+        help.setText("List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens, without Previous and Next buttons. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.");
         help.setTextColor(0xffaeb9c4);
         help.setTextSize(15);
         help.setPadding(dp(4),dp(6),dp(4),dp(4));
@@ -681,59 +723,47 @@ public final class MainActivity extends Activity {
     }
 
     AlertDialog settings() {
-        String[] entries = {"Spotify home", "uBlock Origin settings", "Background playback", "Spotify app conflict", "Audio quality", "About OnlyFy", "Check for updates", "Automatically check for updates", "Open Spotify links", "Android Auto", "Free up space", "Reload player"};
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20),dp(12),dp(20),dp(8));
         ScrollView scroll = new ScrollView(this); scroll.addView(content);
         AlertDialog menu = new OnlyFyDialog.Builder(this).setTitle("More settings")
             .setView(scroll).setPositiveButton("Done",null).create();
-        java.util.function.IntConsumer action = which -> {
-            if (which < 2 && !app.ready) {
-                Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (which == 0) app.session.loadUri("https://open.spotify.com/");
-            if (which == 1) showExtension("ublock");
-            if (which == 2) new OnlyFyDialog.Builder(this).setTitle("Background playback")
-                .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")
-                .setPositiveButton("App settings", (x,w) -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))))
-                .setNegativeButton("Close", null).show();
-            if (which == 3) openSpotifyAppSettings();
-            if (which == 4) new OnlyFyDialog.Builder(this).setTitle("Spotify audio quality")
-                .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
-                .setPositiveButton("Close", null).show();
-            if (which == 6) updates.check(true);
-            if (which == 7) updates.preferences();
-            if (which == 8) openLinkSettings();
-            if (which == 10) StorageMaintenance.manual(app, this);
-            if (which == 11) new OnlyFyDialog.Builder(this).setTitle("Reload player?")
-                .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
-                .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
-                .setNegativeButton("Cancel",null).show();
-            if (which == 9) androidAutoSettings();
-            if (which == 5) new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
-                .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Turn on Beta updates in More settings to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
-                .setPositiveButton("Close", null).show();
-        };
-        for (int i=0; i<entries.length; i++) {
-            final int index = i;
-            Button row = new Button(this); row.setText(entries[i]); styleSettingsButton(row,false);
+        java.util.function.BiConsumer<String,Runnable> entry = (name, action) -> {
+            Button row = new Button(this); row.setText(name); styleSettingsButton(row,false);
             row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); row.setPadding(dp(14),0,dp(14),0);
-            row.setOnClickListener(v -> { menu.dismiss(); action.accept(index); });
+            row.setOnClickListener(v -> { menu.dismiss(); action.run(); });
             addSettingsRow(content,row);
-        }
-        Switch layout = settingsSwitch("Mobile layout","onlyfy-layout",app.savedMobileLayout());
-        addSettingsRow(content,layout);
+        };
+        entry.accept("uBlock Origin settings", () -> {
+            if (app.ready) showExtension("ublock");
+            else Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
+        });
+        entry.accept("Background playback", () -> new OnlyFyDialog.Builder(this).setTitle("Background playback")
+            .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")
+            .setPositiveButton("App settings", (x,w) -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))))
+            .setNegativeButton("Close", null).show());
+        entry.accept("Spotify app conflict", this::showSpotifyConflict);
+        entry.accept("Audio quality", () -> new OnlyFyDialog.Builder(this).setTitle("Spotify audio quality")
+            .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
+            .setPositiveButton("Close", null).show());
+        entry.accept("About OnlyFy", () -> new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
+            .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Turn on Beta updates in More settings to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+            .setPositiveButton("Close", null).show());
+        entry.accept("Free up space", () -> StorageMaintenance.manual(app, this));
+        entry.accept("Reload player", () -> new OnlyFyDialog.Builder(this).setTitle("Reload player?")
+            .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
+            .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
+            .setNegativeButton("Cancel",null).show());
+        Switch animation = settingsSwitch("Player animation","onlyfy-player-animation",app.playerAnimation());
+        animation.setOnCheckedChangeListener((button, checked) -> {
+            app.savePlayerAnimation(checked);
+            app.phoneUi.sendPlayerAnimation();
+        });
+        addSettingsRow(content,animation);
         Switch betas = settingsSwitch("Beta updates","onlyfy-beta-updates",updates.betaUpdatesEnabled());
         betas.setOnCheckedChangeListener((button, checked) -> updates.setBetaUpdates(checked));
         addSettingsRow(content,betas);
-        // Changing the layout reloads the page, so do it once, when the menu closes.
-        menu.setOnDismissListener(d -> {
-            if (layout.isChecked() == app.savedMobileLayout()) return;
-            app.saveMobileLayout(layout.isChecked());
-            app.phoneUi.changeLayout(layout.isChecked());
-        });
         Switch yeatFy = new Switch(this);
         yeatFy.setTag("onlyfy-yeat-fy");
         yeatFy.setText(R.string.yeatify_name);
@@ -746,15 +776,32 @@ public final class MainActivity extends Activity {
     }
 
 
+    private boolean spotifyInstalled() {
+        try {
+            getPackageManager().getPackageInfo("com.spotify.music", 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException notInstalled) {
+            return false;
+        }
+    }
+
+    /** Explains the conflict first. Without the Spotify app, its settings screen would close at once. */
+    void showSpotifyConflict() {
+        OnlyFyDialog.Builder dialog = new OnlyFyDialog.Builder(this).setTitle("Spotify app conflict");
+        if (!spotifyInstalled())
+            dialog.setMessage("The official Spotify app is not installed on this phone, so it cannot interrupt OnlyFy. There is nothing to fix.")
+                .setPositiveButton("Close", null).show();
+        else
+            dialog.setMessage("The official Spotify app is installed. If it is open in the background, it can take over playback and stop the music in OnlyFy.\n\nTo stop it, open its settings, tap Force stop, then return to OnlyFy. Android does not let OnlyFy do this for you.")
+                .setPositiveButton("Open Spotify app settings", (d, w) -> openSpotifyAppSettings())
+                .setNegativeButton("Close", null).show();
+    }
+
     void showSpotifyConflictWarning() {
         if (isFinishing() || isDestroyed() || !phoneVisible) return;
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean("spotify_conflict_notice_shown", false)) return;
-        try {
-            getPackageManager().getPackageInfo("com.spotify.music", 0);
-        } catch (PackageManager.NameNotFoundException notInstalled) {
-            return;
-        }
+        if (!spotifyInstalled()) return;
         prefs.edit().putBoolean("spotify_conflict_notice_shown", true).apply();
         new OnlyFyDialog.Builder(this)
             .setTitle("Spotify app may interrupt playback")

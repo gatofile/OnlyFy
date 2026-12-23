@@ -105,19 +105,21 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(()->betas.setChecked(false));
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
         FyApp settingsApp = (FyApp)activity.getApplication();
-        android.widget.Switch mobile = moreContent.findViewWithTag("onlyfy-layout");
-        boolean startLayout = settingsApp.savedMobileLayout();
-        check(mobile != null && mobile.isChecked() == startLayout, "Mobile layout switch does not reflect the current layout");
-        runOnMainSync(() -> { mobile.setChecked(!startLayout); more[0].dismiss(); });
+        for (String moved : new String[]{"onlyfy-layout", "onlyfy-automatic", "onlyfy-android-auto", "onlyfy-links", "onlyfy-check"})
+            check(moreContent.findViewWithTag(moved) == null, moved + " should only be in OnlyFy settings");
+        for (String gone : new String[]{"Spotify home", "Check for updates", "Automatically check for updates", "Android Auto", "Open Spotify links", "Mobile layout"})
+            check(rows(more[0], gone).isEmpty(), gone + " should no longer be in More settings");
+        android.widget.Switch animation = moreContent.findViewWithTag("onlyfy-player-animation");
+        check(animation != null && animation.isChecked() && settingsApp.playerAnimation(), "Player animation should default on");
+        runOnMainSync(() -> animation.setChecked(false));
+        check(!settingsApp.playerAnimation(), "Turning the player animation off was not persisted");
+        runOnMainSync(() -> { animation.setChecked(true); rows(more[0], "Spotify app conflict").get(0).performClick(); });
+        check(settingsApp.playerAnimation(), "Turning the player animation on was not persisted");
         waitForIdleSync();
-        check(settingsApp.savedMobileLayout() != startLayout, "Mobile layout was not saved from More settings");
-        runOnMainSync(() -> more[0] = activity.settings());
-        waitForIdleSync();
-        android.widget.Switch restored = more[0].getWindow().getDecorView().findViewWithTag("onlyfy-layout");
-        check(restored.isChecked() != startLayout, "Reopened More settings shows the old layout");
-        runOnMainSync(() -> { restored.setChecked(startLayout); more[0].dismiss(); });
-        waitForIdleSync();
-        check(settingsApp.savedMobileLayout() == startLayout, "Mobile layout could not be changed back");
+        check(!more[0].isShowing(), "The conflict entry did not leave More settings");
+        await(() -> !activity.hasWindowFocus(), "Spotify app conflict did not show anything");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        await(activity::hasWindowFocus, "The conflict message did not close");
         android.app.AlertDialog[] auto = new android.app.AlertDialog[1];
         runOnMainSync(() -> auto[0] = activity.androidAutoSettings());
         waitForIdleSync();
@@ -127,11 +129,24 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(settingsApp.closeAfterCar(),"Closing after Android Auto was not persisted");
         runOnMainSync(()->afterCar.setChecked(false));
         check(!settingsApp.closeAfterCar(),"Closing after Android Auto could not be turned off");
+        android.widget.SeekBar listSize = auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-list-size");
+        TextView listSizeText = auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-list-size-text");
+        check(listSize != null && settingsApp.carListSize() == 20 && listSizeText.getText().toString().contains("20 songs"),
+            "Android Auto lists should start at 20 songs");
+        runOnMainSync(() -> listSize.setProgress(0));
+        check(settingsApp.carListSize() == 10, "The smallest list size should be 10");
+        runOnMainSync(() -> listSize.setProgress(listSize.getMax() - 1));
+        check(settingsApp.carListSize() == 100, "The largest paged list size should be 100");
+        runOnMainSync(() -> listSize.setProgress(listSize.getMax()));
+        check(settingsApp.carListSize() == CatalogPagination.WHOLE_LIST && listSizeText.getText().toString().contains("Infinite"),
+            "The last list size should be the whole list");
+        runOnMainSync(() -> listSize.setProgress(CatalogPagination.positionOf(20)));
+        check(settingsApp.carListSize() == 20, "The list size could not be changed back");
         runOnMainSync(() -> { auto[0].dismiss(); dialog[0] = activity.showOnlyFySettings(true,layout::set); });
         waitForIdleSync();
         View content = dialog[0].getWindow().getDecorView();
         android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
-        for (String moved : new String[]{"onlyfy-layout", "onlyfy-beta-updates", "onlyfy-close-after-car", "onlyfy-links"})
+        for (String moved : new String[]{"onlyfy-beta-updates", "onlyfy-close-after-car", "onlyfy-player-animation"})
             check(content.findViewWithTag(moved) == null, moved + " should no longer be in OnlyFy settings");
         TextView version = content.findViewWithTag("onlyfy-version");
 
@@ -143,11 +158,23 @@ public final class SmokeInstrumentation extends Instrumentation {
         TextView support = content.findViewWithTag("onlyfy-kofi");
         check(support != null && support.hasOnClickListeners() && "https://ko-fi.com/gatofile".equals(MainActivity.KOFI),
             "Settings should offer the Ko-fi link");
+        android.widget.Switch mobile = content.findViewWithTag("onlyfy-layout");
+        check(mobile != null && mobile.isChecked(), "Mobile layout switch does not reflect the current layout");
+        check(content.findViewWithTag("onlyfy-android-auto") != null && content.findViewWithTag("onlyfy-links") != null,
+            "Android Auto and Configure links should be in OnlyFy settings");
         runOnMainSync(() -> automatic.setChecked(true));
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
         runOnMainSync(() -> { automatic.setChecked(false); dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); });
         waitForIdleSync();
         check(layout.get() && !activity.updates.automaticUpdatesEnabled(), "Settings did not persist selected state");
+        runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            ((android.widget.Switch)dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-layout")).setChecked(false);
+            dialog[0].dismiss();
+        });
+        waitForIdleSync();
+        check(!layout.get(), "Mobile layout was not changed from OnlyFy settings");
         runOnMainSync(() -> { activity.updates.pause(); activity.updates.resume(); });
         check(!activity.updates.hasStartedCheck(), "Resuming with automatic updates off initiated a check");
         runOnMainSync(() -> more[0] = activity.settings());
@@ -165,18 +192,22 @@ public final class SmokeInstrumentation extends Instrumentation {
         }
         checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
         checkOnlyFyCarServices(activity);
-        runOnMainSync(() -> more[0] = activity.settings());
+        runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
         waitForIdleSync();
-        java.util.ArrayList<View> linkRows = new java.util.ArrayList<>();
-        more[0].getWindow().getDecorView().findViewsWithText(linkRows, "Open Spotify links", View.FIND_VIEWS_WITH_TEXT);
-        check(linkRows.size() == 1, "More settings should offer Open Spotify links once");
-        runOnMainSync(() -> linkRows.get(0).performClick());
+        runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-links").performClick());
         waitForIdleSync();
-        check(activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing(), "Open Spotify links did not open setup");
+        check(activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing(), "Configure links did not open setup");
         runOnMainSync(() -> { activity.linkSetupDialog.dismiss(); dialog[0] = activity.showOnlyFySettings(true,layout::set); });
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-check").performClick());
         await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
+    }
+
+    private static java.util.ArrayList<View> rows(android.app.AlertDialog dialog, String text) {
+        java.util.ArrayList<View> found = new java.util.ArrayList<>();
+        dialog.getWindow().getDecorView().findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT);
+        found.removeIf(view -> !text.contentEquals(((TextView)view).getText()));
+        return found;
     }
 
     private void checkLauncherBrand(MainActivity activity, String label, String alias) {
@@ -663,10 +694,10 @@ public final class SmokeInstrumentation extends Instrumentation {
                     await(() -> searchResult.get() != null,"Next playlist batch did not return");
                 }
             }
-            // The car reads a playlist in pages of 20 songs.
+            // The car reads a playlist in pages of the chosen size, 20 songs by default.
             searchResult.set(null);
             runOnMainSync(() -> app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",null,
-                CatalogPagination.DETAIL_BATCH,searchResult::set));
+                CatalogPagination.DEFAULT_PAGE,searchResult::set));
             var whole = new java.util.ArrayList<String>();
             for (int request = 0; request < 25; request++) {
                 await(() -> searchResult.get() != null,"Whole playlist batch did not return");
@@ -678,7 +709,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 if (cursor == null) break;
                 searchResult.set(null);
                 runOnMainSync(() -> app.carBrowse.requestNextPage("/playlist/batchfixture",cursor,
-                    CatalogPagination.DETAIL_BATCH,searchResult::set));
+                    CatalogPagination.DEFAULT_PAGE,searchResult::set));
             }
             check(whole.size() == 420,"Expected all 420 tracks, got " + whole.size());
             for (int i = 0; i < 420; i++)

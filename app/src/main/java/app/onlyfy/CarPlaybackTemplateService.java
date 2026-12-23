@@ -277,6 +277,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
         static final long COVER_WAIT_MS=8_000L, LOAD_RETRY_MS=1_000L;
         static final int LOAD_ATTEMPTS=3;
         int failedLoads, preparedPage;
+        // Read when a list opens, so changing the setting never moves a list already on screen.
+        int pageSize=CatalogPagination.DEFAULT_PAGE;
         int pageRevision;
         final CatalogPagination.ScrollActivity scrollActivity = new CatalogPagination.ScrollActivity();
         boolean refreshPending, headerPending;
@@ -475,7 +477,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             int token=generation;
             // A page can arrive in parts; ask only for the songs it still misses.
             int tracks=tabs?CatalogPagination.DEFAULT_BATCH:
-                Math.max(1,preparedPage+CatalogPagination.DETAIL_BATCH-catalogRows().size());
+                Math.max(1,preparedPage+pageSize-catalogRows().size());
             loadingMore=true;
             session.app.carBrowse.requestNextPage(target,cursor,tracks,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
@@ -519,7 +521,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
          * Nothing else is read until Next songs is tapped, so the car is left alone while scrolling. */
         private void prepareList(int token,boolean progress){
             if(!preparingList)return;
-            if(nextCursor!=null&&catalogRows().size()<preparedPage+CatalogPagination.DETAIL_BATCH){
+            if(nextCursor!=null&&catalogRows().size()<preparedPage+pageSize){
                 if(progress){
                     loadMoreSongs();
                     if(loadingMore)return;
@@ -573,7 +575,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             List<Uri> covers=new ArrayList<>();
             List<MediaBrowser.MediaItem> rows=catalogRows();
             for(MediaBrowser.MediaItem item:rows.subList(Math.min(start,rows.size()),
-                Math.min(start+CatalogPagination.DETAIL_BATCH,rows.size())))
+                Math.min(start+pageSize,rows.size())))
                 if(item.getDescription().getIconUri()!=null)covers.add(item.getDescription().getIconUri());
             CarArtworkProvider.prefetch(session.app,covers,COVER_WAIT_MS,session.ui,ready);
         }
@@ -631,8 +633,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
             nextCursor=null;loadingMore=false;preparingList=false;failedLoads=0;preparedPage=0;resetPages();
             items=Collections.emptyList();
             loading=true;failed=false;loaded=true;artistReady=false;
+            pageSize=session.app.carListSize();
             session.app.carBrowse.requestLatestBrowse(search?"searchBrowse":"browse",wanted,browseSource,
-                tabs?CatalogPagination.DEFAULT_BATCH:CatalogPagination.DETAIL_BATCH,response->{
+                tabs?CatalogPagination.DEFAULT_BATCH:pageSize,response->{
                 session.ui.post(()->{
                     if(destroyed||session.closed||token!=generation)return;
                     boolean ok=response!=null&&response.optBoolean("ok");
@@ -786,7 +789,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 int available=display.size()-start;
                 boolean hasCursor=nextCursor!=null;
                 CatalogPagination.Window window=tabs?CatalogPagination.window(available,budget,hasCursor,loadMoreFailed):
-                    CatalogPagination.page(available,budget,hasCursor,loadMoreFailed);
+                    CatalogPagination.page(available,budget,hasCursor,loadMoreFailed,pageSize);
                 int count=window.tracks();
                 int end=start+count;
                 boolean hasNextPage=window.hasNextPage();

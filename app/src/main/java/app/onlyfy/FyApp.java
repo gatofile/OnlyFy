@@ -40,6 +40,11 @@ public final class FyApp extends Application {
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
     boolean closeAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("close_after_car",false);}
     void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("close_after_car",close).apply();}
+    /** Songs per page in Android Auto lists, or CatalogPagination.WHOLE_LIST. */
+    int carListSize(){return CatalogPagination.pageSize(getSharedPreferences("onlyfy",MODE_PRIVATE).getInt("car_list_size",CatalogPagination.DEFAULT_PAGE));}
+    void saveCarListSize(int songs){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putInt("car_list_size",CatalogPagination.pageSize(songs)).apply();}
+    boolean playerAnimation(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("player_animation",true);}
+    void savePlayerAnimation(boolean animate){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("player_animation",animate).apply();}
     // Long enough for a wireless connection that drops and returns at once.
     private static final long CAR_END_GRACE_MS=5_000L;
     private final CarSessionEnd carSession=new CarSessionEnd();

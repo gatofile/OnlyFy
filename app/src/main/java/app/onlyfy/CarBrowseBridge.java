@@ -258,7 +258,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             if(interactiveBrowse){
                 message.put("refresh",true);
                 if("browse".equals(action)||"browsePage".equals(action))
-                    message.put("trackBatchSize",Math.max(1,Math.min(tracks,CatalogPagination.DEFAULT_BATCH)));
+                    message.put("trackBatchSize",Math.max(1,Math.min(tracks,CatalogPagination.MAX_BATCH)));
             }
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"playList".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){

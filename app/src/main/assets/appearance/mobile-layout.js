@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.34b";
+  const APP_VERSION = "1.5.49.35b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -886,6 +886,7 @@
   let coverTrigger = null;
   let playerMetadata = {};
   let expandedPlayer = null;
+  let playerAnimation = true;
   let expandRequest = null;
   let phoneSurface = !browser.runtime?.connectNative;
   let nativeNowPlayingOpen = false;
@@ -941,9 +942,78 @@
     openExpandedPlayer();
   }
 
+  // Remember where the small player and its cover sit, measured from the bottom
+  // of the screen, so closing still lands there after a rotation.
+  function smallPlayerPosition(player, image) {
+    const bar = player.getBoundingClientRect(), cover = image.getBoundingClientRect();
+    if (!bar.height || !cover.width) return null;
+    return {bar:innerHeight-bar.top, cover:innerHeight-cover.top, left:cover.left, width:cover.width};
+  }
+
+  // The full player rises out of the small one while its cover grows from the
+  // small cover's place. Both use the same timing, so their movements add up.
+  function movePlayer(opening) {
+    const {player,art,feature,origin} = expandedPlayer;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!playerAnimation || !origin || still || document.hidden || typeof player.animate !== "function") return [];
+    const rise = Math.max(0,innerHeight-origin.bar);
+    const place = art.getBoundingClientRect();
+    const timing = {fill:"both",duration:opening ? 380 : 280,
+      easing:opening ? "cubic-bezier(.2,.8,.2,1)" : "cubic-bezier(.4,0,.2,1)"};
+    const run = (el,frames,options=timing)=>
+      el.animate(opening ? frames : [...frames].reverse(),options);
+    const motions = [run(player,[{translate:"0 " + rise + "px"},{translate:"0 0"}])];
+    if (place.width) {
+      const x = origin.left-place.left, y = innerHeight-origin.cover-rise-place.top;
+      motions.push(run(art,[
+        {transformOrigin:"0 0",transform:`translate(${x}px,${y}px) scale(${origin.width/place.width})`},
+        {transformOrigin:"0 0",transform:"none"}
+      ]));
+    }
+    for (const el of [...player.children,...feature.children]) {
+      if (el !== feature && el !== art) motions.push(run(el,[{opacity:0},{opacity:1}]));
+    }
+    return motions;
+  }
+
+  function stopPlayerMotion(state) {
+    clearTimeout(state.motionTimer);
+    const motions = state.motions;
+    state.motions = [];
+    motions.forEach(motion=>motion.cancel());
+  }
+
+  /** Run once the movement ends, even if the page is hidden halfway through. */
+  function afterPlayerMotion(state, done) {
+    clearTimeout(state.motionTimer);
+    const finish = ()=>{ if (expandedPlayer === state && state.motions.length) done(); };
+    state.motions[0].onfinish = finish;
+    state.motionTimer = setTimeout(finish,600);
+  }
+
   function closeExpandedPlayer(restoreFocus = true) {
     if (!expandedPlayer) return;
+    // Navigation and other panes replace the player at once. Only leaving it
+    // for the small player is animated.
+    if (restoreFocus) {
+      const state = expandedPlayer;
+      if (state.closing) return;
+      if (state.motions.length && playerAnimation) state.motions.forEach(motion=>motion.reverse());
+      else state.motions = movePlayer(false);
+      if (state.motions.length) {
+        state.closing = true;
+        playerSongFallback?.remove();
+        afterPlayerMotion(state,()=>finishClosingPlayer(true));
+        syncPhoneMenuState();
+        return;
+      }
+    }
+    finishClosingPlayer(restoreFocus);
+  }
+
+  function finishClosingPlayer(restoreFocus) {
     const {player,header,feature} = expandedPlayer;
+    stopPlayerMotion(expandedPlayer);
     playerSongFallback?.remove();
     lowerMenu(player,expandedPlayer);
     player.removeAttribute("data-onlyfy-now-playing");
@@ -991,8 +1061,9 @@
       }
     });
     feature.append(art,title);
+    const origin = enabled ? smallPlayerPosition(player,image) : null;
     player.prepend(header,feature);
-    expandedPlayer = {player,header,art,feature,title};
+    expandedPlayer = {player,header,art,feature,title,origin,motions:[],closing:false};
     document.documentElement.classList.add("onlyfy-mobile-layout");
     syncViewport();
     syncExpandedTitle();
@@ -1001,6 +1072,9 @@
     syncPlayerSongMenu(player);
     liftMenu(player,expandedPlayer);
     close.focus({preventScroll:true});
+    const state = expandedPlayer;
+    state.motions = movePlayer(true);
+    if (state.motions.length) afterPlayerMotion(state,()=>stopPlayerMotion(state));
     syncPhoneMenuState();
   }
 
@@ -1617,13 +1691,18 @@
 
   function hideDesktopAppActions() {
     const label = /^(?:open in (?:the )?desktop app|abrir n[oa] (?:aplicativo|aplicação)(?: (?:para|de))? (?:computador|desktop))$/i;
+    const download = /^(?:download|install app|transferir|descarregar|baixar|instalar (?:a )?(?:app|aplicação|aplicativo))$/i;
     const surfaces = MENU_SELECTOR + ',[data-testid="user-widget-dropdown"]';
     const actions = 'button,a[href],' + MENU_ITEM;
     for (const surface of document.querySelectorAll(surfaces)) {
+      // Only the profile menu offers Spotify's own app; song menus stay as they are.
+      const profile = !!surface.querySelector("#" + ITEM_ID + ',[data-testid="user-widget-dropdown-logout"]') ||
+        !!surface.closest('[data-testid="user-widget-dropdown"]');
       for (const action of surface.querySelectorAll(actions)) {
-        const hidden = action.matches('[data-testid*="open-in-desktop" i]') ||
-          [action.getAttribute("aria-label"),action.title,action.textContent]
-            .some(text=>label.test(normalized(text)));
+        const names = [action.getAttribute("aria-label"),action.title,action.textContent].map(normalized);
+        const hidden = action.matches('[data-testid*="open-in-desktop" i]') || names.some(text=>label.test(text)) ||
+          profile && action.id !== ITEM_ID &&
+            (/\/download\/?(?:[?#]|$)/i.test(action.getAttribute("href") || "") || names.some(text=>download.test(text)));
         const row = action.closest("li");
         const target = row && surface.contains(row) && row.querySelectorAll(actions).length === 1 ? row : action;
         target.toggleAttribute("data-onlyfy-open-in-desktop",hidden);
@@ -1974,7 +2053,7 @@
         }
       };
     }
-    if (expandedPlayer) return ()=>closeExpandedPlayer();
+    if (expandedPlayer && !expandedPlayer.closing) return ()=>closeExpandedPlayer();
     if (libraryOpen) return ()=>showLibrary(false);
     const player = document.querySelector(PLAYER);
     const selected = player && Object.values(PLAYER_BUTTONS)
@@ -2078,6 +2157,7 @@
           }
           scheduleScan();
         }
+        if (message?.type === "playerAnimation") playerAnimation = message.enabled !== false;
         if (message?.type === "layout") {
           changeLayout(message.mobile === true);
         } else if (message?.type === "back") {

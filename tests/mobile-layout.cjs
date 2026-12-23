@@ -1,6 +1,11 @@
 // Synthetic signed-in controls. Run with playwright-core and CHROME=/path/to/chrome.
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
+// The full player is open and its opening movement is over.
+const playerSettled = async page => {
+  await page.locator('[data-onlyfy-now-playing]').waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing]').getAnimations({subtree:true}).length===0);
+};
 const dir = 'app/src/main/assets/appearance/';
 const fixture = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=1000">
 <style>
@@ -395,7 +400,7 @@ async function test(browser) {
         assert.equal(await page.locator('[data-onlyfy-now-playing]').count(),0);
         await page.getByRole('button',{name:'Open Now Playing'}).tap();
         const expanded=page.locator('[data-onlyfy-now-playing]');
-        await expanded.waitFor();
+        await playerSettled(page);
         assert.ok(await expanded.evaluate(el=>{
           const art=el.querySelector('[data-onlyfy-now-playing-art]').getBoundingClientRect();
           const controls=el.querySelector('[data-testid="player-controls"]').getBoundingClientRect();
@@ -696,7 +701,7 @@ async function test(browser) {
   assert.equal(await expanded.count(),0);
   const nativeTitle=page.locator('#track [data-testid="context-item-link"]');
   await nativeTitle.tap();
-  await expanded.waitFor();
+  await playerSettled(page);
   const back=expanded.getByRole('button',{name:'Close Now Playing'});
   assert.equal(await back.textContent(),'');
   assert.equal(await back.evaluate(el=>getComputedStyle(el,'::before').borderLeftWidth),'3px');
@@ -1151,8 +1156,8 @@ async function testNativeNowPlaying(browser) {
         search.style.cssText = 'width:48px;height:48px';
       }
       document.body.insertAdjacentHTML('beforeend',`
-        <ul role="menu" id="track-options"><li id="desktop-track"><button>Open in desktop app</button></li><li><button id="save-track">Save song</button></li></ul>
-        <div data-testid="user-widget-dropdown"><button id="desktop-account" aria-label="Open in desktop app">App</button><button id="account-setting">Settings</button></div>
+        <ul role="menu" id="track-options"><li id="desktop-track"><button>Open in desktop app</button></li><li><button id="save-track">Save song</button></li><li><button id="track-download">Download</button></li></ul>
+        <div data-testid="user-widget-dropdown"><button id="desktop-account" aria-label="Open in desktop app">App</button><a id="account-download" href="https://www.spotify.com/download" role="menuitem">Download<svg></svg></a><button id="account-setting">Settings</button></div>
         <div data-testid="context-menu"><a href="spotify:track:abc" id="desktop-other">Abrir na aplicação para computador</a><a href="/track/abc" id="view-track">Go to song</a></div>
       `);
     },mobile);
@@ -1170,8 +1175,8 @@ async function testNativeNowPlaying(browser) {
     assert.equal(await native.isVisible(),false);
     assert.equal(await custom.count(),0,'The private car browser must not switch to the phone player');
     await page.evaluate(()=>window.phoneMessage({phoneSurface:true}));
-    for (const id of ['desktop-track','desktop-account','desktop-other']) await page.locator('#'+id).waitFor({state:'hidden'});
-    for (const id of ['save-track','account-setting','view-track']) assert.ok(await page.locator('#'+id).isVisible());
+    for (const id of ['desktop-track','desktop-account','desktop-other','account-download']) await page.locator('#'+id).waitFor({state:'hidden'});
+    for (const id of ['save-track','track-download','account-setting','view-track']) assert.ok(await page.locator('#'+id).isVisible());
     await page.evaluate(()=>{
       for (const id of ['track-options','account-setting','view-track']) {
         const el = document.getElementById(id);
@@ -1191,7 +1196,7 @@ async function testNativeNowPlaying(browser) {
     await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').hidden = true);
     await page.waitForTimeout(150);
     await page.evaluate(()=>document.querySelector('[data-testid="NPV_Panel_OpenDiv"]').hidden = false);
-    await custom.waitFor();
+    await playerSettled(page);
     assert.equal(await native.isVisible(),false);
     if (mobile) {
       await page.evaluate(()=>{
@@ -1279,6 +1284,124 @@ async function testNativeNowPlaying(browser) {
     await page.close();
   }
   console.log('PASS: Spotify Now Playing redirects to the custom player in both phone layouts and stays closed in the car browser.');
+}
+
+async function testPlayerAnimation(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(4000);
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:fixture}));
+  await page.goto('https://open.spotify.com/');
+  await page.evaluate(()=>{
+    window.browser = {
+      storage:{local:{get:async()=>({onlyfyMobileLayout:true})}},
+      runtime:{connectNative:()=>({
+        onMessage:{addListener:callback=>window.phoneMessage=callback},
+        onDisconnect:{addListener:()=>{}},
+        postMessage:message=>{ if ('menuOpen' in message) window.menuOpen = message.menuOpen; }
+      })}
+    };
+    window.prompt = () => null;
+    // A square picture makes the cover visible in screenshots.
+    document.querySelector('#art').src = 'data:image/svg+xml,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#e0527a"/><circle cx="150" cy="150" r="90" fill="#fff"/></svg>');
+    // Hold every movement at its start so each stage can be measured.
+    const animate = Element.prototype.animate;
+    window.motions = [];
+    Element.prototype.animate = function(...args) {
+      const motion = animate.apply(this,args);
+      if (window.hold) motion.pause();
+      window.motions.push(motion);
+      return motion;
+    };
+    window.at = part => window.motions.forEach(motion=>{ motion.currentTime = motion.effect.getTiming().duration * part; });
+  });
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  const open = page.getByRole('button',{name:'Open Now Playing'});
+  const player = page.locator('[data-onlyfy-now-playing]');
+  const art = page.locator('[data-onlyfy-now-playing-art]');
+  await open.waitFor();
+  const small = await page.locator('#art').boundingBox();
+  const bar = await page.locator('[data-testid="now-playing-bar"]').boundingBox();
+  const near = (a,b,message)=>assert.ok(Math.abs(a-b)<2,message + ': ' + a + ' instead of ' + b);
+  const atSmallPlayer = async when => {
+    const cover = await art.boundingBox();
+    for (const side of ['x','y','width']) near(cover[side],small[side],'Cover ' + side + ' ' + when);
+    near((await player.boundingBox()).y,bar.y,'Player top ' + when);
+  };
+  const shot = async name => { if (process.env.SHOTS) await page.screenshot({path:'phone-screens/player-' + name + '.png'}); };
+
+  await page.evaluate(()=>{ window.hold = true; });
+  await open.tap();
+  await player.waitFor();
+  await atSmallPlayer('when opening starts');
+  let previous = await art.boundingBox();
+  for (const part of [.1,.25,.5]) {
+    await page.evaluate(part=>window.at(part),part);
+    const now = await art.boundingBox();
+    assert.ok(now.width>previous.width && now.y<previous.y+2,'The cover should grow and rise while opening');
+    assert.ok(now.y>=(await player.boundingBox()).y,'The cover left the player');
+    await shot('open-' + part);
+    previous = now;
+  }
+  await page.evaluate(()=>window.motions.forEach(motion=>motion.finish()));
+  await playerSettled(page);
+  await shot('open-1');
+  const full = await art.boundingBox();
+  assert.ok(full.width>390*.7 && (await player.boundingBox()).y===0);
+  assert.equal(await player.evaluate(el=>getComputedStyle(el).translate),'none');
+
+  // Back closes it; the app is told at once, so another Back is not swallowed.
+  await page.waitForFunction(()=>window.menuOpen===true);
+  await page.evaluate(()=>{ window.motions = []; window.phoneMessage({type:'back'}); });
+  await page.waitForFunction(()=>window.menuOpen===false);
+  assert.equal(await player.count(),1);
+  for (const side of ['x','y','width']) near((await art.boundingBox())[side],full[side],'Cover ' + side + ' when closing starts');
+  await page.evaluate(()=>window.at(.5));
+  await shot('close-0.5');
+  await page.evaluate(()=>window.at(.999));
+  await atSmallPlayer('when closing ends');
+  await page.evaluate(()=>{ window.hold = false; window.motions.forEach(motion=>motion.finish()); });
+  await player.waitFor({state:'detached'});
+  assert.deepEqual(await page.locator('[data-testid="now-playing-bar"]').boundingBox(),bar);
+  assert.equal(await open.getAttribute('aria-expanded'),'false');
+
+  // Closing halfway through opening turns around instead of jumping.
+  await page.evaluate(()=>{ window.hold = true; window.motions = []; });
+  await open.tap();
+  await player.waitFor();
+  await page.evaluate(()=>{ window.at(.3); window.hold = false; });
+  const halfway = await art.boundingBox();
+  await page.evaluate(()=>{ window.phoneMessage({type:'back'}); window.motions.forEach(motion=>motion.pause()); });
+  assert.ok((await art.boundingBox()).width<=halfway.width+1,'Closing early made the cover jump');
+  assert.equal(await page.evaluate(()=>window.motions.length),await page.evaluate(()=>new Set(window.motions).size));
+  await page.evaluate(()=>window.motions.forEach(motion=>motion.play()));
+  await player.waitFor({state:'detached'});
+
+  // A page hidden during the movement must still finish closing.
+  await open.tap();
+  await playerSettled(page);
+  await page.evaluate(()=>{ window.hold = true; window.phoneMessage({type:'back'}); });
+  await player.waitFor({state:'detached'});
+  await page.evaluate(()=>{ window.hold = false; });
+
+  // The switch in More settings, and Android's own setting, turn it off.
+  const instant = async message => {
+    await page.evaluate(()=>{ window.motions = []; });
+    await open.tap();
+    await player.waitFor();
+    assert.ok((await art.boundingBox()).width>390*.7,message);
+    await page.evaluate(()=>window.phoneMessage({type:'back'}));
+    assert.equal(await player.count(),0,message);
+    assert.equal(await page.evaluate(()=>window.motions.length),0,message);
+  };
+  await page.evaluate(()=>window.phoneMessage({type:'playerAnimation',enabled:false}));
+  await instant('The player moved with the animation switched off');
+  await page.evaluate(()=>window.phoneMessage({type:'playerAnimation',enabled:true}));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await instant('The player moved although animations are reduced');
+  await page.close();
+  console.log('PASS: the player opens from and closes to its small cover, turns around, and can be switched off.');
 }
 
 async function testSearchVisibility(browser) {
@@ -1547,5 +1670,5 @@ async function testOnboardingClutter(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await test(browser); } finally { await browser.close(); }
 })();

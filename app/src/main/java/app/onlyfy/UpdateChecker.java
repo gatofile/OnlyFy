@@ -104,13 +104,6 @@ final class UpdateChecker {
         }
     }
     boolean hasStartedCheck() { return lastAttempt>=0; }
-    void preferences() {
-        dialog=new OnlyFyDialog.Builder(activity).setTitle("Automatically check for updates")
-            .setSingleChoiceItems(new String[]{"Off","On"},automaticUpdatesEnabled()?1:0,(d,index)->{
-                setAutomaticUpdates(index==1);
-                d.dismiss();
-            }).setNegativeButton("Cancel",null).show();
-    }
     void pause() { foreground=false; dismissDownloadProgress(); }
     void close() {
         closed=true;

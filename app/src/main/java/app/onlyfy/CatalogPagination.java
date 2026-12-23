@@ -3,11 +3,33 @@ package app.onlyfy;
 /** Android Auto reports the end of the visible range as an exclusive index. */
 final class CatalogPagination {
     static final int DEFAULT_BATCH = 50;
+    /** The most songs the page reads for one request. */
+    static final int MAX_BATCH = 200;
     // A playlist or album shows this many songs at a time, between Previous songs
-    // and Next songs, and reads only the page that was asked for.
-    static final int DETAIL_BATCH = 20;
+    // and Next songs. The person can choose another size, or the whole list.
+    static final int DEFAULT_PAGE = 20, MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;
+    /** Stands for the whole list; far above any list, but safe to add to an index. */
+    static final int WHOLE_LIST = 1_000_000;
 
     private CatalogPagination() {}
+
+    /** A size this app offers: 10 to 100 in steps of 5, or the whole list. */
+    static int pageSize(int wanted) {
+        if (wanted >= WHOLE_LIST) return WHOLE_LIST;
+        int size = Math.max(MIN_PAGE, Math.min(MAX_PAGE, wanted));
+        return MIN_PAGE + Math.round((size - MIN_PAGE) / (float) PAGE_STEP) * PAGE_STEP;
+    }
+
+    /** Positions on the size slider: every step, then the whole list. */
+    static final int LAST_POSITION = (MAX_PAGE - MIN_PAGE) / PAGE_STEP + 1;
+
+    static int sizeAt(int position) {
+        return position >= LAST_POSITION ? WHOLE_LIST : pageSize(MIN_PAGE + position * PAGE_STEP);
+    }
+
+    static int positionOf(int size) {
+        return size >= WHOLE_LIST ? LAST_POSITION : (pageSize(size) - MIN_PAGE) / PAGE_STEP;
+    }
 
     static final class ScrollActivity {
         static final long QUIET_MS = 250;
@@ -53,13 +75,13 @@ final class CatalogPagination {
         return new Window(tracks, hasNextPage, !hasNextPage && hasCursor && failed && tracks < rowBudget);
     }
 
-    /** One page of a playlist or album: at most DETAIL_BATCH songs besides its buttons. */
-    static Window page(int available, int rowBudget, boolean hasCursor, boolean failed) {
+    /** One page of a playlist or album: at most pageSize songs besides its buttons. */
+    static Window page(int available, int rowBudget, boolean hasCursor, boolean failed, int pageSize) {
         // Retry loading replaces Next songs when a page stopped part way.
-        boolean partial = hasCursor && failed && available < DETAIL_BATCH;
+        boolean partial = hasCursor && failed && available < pageSize;
         if (partial && available < rowBudget) return new Window(available, false, true);
-        boolean more = hasCursor || available > DETAIL_BATCH;
-        int budget = Math.min(rowBudget, DETAIL_BATCH + (more ? 1 : 0));
+        boolean more = hasCursor || available > pageSize;
+        int budget = Math.min(rowBudget, pageSize + (more ? 1 : 0));
         int tracks = more && budget > 1 ? Math.min(available, budget - 1) : visibleTracks(available, budget, hasCursor);
         return new Window(tracks, available > tracks || hasCursor, false);
     }

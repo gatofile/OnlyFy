@@ -85,13 +85,13 @@ visible_callback = template.split('section.setOnItemVisibilityChangedListener', 
 assert 'loadMoreSongs()' in visible_callback and 'nextPage(' not in visible_callback
 assert 'scrollActivity.observe' in visible_callback and 'scheduleScrollRefresh();' in visible_callback
 assert visible_callback.index('return;', visible_callback.index('scrollActivity.observe')) < visible_callback.index('loadMoreSongs()')
-# A playlist shows pages of 20 songs. A page is shown only once its songs and
+# A playlist shows pages of the chosen size, 20 songs by default. A page is shown only once its songs and
 # covers are ready, and the next one is read only when it is asked for.
-assert 'static final int DETAIL_BATCH = 20;' in Path('app/src/main/java/app/onlyfy/CatalogPagination.java').read_text()
-assert 'home?24:Integer.MAX_VALUE' in template and 'CatalogPagination.DETAIL_BATCH' in template
+assert 'DEFAULT_PAGE = 20, MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;' in Path('app/src/main/java/app/onlyfy/CatalogPagination.java').read_text()
+assert 'home?24:Integer.MAX_VALUE' in template and 'pageSize=session.app.carListSize();' in template
 assert '||playPending||preparingList){' in template and 'CarArtworkProvider.prefetch(' in template
 prepare = template.split('private void prepareList(', 1)[1].split('private void showList(', 1)[0]
-assert prepare.index('if(nextCursor!=null&&catalogRows().size()<preparedPage+CatalogPagination.DETAIL_BATCH)') < prepare.index('loadMoreSongs();') < prepare.index('showList(true);')
+assert prepare.index('if(nextCursor!=null&&catalogRows().size()<preparedPage+pageSize)') < prepare.index('loadMoreSongs();') < prepare.index('showList(true);')
 assert 'if(!tabs&&!playPending)b.setScrollStatePersistenceStrategy' in template
 assert template.count('showList(true);') == 1 and template.count('showList(false);') == 1 and template.count('preparingList=false;') == 3
 # The finished page must not ask the host to reset its scroll position.
