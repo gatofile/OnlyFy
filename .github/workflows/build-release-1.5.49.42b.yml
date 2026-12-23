@@ -186,7 +186,7 @@ jobs:
           python3 scripts/update-metadata.py "$TAG" OnlyFy-1.5.49.42b-arm64.apk --aapt2 "$sdk_tools/aapt2" --check-only --version-name 1.5.49.42b
           test "$(stat -c%s OnlyFy-1.5.49.42b-arm64.apk)" -lt "$(stat -c%s OnlyFy-1.5.49.42b.apk)"
           # The update file offers the normal APK only, to see whether Android still asks to scan it.
-          # The small one is checked the same way and stays on the release page.
+          # The small one passes the same checks and stays on the release page.
           python3 scripts/update-metadata.py "$TAG" OnlyFy-1.5.49.42b.apk --aapt2 "$sdk_tools/aapt2" --arm64 OnlyFy-1.5.49.42b-arm64.apk --notes "release-notes/1.5.49.42b.txt" > both.json
           jq -er '"\(.arm64Sha256)  OnlyFy-1.5.49.42b-arm64.apk"' both.json > arm64.sha256
           jq 'del(.arm64ApkUrl, .arm64Sha256)' both.json > final.json
