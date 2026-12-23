@@ -31,6 +31,9 @@ final class UpdatePrompt extends Dialog {
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         window.setDimAmount(.64f);
         OnlyFyDialog.animate(window);
+        // Before it shows: a later change of width would make the prompt jump.
+        int available = activity.getResources().getDisplayMetrics().widthPixels - dp(32);
+        window.setLayout(Math.min(available, dp(400)), WindowManager.LayoutParams.WRAP_CONTENT);
 
         View card = findViewById(R.id.update_card);
         card.setBackground(OnlyFyDialog.shape(activity,OnlyFyDialog.CARD,OnlyFyDialog.BORDER,24));
@@ -84,12 +87,6 @@ final class UpdatePrompt extends Dialog {
                 primary.setText(R.string.update_retry_action);
                 break;
         }
-    }
-
-    @Override public void show() {
-        super.show();
-        int available = getContext().getResources().getDisplayMetrics().widthPixels - dp(32);
-        getWindow().setLayout(Math.min(available, dp(400)), WindowManager.LayoutParams.WRAP_CONTENT);
     }
 
     void setDownloadProgress(int percent) {

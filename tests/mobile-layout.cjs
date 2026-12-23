@@ -1592,6 +1592,131 @@ async function testMenuAnimation(browser) {
   console.log('PASS: Spotify menus, submenus, pop-ups and the playlist picker move in once when they open, and can be switched off.');
 }
 
+async function testPaneAnimation(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(4000);
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width">
+    <style>body{margin:0;background:#121212;color:white;font:16px system-ui}
+    #shell{display:grid;height:100vh;grid-template:"global-nav global-nav global-nav" 56px "left-sidebar main-view right-sidebar" 1fr "now-playing-bar now-playing-bar now-playing-bar" 140px / 0 1fr 0}
+    #main-view{grid-area:main-view;overflow:auto}footer{grid-area:now-playing-bar;background:#000}#rail{grid-area:right-sidebar}
+    #lyrics-cinema{grid-area:1/2/4/-1;background:#174d58}[hidden]{display:none!important}</style>
+    <div data-testid="root"><div id="shell"><nav id="global-nav-bar">Nav</nav><main id="main-view"><h1>Playlist</h1></main><div id="rail"></div>
+    <footer class="Root__now-playing-bar"><div data-testid="now-playing-bar"><button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">L</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">Q</button></div></footer></div></div>`}));
+  await page.goto('https://open.spotify.com/');
+  await page.evaluate(()=>{
+    window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}},
+      runtime:{connectNative:()=>({onMessage:{addListener:callback=>window.phoneMessage=callback},onDisconnect:{addListener:()=>{}},postMessage:()=>{}})}};
+    window.prompt = ()=>null;
+    window.motions = [];
+    window.hold = true;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function(...args) {
+      const motion = animate.apply(this,args);
+      if (window.hold) motion.pause();
+      window.motions.push(motion);
+      return motion;
+    };
+    const shell = document.getElementById('shell'), rail = document.getElementById('rail');
+    window.lyrics = text=>`<div id="lyrics-cinema"><div data-testid="lyrics-page">${Array.from({length:30},(_,i)=>`<p data-testid="lyrics-line">${text} ${i}</p>`).join('')}</div></div>`;
+    const press = (id,open,close)=>{
+      const button = document.querySelector(`[data-testid="${id}"]`);
+      button.addEventListener('click',()=>{
+        const on = button.getAttribute('aria-pressed')!=='true';
+        button.setAttribute('aria-pressed',String(on));
+        on ? setTimeout(open,60) : close();
+      });
+    };
+    press('lyrics-button',()=>shell.insertAdjacentHTML('beforeend',window.lyrics('Line')),()=>document.getElementById('lyrics-cinema').remove());
+    press('control-button-queue',()=>{
+      rail.innerHTML = '<aside id="Desktop_PanelContainer_Id" aria-label="Queue"><h2>Queue</h2><ol>' +
+        Array.from({length:20},(_,i)=>`<li data-testid="queue-track" style="height:48px">Song ${i}</li>`).join('') + '</ol></aside>';
+    },()=>rail.replaceChildren());
+    // What is on screen in each frame, to catch a pane that shows before it moves in.
+    window.watch = kind=>{
+      window.seen = [];
+      // A resize observer runs after every animation frame callback, right before painting.
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.cssText = 'position:fixed;visibility:hidden;height:1px;width:1px';
+      const observer = new ResizeObserver(()=>{
+        const pane = document.querySelector(kind==='lyrics' ? '#lyrics-cinema' : '#Desktop_PanelContainer_Id');
+        if (pane) window.seen.push(pane.hasAttribute('data-onlyfy-opening') && +getComputedStyle(pane).opacity<.1);
+        if (window.seen.length>=3) { observer.disconnect(); probe.remove(); }
+        else requestAnimationFrame(()=>{ probe.style.width = probe.offsetWidth%2+1 + 'px'; });
+      });
+      observer.observe(probe);
+    };
+  });
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout') && window.phoneMessage);
+  const pane = kind=>page.locator(`[data-onlyfy-player-pane="${kind}"]`);
+  const button = {lyrics:page.locator('[data-testid="lyrics-button"]'),queue:page.locator('[data-testid="control-button-queue"]')};
+  const look = kind=>pane(kind).evaluate(el=>{ const {x,y,width,height}=el.getBoundingClientRect(); return [x,y,width,height,+getComputedStyle(el).opacity]; });
+  const at = part=>page.evaluate(part=>window.motions.forEach(motion=>{ if (motion.playState !== 'idle') motion.currentTime = 220*part; }),part);
+  const count = ()=>page.evaluate(()=>window.motions.length);
+  const opens = async kind=>{
+    await page.evaluate(kind=>{ window.motions = []; window.watch(kind); },kind);
+    await button[kind].tap();
+    await page.waitForFunction(()=>window.seen.length>=3);
+    assert.ok((await page.evaluate(()=>window.seen)).every(Boolean),kind + ' showed before it moved in');
+    await at(0);
+    const start = await look(kind);
+    await at(.4);
+    if (process.env.SHOTS) await page.screenshot({path:`phone-screens/pane-${kind}-0.4.png`});
+    return start;
+  };
+  const settles = async (kind,start)=>{
+    await page.evaluate(()=>window.motions.forEach(motion=>{ if (motion.playState !== 'idle') motion.finish(); }));
+    await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-opening]'));
+    const end = await look(kind);
+    assert.ok(Math.abs(start[1]-end[1]-72)<1.5 && start[4]<.1 && end[4]===1,kind + ' should slide up and fade in: ' + start + ' to ' + end);
+    const bar = await page.locator('footer').boundingBox();
+    assert.deepEqual(end.slice(0,4),[0,56,390,bar.y-56],kind + ' should fill the space above the player');
+    if (process.env.SHOTS) await page.screenshot({path:`phone-screens/pane-${kind}.png`});
+  };
+
+  // Lyrics replaced while they load go on from the same point, and replaced later stay put.
+  const lyrics = await opens('lyrics');
+  await page.evaluate(()=>{ document.getElementById('lyrics-cinema').outerHTML = window.lyrics('Loaded'); });
+  await page.waitForFunction(()=>window.motions.length===2);
+  assert.ok(await page.evaluate(()=>Math.abs(window.motions[1].currentTime-88)<1),'Replaced lyrics started over');
+  await settles('lyrics',lyrics);
+  for (const pause of [0,300]) {
+    await page.evaluate(pause=>{
+      document.getElementById('lyrics-cinema').remove();
+      setTimeout(()=>document.getElementById('shell').insertAdjacentHTML('beforeend',window.lyrics('Next song')),pause);
+    },pause);
+    await page.waitForFunction(()=>document.querySelector('#lyrics-cinema[data-onlyfy-player-pane]')?.textContent.includes('Next song'));
+    assert.equal(await count(),2,'Lyrics of the next song moved in again');
+  }
+  // From lyrics straight to the queue, and back to the page.
+  await settles('queue',await opens('queue'));
+  await page.evaluate(()=>document.querySelector('ol').insertAdjacentHTML('beforeend','<li data-testid="queue-track">New song</li>'));
+  await page.waitForTimeout(250);
+  assert.equal(await count(),1,'A change in the queue moved it again');
+  await button.queue.tap();
+  await pane('queue').waitFor({state:'detached'});
+  await button.lyrics.tap();
+  await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-player-pane]'));
+  await settles('queue',await opens('queue'));
+  await button.queue.tap();
+  await pane('queue').waitFor({state:'detached'});
+
+  // By itself the movement ends; switched off, there is none.
+  await page.evaluate(()=>{ window.hold = false; window.motions = []; });
+  await button.queue.tap();
+  await page.waitForFunction(()=>window.motions.length===1 && !document.querySelector('[data-onlyfy-opening]'));
+  await button.queue.tap();
+  await pane('queue').waitFor({state:'detached'});
+  await page.evaluate(()=>{ window.motions = []; window.phoneMessage({type:'playerAnimation',enabled:false}); });
+  await button.queue.tap();
+  await pane('queue').waitFor();
+  await page.waitForTimeout(200);
+  assert.equal(await count(),0,'The queue moved with animations switched off');
+  await page.close();
+  console.log('PASS: Lyrics and the queue slide up once when they open, also when Spotify replaces them.');
+}
+
 async function testSearchVisibility(browser) {
   for(const mobile of [true,false]) {
     const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile});
@@ -1858,5 +1983,5 @@ async function testOnboardingClutter(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testPaneAnimation(browser); await test(browser); } finally { await browser.close(); }
 })();

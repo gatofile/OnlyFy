@@ -841,7 +841,7 @@ public final class MainActivity extends Activity {
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
-    private void openLinkSettings() {
+    void openLinkSettings() {
         if (linkSetupDialog != null && linkSetupDialog.isShowing()) return;
         linkSetupDialog = new OnlyFyDialog.Builder(this).setTitle("Open Spotify links in OnlyFy")
             .setMessage("Open shared songs, albums and playlists directly in OnlyFy instead of your browser.\n\nIn the next screen, turn on Open supported links and select the Spotify links. If the official Spotify app still opens them, disable its supported links first.")

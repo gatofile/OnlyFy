@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.38b";
+  const APP_VERSION = "1.5.49.39b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -88,6 +88,7 @@
   let lyricsClosing = false;
   let dismissedLyricsPane = null;
   let playerPane = null;
+  let shownPane = null; // the kind that already moved in
   let inactivePane = null;
   let paneAncestors = [];
   const FULLSCREEN = '[data-testid="fullscreen-mode-button"], [data-testid="control-button-fullscreen"], [data-testid="fullscreen-button"], [data-testid="full-screen-button"]';
@@ -173,6 +174,7 @@
   function openingFrames(el, kind) {
     // Never start at opacity 0: that counts as a menu which isn't there.
     if (kind === "sheet") return [{translate:"0 calc(100% + 8px)"},{translate:"0 0"}];
+    if (kind === "pane") return [{translate:"0 72px",opacity:.01},{translate:"0 0",opacity:1}];
     if (kind === "submenu") return [{translate:"24px 0",opacity:.01},{translate:"0 0",opacity:1}];
     // Grow around the middle, also where a transform is what centers the card.
     const {transform} = getComputedStyle(el);
@@ -834,12 +836,25 @@
       panel = findPlayerPane(kind, layout, button);
       break;
     }
+    let moved = null;
     if (panel !== playerPane) {
+      moved = playerPane && openings.get(playerPane)?.currentTime;
+      if (playerPane) stopOpening(playerPane);
       playerPane?.removeAttribute("data-onlyfy-player-pane");
       playerPane = panel;
     }
     if (panel && panel.getAttribute("data-onlyfy-player-pane") !== kind)
       panel.setAttribute("data-onlyfy-player-pane", kind);
+    // Move in once for each opening. Spotify replaces the lyrics while they load
+    // and between songs: a replacement only finishes a movement under way.
+    if (kind !== shownPane) shownPane = moved = null;
+    if (panel && (!shownPane || moved != null)) {
+      shownPane = kind;
+      if (!libraryOpen) {
+        const motion = animateOpening(panel,"pane");
+        if (motion && moved != null) motion.currentTime = moved;
+      }
+    }
     // Keep Spotify's queue landmark in the grid and size its container
     // query, absolute overlay and animated wrappers.
     const path = [];
@@ -1564,7 +1579,7 @@
     const queue=panel?.getAttribute("data-onlyfy-player-pane")==="queue"?panel:null;
     const heading=queue && [...queue.querySelectorAll('h1,h2,h3,header,[role="heading"],[data-encore-id="type"],span,div:not(:has(*))')].find(el=>
       /^(queue|play queue|fila|fila de reprodução|warteschlange)$/i.test(el.textContent.trim()) && visible(el));
-    let header=heading && (heading.closest("header") || heading.parentElement?.querySelector("button") && heading.parentElement || heading);
+    let header=heading && (heading.closest("header") || heading.parentElement !== queue && heading.parentElement?.querySelector("button") && heading.parentElement || heading);
     // Spotify sometimes puts the visible heading and close action inside a
     // separate sticky/absolute wrapper. Keep that wrapper in normal flow.
     if(header && queue?.contains(header)) for(let el=header.parentElement;el && el!==queue;el=el.parentElement) {
@@ -2407,7 +2422,9 @@
         for (const node of record.addedNodes) hideSmartShuffleNotices(node.nodeType===1 ? node : node.parentElement);
       }
       // Take over a new menu before it is painted in its desktop place.
-      if (enabled && !scanQueued && records.some(addsPopup)) scheduleScan();
+      // The same goes for lyrics or a queue that was just asked for.
+      if (enabled && !scanQueued && (records.some(addsPopup) || shownPane !== preferredPane && performance.now() < paneInteractionUntil &&
+          records.some(record => !playbackTick(record)))) scheduleScan();
       else if (location.pathname !== paneRoute || records.some(record => !playbackTick(record)))
         scheduleScan(true);
     });

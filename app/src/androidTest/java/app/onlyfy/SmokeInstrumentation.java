@@ -71,6 +71,42 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!dialog.isShowing() && activity.linkSetupDialog == dialog, "Link setup prompt appeared twice");
     }
 
+    /** A dialog has to be drawn in its final place from its very first frame. */
+    private void checkSettled(String name, java.util.function.Supplier<android.app.Dialog> open) {
+        java.util.List<String> frames = new java.util.ArrayList<>();
+        android.app.Dialog[] shown = new android.app.Dialog[1];
+        runOnMainSync(() -> {
+            shown[0] = open.get();
+            View decor = shown[0].getWindow().getDecorView();
+            int[] at = new int[2];
+            decor.getViewTreeObserver().addOnDrawListener(() -> {
+                decor.getLocationOnScreen(at);
+                frames.add(at[0] + "," + at[1] + " " + decor.getWidth() + "x" + decor.getHeight());
+            });
+        });
+        await(() -> !frames.isEmpty(), name + " was not drawn");
+        SystemClock.sleep(600L);
+        java.util.Set<String> places = new java.util.LinkedHashSet<>();
+        runOnMainSync(() -> { places.addAll(frames); shown[0].dismiss(); });
+        waitForIdleSync();
+        android.util.Log.i("OnlyFyTest", name + " " + places);
+        check(places.size() == 1, name + " moved after it was first drawn: " + places);
+    }
+
+    private void checkDialogsSettle(MainActivity activity) {
+        checkSettled("More settings", activity::settings);
+        checkSettled("Android Auto", activity::androidAutoSettings);
+        checkSettled("OnlyFy settings", () -> activity.showOnlyFySettings(true, mobile -> {}));
+        checkSettled("Spotify app conflict", () -> { activity.showSpotifyConflict(); return activity.conflictDialog; });
+        checkSettled("Configure links", () -> { activity.openLinkSettings(); return activity.linkSetupDialog; });
+        for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values())
+            checkSettled("Update " + stage, () -> {
+                UpdatePrompt prompt = new UpdatePrompt(activity, stage, "1.3.2", null, null);
+                prompt.show();
+                return prompt;
+            });
+    }
+
     private void checkOnlyFySettings(MainActivity activity) throws android.content.pm.PackageManager.NameNotFoundException {
         android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
         AtomicBoolean layout = new AtomicBoolean(false);
@@ -92,6 +128,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 restore.apply();
             }
         });
+        checkDialogsSettle(activity);
         android.app.AlertDialog[] more = new android.app.AlertDialog[1];
         runOnMainSync(() -> more[0] = activity.settings());
         waitForIdleSync();

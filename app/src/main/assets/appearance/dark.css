@@ -1272,13 +1272,16 @@ html.onlyfy-mobile-layout [data-onlyfy-player-pane] {
   box-sizing: border-box !important;
   margin: 0 !important;
   transform: none !important;
-  translate: none !important;
   display: block !important;
   visibility: visible !important;
-  opacity: 1 !important;
   z-index: 6 !important;
   overflow: hidden auto !important;
   overscroll-behavior: contain;
+}
+/* An !important value would also hold still the movement it opens with. */
+html.onlyfy-mobile-layout [data-onlyfy-player-pane]:not([data-onlyfy-opening]) {
+  translate: none !important;
+  opacity: 1 !important;
 }
 html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] {
   background: var(--background-base, #121212);
@@ -1437,13 +1440,15 @@ html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) :is([data-
   height: 100% !important;
   min-height: 0 !important;
   margin: 0 !important;
-  translate: none !important;
   transform: none !important;
-  opacity: 1 !important;
   visibility: visible !important;
   content-visibility: visible !important;
   animation: none !important;
   transition: none !important;
+}
+html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-queue-path] {
+  translate: none !important;
+  opacity: 1 !important;
 }
 html.onlyfy-mobile-layout.onlyfy-queue-open:not(.onlyfy-library-open) [data-onlyfy-queue-path] {
   display: flex !important;

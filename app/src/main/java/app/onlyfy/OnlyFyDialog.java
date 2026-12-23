@@ -88,7 +88,10 @@ final class OnlyFyDialog {
             }
             AlertDialog dialog=super.create();
             animate(dialog.getWindow());
-            dialog.setOnShowListener(d->style(dialog));
+            // Build the content now, so that the size and look are final before the
+            // first frame. Styling a dialog that already shows makes it jump.
+            dialog.create();
+            style(dialog);
             return dialog;
         }
     }
