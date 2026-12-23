@@ -64,6 +64,27 @@ public final class UpdateInfoTest {
             throw new AssertionError("Stable rollback must upgrade both betas and never downgrade");
         reject(54,betaName,URL.replace(VERSION,"1.4.1c"),PKG);
         reject(54,"1.4.1b/../../evil",URL,PKG);
+        // The small file: only for phones that run ARM64, and only from this same release.
+        String small=URL.replace(".apk","-arm64.apk"), smallSha="1".repeat(64);
+        UpdateInfo normal=validate(1,2,VERSION,URL,PKG).withNotes(" New\u0007 things\r\nMore ");
+        UpdateInfo slim=normal.withArm64(REPO,small,smallSha);
+        if (!small.equals(slim.apkUrl) || !smallSha.equals(slim.sha256) || slim.versionCode!=2 ||
+            !"New  things\nMore".equals(slim.notes) || !slim.asPrerelease().apkUrl.equals(small) ||
+            !slim.asPrerelease().notes.equals(slim.notes)) throw new AssertionError("The small file was not used");
+        if (validate(1,2,VERSION,small,PKG)==null) throw new AssertionError("A saved offer for the small file was lost");
+        String[][] unusable={{"",""},{null,null},{small,""},{small,"g".repeat(64)},{"",smallSha},{URL,smallSha},
+            {small.replace("https:","http:"),smallSha},{small.replace("gatofile","other-owner"),smallSha},
+            {small.replace("github.com","github.com.evil.example"),smallSha},{small+"?x=1",smallSha},
+            {small.replace("/v"+VERSION+"/","/v0.0.1/"),smallSha},{small.replace("arm64","armv7"),smallSha},{"not a url",smallSha}};
+        for (String[] file:unusable) {
+            cases++;
+            if (normal.withArm64(REPO,file[0],file[1])!=normal) throw new AssertionError("Used an untrusted small file: "+file[0]);
+        }
+        if (!UpdateInfo.runsArm64(new String[]{"arm64-v8a","armeabi-v7a"}) || UpdateInfo.runsArm64(new String[]{"armeabi-v7a"}) ||
+            UpdateInfo.runsArm64(new String[]{"x86_64","arm64-v8a"}) || UpdateInfo.runsArm64(new String[0]) || UpdateInfo.runsArm64(null))
+            throw new AssertionError("Wrong phones get the small file");
+        if (normal.withNotes(null).notes.length()!=0 || normal.withNotes("a".repeat(9000)).notes.length()>1501)
+            throw new AssertionError("Notes are not limited");
         for (String invalid:new String[]{null, "", "a".repeat(63), "g".repeat(64)}) {
             cases++;
             try { UpdateInfo.validate(PKG,REPO,PKG,1,2,VERSION,URL,invalid); throw new AssertionError(); }

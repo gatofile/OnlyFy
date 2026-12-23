@@ -22,6 +22,9 @@ final class UpdateChecker {
     private static final String REPO = "OnlyFy";
     private final String FEED;
     private static final String BETA_INDEX="https://api.github.com/repos/gatofile/OnlyFy/releases?per_page=30";
+    private static final String NOTES_INDEX="https://api.github.com/repos/gatofile/OnlyFy/releases?per_page=100";
+    private java.util.List<ReleaseNotes> notes;
+    private long notesAt;
     private static final String BETA_PREF="betaUpdates";
     private static final long OFFER_CACHE_MS=30*60_000L;
     private static final long MANUAL_REUSE_MS=60_000L;
@@ -150,6 +153,23 @@ final class UpdateChecker {
         });
     }
 
+    /** What each published version added, newest first; null when it could not be read. */
+    void releaseNotes(java.util.function.Consumer<java.util.List<ReleaseNotes>> result) {
+        if (closed) return;
+        if (notes!=null && SystemClock.elapsedRealtime()-notesAt<10*60_000L) { result.accept(notes); return; }
+        feeds.execute(() -> {
+            java.util.List<ReleaseNotes> read=null;
+            try { read=ReleaseNotes.parse(fetch(NOTES_INDEX,2*1024*1024)); }
+            catch (Exception ignored) {}
+            java.util.List<ReleaseNotes> found=read;
+            ui.post(() -> {
+                if (closed) return;
+                if (found!=null) { notes=found; notesAt=SystemClock.elapsedRealtime(); }
+                result.accept(found);
+            });
+        });
+    }
+
     private long installedCode() throws PackageManager.NameNotFoundException {
         PackageInfo installed=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);
         return Build.VERSION.SDK_INT>=28 ? installed.getLongVersionCode() : installed.versionCode;
@@ -226,7 +246,8 @@ final class UpdateChecker {
         try {
             JSONObject json=new JSONObject().put("time",System.currentTimeMillis())
                 .put("versionCode",release.versionCode).put("versionName",release.versionName)
-                .put("apkUrl",release.apkUrl).put("sha256",release.sha256).put("prerelease",release.prerelease);
+                .put("apkUrl",release.apkUrl).put("sha256",release.sha256).put("prerelease",release.prerelease)
+                .put("notes",release.notes);
             preferences.edit().putString(key,json.toString()).apply();
         } catch (org.json.JSONException ignored) {}
     }
@@ -241,7 +262,9 @@ final class UpdateChecker {
             String name=activity.getPackageName();
             UpdateInfo release=UpdateInfo.validate(name,REPO,name,installedCode(),json.getLong("versionCode"),
                 json.getString("versionName"),json.getString("apkUrl"),json.getString("sha256"));
-            return release!=null&&json.getBoolean("prerelease") ? release.asPrerelease() : release;
+            if(release==null)return null;
+            release=release.withNotes(json.optString("notes"));
+            return json.getBoolean("prerelease") ? release.asPrerelease() : release;
         } catch (Exception ignored) {return null;}
     }
 
@@ -261,7 +284,7 @@ final class UpdateChecker {
     }
 
     private UpdatePrompt showPrompt(UpdatePrompt.Stage stage, UpdateInfo release, Runnable primary, Runnable cancel) {
-        UpdatePrompt prompt = new UpdatePrompt(activity, stage, release.versionName + (release.prerelease ? " (beta)" : ""), primary, cancel);
+        UpdatePrompt prompt = new UpdatePrompt(activity, stage, release.versionName + (release.prerelease ? " (beta)" : ""), release.notes, primary, cancel);
         dialog = prompt;
         dialogRelease=release;
         prompt.show();
@@ -386,7 +409,13 @@ final class UpdateChecker {
         if (expectedName!=null && !expectedName.equals(name)) throw new IOException("Unexpected prerelease version");
         UpdateInfo info=UpdateInfo.validate(json.getString("packageName"),REPO,activity.getPackageName(),installed,
             json.getLong("versionCode"),name,json.getString("apkUrl"),json.getString("sha256"));
-        return info!=null && beta ? info.asPrerelease() : info;
+        if (info==null) return null;
+        info=info.withNotes(json.optString("notes"));
+        // Most phones can use a file less than half the size. Any other phone, and
+        // any release without that file, keeps the one that runs everywhere.
+        if (UpdateInfo.runsArm64(Build.SUPPORTED_ABIS))
+            info=info.withArm64(REPO,json.optString("arm64ApkUrl"),json.optString("arm64Sha256"));
+        return beta ? info.asPrerelease() : info;
     }
 
     private String fetch(String address,int limit) throws IOException {

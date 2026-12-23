@@ -44,7 +44,9 @@ public final class PlaybackService extends Service {
             if (current != null) current.update(false);
         }
     }
-    static void refresh() { if (current != null) current.update(false); }
+    static void refresh() {
+        if (current != null) { current.update(false); PlayerWidget.refresh(current.app); }
+    }
     static void ended() {
         if (current == null) return;
         current.waitingForNext = true;
@@ -171,7 +173,8 @@ public final class PlaybackService extends Service {
         startForeground(NOTIFICATION_ID, notification());
         foreground = true;
         started = true;
-        if (app.closing || app.media == null) { finishPlayback(); return START_NOT_STICKY; }
+        // A widget can outlive the process; without a player it goes back to opening the app.
+        if (app.closing || app.media == null) { PlayerWidget.refresh(app); finishPlayback(); return START_NOT_STICKY; }
         stopped = false;
         String action = intent == null ? null : intent.getAction();
         if ("stop".equals(action)) { stopPlayback(); return START_NOT_STICKY; }
@@ -266,11 +269,15 @@ public final class PlaybackService extends Service {
     }
     private long durationMs() { return Double.isFinite(app.duration) && app.duration > 0 ? (long)(app.duration*1000) : 0; }
     private PendingIntent openApp() {
-        return PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class)
+        return openApp(this);
+    }
+    private PendingIntent action(String action) { return action(this, action); }
+    static PendingIntent openApp(android.content.Context context) {
+        return PendingIntent.getActivity(context, 0, new Intent(context, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
-    private PendingIntent action(String action) {
-        return PendingIntent.getForegroundService(this, action.hashCode(), new Intent(this, PlaybackService.class)
+    static PendingIntent action(android.content.Context context, String action) {
+        return PendingIntent.getForegroundService(context, action.hashCode(), new Intent(context, PlaybackService.class)
             .setAction(action), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
     private Notification notification() {

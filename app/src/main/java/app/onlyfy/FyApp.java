@@ -22,6 +22,7 @@ public final class FyApp extends Application {
     boolean carRequested, restorePhoneLayout;
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
     final PhoneUiBridge phoneUi = new PhoneUiBridge(this);
+    final SleepTimer sleepTimer = new SleepTimer(this);
     private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
     boolean phonePageReady;
@@ -62,6 +63,19 @@ public final class FyApp extends Application {
     String lastSpotifyNavigation;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
+    @Override public void onCreate() {
+        super.onCreate();
+        // A widget left over from a process that ended must not look like it still plays.
+        if (getPackageName().equals(getProcessNameOrNull())) PlayerWidget.refresh(this);
+    }
+
+    private static String getProcessNameOrNull() {
+        if (android.os.Build.VERSION.SDK_INT >= 28) return getProcessName();
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader("/proc/self/cmdline"))) {
+            return reader.readLine().split("\0")[0];
+        } catch (java.io.IOException | RuntimeException error) { return null; }
+    }
+
     void initialize() {
         if (runtime != null) return;
         runtime = GeckoRuntime.create(this, new GeckoRuntimeSettings.Builder()
@@ -91,6 +105,8 @@ public final class FyApp extends Application {
                 ui.removeCallbacks(transitionEnd);
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 PlaybackService.playing(FyApp.this);
+                sleepTimer.playbackChanged();
+                PlayerWidget.refresh(FyApp.this);
                 session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
                 MainActivity current = activity.get();
                 if (current != null) { ui.post(current::updateMiniPlayer); ui.post(current::showSpotifyConflictWarning); }
@@ -100,6 +116,7 @@ public final class FyApp extends Application {
                 position = currentPosition(); positionUpdatedAt = SystemClock.elapsedRealtime();
                 playing = false; if (playback != null) playback.pause();
                 PlaybackService.refresh();
+                sleepTimer.playbackChanged();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT);
             }
@@ -117,6 +134,7 @@ public final class FyApp extends Application {
                 if (!title.equals(nextTitle)) artwork = null;
                 title = nextTitle;
                 artist = data.artist == null ? "" : data.artist;
+                sleepTimer.playbackChanged();
                 PlaybackService.refresh();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 long request = ++artworkGeneration;
@@ -129,6 +147,7 @@ public final class FyApp extends Application {
                 duration = state.duration;
                 playbackRate = Double.isFinite(state.playbackRate) && state.playbackRate > 0 ? state.playbackRate : 1;
                 positionUpdatedAt = SystemClock.elapsedRealtime();
+                sleepTimer.playbackChanged();
                 PlaybackService.refresh();
             }
             @Override public void onFeatures(GeckoSession s, org.mozilla.geckoview.MediaSession m, long features) {
@@ -464,6 +483,7 @@ public final class FyApp extends Application {
         if (closing) return;
         closing = true;
         playing = false;
+        PlayerWidget.refresh(this);
         if (media != null) media.stop();
         if (playback != null) { playback.dispose(); playback = null; }
         stopService(new Intent(this, TaskLifecycleService.class));

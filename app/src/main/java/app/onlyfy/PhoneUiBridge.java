@@ -34,6 +34,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         updateSurface();
         sendLayout();
         sendAnimations();
+        sendSleepTimer();
         if (pendingResume != null && android.os.SystemClock.elapsedRealtime() < resumeDeadline) {
             try {
                 incoming.postMessage(pendingResume);
@@ -53,6 +54,11 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
             }
             if (state.has("pong")) {
                 lastPong = state.optInt("pong");
+                return;
+            }
+            JSONObject sleep = state.optJSONObject("sleepTimer");
+            if (sleep != null) {
+                setSleepTimer(sleep);
                 return;
             }
             if (state.optBoolean("playbackStalled")) {
@@ -138,6 +144,32 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
             port.postMessage(new JSONObject().put("type", "playerAnimation").put("enabled", app.animations()));
         } catch (JSONException | RuntimeException ignored) {
             // The next page that connects gets the saved choice.
+        }
+    }
+
+    private void setSleepTimer(JSONObject wanted) {
+        int minutes = wanted.optInt("minutes");
+        String message;
+        if (wanted.optBoolean("song")) {
+            app.sleepTimer.startEndOfSong();
+            message = "Music will stop when this song ends";
+        } else if (minutes == 15 || minutes == 30 || minutes == 60) {
+            app.sleepTimer.startMinutes(minutes);
+            message = "Music will stop in " + (minutes == 60 ? "1 hour" : minutes + " minutes");
+        } else {
+            app.sleepTimer.cancel();
+            message = "Sleep timer off";
+        }
+        android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    /** The page shows the timer; the app keeps it. */
+    void sendSleepTimer() {
+        if (port == null) return;
+        try {
+            port.postMessage(app.sleepTimer.state());
+        } catch (JSONException | RuntimeException ignored) {
+            // The next page that connects gets the current timer.
         }
     }
 

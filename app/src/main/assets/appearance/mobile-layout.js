@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.39b";
+  const APP_VERSION = "1.5.49.40b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -89,6 +89,8 @@
   let dismissedLyricsPane = null;
   let playerPane = null;
   let shownPane = null; // the kind that already moved in
+  let paneCover = null; // a still copy of the pane being left
+  let paneCoverTimer = 0;
   let inactivePane = null;
   let paneAncestors = [];
   const FULLSCREEN = '[data-testid="fullscreen-mode-button"], [data-testid="control-button-fullscreen"], [data-testid="fullscreen-button"], [data-testid="full-screen-button"]';
@@ -812,10 +814,48 @@
       // Follow each new lyrics surface as it loads or is replaced between tracks.
       const surface = candidates.find(el => available(el) && el.style.getPropertyValue("--lyrics-color-background"));
       if (surface) return surface;
-      const line = layout.querySelector('[data-testid="lyrics-line"],[data-testid="lyrics-line-always-visible"]');
+      const line = [...layout.querySelectorAll('[data-testid="lyrics-line"],[data-testid="lyrics-line-always-visible"]')]
+        .find(el=>!el.closest("[data-onlyfy-pane-cover]"));
       if (line) candidates.push(line.parentElement);
     }
     return candidates.find(available) || null;
+  }
+
+  function removePaneCover() {
+    clearTimeout(paneCoverTimer);
+    paneCover?.remove();
+    paneCover = null;
+  }
+
+  // Spotify takes the old pane away well before the next one is ready. Without
+  // a copy in between, the page behind them flashes on the whole screen.
+  function coverPaneChange(kind, button) {
+    removePaneCover();
+    const old = playerPane, layout = document.getElementById("main-view")?.parentElement;
+    if (!old?.isConnected || !layout || libraryOpen) return;
+    const shown = old.getAttribute("data-onlyfy-player-pane");
+    const otherKind = kind === "queue" ? "lyrics" : "queue";
+    const next = shown !== kind ? !isPanelActive(button) && kind :
+      isPanelActive(button) && isPanelActive(button.closest(PLAYER)?.querySelector(PLAYER_BUTTONS[otherKind])) && otherKind;
+    const rect = old.getBoundingClientRect();
+    if (!next || !rect.width || !rect.height) return;
+    const cover = document.createElement("div");
+    cover.setAttribute("data-onlyfy-pane-cover",next);
+    cover.setAttribute("aria-hidden","true");
+    for (const side of ["left","top","width","height"]) cover.style[side] = rect[side] + "px";
+    cover.style.backgroundColor = getComputedStyle(old).backgroundColor;
+    let scrolled = [];
+    if (shown === "lyrics") {
+      const copy = old.cloneNode(true), copies = [copy,...copy.querySelectorAll("*")];
+      scrolled = [old,...old.querySelectorAll("*")].map((el,i)=>[copies[i],el.scrollTop]).filter(([,top])=>top);
+      for (const el of copies) el.removeAttribute("id");
+      copy.removeAttribute("data-onlyfy-opening");
+      cover.append(copy);
+    }
+    layout.append(cover);
+    for (const [el,top] of scrolled) el.scrollTop = top;
+    paneCover = cover;
+    paneCoverTimer = setTimeout(()=>{ removePaneCover(); scheduleScan(); },1800);
   }
 
   function syncPlayerPane() {
@@ -901,7 +941,9 @@
       other?.setAttribute("data-onlyfy-inactive-pane", "");
       inactivePane = other;
     }
-    document.documentElement.classList.toggle("onlyfy-player-pane-open", !!panel);
+    if (paneCover && (!enabled || libraryOpen || !paneCover.isConnected ||
+        panel && kind === paneCover.getAttribute("data-onlyfy-pane-cover") && !openings.has(panel))) removePaneCover();
+    document.documentElement.classList.toggle("onlyfy-player-pane-open", !!panel || !!paneCover);
     document.documentElement.classList.toggle("onlyfy-queue-open", kind === "queue" && !!panel);
     document.documentElement.classList.toggle("onlyfy-queue-preparing", !!enabled &&
       (kind === "queue" || performance.now() < queuePrepareUntil));
@@ -1188,6 +1230,7 @@
     close.setAttribute("aria-label","Close Now Playing");
     close.addEventListener("click",()=>closeExpandedPlayer());
     header.append(close);
+    addSleepButton(header);
     const art = document.createElement("img");
     art.setAttribute("data-onlyfy-now-playing-art","");
     art.alt = "";
@@ -1314,6 +1357,9 @@
 
   let playerSongMenu = null;
   let playerSongFallback = null;
+  let playerMenuTrigger = null;
+  let sleepButton = null;
+  let sleepTimer = {song:false,until:0};
   let openingPlayerSongMenu = false;
 
   function songPath(link) {
@@ -1326,9 +1372,6 @@
   }
 
   function showPlayerSongFallback(player) {
-    const menu = document.createElement("div");
-    menu.setAttribute("role","menu");
-    menu.setAttribute("aria-label","Current song options");
     const add = player.querySelector('[data-testid="add-button"],[data-testid="add-to-playlist-button"],' +
       'button[aria-label^="Add to playlist" i],button[aria-label^="Remove from playlist" i],button[aria-label^="Add to Liked Songs" i]');
     const artists = playerMetadata.artist?.matches("a[href]") ? [playerMetadata.artist] :
@@ -1338,15 +1381,24 @@
       ["Open song",playerMetadata.action || currentSong(player)?.closest("a[href],button")],
       ...artists.map(artist=>["Go to " + artist.textContent.trim(),artist])
     ];
-    for (const [label,control] of actions) {
-      if (!control || control.disabled) continue;
+    showPlayerMenu("Current song options",playerSongMenu,actions
+      .filter(([,control])=>control && !control.disabled)
+      .map(([label,control])=>[label,()=>control.click()]));
+  }
+
+  /** A menu of OnlyFy's own, placed and closed like Spotify's. */
+  function showPlayerMenu(name, trigger, actions) {
+    const menu = document.createElement("div");
+    menu.setAttribute("role","menu");
+    menu.setAttribute("aria-label",name);
+    for (const [label,action] of actions) {
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role","menuitem");
       item.textContent = label;
       item.addEventListener("click",()=>{
         menu.remove();
-        control.click();
+        action();
       });
       menu.append(item);
     }
@@ -1354,13 +1406,46 @@
     menu.addEventListener("keydown",event=>{
       if (event.key==="Escape") {
         menu.remove();
-        playerSongMenu?.focus({preventScroll:true});
+        trigger?.focus({preventScroll:true});
       }
     });
     playerSongFallback = menu;
+    playerMenuTrigger = trigger;
     document.body.append(menu);
     scheduleScan();
     requestAnimationFrame(()=>menu.querySelector(MENU_ITEM)?.focus({preventScroll:true}));
+  }
+
+  function sleepMinutesLeft() {
+    return Math.max(1,Math.ceil((sleepTimer.until-performance.now())/60000));
+  }
+
+  function syncSleepButton() {
+    if (!sleepButton) return;
+    const active = sleepTimer.song || sleepTimer.until > 0;
+    sleepButton.toggleAttribute("data-onlyfy-active",active);
+    const label = "Sleep timer" + (sleepTimer.song ? ", on until this song ends" : active ? ", on" : "");
+    if (sleepButton.getAttribute("aria-label") !== label) sleepButton.setAttribute("aria-label",label);
+  }
+
+  function showSleepMenu(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (playerSongFallback?.isConnected) {
+      playerSongFallback.remove();
+      return;
+    }
+    // The app keeps the time, so that a reload or a locked phone cannot lose it.
+    const set = wanted=>()=>{ try { phonePort?.postMessage({sleepTimer:wanted}); } catch (_) {} };
+    const actions = [
+      ["Stop in 15 minutes",set({minutes:15})],
+      ["Stop in 30 minutes",set({minutes:30})],
+      ["Stop in 1 hour",set({minutes:60})],
+      ["Stop when this song ends",set({song:true})]
+    ];
+    if (sleepTimer.song) actions.push(["Turn off (stops after this song)",set({})]);
+    else if (sleepTimer.until > 0) actions.push(["Turn off (" + sleepMinutesLeft() + " min left)",set({})]);
+    showPlayerMenu("Sleep timer",sleepButton,actions);
   }
 
   async function showPlayerSongOptions(event) {
@@ -1490,6 +1575,70 @@
       playerSongMenu.addEventListener("click",showPlayerSongOptions);
     }
     if (playerSongMenu.parentElement !== host) host.appendChild(playerSongMenu);
+  }
+  function addSleepButton(header) {
+    if (!sleepButton) {
+      sleepButton = songMenuButton("data-onlyfy-sleep-timer","Sleep timer");
+      sleepButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2z"/></svg>';
+      sleepButton.addEventListener("click",showSleepMenu);
+    }
+    syncSleepButton();
+    header.append(sleepButton);
+  }
+
+  // Swipes. Every listener is passive: the page keeps scrolling at full speed,
+  // and a finger that moved this far is never also a tap.
+  const SWIPE_IGNORES = 'input,textarea,[role="slider"],[data-testid="playback-progressbar"],[data-testid="progress-bar"],[data-testid="volume-bar"],[role="menu"],[role="dialog"]';
+  let swipe = null;
+  function scrolledDown(target, surface) {
+    for (let el=target;el;el=el.parentElement) {
+      if (el.scrollTop > 0 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return true;
+      if (el === surface) return false;
+    }
+    return false;
+  }
+  function swipeSurface(target) {
+    if (expandedPlayer) return !expandedPlayer.closing && expandedPlayer.player.contains(target) ? ["player",expandedPlayer.player] : [];
+    const player = target.closest(PLAYER);
+    if (player) return player.hasAttribute("data-onlyfy-player-closing") ? [] : ["song",player];
+    return !libraryOpen && playerPane?.isConnected && playerPane.contains(target) ? ["pane",playerPane] : [];
+  }
+  function startSwipe(event) {
+    swipe = null;
+    const target = event.target;
+    if (!enabled || event.touches.length !== 1 || !(target instanceof Element) || target.closest(SWIPE_IGNORES) ||
+        [...positionedMenus.keys()].some(visible) || fittedDialogs.size || confirmations.size || playlistPicker) return;
+    const [kind,surface] = swipeSurface(target);
+    if (!surface) return;
+    const {clientX:x,clientY:y} = event.touches[0];
+    // Lyrics follow the song and are rarely at their top, so the upper edge always works.
+    if (kind !== "song" && scrolledDown(target,surface) &&
+        !(kind === "pane" && y < surface.getBoundingClientRect().top + 80)) return;
+    swipe = {kind,surface,x,y,time:event.timeStamp};
+  }
+  function endSwipe(event) {
+    const begun = swipe;
+    swipe = null;
+    if (!begun || !enabled || event.touches.length || !begun.surface.isConnected) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX-begun.x, dy = touch.clientY-begun.y;
+    if (begun.kind === "song") {
+      if (expandedPlayer || Math.abs(dx) < 50 || Math.abs(dx) < 1.5*Math.abs(dy)) return;
+      const button = [...begun.surface.querySelectorAll(TRANSPORT_CONTROLS[dx < 0 ? 3 : 1])]
+        .find(node=>node.matches("button,[role=button]") && visible(node));
+      if (button && !button.disabled) button.click();
+      return;
+    }
+    const quick = event.timeStamp-begun.time < 250;
+    if (dy < (quick ? 40 : 80) || dy < 1.5*Math.abs(dx)) return;
+    if (begun.kind === "player") {
+      if (expandedPlayer?.player === begun.surface) closeExpandedPlayer();
+      return;
+    }
+    if (playerPane !== begun.surface) return;
+    const kind = playerPane.getAttribute("data-onlyfy-player-pane");
+    const button = document.querySelector(PLAYER)?.querySelector(PLAYER_BUTTONS[kind]);
+    if (button && isPanelActive(button)) button.click();
   }
   function syncSongMenus(nativeNowPlaying) {
     const player = enabled || expandedPlayer || expandRequest || nativeNowPlaying ? document.querySelector(PLAYER) : null;
@@ -2311,6 +2460,11 @@
           scheduleScan();
         }
         if (message?.type === "playerAnimation") animations = message.enabled !== false;
+        if (message?.type === "sleepTimer") {
+          const left = Number(message.left);
+          sleepTimer = {song:message.song === true,until:left > 0 ? performance.now()+left : 0};
+          syncSleepButton();
+        }
         if (message?.type === "layout") {
           changeLayout(message.mobile === true);
         } else if (message?.type === "back") {
@@ -2442,12 +2596,16 @@
     forceMaximumVolume();
     document.addEventListener("pointerdown", event => {
       if (playerSongFallback?.isConnected && !playerSongFallback.contains(event.target) &&
-          !playerSongMenu.contains(event.target)) playerSongFallback.remove();
+          !playerMenuTrigger?.contains(event.target)) playerSongFallback.remove();
       if (!event.target.closest(MENU_SELECTOR)) accountMenu = !!event.target.closest(ACCOUNT);
       onTouch(event);
       rememberMenuTrigger(event);
     }, true);
     document.addEventListener("click", rememberMenuTrigger, true);
+    const passive = {capture:true,passive:true};
+    document.addEventListener("touchstart", startSwipe, passive);
+    document.addEventListener("touchend", endSwipe, passive);
+    document.addEventListener("touchcancel", ()=>{ swipe = null; }, passive);
     document.addEventListener("click", guardShuffleTap, true);
     function openDevices(event) {
       if (!enabled) return;
@@ -2540,6 +2698,7 @@
           if (!enabled) break;
           preferredPane = kind;
           if (libraryOpen) showLibrary(false);
+          coverPaneChange(kind,button);
           if (kind === "queue") {
             if (!isPanelActive(event.target.closest(selector))) {
               queuePrepareUntil = performance.now() + 1800;
@@ -2562,7 +2721,7 @@
           }
           break;
         }
-      }
+      } else removePaneCover();
       if (enabled && event.target.closest(FULLSCREEN)) {
         event.preventDefault();
         event.stopImmediatePropagation();

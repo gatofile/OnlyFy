@@ -22,7 +22,7 @@ final class UpdatePrompt extends Dialog {
     private final ProgressBar progress;
     private final TextView progressLabel;
 
-    UpdatePrompt(Activity activity, Stage stage, String version, Runnable primaryAction, Runnable cancelDownload) {
+    UpdatePrompt(Activity activity, Stage stage, String version, String notes, Runnable primaryAction, Runnable cancelDownload) {
         super(activity);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         setContentView(R.layout.update_prompt);
@@ -65,6 +65,12 @@ final class UpdatePrompt extends Dialog {
             case AVAILABLE:
                 title.setText(R.string.update_available_title);
                 body.setText(R.string.update_available_body);
+                if (notes != null && !notes.isEmpty()) {
+                    findViewById(R.id.update_notes_title).setVisibility(View.VISIBLE);
+                    TextView added = findViewById(R.id.update_notes);
+                    added.setText(notes);
+                    added.setVisibility(View.VISIBLE);
+                }
                 primary.setText(R.string.update_download_action);
                 break;
             case DOWNLOADING:

@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
     UpdateChecker updates;
     private AlertDialog onlyFySettingsDialog;
     private android.window.OnBackInvokedCallback backCallback;
-    AlertDialog linkSetupDialog, conflictDialog;
+    AlertDialog linkSetupDialog, conflictDialog, problemDialog;
     static final String KOFI = "https://ko-fi.com/gatofile";
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
 
@@ -626,6 +626,8 @@ public final class MainActivity extends Activity {
         addSettingsRow(content,car);
         Button links = settingsButton("Configure links","onlyfy-links",false);
         addSettingsRow(content,links);
+        Button problem = settingsButton("Report a problem","onlyfy-report",false);
+        addSettingsRow(content,problem);
         Button support = settingsButton("\u2665  Support OnlyFy on Ko-fi","onlyfy-kofi",true);
         support.setContentDescription("Support OnlyFy on Ko-fi");
         addSettingsRow(content,support);
@@ -647,6 +649,7 @@ public final class MainActivity extends Activity {
         check.setOnClickListener(v -> { dialog.dismiss(); ui.post(() -> updates.check(true)); });
         car.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::androidAutoSettings); });
         links.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::openLinkSettings); });
+        problem.setOnClickListener(v -> { dialog.dismiss(); reportProblem(); });
         support.setOnClickListener(v -> { dialog.dismiss(); openExternal(KOFI); });
         onlyFySettingsDialog=dialog;
         dialog.show();
@@ -722,6 +725,120 @@ public final class MainActivity extends Activity {
         return new OnlyFyDialog.Builder(this).setTitle("Android Auto").setView(scroll).setPositiveButton("Close",null).show();
     }
 
+    /** Reads the recent errors first: a pop-up that fills in later would jump. */
+    private void reportProblem() {
+        new Thread(() -> {
+            String errors = ProblemReport.recentErrors();
+            ui.post(() -> {
+                if (!isFinishing() && !isDestroyed()) showProblemReport(errors);
+            });
+        },"onlyfy-report").start();
+    }
+
+    AlertDialog showProblemReport(String errors) {
+        if (problemDialog != null && problemDialog.isShowing()) return problemDialog;
+        String version = installedVersion();
+        String details = ProblemReport.details(app,version,updates.betaUpdatesEnabled(),errors);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20),dp(4),dp(20),dp(8));
+        EditText description = new EditText(this);
+        description.setTag("onlyfy-report-text");
+        description.setHint("What went wrong, and what were you doing?");
+        description.setHintTextColor(0xffaeb9c4);
+        description.setTextColor(Color.WHITE);
+        description.setTextSize(16);
+        description.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
+            android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        description.setGravity(Gravity.TOP | Gravity.START);
+        description.setMinLines(3);
+        description.setMaxLines(6);
+        description.setPadding(dp(12),dp(10),dp(12),dp(10));
+        description.setBackground(OnlyFyDialog.shape(this,OnlyFyDialog.SECONDARY,OnlyFyDialog.SECONDARY_BORDER,14));
+        addSettingsRow(content,description);
+        addSettingsRow(content,settingsText("Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:"));
+        TextView added = settingsText(details);
+        added.setTag("onlyfy-report-details");
+        added.setTextSize(13);
+        added.setTextIsSelectable(true);
+        content.addView(added,new LinearLayout.LayoutParams(-1,-2));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        problemDialog = new OnlyFyDialog.Builder(this).setTitle("Report a problem").setView(scroll)
+            .setPositiveButton("Open GitHub",(d,w) -> openExternal(ProblemReport.issueUrl(description.getText().toString(),version,details)))
+            .setNeutralButton("Share",(d,w) -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT,"Problem in OnlyFy " + version)
+                .putExtra(Intent.EXTRA_TEXT,ProblemReport.text(description.getText().toString(),details)),"Share report")))
+            .setNegativeButton("Cancel",null).show();
+        return problemDialog;
+    }
+
+    private TextView settingsText(String text) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(OnlyFyDialog.BODY);
+        view.setTextSize(15);
+        view.setLineSpacing(dp(3),1f);
+        view.setPadding(dp(4),dp(2),dp(4),dp(2));
+        return view;
+    }
+
+    AlertDialog whatsNew() {
+        LinearLayout content = new LinearLayout(this);
+        content.setTag("onlyfy-whats-new");
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20),dp(4),dp(20),dp(8));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        // One height from the start, so that the pop-up stays still when the list arrives.
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(scroll,new FrameLayout.LayoutParams(-1,Math.round(getResources().getDisplayMetrics().heightPixels*.5f)));
+        AlertDialog dialog = new OnlyFyDialog.Builder(this).setTitle("What's new").setView(frame).setPositiveButton("Close",null).show();
+        loadWhatsNew(dialog,content);
+        return dialog;
+    }
+
+    private void loadWhatsNew(AlertDialog dialog, LinearLayout content) {
+        content.removeAllViews();
+        addSettingsRow(content,settingsText("Loading…"));
+        updates.releaseNotes(releases -> {
+            if (dialog.isShowing()) showWhatsNew(content,releases,() -> loadWhatsNew(dialog,content));
+        });
+    }
+
+    void showWhatsNew(LinearLayout content, java.util.List<ReleaseNotes> releases, Runnable retry) {
+        content.removeAllViews();
+        if (releases == null) {
+            addSettingsRow(content,settingsText("Couldn't load the list. Check your connection and try again."));
+            Button again = settingsButton("Try again","onlyfy-whats-new-retry",false);
+            again.setOnClickListener(v -> retry.run());
+            addSettingsRow(content,again);
+            return;
+        }
+        boolean betas = updates.betaUpdatesEnabled();
+        String installed = installedVersion();
+        for (ReleaseNotes release : ReleaseNotes.shown(releases,betas)) {
+            TextView name = settingsText(release.version() + (release.beta() ? " (beta)" : "") +
+                (release.version().equals(installed) ? " · Installed" : ""));
+            name.setTextColor(Color.WHITE);
+            name.setTextSize(17);
+            name.setTypeface(null,android.graphics.Typeface.BOLD);
+            if (Build.VERSION.SDK_INT >= 28) name.setAccessibilityHeading(true);
+            content.addView(name,new LinearLayout.LayoutParams(-1,-2));
+            if (!release.date().isEmpty()) {
+                TextView date = settingsText(java.time.LocalDate.parse(release.date())
+                    .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)));
+                date.setTextColor(0xffaeb9c4);
+                date.setTextSize(13);
+                content.addView(date,new LinearLayout.LayoutParams(-1,-2));
+            }
+            TextView text = settingsText(release.text());
+            text.setPadding(dp(4),dp(2),dp(4),dp(14));
+            content.addView(text,new LinearLayout.LayoutParams(-1,-2));
+        }
+        if (!betas) addSettingsRow(content,settingsText("Beta versions are listed here when Beta updates is on."));
+    }
+
     AlertDialog settings() {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -735,6 +852,7 @@ public final class MainActivity extends Activity {
             row.setOnClickListener(v -> { menu.dismiss(); action.run(); });
             addSettingsRow(content,row);
         };
+        entry.accept("What's new", this::whatsNew);
         entry.accept("uBlock Origin settings", () -> {
             if (app.ready) showExtension("ublock");
             else Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();

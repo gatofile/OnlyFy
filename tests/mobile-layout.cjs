@@ -1217,7 +1217,8 @@ async function testNativeNowPlaying(browser) {
       await cover.evaluate(el=>{el.style.touchAction='none';});
       const frame = await cover.boundingBox();
       const client = await page.context().newCDPSession(page);
-      for (const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      // Down is not here: it closes the player, see testSleepTimerAndSwipes.
+      for (const [dx,dy] of [[-1,0],[1,0],[0,-1]]) {
         const x = frame.x + frame.width * (0.5 - dx * 0.35);
         const y = frame.y + frame.height * (0.5 - dy * 0.35);
         await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
@@ -1469,6 +1470,134 @@ async function testPlayerAnimation(browser) {
 
 // Spotify's menus and pop-ups move in when they open, once, and end exactly
 // where they were placed before they were animated.
+async function testSleepTimerAndSwipes(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(4000);
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:fixture}));
+  await page.goto('https://open.spotify.com/');
+  await page.evaluate(()=>{
+    window.sent = []; window.clicks = [];
+    window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}},
+      runtime:{connectNative:()=>({onMessage:{addListener:callback=>window.phoneMessage=callback},onDisconnect:{addListener:()=>{}},
+        postMessage:message=>{ if (message.sleepTimer) window.sent.push(message.sleepTimer); }})}};
+    window.prompt = ()=>null;
+    document.addEventListener('click',event=>{ const id = event.target.closest('button')?.dataset.testid; if (id) window.clicks.push(id); },true);
+    const pane = document.getElementById('lyrics-cinema'), button = document.querySelector('[data-testid="lyrics-button"]');
+    button.addEventListener('click',()=>{ pane.hidden = !pane.hidden; button.setAttribute('aria-pressed',String(!pane.hidden)); });
+  });
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  const cast = await page.context().newCDPSession(page);
+  // A real finger: the page may scroll, and a click may follow.
+  const drag = async (from,to,{steps=8,pause=40,fingers=1}={})=>{
+    const points = (x,y)=>Array.from({length:fingers},(_,id)=>({x:x+id*40,y,id}));
+    await cast.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(...from)});
+    for (let i=1;i<=steps;i++) {
+      await page.waitForTimeout(pause);
+      await cast.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(from[0]+(to[0]-from[0])*i/steps,from[1]+(to[1]-from[1])*i/steps)});
+    }
+    await cast.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForTimeout(80);
+  };
+  const clicks = ()=>page.evaluate(()=>window.clicks.splice(0));
+  const open = page.getByRole('button',{name:'Open Now Playing'});
+  const full = page.locator('[data-onlyfy-now-playing]');
+  await open.waitFor();
+
+  // The small player: left is the next song, right the previous one, wherever the finger starts.
+  for (const selector of ['#track','[data-testid="now-playing-bar"]','#play']) {
+    const box = await page.locator(selector).first().boundingBox();
+    const y = box.y+box.height/2, x = Math.min(300,Math.max(100,box.x+box.width/2));
+    await drag([x,y],[x-90,y+6]);
+    assert.deepEqual(await clicks(),['control-button-skip-forward'],'Swiping left from ' + selector);
+    await drag([x,y],[x+85,y-6]);
+    assert.deepEqual(await clicks(),['control-button-skip-back'],'Swiping right from ' + selector);
+  }
+  const track = await page.locator('#track').boundingBox(), y = track.y+track.height/2;
+  await drag([200,y],[170,y]);
+  await drag([200,y],[140,y-120]);
+  await drag([200,y],[90,y],{fingers:2});
+  const bar = await page.locator('[data-testid="playback-progressbar"]').boundingBox();
+  await drag([200,bar.y+bar.height/2],[90,bar.y+bar.height/2]);
+  assert.ok((await clicks()).every(id=>!id.includes('skip')),'A short, slanted, two-finger or progress bar movement changed the song');
+  assert.equal(await full.count(),0,'A swipe opened the full player');
+
+  // The full player closes downwards only.
+  await open.tap();
+  await playerSettled(page);
+  await clicks();
+  await drag([200,300],[200,340]);
+  await drag([200,500],[200,350]);
+  await drag([100,300],[260,330]);
+  assert.equal(await full.count(),1,'The full player closed without a swipe down');
+  assert.deepEqual(await clicks(),[]);
+
+  // The sleep timer sits right before the three dots.
+  const sleep = page.locator('[data-onlyfy-sleep-timer]'), dots = page.locator('[data-onlyfy-player-song-menu]');
+  const [a,b,close] = await Promise.all([sleep,dots,page.locator('[data-onlyfy-now-playing-header]>button').first()].map(part=>part.boundingBox()));
+  assert.ok(Math.abs(a.y-b.y)<1 && a.x+a.width<=b.x && b.x-a.x-a.width<=20 && close.x+close.width<a.x && b.x+b.width<=390 && a.width>=44 && a.height>=44,
+    'Sleep timer is not left of the three dots: ' + JSON.stringify([close,a,b]));
+  const items = ()=>page.locator('[role=menu][aria-label="Sleep timer"] [role=menuitem]').allTextContents();
+  const choose = async name=>{ await sleep.tap(); await page.getByRole('menuitem',{name}).tap(); };
+  await sleep.tap();
+  assert.deepEqual(await items(),['Stop in 15 minutes','Stop in 30 minutes','Stop in 1 hour','Stop when this song ends']);
+  if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({path:'phone-screens/sleep-menu.png'}); }
+  await sleep.tap();
+  assert.deepEqual(await items(),[],'A second tap should close the sleep menu');
+  await sleep.tap();
+  await page.touchscreen.tap(60,500);
+  assert.deepEqual(await items(),[],'A tap elsewhere should close the sleep menu');
+  assert.equal(await full.count(),1);
+  for (const name of ['Stop in 15 minutes','Stop in 30 minutes','Stop in 1 hour','Stop when this song ends']) await choose(name);
+  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{minutes:15},{minutes:30},{minutes:60},{song:true}]);
+  const color = ()=>sleep.evaluate(el=>getComputedStyle(el).color);
+  const off = await color();
+  await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:14.5*60000}));
+  assert.notEqual(await color(),off,'A running timer should be visible');
+  if (process.env.SHOTS) await page.screenshot({path:'phone-screens/sleep-on.png'});
+  await choose('Turn off (15 min left)');
+  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{}]);
+  await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:true,left:0}));
+  await sleep.tap();
+  assert.equal((await items()).at(-1),'Turn off (stops after this song)');
+  await sleep.tap();
+  await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:0}));
+  assert.equal(await color(),off);
+
+  await drag([200,300],[205,440]);
+  await full.waitFor({state:'detached'});
+  await open.waitFor();
+  assert.equal(await sleep.count(),0,'The sleep button stayed behind');
+
+  // Lyrics: scrolling back up is not closing; at the top, or from the upper edge, it is.
+  const lyrics = page.locator('[data-testid="lyrics-button"]'), pane = page.locator('[data-onlyfy-player-pane="lyrics"]');
+  const opened = async ()=>{ await lyrics.tap(); await pane.waitFor(); await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-opening]')); return pane.boundingBox(); };
+  let box = await opened();
+  const scroll = top=>page.evaluate(top=>{
+    const line = document.querySelector('[data-testid="lyrics-line"]');
+    for (let el=line;el;el=el.parentElement) if (el.scrollHeight>el.clientHeight+100 && /auto|scroll/.test(getComputedStyle(el).overflowY)) { el.scrollTop = top; return el.scrollTop; }
+    return -1;
+  },top);
+  assert.equal(await scroll(400),400);
+  await drag([200,box.y+200],[200,box.y+340]);
+  assert.equal(await pane.count(),1,'Scrolling the lyrics closed them');
+  await scroll(400);
+  await drag([200,box.y+30],[200,box.y+170]);
+  await pane.waitFor({state:'detached'});
+  box = await opened();
+  await scroll(0);
+  await drag([200,box.y+200],[200,box.y+340]);
+  await pane.waitFor({state:'detached'});
+
+  // The normal page is left alone.
+  await clicks();
+  await drag([200,300],[200,450]);
+  await drag([300,300],[120,300]);
+  assert.deepEqual(await clicks(),[]);
+  await page.close();
+  console.log('PASS: the sleep timer menu next to the three dots, and swipes that change the song or close the player and lyrics.');
+}
+
 async function testMenuAnimation(browser) {
   const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   page.setDefaultTimeout(4000);
@@ -1702,8 +1831,61 @@ async function testPaneAnimation(browser) {
   await button.queue.tap();
   await pane('queue').waitFor({state:'detached'});
 
+  // Switching between lyrics and queue goes straight from one to the other:
+  // neither the page behind them nor an empty screen may show in any frame.
+  await page.evaluate(()=>{ window.hold = false; });
+  await page.addStyleTag({content:'#main-view{background:#c00000}html{--background-base:#2030a0}'});
+  const colors = {lyrics:[23,77,88],queue:[32,48,160]};
+  const cast = await page.context().newCDPSession(page);
+  let frames = [];
+  cast.on('Page.screencastFrame',({data,sessionId})=>{ frames.push(data); cast.send('Page.screencastFrameAck',{sessionId}).catch(()=>{}); });
+  for (const stays of [false,true]) for (const [from,to] of [['lyrics','queue'],['queue','lyrics']]) {
+    await button[from].tap();
+    await page.waitForFunction(kind=>document.querySelector(`[data-onlyfy-player-pane="${kind}"]`) && !document.querySelector('[data-onlyfy-opening]'),from);
+    await page.evaluate(([from,to,stays])=>{
+      // Spotify drops the pane being left at once, in a page transition, or keeps it mounted.
+      const leave = ()=>{
+        if (stays) return;
+        document.startViewTransition(()=>{
+          document.querySelector(from==='lyrics' ? '[data-testid="lyrics-button"]' : '[data-testid="control-button-queue"]').setAttribute('aria-pressed','false');
+          from==='lyrics' ? document.getElementById('lyrics-cinema').remove() : document.getElementById('rail').replaceChildren();
+        });
+      };
+      document.querySelector(to==='queue' ? '[data-testid="control-button-queue"]' : '[data-testid="lyrics-button"]').addEventListener('click',leave,{once:true});
+    },[from,to,stays]);
+    frames = [];
+    await cast.send('Page.startScreencast',{format:'png',everyNthFrame:1});
+    await button[to].tap();
+    await page.waitForFunction(kind=>document.querySelector(`[data-onlyfy-player-pane="${kind}"]:not([data-onlyfy-pane-cover] *)`) &&
+      !document.querySelector('[data-onlyfy-opening],[data-onlyfy-pane-cover]'),to);
+    await page.waitForTimeout(100);
+    await cast.send('Page.stopScreencast');
+    const seen = await page.evaluate(async frames=>{
+      const colors = [];
+      for (const data of frames) {
+        const image = new Image(); image.src = 'data:image/png;base64,' + data; await image.decode();
+        const context = document.createElement('canvas').getContext('2d');
+        context.canvas.width = image.width; context.canvas.height = image.height;
+        context.drawImage(image,0,0);
+        colors.push([...context.getImageData(Math.round(image.width*.97),Math.round(image.height*.5),1,1).data].slice(0,3));
+      }
+      return colors;
+    },frames);
+    assert.ok(seen.length>4,'Too few frames: ' + seen.length);
+    const a = colors[from], b = colors[to];
+    for (const color of seen) {
+      const part = Math.min(1,Math.max(0,(color[2]-a[2])/(b[2]-a[2])));
+      assert.ok(color.every((value,i)=>Math.abs(value-(a[i]+(b[i]-a[i])*part))<8),
+        `The screen flashed from ${from} to ${to}${stays ? ' while the old one stays' : ''}: ${seen.join(' | ')}`);
+    }
+    assert.deepEqual(seen.at(-1),b);
+    for (const kind of ['lyrics','queue']) if (await button[kind].getAttribute('aria-pressed')==='true') await button[kind].tap();
+    await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-player-pane],[data-onlyfy-pane-cover]'));
+  }
+  await cast.detach();
+
   // By itself the movement ends; switched off, there is none.
-  await page.evaluate(()=>{ window.hold = false; window.motions = []; });
+  await page.evaluate(()=>{ window.motions = []; });
   await button.queue.tap();
   await page.waitForFunction(()=>window.motions.length===1 && !document.querySelector('[data-onlyfy-opening]'));
   await button.queue.tap();
@@ -1983,5 +2165,5 @@ async function testOnboardingClutter(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testPaneAnimation(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await test(browser); } finally { await browser.close(); }
 })();

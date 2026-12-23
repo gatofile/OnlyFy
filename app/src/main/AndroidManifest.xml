@@ -33,6 +33,10 @@
         <receiver android:name=".CarServiceUpgradeReceiver" android:exported="false">
             <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>
+        <receiver android:name=".PlayerWidget" android:exported="false" android:label="OnlyFy player">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget_info" />
+        </receiver>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:enableOnBackInvokedCallback="true"
             android:resizeableActivity="true" android:supportsPictureInPicture="false"

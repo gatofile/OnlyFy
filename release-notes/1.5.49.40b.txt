@@ -1,0 +1,7 @@
+• Smaller updates: OnlyFy now downloads the small file on phones that support it, and the normal one on all others.
+• Sleep timer: stop the music after 15 minutes, 30 minutes or 1 hour, or when the song ends. It is next to the three dots in the big player.
+• Swipes: swipe the small player left or right to change the song, and swipe down to close the big player, lyrics or queue.
+• Home screen widget with the cover, play/pause and next.
+• What's new: see what a version adds before updating, or read about every version in More settings.
+• Report a problem in OnlyFy settings.
+• Fixed the screen flash when going from lyrics to the queue.

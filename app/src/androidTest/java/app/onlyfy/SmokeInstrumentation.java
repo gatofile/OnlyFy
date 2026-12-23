@@ -95,13 +95,15 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     private void checkDialogsSettle(MainActivity activity) {
         checkSettled("More settings", activity::settings);
+        checkSettled("What's new", activity::whatsNew);
+        checkSettled("Report a problem", () -> activity.showProblemReport("12-23 E/OnlyFy: example"));
         checkSettled("Android Auto", activity::androidAutoSettings);
         checkSettled("OnlyFy settings", () -> activity.showOnlyFySettings(true, mobile -> {}));
         checkSettled("Spotify app conflict", () -> { activity.showSpotifyConflict(); return activity.conflictDialog; });
         checkSettled("Configure links", () -> { activity.openLinkSettings(); return activity.linkSetupDialog; });
         for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values())
             checkSettled("Update " + stage, () -> {
-                UpdatePrompt prompt = new UpdatePrompt(activity, stage, "1.3.2", null, null);
+                UpdatePrompt prompt = new UpdatePrompt(activity, stage, "1.3.2", "New things", null, null);
                 prompt.show();
                 return prompt;
             });
@@ -139,8 +141,12 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(activity.updates.betaUpdatesEnabled(),"Beta opt-in was not persisted");
         check(!activity.updates.hasStartedCheck(),"Beta opt-in started a check despite automatic updates being off");
         checkBetaIndex();
+        checkWhatsNew(activity, true);
         runOnMainSync(()->betas.setChecked(false));
         check(!activity.updates.betaUpdatesEnabled(),"Beta opt-out was not persisted");
+        checkWhatsNew(activity, false);
+        check(rows(more[0], "What's new").size() == 1, "What's new should be in More settings");
+        check(moreContent.findViewWithTag("onlyfy-report") == null, "Report a problem should be in OnlyFy settings");
         FyApp settingsApp = (FyApp)activity.getApplication();
         for (String moved : new String[]{"onlyfy-layout", "onlyfy-automatic", "onlyfy-android-auto", "onlyfy-links", "onlyfy-check"})
             check(moreContent.findViewWithTag(moved) == null, moved + " should only be in OnlyFy settings");
@@ -195,6 +201,9 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "Wrong settings version: expected " + installedVersion + ", displayed " + (version == null ? "(missing)" : version.getText()));
         check(content.findViewWithTag("onlyfy-check") != null, "Missing settings actions");
         TextView support = content.findViewWithTag("onlyfy-kofi");
+        View report = content.findViewWithTag("onlyfy-report");
+        check(report != null && report.hasOnClickListeners(), "OnlyFy settings should offer to report a problem");
+        checkProblemReport(activity, installedVersion);
         check(support != null && support.hasOnClickListeners() && "https://ko-fi.com/gatofile".equals(MainActivity.KOFI),
             "Settings should offer the Ko-fi link");
         android.widget.Switch mobile = content.findViewWithTag("onlyfy-layout");
@@ -284,6 +293,55 @@ public final class SmokeInstrumentation extends Instrumentation {
         }
         new CarServiceUpgradeReceiver().onReceive(context, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
         checkOnlyFyCarServices(context);
+    }
+
+    private void checkWhatsNew(MainActivity activity, boolean betas) {
+        try {
+            java.util.List<ReleaseNotes> releases = ReleaseNotes.parse("""
+                [{"tag_name":"v2.0.1b","draft":false,"prerelease":true,"published_at":"2026-12-23T10:00:00Z","body":"Beta thing\\r\\nSecond"},
+                 {"tag_name":"v2.0.0","draft":false,"prerelease":false,"published_at":"2026-12-20T10:00:00Z","body":"Stable thing"},
+                 {"tag_name":"v1.9.9","draft":false,"prerelease":false,"published_at":null,"body":null},
+                 {"tag_name":"v3.0.0","draft":true,"prerelease":false,"body":"Secret draft"},
+                 {"tag_name":"../evil","draft":false,"prerelease":false,"body":"Invalid"}]
+                """);
+            StringBuilder text = new StringBuilder();
+            AtomicBoolean retried = new AtomicBoolean();
+            runOnMainSync(() -> {
+                android.widget.LinearLayout list = new android.widget.LinearLayout(activity);
+                activity.showWhatsNew(list, releases, null);
+                for (int i=0; i<list.getChildCount(); i++) text.append(((TextView)list.getChildAt(i)).getText()).append('|');
+                activity.showWhatsNew(list, null, () -> retried.set(true));
+                list.findViewWithTag("onlyfy-whats-new-retry").performClick();
+            });
+            String shown = text.toString();
+            check(shown.contains("2.0.0|") && shown.contains("Stable thing|") && shown.contains("1.9.9|No notes for this version.|"),
+                "What's new misses normal versions: " + shown);
+            check(shown.contains("2.0.1b (beta)|") == betas && shown.contains("Beta thing\nSecond|") == betas,
+                "What's new should list betas only with beta updates on: " + shown);
+            check(!shown.contains("Secret") && !shown.contains("Invalid"), "What's new shows drafts or invalid versions: " + shown);
+            check(retried.get(), "What's new cannot be tried again");
+        } catch (org.json.JSONException e) { throw new AssertionError(e); }
+    }
+
+    private void checkProblemReport(MainActivity activity, String version) {
+        check("E/OnlyFy: at [link] and [link] by [e-mail]".equals(
+            ProblemReport.clean("E/OnlyFy: at https://open.spotify.com/track/1?si=2 and spotify:track:3 by some.one@example.com")),
+            "Reports should not contain links or addresses");
+        android.util.Log.e("OnlyFy", "Report test https://example.com/private");
+        String[] errors = new String[1];
+        await(() -> (errors[0] = ProblemReport.recentErrors()).contains("Report test [link]"), "Recent errors were not read");
+        android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
+        runOnMainSync(() -> dialog[0] = activity.showProblemReport(errors[0]));
+        waitForIdleSync();
+        TextView details = dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-report-details");
+        String text = details.getText().toString();
+        check(text.contains("OnlyFy " + version) && text.contains(android.os.Build.MODEL) && text.contains("Report test [link]"),
+            "The report should show everything it contains: " + text);
+        String url = ProblemReport.issueUrl("It & breaks?\nBadly", version, text + "\nlast line".repeat(2000));
+        check(url.length() <= 7000 && url.startsWith("https://github.com/gatofile/OnlyFy/issues/new?title=It%20%26%20breaks%3F&body=It%20%26%20breaks%3F%0ABadly") &&
+            url.contains("last%20line"), "Wrong report address: " + url.length() + " " + url.substring(0, 200));
+        runOnMainSync(() -> dialog[0].dismiss());
+        waitForIdleSync();
     }
 
     private void checkBetaIndex() {
@@ -404,7 +462,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             boolean downloading = stage == UpdatePrompt.Stage.DOWNLOADING;
             Runnable action = () -> actionCalled.set(true);
             runOnMainSync(() -> {
-                UpdatePrompt prompt = new UpdatePrompt(activity, stage, "1.3.2",
+                UpdatePrompt prompt = new UpdatePrompt(activity, stage, "1.3.2", "A new thing\nAnother",
                     downloading ? null : action, downloading ? action : null);
                 prompt.show();
                 if (downloading) prompt.setDownloadProgress(43);
@@ -414,6 +472,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             UpdatePrompt prompt = shown[0];
             TextView version = prompt.findViewById(R.id.update_version);
             check(version.isShown() && "OnlyFy 1.3.2".contentEquals(version.getText()), "Update version must be visible");
+            TextView notes = prompt.findViewById(R.id.update_notes);
+            check(notes.isShown() == (stage == UpdatePrompt.Stage.AVAILABLE) &&
+                (!notes.isShown() || "A new thing\nAnother".contentEquals(notes.getText())), "Wrong release notes for " + stage);
             Button button = prompt.findViewById(downloading ? R.id.update_secondary : R.id.update_primary);
             android.graphics.Rect visible = new android.graphics.Rect();
             int minimum = Math.round(48 * activity.getResources().getDisplayMetrics().density);
@@ -776,6 +837,58 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(calls.get() == 2, "A page was opened twice for the same covers");
     }
 
+    private void checkSleepTimerAndWidget(MainActivity activity, FyApp app, android.media.session.MediaController controller) {
+        checkWidget(activity, app, "OnlyFy Test", "Pause");
+        // A set time, with the player going on until then.
+        runOnMainSync(() -> app.sleepTimer.start(1_500L));
+        check(app.sleepTimer.active() && app.playing, "The sleep timer stopped the music at once");
+        await(() -> !app.playing, "The sleep timer did not pause the music");
+        check(!app.sleepTimer.active(), "The sleep timer did not end");
+        checkWidget(activity, app, "OnlyFy Test", "Play");
+        controller.getTransportControls().play();
+        await(() -> app.playing, "Music did not play again after the sleep timer");
+        runOnMainSync(() -> { app.sleepTimer.start(1_500L); app.sleepTimer.cancel(); });
+        SystemClock.sleep(2_500L);
+        check(app.playing, "A sleep timer that was turned off paused the music");
+        // The widget's own buttons, pressed as the home screen does.
+        for (int press=0; press<2; press++) {
+            boolean playing = app.playing;
+            runOnMainSync(() -> PlayerWidget.views(app).apply(activity, new android.widget.FrameLayout(activity)).findViewById(R.id.widget_play).performClick());
+            await(() -> app.playing != playing, "The widget's button did not " + (playing ? "pause" : "play"));
+        }
+        // The end of the song: a skipped song does not count, the end of the next one does.
+        runOnMainSync(() -> { songAt(app, 15); app.sleepTimer.startEndOfSong(); });
+        runOnMainSync(() -> PlayerWidget.views(app).apply(activity, new android.widget.FrameLayout(activity)).findViewById(R.id.widget_next).performClick());
+        await(() -> "OnlyFy Next".equals(app.title), "The next song did not start");
+        SystemClock.sleep(500L);
+        check(app.playing && app.sleepTimer.active(), "Skipping a song ended the sleep timer");
+        checkWidget(activity, app, "OnlyFy Next", "Pause");
+        runOnMainSync(() -> { songAt(app, 27); app.sleepTimer.playbackChanged(); });
+        SystemClock.sleep(1_000L);
+        check(app.playing, "The sleep timer did not wait for the end of the song");
+        await(() -> !app.playing, "The sleep timer did not stop at the end of the song");
+        check(!app.sleepTimer.active(), "The sleep timer went on after the song");
+        controller.getTransportControls().skipToPrevious();
+        controller.getTransportControls().play();
+        await(() -> app.playing && "OnlyFy Test".equals(app.title), "Music did not go on after the sleep timer");
+    }
+
+    private static void songAt(FyApp app, double position) {
+        app.duration = 30; app.position = position; app.playbackRate = 1;
+        app.positionUpdatedAt = SystemClock.elapsedRealtime();
+    }
+
+    private void checkWidget(MainActivity activity, FyApp app, String title, String button) {
+        runOnMainSync(() -> {
+            View widget = PlayerWidget.views(app).apply(activity, new android.widget.FrameLayout(activity));
+            View play = widget.findViewById(R.id.widget_play), next = widget.findViewById(R.id.widget_next);
+            check(title.contentEquals(((TextView)widget.findViewById(R.id.widget_title)).getText()) &&
+                "Test artist".contentEquals(((TextView)widget.findViewById(R.id.widget_artist)).getText()), "The widget shows another song");
+            check(button.contentEquals(play.getContentDescription()) && play.hasOnClickListeners() &&
+                next.getVisibility() == View.VISIBLE && next.hasOnClickListeners() && widget.hasOnClickListeners(), "The widget cannot control playback");
+        });
+    }
+
     private static org.mozilla.geckoview.GeckoView findGeckoView(View view) {
         if (view instanceof org.mozilla.geckoview.GeckoView) return (org.mozilla.geckoview.GeckoView)view;
         if (view instanceof android.view.ViewGroup) {
@@ -1027,6 +1140,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 carController.getTransportControls().skipToPrevious();
                 await(() -> carHasTitle("OnlyFy Test"), "Car previous did not reach Gecko media session");
             }
+            if (phoneMediaTest) checkSleepTimerAndWidget(activity, app, controller);
             android.app.NotificationManager notifications = activity.getSystemService(android.app.NotificationManager.class);
             // MediaSession state can become visible before Android's notification service
             // has finished posting the foreground media notification, especially after an upgrade.

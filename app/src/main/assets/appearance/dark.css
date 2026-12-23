@@ -606,7 +606,7 @@ html.onlyfy-mobile-layout [data-testid="now-playing-widget"] :is([data-testid="c
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
-html.onlyfy-mobile-layout [data-onlyfy-player-song-menu] {
+html.onlyfy-mobile-layout :is([data-onlyfy-player-song-menu],[data-onlyfy-sleep-timer]) {
   display: inline-grid !important;
   place-items: center;
   flex: 0 0 var(--of-hit);
@@ -619,9 +619,17 @@ html.onlyfy-mobile-layout [data-onlyfy-player-song-menu] {
   color: var(--text-subdued, #b3b3b3);
   touch-action: manipulation;
 }
-html.onlyfy-mobile-layout [data-onlyfy-player-song-menu] svg {
+html.onlyfy-mobile-layout :is([data-onlyfy-player-song-menu],[data-onlyfy-sleep-timer]) svg {
   width: 20px;
   height: 20px;
+}
+/* Next to the three dots, also while those are not there yet. */
+html.onlyfy-mobile-layout [data-onlyfy-sleep-timer] { margin-inline-start: auto; }
+html.onlyfy-mobile-layout [data-onlyfy-sleep-timer][data-onlyfy-active] { color: #00aff0; }
+/* Sideways swipes on the small player change the song instead of moving the page. */
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"]:not([data-onlyfy-now-playing]),
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"]:not([data-onlyfy-now-playing]) :not([data-testid="playback-progressbar"],[data-testid="playback-progressbar"] *,input) {
+  touch-action: pan-y pinch-zoom !important;
 }
 html.onlyfy-mobile-layout :is([data-onlyfy-open-player],[data-onlyfy-player-region]) {
   cursor: pointer;
@@ -1259,6 +1267,22 @@ html.onlyfy-mobile-layout.onlyfy-player-pane-open [data-onlyfy-pane-path] > :not
 html.onlyfy-mobile-layout [data-onlyfy-inactive-pane] {
   display: none !important;
 }
+/* A still copy of the pane being left, until the next one has moved in over it. */
+html.onlyfy-mobile-layout [data-onlyfy-pane-cover] {
+  grid-area: 1 / 1 / -1 / -1;
+  position: fixed !important;
+  z-index: 5 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-pane-cover] * {
+  animation: none !important;
+  transition: none !important;
+}
+html.onlyfy-mobile-layout.onlyfy-library-open [data-onlyfy-pane-cover] {
+  display: none !important;
+}
 html.onlyfy-mobile-layout [data-onlyfy-player-pane] {
   grid-area: main-view !important;
   position: relative !important;
@@ -1296,7 +1320,13 @@ html.onlyfy-mobile-layout [data-onlyfy-player-pane="queue"] > div {
 html.onlyfy-mobile-layout [data-onlyfy-player-pane="lyrics"] {
   background-color: var(--lyrics-color-background, var(--background-base, #121212));
 }
-/* Spotify can retain its cinema snapshot and the old lyrics DOM during exit. */
+/* Spotify can retain its cinema snapshot and the old lyrics DOM during exit.
+   Nothing may be captured either: a captured page is only painted through the
+   snapshots hidden here, which leaves the whole screen blank for a frame. */
+html.onlyfy-mobile-layout,
+html.onlyfy-mobile-layout * {
+  view-transition-name: none !important;
+}
 html.onlyfy-mobile-layout::view-transition,
 html.onlyfy-mobile-layout::view-transition-old(*),
 html.onlyfy-mobile-layout::view-transition-new(*) {
