@@ -266,10 +266,23 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(() -> !dialog.isShowing(), tag + " did not open");
     }
 
+    /** The window that has the keys, also when it belongs to Android or another app. */
+    private String focusedWindow() {
+        try (java.io.InputStream stream = new android.os.ParcelFileDescriptor.AutoCloseInputStream(getUiAutomation().executeShellCommand("dumpsys window"))) {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[8192]; int n;
+            while ((n = stream.read(buffer)) != -1) bytes.write(buffer, 0, n);
+            for (String line : bytes.toString().split("\n")) if (line.contains("mCurrentFocus")) return line.trim();
+        } catch (java.io.IOException error) { return error.toString(); }
+        return "nothing";
+    }
+
     /** Presses Back once the menu holds the keys: on a slow phone it is drawn before it does. */
     private void back(java.util.function.Supplier<android.app.AlertDialog> menu, String name) {
         long started = SystemClock.elapsedRealtime();
-        await(() -> showing(menu.get()) && menu.get().getWindow().getDecorView().hasWindowFocus(), name + " never got the focus");
+        try {
+            await(() -> showing(menu.get()) && menu.get().getWindow().getDecorView().hasWindowFocus(), name + " never got the focus");
+        } catch (AssertionError error) { throw new AssertionError(error.getMessage() + "; it is on " + focusedWindow(), error); }
         android.util.Log.i("OnlyFyTest", name + " had the focus after " + (SystemClock.elapsedRealtime() - started) + " ms");
         android.app.AlertDialog open = menu.get();
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
