@@ -264,35 +264,39 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void press(android.app.Dialog dialog, String tag) {
         runOnMainSync(() -> dialog.getWindow().getDecorView().findViewWithTag(tag).performClick());
         await(() -> !dialog.isShowing(), tag + " did not open");
-        waitForIdleSync();
-        // The next menu has to hold the keys before Back is pressed.
-        await(() -> !activityFocused(), tag + " opened nothing");
     }
 
-    private MainActivity backActivity;
-    private boolean activityFocused() { return backActivity.hasWindowFocus(); }
+    /** Presses Back once the menu holds the keys: on a slow phone it is drawn before it does. */
+    private void back(java.util.function.Supplier<android.app.AlertDialog> menu, String name) {
+        long started = SystemClock.elapsedRealtime();
+        await(() -> showing(menu.get()) && menu.get().getWindow().getDecorView().hasWindowFocus(), name + " never got the focus");
+        android.util.Log.i("OnlyFyTest", name + " had the focus after " + (SystemClock.elapsedRealtime() - started) + " ms");
+        android.app.AlertDialog open = menu.get();
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        await(() -> !open.isShowing(), "Back did not close " + name);
+    }
 
     /** Back in a menu goes to the menu before it, all the way up, and only then closes. */
     private void checkMenusGoBack(MainActivity activity) {
-        backActivity = activity;
         java.util.List<Boolean> answers = new java.util.ArrayList<>();
         runOnMainSync(() -> activity.showOnlyFySettings(true,answers::add));
         for (String tag : new String[]{"onlyfy-android-auto", "onlyfy-links", "onlyfy-whats-new", "onlyfy-report"}) {
             press(activity.onlyFySettingsDialog,tag);
-            SystemClock.sleep(500L);
+            await(() -> activity.openedDialog != null && showing(activity.openedDialog), tag + " opened nothing");
             check(!showing(activity.onlyFySettingsDialog), tag + " did not stay open");
-            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            back(() -> activity.openedDialog, tag);
             await(() -> showing(activity.onlyFySettingsDialog), "Back from " + tag + " did not return to OnlyFy settings");
             waitForIdleSync();
         }
         check(answers.size() == 1 && answers.get(0), "The page was answered more than once: " + answers);
         press(activity.onlyFySettingsDialog,"onlyfy-more");
+        await(() -> showing(activity.moreSettingsDialog), "More settings did not open");
         for (String tag : new String[]{"onlyfy-background", "onlyfy-audio", "onlyfy-conflict", "onlyfy-language", "onlyfy-reload", "onlyfy-about"}) {
             check(showing(activity.moreSettingsDialog), "More settings is not open before " + tag);
             press(activity.moreSettingsDialog,tag);
-            SystemClock.sleep(300L);
+            await(() -> activity.openedDialog != activity.moreSettingsDialog && showing(activity.openedDialog), tag + " opened nothing");
             check(!showing(activity.moreSettingsDialog), tag + " did not stay open");
-            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            back(() -> activity.openedDialog, tag);
             await(() -> showing(activity.moreSettingsDialog), "Back from " + tag + " did not return to More settings");
             waitForIdleSync();
         }
@@ -301,17 +305,13 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> activity.moreSettingsDialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
         await(() -> showing(activity.onlyFySettingsDialog), "Back from More settings did not return to OnlyFy settings");
         waitForIdleSync();
-        android.app.Dialog top = activity.onlyFySettingsDialog;
-        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        await(() -> !top.isShowing(), "Back did not close OnlyFy settings");
+        back(() -> activity.onlyFySettingsDialog, "OnlyFy settings");
         SystemClock.sleep(500L);
         check(!showing(activity.onlyFySettingsDialog) && !showing(activity.moreSettingsDialog), "A menu came back after the last one closed");
         // Opened on its own, More settings has nothing to go back to.
         runOnMainSync(activity::settings);
         waitForIdleSync();
-        android.app.Dialog more = activity.moreSettingsDialog;
-        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        await(() -> !more.isShowing(), "Back did not close More settings");
+        back(() -> activity.moreSettingsDialog, "More settings");
         SystemClock.sleep(500L);
         check(!showing(activity.onlyFySettingsDialog) && !showing(activity.moreSettingsDialog), "More settings on its own opened another menu");
     }

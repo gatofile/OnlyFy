@@ -269,7 +269,7 @@ jobs:
             adb shell cmd package query-services --brief -a androidx.car.app.CarAppService -p app.onlyfi | grep -F 'app.onlyfi/'
             adb install update-ui-test.apk
             adb shell am instrument -w -e updatePrompt true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee update-ui.txt
-            if grep -F 'FAIL:' update-ui.txt; then echo "::error::$(grep -F -m1 'FAIL:' update-ui.txt | head -c 600)"; exit 1; fi
+            if grep -F 'FAIL:' update-ui.txt; then adb logcat -d -s OnlyFyTest:I; adb shell dumpsys window | grep -F mCurrentFocus || true; echo "::error::$(grep -F -m1 'FAIL:' update-ui.txt | head -c 600)"; exit 1; fi
             grep -F 'PASS: update prompt layout and actions.' update-ui.txt
             grep -F 'PASS: startup update timing, no late popup, and reuse on next launch.' update-ui.txt
             grep -F 'PASS: startup progress and retry states.' update-ui.txt

@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String optionsUrl;
     UpdateChecker updates;
-    AlertDialog onlyFySettingsDialog, moreSettingsDialog;
+    AlertDialog onlyFySettingsDialog, moreSettingsDialog, openedDialog;
     private Runnable optionsBack;
     private android.window.OnBackInvokedCallback backCallback;
     AlertDialog linkSetupDialog, conflictDialog, problemDialog;
@@ -673,6 +673,7 @@ public final class MainActivity extends Activity {
 
     /** Leaving this menu goes back to the one it was opened from, unless a button in it leads elsewhere. */
     private void goesBack(AlertDialog menu, Runnable back) {
+        openedDialog = menu;
         for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
             Button button = menu.getButton(which);
             String text = button == null ? "" : button.getText().toString();
