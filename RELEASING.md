@@ -8,6 +8,8 @@ It tests an in-place upgrade from the previous signed APK on an Android 15 emula
 For a new version, increment versionCode, set versionName in app/build.gradle
 and update the About title. When changing the appearance extension, also bump
 its version in manifest.json and FyApp.java so installed copies are refreshed.
+Write release-notes/<version>.txt, then run scripts/update-history.py <version>
+to save the notes in the app; What's new keeps them when a release is deleted.
 Prepare a workflow for the new version and check the version, paths and
 release notes before pushing to main. Update the previous APK URL, digest and upgrade assertions for each release. Never commit signing material.
 

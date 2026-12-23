@@ -1,0 +1,177 @@
+[
+ {
+  "tag_name": "v1.5.49.44b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T15:56:30Z",
+  "body": "• What's new now keeps the notes of every version inside the app. It opens at once, works offline, and still lists versions that are no longer on the release page."
+ },
+ {
+  "tag_name": "v1.5.49.43b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T15:42:38Z",
+  "body": "• What's new is now in the main OnlyFy settings.\n• Updates download the small file again (about 100 MB instead of 256 MB) when your phone can use it. Other phones still get the normal file.\n• Android may ask to scan the app when you install the small file. That question comes from Google Play Protect; tap Scan app to let it check."
+ },
+ {
+  "tag_name": "v1.5.49.42b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T14:02:55Z",
+  "body": "• The sleep timer menu has a new design: times side by side, a new 45 minute choice, and the time left while it is on.\n• All home screen widgets have a new design. They take their color from the song's cover, with bigger covers and clearer buttons.\n• This update uses the normal, bigger file instead of the small one, to see if Android stops asking to scan the app. The small file is still on the release page."
+ },
+ {
+  "tag_name": "v1.5.49.41b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T13:12:39Z",
+  "body": "• Fixed the sleep timer button, which did nothing when you tapped it.\n• Change songs by swiping the big cover left or right in the full player. The cover follows your finger. Swiping the small player no longer changes the song.\n• Four new home screen widgets: a large player, one with the cover, one with only buttons, and a round play button.\n• OnlyFy settings and More settings have a new look, with icons and short explanations.\n• Check for updates and the automatic check are now in More settings."
+ },
+ {
+  "tag_name": "v1.5.49.40b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T12:32:30Z",
+  "body": "• Smaller updates: OnlyFy now downloads the small file on phones that support it, and the normal one on all others.\n• Sleep timer: stop the music after 15 minutes, 30 minutes or 1 hour, or when the song ends. It is next to the three dots in the big player.\n• Swipes: swipe the small player left or right to change the song, and swipe down to close the big player, lyrics or queue.\n• Home screen widget with the cover, play/pause and next.\n• What's new: see what a version adds before updating, or read about every version in More settings.\n• Report a problem in OnlyFy settings.\n• Fixed the screen flash when going from lyrics to the queue."
+ },
+ {
+  "tag_name": "v1.5.49.39b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T11:29:01Z",
+  "body": "The lyrics and queue pages now slide up and fade in when they open. OnlyFy settings, More settings, Android Auto, Configure links and all other OnlyFy pop-ups open in their final place at once, without a jump after the first frame."
+ },
+ {
+  "tag_name": "v1.5.49.38b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T10:47:08Z",
+  "body": "Menus and pop-ups now open with a short animation: Spotify menus slide up from the bottom, and pop-ups and OnlyFy settings fade and grow in. The Player animation switch in More settings is now called Animations and controls all of them."
+ },
+ {
+  "tag_name": "v1.5.49.37b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T09:47:05Z",
+  "body": "When the full player closes, the controls of the bottom bar now fade in as it slides down instead of appearing all at once at the end."
+ },
+ {
+  "tag_name": "v1.5.49.36b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T03:57:54Z",
+  "body": "Android Auto playlists and albums no longer report every scroll to OnlyFy or refresh while they are open, to make scrolling smoother. The now playing button on those lists shows an icon instead of the cover. The bottom bar no longer flashes gray when the full player closes."
+ },
+ {
+  "tag_name": "v1.5.49.35b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T03:24:31Z",
+  "body": "Choose how many songs Android Auto lists show, from 10 to 100 or the whole list, in OnlyFy settings > Android Auto. The full player now opens and closes with an animation, which can be turned off in More settings. Settings are reorganised, Spotify app conflict works again, and Download is gone from the profile menu."
+ },
+ {
+  "tag_name": "v1.5.49.34b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T02:08:52Z",
+  "body": "Android Auto playlists and albums show 20 songs per page again, with Next songs and Previous songs. Fixes the Recommended songs under a playlist on the phone. Adds a Ko-fi link to OnlyFy settings for anyone who wants to support the app."
+ },
+ {
+  "tag_name": "v1.5.49.33b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T20:33:09Z",
+  "body": "Android Auto lists show no images, to find out whether covers cause the scrolling lag. Playlists no longer wait for covers. Now Playing keeps its cover."
+ },
+ {
+  "tag_name": "v1.5.49.32b2",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T20:55:27Z",
+  "body": "Same as 1.5.49.32b, with covers back in the Android Auto lists. Published again so that anyone on 1.5.49.33b can update to it."
+ },
+ {
+  "tag_name": "v1.5.49.32b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T20:09:09Z",
+  "body": "Android Auto scrolling is back to how it was in 1.5.49.30b. The settings and profile picture changes from 1.5.49.31b stay."
+ },
+ {
+  "tag_name": "v1.5.49.31b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T19:43:55Z",
+  "body": "Android Auto keeps the covers of the open playlist saved, and waits longer before refreshing the header, for steadier scrolling. The gray circle behind the profile picture is gone. Mobile layout and Beta updates are now in More settings, and Close app when Android Auto ends is in More settings, Android Auto."
+ },
+ {
+  "tag_name": "v1.5.49.30b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T19:05:40Z",
+  "body": "Smoother scrolling in long Android Auto playlists: song changes and playback updates no longer rebuild the list. The green checklist circle around the profile picture is gone. New option in OnlyFy settings, off by default: Close app when Android Auto ends."
+ },
+ {
+  "tag_name": "v1.5.49.29b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T17:55:57Z",
+  "body": "Returns Android Auto playlist and album loading to how it worked in 1.5.49.26b, because scrolling lagged in 1.5.49.27b and 1.5.49.28b. Very long playlists take longer to open again."
+ },
+ {
+  "tag_name": "v1.5.49.28b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T17:17:33Z",
+  "body": "Android Auto playlists and albums no longer open while many covers are still downloading, which could disturb scrolling. Covers now download while the songs are being read, failed covers are tried again, and the list opens once they are done or if the connection stalls."
+ },
+ {
+  "tag_name": "v1.5.49.27b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T16:41:08Z",
+  "body": "Android Auto playlists and albums load faster. OnlyFy now moves on as soon as the next songs appear instead of waiting after each scroll, reads long lists in one pass, and downloads more covers at once. Playlists still open as one full list once every song has loaded."
+ },
+ {
+  "tag_name": "v1.5.49.26b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T15:38:27Z",
+  "body": "Android Auto playlists and albums open as one full list instead of pages of 50. The list appears once all songs have loaded, so long playlists take longer to open. Next songs remains only if the car itself limits how many rows an app can show. OnlyFy also no longer asks Android Auto to reset the scroll position of an open list."
+ },
+ {
+  "tag_name": "v1.5.49.25b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T15:12:32Z",
+  "body": "Android Auto loads the next 50 songs and their covers while you look at the current page, so Next songs opens sooner. Reading songs from Spotify is faster, and OnlyFy does less background work while you scroll."
+ },
+ {
+  "tag_name": "v1.5.49.24b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T14:36:41Z",
+  "body": "Android Auto playlists and albums open once their first page of songs and covers has loaded, so covers no longer download while you scroll. Next songs prepares its covers the same way, and saving covers no longer rescans the whole cover cache."
+ },
+ {
+  "tag_name": "v1.5.49.23b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T13:27:03Z",
+  "body": "Android Auto playlist pages show up to 50 songs. Next songs and Previous songs load pages on demand, with each request limited to 50 tracks."
+ },
+ {
+  "tag_name": "v1.5.49.22b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T12:12:39Z",
+  "body": "Android Auto drops earlier playlist tracks from memory as you page forward. Previous songs reloads the earlier page from a bookmark."
+ },
+ {
+  "tag_name": "v1.5.49.15",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-21T22:59:26Z",
+  "body": "Stable release of the tested 1.5.49.15b build. Includes the custom Now Playing player with standard track controls and no cover swiping, Android Auto improvements, and startup and playback recovery."
+ }
+]

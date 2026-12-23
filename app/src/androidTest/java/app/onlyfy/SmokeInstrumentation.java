@@ -312,13 +312,10 @@ public final class SmokeInstrumentation extends Instrumentation {
                  {"tag_name":"../evil","draft":false,"prerelease":false,"body":"Invalid"}]
                 """);
             StringBuilder text = new StringBuilder();
-            AtomicBoolean retried = new AtomicBoolean();
             runOnMainSync(() -> {
                 android.widget.LinearLayout list = new android.widget.LinearLayout(activity);
-                activity.showWhatsNew(list, releases, null);
+                activity.showWhatsNew(list, releases);
                 for (int i=0; i<list.getChildCount(); i++) text.append(((TextView)list.getChildAt(i)).getText()).append('|');
-                activity.showWhatsNew(list, null, () -> retried.set(true));
-                list.findViewWithTag("onlyfy-whats-new-retry").performClick();
             });
             String shown = text.toString();
             check(shown.contains("2.0.0|") && shown.contains("Stable thing|") && shown.contains("1.9.9|No notes for this version.|"),
@@ -326,8 +323,21 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(shown.contains("2.0.1b (beta)|") == betas && shown.contains("Beta thing\nSecond|") == betas,
                 "What's new should list betas only with beta updates on: " + shown);
             check(!shown.contains("Secret") && !shown.contains("Invalid"), "What's new shows drafts or invalid versions: " + shown);
-            check(retried.get(), "What's new cannot be tried again");
-        } catch (org.json.JSONException e) { throw new AssertionError(e); }
+            java.util.List<ReleaseNotes> saved = activity.savedNotes();
+            java.util.List<String> versions = new java.util.ArrayList<>();
+            for (ReleaseNotes release : saved) versions.add(release.version());
+            String installed = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+            check(versions.indexOf(installed) == 0 && versions.contains("1.5.49.43b") && versions.contains("1.5.49.22b") && versions.contains("1.5.49.15") &&
+                new java.util.HashSet<>(versions).size() == versions.size(), "The app does not keep the notes of every version: " + versions);
+            for (ReleaseNotes release : saved) check(!release.date().isEmpty() && !release.text().startsWith("No notes"), "Saved notes are incomplete: " + release);
+            check(ReleaseNotes.merged(saved, null) == saved && ReleaseNotes.merged(saved, java.util.List.of()).equals(saved),
+                "Saved versions disappear when GitHub has none");
+            java.util.List<ReleaseNotes> newer = new java.util.ArrayList<>(releases);
+            newer.addAll(saved.subList(0, 2));
+            java.util.List<ReleaseNotes> all = ReleaseNotes.merged(saved, newer);
+            check(all.size() == saved.size() + releases.size() && all.get(0).version().equals("2.0.1b") && all.subList(releases.size(), all.size()).equals(saved),
+                "Newer versions should come first, once each: " + all);
+        } catch (org.json.JSONException | android.content.pm.PackageManager.NameNotFoundException e) { throw new AssertionError(e); }
     }
 
     private void checkProblemReport(MainActivity activity, String version) {

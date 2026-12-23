@@ -5,7 +5,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What a published version added, as written on its GitHub release. */
+/** What a published version added, as written on its GitHub release and saved in assets/whats-new.json. */
 record ReleaseNotes(String version, boolean beta, String date, String text) {
     static List<ReleaseNotes> parse(String response) throws org.json.JSONException {
         JSONArray releases = new JSONArray(response);
@@ -22,6 +22,17 @@ record ReleaseNotes(String version, boolean beta, String date, String text) {
                 text.isEmpty() ? "No notes for this version." : text));
         }
         return found;
+    }
+
+    /** Versions published after this one, then the saved ones, which stay when their release is deleted. */
+    static List<ReleaseNotes> merged(List<ReleaseNotes> saved, List<ReleaseNotes> published) {
+        if (published==null) return saved;
+        java.util.Set<String> known=new java.util.HashSet<>();
+        for (ReleaseNotes release:saved) known.add(release.version());
+        List<ReleaseNotes> all=new ArrayList<>();
+        for (ReleaseNotes release:published) if (known.add(release.version())) all.add(release);
+        all.addAll(saved);
+        return all;
     }
 
     /** Betas are only listed for someone who asked for betas. */

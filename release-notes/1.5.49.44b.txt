@@ -1,0 +1,1 @@
+• What's new now keeps the notes of every version inside the app. It opens at once, works offline, and still lists versions that are no longer on the release page.

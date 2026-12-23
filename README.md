@@ -20,7 +20,7 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 - **Swipes**: left or right on the big cover in the expanded player changes the song. Down closes the expanded player, Lyrics or Queue.
 - **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**.
 - **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
-- **What’s new** in OnlyFy settings lists the changes in each version.
+- **What’s new** in OnlyFy settings lists the changes in each version, also offline and for versions whose release was deleted.
 - **More settings** includes the update options, uBlock Origin settings, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
 
 To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure links**, then enable **Open supported links** for the Spotify domains Android lists. If the official Spotify app opens those links instead, disable its supported-link handling in Android settings. OnlyFy also handles standard `spotify:` content links.

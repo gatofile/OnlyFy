@@ -767,23 +767,29 @@ public final class MainActivity extends Activity {
         return dialog;
     }
 
+    /** The versions saved in the app show at once; GitHub only adds newer ones. */
     private void loadWhatsNew(AlertDialog dialog, LinearLayout content) {
-        content.removeAllViews();
-        addSettingsRow(content,settingsText("Loading…"));
-        updates.releaseNotes(releases -> {
-            if (dialog.isShowing()) showWhatsNew(content,releases,() -> loadWhatsNew(dialog,content));
+        java.util.List<ReleaseNotes> saved = savedNotes();
+        showWhatsNew(content,saved);
+        updates.releaseNotes(published -> {
+            java.util.List<ReleaseNotes> all = ReleaseNotes.merged(saved,published);
+            if (dialog.isShowing() && !all.equals(saved)) showWhatsNew(content,all);
         });
     }
 
-    void showWhatsNew(LinearLayout content, java.util.List<ReleaseNotes> releases, Runnable retry) {
-        content.removeAllViews();
-        if (releases == null) {
-            addSettingsRow(content,settingsText("Couldn't load the list. Check your connection and try again."));
-            Button again = settingsButton("Try again","onlyfy-whats-new-retry",false);
-            again.setOnClickListener(v -> retry.run());
-            addSettingsRow(content,again);
-            return;
+    java.util.List<ReleaseNotes> savedNotes() {
+        try (java.io.InputStream input = getAssets().open("whats-new.json"); java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            for (int count; (count = input.read(buffer)) != -1;) bytes.write(buffer,0,count);
+            return ReleaseNotes.parse(bytes.toString("UTF-8"));
+        } catch (java.io.IOException | org.json.JSONException error) {
+            android.util.Log.w("OnlyFy","Cannot read the saved release notes",error);
+            return java.util.List.of();
         }
+    }
+
+    void showWhatsNew(LinearLayout content, java.util.List<ReleaseNotes> releases) {
+        content.removeAllViews();
         boolean betas = updates.betaUpdatesEnabled();
         String installed = installedVersion();
         for (ReleaseNotes release : ReleaseNotes.shown(releases,betas)) {
