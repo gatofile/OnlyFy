@@ -1,0 +1,1 @@
+• Tapping beside an open menu only closes the menu. It no longer opens the album, playlist or song behind it.

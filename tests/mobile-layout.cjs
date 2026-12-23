@@ -1487,6 +1487,78 @@ async function testPlayerAnimation(browser) {
   console.log('PASS: the player opens from and closes to its small cover, turns around, and can be switched off.');
 }
 
+// A tap beside an open menu closes the menu and does nothing else.
+async function testTapBesideMenu(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(4000);
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:
+    `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;background:#121212;color:white;font:16px system-ui"><main id="main-view"><h1>Home</h1>
+    <a id="album" href="/album/one" style="display:block;height:120px">Album</a><input id="field" style="height:40px"><div id="bar" style="height:40px">Bar</div>
+    <button id="more" style="height:50px">More</button></main></body>`}));
+  await page.goto('https://open.spotify.com/');
+  await page.evaluate(()=>{
+    window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}},
+      runtime:{connectNative:()=>({onMessage:{addListener:callback=>window.phoneMessage=callback},onDisconnect:{addListener:()=>{}},postMessage:()=>{}})}};
+    window.prompt = ()=>null;
+    window.did = [];
+    const main = document.getElementById('main-view');
+    for (const type of ['pointerdown','mousedown','touchstart','click','contextmenu']) main.addEventListener(type,event=>window.did.push(type + ' ' + event.target.id));
+    document.getElementById('album').addEventListener('click',event=>event.preventDefault());
+    window.items = names=>names.map(name=>`<button role="menuitem" style="display:block">${name}</button>`).join('');
+    window.chosen = [];
+    // How the menu closes: when the finger comes down, with a click, with Escape, or not at all.
+    window.open_ = (how,sub)=>{
+      const make = (id,names)=>{ const el = document.createElement('div'); el.id = id; el.setAttribute('role','menu'); el.style.cssText = 'position:absolute;left:100px;top:300px;width:200px'; el.innerHTML = window.items(names);
+        el.addEventListener('click',event=>window.chosen.push(event.target.textContent)); document.body.append(el); return el; };
+      const menus = [make('menu',['Share','Go to artist'])];
+      if (sub) document.querySelector('#menu button').addEventListener('click',()=>menus.push(make('sub',['Copy link'])),{once:true});
+      if (how === 'never') return;
+      const type = how === 'Escape' ? 'keydown' : how;
+      const close = event=>{ if (type === 'keydown' ? event.key !== 'Escape' : menus.some(el=>el.contains(event.target))) return;
+        menus.forEach(el=>el.remove()); document.removeEventListener(type,close,true); };
+      document.addEventListener(type,close,true);
+    };
+  });
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'spotify-labels.js'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout') && window.phoneMessage);
+  const shown = id=>page.waitForFunction(id=>document.getElementById(id)?.hasAttribute('data-onlyfy-menu-sheet') && !document.querySelector('[data-onlyfy-opening]'),id);
+  const gone = ()=>page.waitForFunction(()=>['menu','sub'].every(id=>{ const el = document.getElementById(id); return !el || getComputedStyle(el).visibility === 'hidden'; }));
+  const middle = async id=>{ const b = await page.locator('#' + id).boundingBox(); return [b.x+b.width/2,b.y+b.height/2]; };
+  const did = ()=>page.evaluate(()=>window.did.splice(0));
+  const clear = ()=>page.evaluate(()=>{ for (const id of ['menu','sub']) document.getElementById(id)?.remove(); });
+  for (const how of ['pointerdown','mousedown','click','Escape','never']) for (const target of ['album','field','bar','more']) {
+    await page.evaluate(how=>window.open_(how),how);
+    await shown('menu');
+    await page.touchscreen.tap(...await middle(target));
+    await gone();
+    assert.deepEqual(await did(),[],`A tap beside a menu that closes with ${how} reached ${target}`);
+    assert.notEqual(await page.evaluate(()=>document.activeElement.id),'field','The keyboard opened');
+    await clear();
+    // The very next tap works again.
+    await page.touchscreen.tap(...await middle(target));
+    assert.ok((await did()).includes('click ' + target),'The page stayed blocked after a menu that closes with ' + how);
+    await page.evaluate(()=>document.activeElement.blur());
+  }
+  // The menu itself works, and a submenu closes together with the menu it came from.
+  for (const how of ['pointerdown','Escape','never']) {
+    await page.evaluate(how=>window.open_(how,true),how);
+    await shown('menu');
+    await page.locator('#menu button').first().tap();
+    await shown('sub');
+    assert.deepEqual(await page.evaluate(()=>window.chosen.splice(0)),['Share']);
+    await page.touchscreen.tap(...await middle('album'));
+    await gone();
+    await page.waitForTimeout(250);
+    await gone();
+    assert.deepEqual(await did(),[],'A tap beside a submenu reached the album');
+    await clear();
+  }
+  await page.close();
+  console.log('PASS: a tap beside an open menu only closes it, however Spotify closes its menus; the next tap works.');
+}
+
 // Spotify's menus and pop-ups move in when they open, once, and end exactly
 // where they were placed before they were animated.
 async function testSleepTimerAndSwipes(browser) {
@@ -2486,5 +2558,5 @@ async function testSpotifyLanguages(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
+  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
 })();

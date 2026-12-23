@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.5.49.50b";
+  const APP_VERSION = "1.5.49.51b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2640,6 +2640,61 @@
     if (visible(el)) document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,pointerType:"touch"}));
   }
 
+  // A tap beside an open menu only closes it. Spotify closes a menu when the
+  // finger comes down, so the click that follows would open whatever lay behind.
+  let tapBeside = null, tapBesideEnd = 0; // the menus that were open when the finger came down
+  function isMenu(el) { return !el.matches(INTERACTIVE_TIP) || el.matches(MENU_SELECTOR); }
+  function openMenus() {
+    const open = [...positionedMenus.keys()].filter(el=>isMenu(el) && visible(el));
+    if (playlistPicker && visible(playlistPicker.panel)) open.push(playlistPicker.panel);
+    if (playerSongFallback?.isConnected && !open.includes(playerSongFallback)) open.push(playerSongFallback);
+    return open;
+  }
+  function closeMenusBeside(open) {
+    if (open.has(playerSongFallback)) playerSongFallback.remove();
+    if (open.has(playlistPicker?.panel) && visible(playlistPicker.panel)) dismissNativePopup(playlistPicker.panel);
+    // The latest first: a submenu, then the menu it came from.
+    for (const [el,state] of [...positionedMenus].reverse()) {
+      if (!open.has(el) || !el.isConnected || state.dismissed || !isMenu(el) || !menuVisible(el)) continue;
+      const devices = el.matches(DEVICE_PICKER) && document.querySelector(PLAYER + " " + CONNECT_BUTTON.split(",").join("," + PLAYER + " "));
+      if (devices) devices.click();
+      else dismissNativePopup(el);
+      if (!devices && menuVisible(el)) {
+        state.dismissed = true;
+        el.setAttribute("data-onlyfy-menu-covered","");
+      }
+    }
+    scheduleScan();
+  }
+  function guardMenuTap(event) {
+    if (!event.isTrusted) return;
+    if (event.type === "pointerdown") {
+      clearTimeout(tapBesideEnd);
+      const open = openMenus(), all = new Set([...open,...positionedMenus.keys()]);
+      tapBeside = open.length && event.target instanceof Element && ![...all].some(el=>el.contains(event.target)) &&
+        !event.target.closest(DIALOG_SELECTOR) ? all : null;
+    }
+    if (!tapBeside) return;
+    event.stopImmediatePropagation();
+    // The rest of a scroll is the page's own.
+    if (event.type === "pointercancel") { tapBeside = null; return; }
+    if (["mousedown","click","contextmenu"].includes(event.type)) event.preventDefault();
+    if (event.type.startsWith("touch") || event.type === "contextmenu") return;
+    // Spotify closes its menu itself: for its listeners the empty page was tapped.
+    const init = {bubbles:true,cancelable:true,composed:true,button:event.button,buttons:event.buttons,
+      clientX:event.clientX,clientY:event.clientY};
+    document.body.dispatchEvent(event.type.startsWith("pointer") ?
+      new PointerEvent(event.type,{...init,pointerId:event.pointerId,pointerType:event.pointerType,isPrimary:event.isPrimary}) :
+      new MouseEvent(event.type,init));
+    // A long press has no click.
+    if (event.type === "pointerup") tapBesideEnd = setTimeout(()=>{ tapBeside = null; },700);
+    if (event.type === "click") {
+      clearTimeout(tapBesideEnd);
+      setTimeout(closeMenusBeside,60,tapBeside);
+      tapBeside = null;
+    }
+  }
+
   function startupPageReady() {
     if (startupSettled) return true;
     const main = document.querySelector('#main-view main,#main-view [role="main"],#main-view,[data-testid="main-view"],main');
@@ -2894,6 +2949,8 @@
       if (!startupSettled && event.target instanceof HTMLImageElement) scheduleScan();
     },true);
     forceMaximumVolume();
+    for (const type of ["pointerdown","pointerup","pointercancel","touchstart","touchend","mousedown","mouseup","click","contextmenu"])
+      window.addEventListener(type,guardMenuTap,{capture:true,passive:false});
     document.addEventListener("pointerdown", event => {
       if (playerSongFallback?.isConnected && !playerSongFallback.contains(event.target) &&
           !playerMenuTrigger?.contains(event.target)) playerSongFallback.remove();

@@ -778,6 +778,48 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
         await(() -> !result.get().isEmpty(), "Gecko dialog test did not report a result");
         check("OnlyFy dialog PASS".equals(result.get()), result.get());
+        checkTapBesideMenu(activity, app);
+    }
+
+    /** A real finger beside an open menu closes the menu and does not press what lies behind. */
+    private void checkTapBesideMenu(MainActivity activity, FyApp app) throws java.io.IOException {
+        String html = asset(getContext(), "tap-engine.html")
+            .replace("/*ONLYFY_CSS*/", asset(getTargetContext(), "appearance/dark.css"))
+            .replace("/*ONLYFY_JS*/", asset(getTargetContext(), "appearance/mobile-layout.js"));
+        String uri = "data:text/html;base64," + Base64.encodeToString(html.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP);
+        java.util.concurrent.atomic.AtomicReference<String> title = new java.util.concurrent.atomic.AtomicReference<>("");
+        runOnMainSync(() -> {
+            app.session.setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate() {
+                @Override public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String text) {
+                    if (text != null && text.startsWith("OnlyFy tap ")) title.set(text);
+                }
+            });
+            app.session.loadUri(uri);
+        });
+        for (String way : new String[]{"pointerdown", "mousedown", "click"}) {
+            await(() -> title.get().equals("OnlyFy tap open " + way), "The menu that closes with " + way + " did not open");
+            tapPage(activity);
+            try { await(() -> title.get().startsWith("OnlyFy tap closed"), "A tap beside the menu did not close it"); }
+            catch (AssertionError error) { throw new AssertionError(error.getMessage() + " with " + way + ": " + title.get()); }
+            check(title.get().equals("OnlyFy tap closed nothing"), "A tap beside a menu pressed what lay behind: " + title.get());
+            tapPage(activity);
+            await(() -> !title.get().startsWith("OnlyFy tap closed"), "The page stayed blocked after a menu closed");
+        }
+        await(() -> title.get().equals("OnlyFy tap done"), "The tap test did not end");
+    }
+
+    private void tapPage(MainActivity activity) {
+        runOnMainSync(() -> {
+            org.mozilla.geckoview.GeckoView gecko = findGeckoView(activity.getWindow().getDecorView());
+            long when = SystemClock.uptimeMillis();
+            for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
+                android.view.MotionEvent touch = android.view.MotionEvent.obtain(when,
+                    when + (action == android.view.MotionEvent.ACTION_UP ? 80 : 0), action, gecko.getWidth()/2f, gecko.getHeight()/4f, 0);
+                touch.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                gecko.dispatchTouchEvent(touch);
+                touch.recycle();
+            }
+        });
     }
 
     private final java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>>
