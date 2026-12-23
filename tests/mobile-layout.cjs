@@ -10,6 +10,7 @@ const dir = 'app/src/main/assets/appearance/';
 const fixture = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=1000">
 <style>
 body{margin:0;color:white;background:#121212;font:15px system-ui}
+body>div:not([id],[class]){display:none}
 #main{min-width:800px} #shell{display:grid;grid-template-areas:"top-banner top-banner top-banner" "global-nav global-nav global-nav" "left-sidebar main-view right-sidebar" "now-playing-bar now-playing-bar now-playing-bar";grid-template-columns:280px 1fr 40px;height:100vh}
 #global-nav-bar{grid-area:global-nav;display:flex;background:black}#main-view{grid-area:main-view;overflow:auto}
 #Desktop_LeftSidebar_Id{grid-area:left-sidebar}
@@ -100,7 +101,7 @@ async function test(browser) {
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>window.mode==="mobile"&&document.getElementById("onlyfy-library"));
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend',
-    '<div aria-live="polite"><div role="status" id="smart-added"><span>Added Smart Shuffle recommendations to Queue.</span></div>' +
+    '<div class="spotify" aria-live="polite"><div role="status" id="smart-added"><span>Added Smart Shuffle recommendations to Queue.</span></div>' +
     '<div role="status" id="smart-removed">Removed Smart Shuffle recommendations.</div>' +
     '<div role="status" id="normal-toast">Added to playlist.</div></div>'));
   await page.locator('#smart-added').waitFor({state:'hidden'});
@@ -161,7 +162,7 @@ async function test(browser) {
   assert.deepEqual(phoneLayout,["width=device-width, initial-scale=1",false]);
   await page.evaluate(()=>{
     document.querySelector('#bell').addEventListener('click',()=>{
-      document.body.insertAdjacentHTML('beforeend','<div role="tooltip">Notifications</div>');
+      document.body.insertAdjacentHTML('beforeend','<div class="spotify" role="tooltip">Notifications</div>');
     },{once:true});
     document.querySelector('#main-view').addEventListener('dblclick',()=>document.body.requestFullscreen());
     window.libraryToggles=0;
@@ -524,7 +525,7 @@ async function test(browser) {
     });
     window.searchQueue = [];
     window.openTrackMenu = track => {
-      document.body.insertAdjacentHTML('beforeend','<div role="menu"><button role="menuitem">Add to queue</button><button role="menuitem">Add to playlist</button></div>');
+      document.body.insertAdjacentHTML('beforeend','<div class="spotify" role="menu"><button role="menuitem">Add to queue</button><button role="menuitem">Add to playlist</button></div>');
       const menu = document.querySelector('[role=menu]');
       menu.firstElementChild.addEventListener('click',()=>{window.searchQueue.push(track);menu.remove()});
     };
@@ -1073,7 +1074,7 @@ async function test(browser) {
   await page.waitForFunction(()=>!document.querySelector('#native-edit').hasAttribute('data-onlyfy-dialog-panel'));
   await page.evaluate(()=>document.querySelector('#native-edit').remove());
   await page.locator('[data-testid=user-widget-link]').tap();
-  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button><section id="profile-updates"><h2><span>Your Updates</span></h2><div>Say hello to Your Updates. Check here for news on your followers.</div></section></div>'));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div class="spotify" role="menu" style="width:540px;right:-60px;top:-20px"><button role="menuitem" style="min-width:600px">Account</button><section id="profile-updates"><h2><span>Your Updates</span></h2><div>Say hello to Your Updates. Check here for news on your followers.</div></section></div>'));
   const toggle=page.locator('#onlyfy-settings-button');
   await toggle.waitFor();
   assert.equal(await page.locator('#profile-updates').isVisible(),false);
@@ -1166,8 +1167,8 @@ async function testNativeNowPlaying(browser) {
       }
       document.body.insertAdjacentHTML('beforeend',`
         <ul role="menu" id="track-options"><li id="desktop-track"><button>Open in desktop app</button></li><li><button id="save-track">Save song</button></li><li><button id="track-download">Download</button></li></ul>
-        <div data-testid="user-widget-dropdown"><button id="desktop-account" aria-label="Open in desktop app">App</button><a id="account-download" href="https://www.spotify.com/download" role="menuitem">Download<svg></svg></a><button id="account-setting">Settings</button></div>
-        <div data-testid="context-menu"><a href="spotify:track:abc" id="desktop-other">Abrir na aplicação para computador</a><a href="/track/abc" id="view-track">Go to song</a></div>
+        <div class="spotify" data-testid="user-widget-dropdown"><button id="desktop-account" aria-label="Open in desktop app">App</button><a id="account-download" href="https://www.spotify.com/download" role="menuitem">Download<svg></svg></a><button id="account-setting">Settings</button></div>
+        <div class="spotify" data-testid="context-menu"><a href="spotify:track:abc" id="desktop-other">Abrir na aplicação para computador</a><a href="/track/abc" id="view-track">Go to song</a></div>
       `);
     },mobile);
     await page.addStyleTag({path:dir+'dark.css'});
@@ -1217,7 +1218,7 @@ async function testNativeNowPlaying(browser) {
       await cover.evaluate(el=>{el.style.touchAction='none';});
       const frame = await cover.boundingBox();
       const client = await page.context().newCDPSession(page);
-      // Down is not here: it closes the player, see testSleepTimerAndSwipes.
+      // Sideways changes the song. Down is not here: it closes the player, see testSleepTimerAndSwipes.
       for (const [dx,dy] of [[-1,0],[1,0],[0,-1]]) {
         const x = frame.x + frame.width * (0.5 - dx * 0.35);
         const y = frame.y + frame.height * (0.5 - dy * 0.35);
@@ -1227,10 +1228,15 @@ async function testNativeNowPlaying(browser) {
           y:y + dy * frame.height * 0.7
         }]});
         await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        // Also when Spotify has no other song to show.
+        await page.waitForFunction(()=>{
+          const art = document.querySelector('[data-onlyfy-now-playing-art]');
+          return !art.style.translate && !art.getAnimations().length;
+        });
+        assert.deepEqual(await cover.boundingBox(),frame);
       }
-      assert.deepEqual(await page.evaluate(()=>window.trackChanges),[]);
-      assert.deepEqual(await cover.boundingBox(),frame);
-      assert.equal(await cover.evaluate(el=>el.getAnimations().length),0);
+      assert.deepEqual(await page.evaluate(()=>window.trackChanges),['next','previous']);
+      await page.evaluate(()=>{ window.trackChanges = []; });
       await client.detach();
       await custom.getByTestId('control-button-skip-back').press('Enter');
       await custom.getByTestId('control-button-skip-forward').press('Enter');
@@ -1504,23 +1510,68 @@ async function testSleepTimerAndSwipes(browser) {
   const full = page.locator('[data-onlyfy-now-playing]');
   await open.waitFor();
 
-  // The small player: left is the next song, right the previous one, wherever the finger starts.
-  for (const selector of ['#track','[data-testid="now-playing-bar"]','#play']) {
-    const box = await page.locator(selector).first().boundingBox();
-    const y = box.y+box.height/2, x = Math.min(300,Math.max(100,box.x+box.width/2));
-    await drag([x,y],[x-90,y+6]);
-    assert.deepEqual(await clicks(),['control-button-skip-forward'],'Swiping left from ' + selector);
-    await drag([x,y],[x+85,y-6]);
-    assert.deepEqual(await clicks(),['control-button-skip-back'],'Swiping right from ' + selector);
-  }
+  // The small player is not swiped: that changed songs by accident.
   const track = await page.locator('#track').boundingBox(), y = track.y+track.height/2;
-  await drag([200,y],[170,y]);
-  await drag([200,y],[140,y-120]);
-  await drag([200,y],[90,y],{fingers:2});
-  const bar = await page.locator('[data-testid="playback-progressbar"]').boundingBox();
-  await drag([200,bar.y+bar.height/2],[90,bar.y+bar.height/2]);
-  assert.ok((await clicks()).every(id=>!id.includes('skip')),'A short, slanted, two-finger or progress bar movement changed the song');
+  await drag([250,y],[100,y]);
+  await drag([100,y],[250,y]);
+  assert.ok((await clicks()).every(id=>!id.includes('skip')),'Swiping the small player changed the song');
   assert.equal(await full.count(),0,'A swipe opened the full player');
+
+  // The big cover: it follows the finger, then the other song's cover comes in from the opposite side.
+  await page.evaluate(()=>{
+    const link = document.querySelector('[data-testid="context-item-link"]'), names = ['Song A','Song B','Song C'];
+    window.song = 1; window.answer = 0;
+    const show = ()=>{ link.textContent = names[window.song]; };
+    const position = document.querySelector('[data-testid="playback-position"]') ||
+      document.querySelector('[data-testid="now-playing-bar"]').appendChild(Object.assign(document.createElement('span'),{}));
+    position.dataset.testid = 'playback-position'; position.textContent = '0:01'; window.position = position;
+    show();
+    document.querySelector('[data-testid="control-button-skip-forward"]').addEventListener('click',()=>setTimeout(()=>{ window.song = Math.min(2,window.song+1); show(); },window.answer));
+    document.querySelector('[data-testid="control-button-skip-back"]').addEventListener('click',()=>setTimeout(()=>{
+      if (position.textContent === '1:23') position.textContent = '0:00';
+      else { window.song = Math.max(0,window.song-1); show(); }
+    },window.answer));
+  });
+  await open.tap();
+  await playerSettled(page);
+  await clicks();
+  const art = page.locator('[data-onlyfy-now-playing-art]'), title = page.locator('[data-onlyfy-now-playing-title]');
+  const settled = ()=>page.waitForFunction(()=>{ const art = document.querySelector('[data-onlyfy-now-playing-art]'); return art && !art.style.translate && !art.getAnimations().length; });
+  const place = await art.boundingBox(), middle = place.y+place.height/2;
+  await cast.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:200,y:middle}]});
+  for (const x of [180,150,130]) await cast.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:middle}]});
+  await page.waitForFunction(()=>document.querySelector('[data-onlyfy-now-playing-art]').style.translate === '-70px');
+  await cast.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  await settled();
+  assert.deepEqual(await clicks(),[],'An interrupted swipe changed the song');
+  for (const [from,to,name,pressed] of [[300,140,'Song C','control-button-skip-forward'],[120,280,'Song B','control-button-skip-back']]) {
+    await page.evaluate(()=>{ window.answer = 300; });
+    await drag([from,middle],[to,middle+10]);
+    await settled();
+    assert.deepEqual(await clicks(),[pressed]);
+    assert.equal(await title.textContent(),name);
+    assert.ok(Math.abs((await art.boundingBox()).x-place.x)<1,'The cover did not come back to its place');
+  }
+  // Late in a song Spotify's Previous only restarts it, so it takes a second press.
+  await page.evaluate(()=>{ window.position.textContent = '1:23'; });
+  await drag([120,middle],[280,middle]);
+  await settled();
+  assert.deepEqual(await clicks(),['control-button-skip-back','control-button-skip-back']);
+  assert.equal(await title.textContent(),'Song A');
+  // Too short, slanted, two fingers, or beside the cover.
+  await drag([200,middle],[150,middle]);
+  await settled();
+  await drag([200,middle],[150,middle-120]);
+  await drag([200,middle],[90,middle],{fingers:2});
+  const words = await title.boundingBox();
+  await drag([300,words.y+words.height/2],[120,words.y+words.height/2]);
+  await settled();
+  assert.deepEqual(await clicks(),[],'A short, slanted or two-finger movement, or one beside the cover, changed the song');
+  // Closing in the middle of a change leaves nothing behind.
+  await drag([300,middle],[140,middle]);
+  await page.getByRole('button',{name:'Close Now Playing'}).tap();
+  await full.waitFor({state:'detached'});
+  await open.waitFor();
 
   // The full player closes downwards only.
   await open.tap();
@@ -1528,7 +1579,6 @@ async function testSleepTimerAndSwipes(browser) {
   await clicks();
   await drag([200,300],[200,340]);
   await drag([200,500],[200,350]);
-  await drag([100,300],[260,330]);
   assert.equal(await full.count(),1,'The full player closed without a swipe down');
   assert.deepEqual(await clicks(),[]);
 
@@ -1595,7 +1645,7 @@ async function testSleepTimerAndSwipes(browser) {
   await drag([300,300],[120,300]);
   assert.deepEqual(await clicks(),[]);
   await page.close();
-  console.log('PASS: the sleep timer menu next to the three dots, and swipes that change the song or close the player and lyrics.');
+  console.log('PASS: the sleep timer menu next to the three dots, and swipes that change the song on the big cover or close the player and lyrics.');
 }
 
 async function testMenuAnimation(browser) {

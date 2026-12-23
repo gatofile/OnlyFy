@@ -1,6 +1,8 @@
 <!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Device dialog fixture</title><style>
 body{margin:0;color:white;background:#121212;font:16px sans-serif}
+/* As on Spotify's own page. */
+body>div:not([id],[class]){display:none}
 #backdrop{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}
 #panel{width:560px;min-width:560px;background:#fff;color:#111;padding:32px;border-radius:8px;transform:translateX(10px)}
 #copy{width:500px;min-width:500px;padding:12px}
@@ -67,6 +69,13 @@ async function checkExpandedPlayer(){
   check(player.matches(":popover-open"),"expanded player not on top layer");
   check(player.querySelector("[data-onlyfy-now-playing-header] [data-onlyfy-player-song-menu]"),
     "song options missing from expanded player header");
+  player.querySelector("[data-onlyfy-sleep-timer]").click();
+  const sleep=()=>document.querySelector('[role=menu][aria-label="Sleep timer"]');
+  await wait(()=>sleep()?.hasAttribute("data-onlyfy-menu-sheet")&&!sleep().getAnimations().length);
+  const item=sleep().querySelector("[role=menuitem]"),box=item.getBoundingClientRect();
+  check(box.height>=44&&item.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)),"sleep menu cannot be tapped");
+  item.click();
+  check(!sleep(),"sleep menu stayed open");
   play.click();
   check(plays===1,"original Play action didn't run");
   player.querySelector("[data-onlyfy-now-playing-header] button").click();

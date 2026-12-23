@@ -116,7 +116,7 @@ assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in templ
 assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template
 assert 'setActiveTabContentId(tabs?target:session.root.target)' in template
 activity = Path('app/src/main/java/app/onlyfy/MainActivity.java').read_text()
-assert 'version.setText("Version " + installedVersion())' in activity
+assert '.setSubtitle("Version " + installedVersion())' in activity
 assert 'getPackageInfo(getPackageName(), 0).versionName' in activity
 assert 'onMetadataChanged' in template and 'playingIcon' in template
 assert 'if(id.equals(target)){if(!loading)load();return;}' not in template

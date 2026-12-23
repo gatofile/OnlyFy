@@ -37,6 +37,22 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget_info" />
         </receiver>
+        <receiver android:name=".PlayerWidget$Large" android:exported="false" android:label="OnlyFy large player">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget_large_info" />
+        </receiver>
+        <receiver android:name=".PlayerWidget$Cover" android:exported="false" android:label="OnlyFy cover">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget_cover_info" />
+        </receiver>
+        <receiver android:name=".PlayerWidget$Buttons" android:exported="false" android:label="OnlyFy buttons">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget_buttons_info" />
+        </receiver>
+        <receiver android:name=".PlayerWidget$Button" android:exported="false" android:label="OnlyFy play button">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget_button_info" />
+        </receiver>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:enableOnBackInvokedCallback="true"
             android:resizeableActivity="true" android:supportsPictureInPicture="false"

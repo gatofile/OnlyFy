@@ -626,9 +626,8 @@ html.onlyfy-mobile-layout :is([data-onlyfy-player-song-menu],[data-onlyfy-sleep-
 /* Next to the three dots, also while those are not there yet. */
 html.onlyfy-mobile-layout [data-onlyfy-sleep-timer] { margin-inline-start: auto; }
 html.onlyfy-mobile-layout [data-onlyfy-sleep-timer][data-onlyfy-active] { color: #00aff0; }
-/* Sideways swipes on the small player change the song instead of moving the page. */
-html.onlyfy-mobile-layout [data-testid="now-playing-bar"]:not([data-onlyfy-now-playing]),
-html.onlyfy-mobile-layout [data-testid="now-playing-bar"]:not([data-onlyfy-now-playing]) :not([data-testid="playback-progressbar"],[data-testid="playback-progressbar"] *,input) {
+/* Sideways swipes on the big cover change the song instead of moving the page. */
+html.onlyfy-mobile-layout [data-onlyfy-now-playing-art] {
   touch-action: pan-y pinch-zoom !important;
 }
 html.onlyfy-mobile-layout :is([data-onlyfy-open-player],[data-onlyfy-player-region]) {

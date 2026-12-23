@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.40b";
+  const APP_VERSION = "1.5.49.41b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1175,6 +1175,7 @@
 
   function closeExpandedPlayer(restoreFocus = true) {
     if (!expandedPlayer) return;
+    resetCover();
     // Navigation and other panes replace the player at once. Only leaving it
     // for the small player is animated.
     if (restoreFocus) {
@@ -1389,6 +1390,8 @@
   /** A menu of OnlyFy's own, placed and closed like Spotify's. */
   function showPlayerMenu(name, trigger, actions) {
     const menu = document.createElement("div");
+    // Spotify hides every div right below the body that has no id or class.
+    menu.id = "onlyfy-player-menu";
     menu.setAttribute("role","menu");
     menu.setAttribute("aria-label",name);
     for (const [label,action] of actions) {
@@ -1600,37 +1603,106 @@
   function swipeSurface(target) {
     if (expandedPlayer) return !expandedPlayer.closing && expandedPlayer.player.contains(target) ? ["player",expandedPlayer.player] : [];
     const player = target.closest(PLAYER);
-    if (player) return player.hasAttribute("data-onlyfy-player-closing") ? [] : ["song",player];
+    if (player) return [];
     return !libraryOpen && playerPane?.isConnected && playerPane.contains(target) ? ["pane",playerPane] : [];
   }
   function startSwipe(event) {
-    swipe = null;
+    dropCover();
     const target = event.target;
     if (!enabled || event.touches.length !== 1 || !(target instanceof Element) || target.closest(SWIPE_IGNORES) ||
         [...positionedMenus.keys()].some(visible) || fittedDialogs.size || confirmations.size || playlistPicker) return;
     const [kind,surface] = swipeSurface(target);
     if (!surface) return;
     const {clientX:x,clientY:y} = event.touches[0];
+    // Only a cover that sits still can be pulled aside.
+    const cover = kind === "player" && target === expandedPlayer.art && !expandedPlayer.motions.length && !coverMove;
     // Lyrics follow the song and are rarely at their top, so the upper edge always works.
-    if (kind !== "song" && scrolledDown(target,surface) &&
-        !(kind === "pane" && y < surface.getBoundingClientRect().top + 80)) return;
-    swipe = {kind,surface,x,y,time:event.timeStamp};
+    const closes = !scrolledDown(target,surface) || kind === "pane" && y < surface.getBoundingClientRect().top + 80;
+    if (cover || closes) swipe = {kind,surface,cover,closes,x,y,time:event.timeStamp};
+  }
+  /** The cover follows the finger sideways. */
+  function moveSwipe(event) {
+    if (!swipe?.cover) return;
+    if (event.touches.length !== 1 || !expandedPlayer || expandedPlayer.closing) return dropCover();
+    const touch = event.touches[0], dx = touch.clientX-swipe.x, dy = touch.clientY-swipe.y;
+    if (!swipe.axis) {
+      if (Math.hypot(dx,dy) < 10) return;
+      swipe.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    }
+    if (swipe.axis === "x") {
+      swipe.dx = dx;
+      expandedPlayer.art.style.translate = dx + "px 0";
+    }
+  }
+  let coverMove = null; // the running change of cover, if any
+  function resetCover() {
+    coverMove?.stop();
+    coverMove = null;
+    if (expandedPlayer) expandedPlayer.art.style.translate = "";
+  }
+  /** A touch that ended without a choice: put the cover back. */
+  function dropCover() {
+    const begun = swipe;
+    swipe = null;
+    if (begun?.axis === "x" && expandedPlayer) slideCover(begun.dx,0).then(resetCover);
+  }
+  function slideCover(from, to) {
+    const {art} = expandedPlayer;
+    art.style.translate = to + "px 0";
+    if (!canAnimate(art)) return Promise.resolve();
+    const motion = art.animate([{translate:from + "px 0"},{translate:to + "px 0"}],{duration:180,easing:"cubic-bezier(.2,.8,.2,1)"});
+    // Also when the page is hidden halfway, which holds movements still.
+    return Promise.race([motion.finished.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,400))]).then(()=>motion.cancel());
+  }
+  function playedSeconds(player) {
+    const parts = player.querySelector('[data-testid="playback-position"]')?.textContent.trim().split(":").map(Number);
+    return parts?.length > 1 && parts.every(Number.isFinite) ? parts.reduce((sum,part)=>sum*60+part,0) : 0;
+  }
+  const waitFor = async (condition, limit)=>{
+    for (const end = performance.now()+limit; performance.now() < end;) {
+      if (condition()) return true;
+      await new Promise(resolve=>setTimeout(resolve,40));
+    }
+    return condition();
+  };
+  async function changeCoverSong(dx) {
+    const state = expandedPlayer, {player,art} = state;
+    const next = dx < 0, side = next ? -1 : 1, away = innerWidth;
+    const button = ()=>[...player.querySelectorAll(TRANSPORT_CONTROLS[next ? 3 : 1])]
+      .find(node=>node.matches("button,[role=button]") && visible(node) && !node.disabled);
+    if (!button()) return slideCover(dx,0).then(resetCover);
+    let stopped = false;
+    const move = coverMove = {stop:()=>{ stopped = true; }};
+    const current = ()=>!stopped && expandedPlayer === state && !state.closing;
+    const song = ()=>songPath(currentSong(player)) + "\n" + normalized(currentSong(player)?.textContent);
+    const before = song(), changed = ()=>!current() || song() !== before;
+    const late = !next && playedSeconds(player) > 2;
+    button().click();
+    const answered = (async ()=>{
+      // Spotify's Previous first goes back to the start of a song that has been playing for a while.
+      if (late && await waitFor(()=>changed() || playedSeconds(player) <= 2,1500) && !changed()) button()?.click();
+      await waitFor(changed,1200);
+      if (current()) await Promise.race([art.decode?.().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,500))]);
+    })();
+    await slideCover(dx,side*away);
+    await answered;
+    if (current()) await slideCover(-side*away,0);
+    if (coverMove === move) resetCover();
   }
   function endSwipe(event) {
     const begun = swipe;
-    swipe = null;
+    if (begun?.axis !== "x") swipe = null;
     if (!begun || !enabled || event.touches.length || !begun.surface.isConnected) return;
     const touch = event.changedTouches[0];
     const dx = touch.clientX-begun.x, dy = touch.clientY-begun.y;
-    if (begun.kind === "song") {
-      if (expandedPlayer || Math.abs(dx) < 50 || Math.abs(dx) < 1.5*Math.abs(dy)) return;
-      const button = [...begun.surface.querySelectorAll(TRANSPORT_CONTROLS[dx < 0 ? 3 : 1])]
-        .find(node=>node.matches("button,[role=button]") && visible(node));
-      if (button && !button.disabled) button.click();
+    const quick = event.timeStamp-begun.time < 250;
+    if (begun.axis === "x") {
+      if (!expandedPlayer || expandedPlayer.closing || Math.abs(dx) < (quick ? 40 : 80)) return dropCover();
+      swipe = null;
+      changeCoverSong(dx);
       return;
     }
-    const quick = event.timeStamp-begun.time < 250;
-    if (dy < (quick ? 40 : 80) || dy < 1.5*Math.abs(dx)) return;
+    if (!begun.closes || dy < (quick ? 40 : 80) || dy < 1.5*Math.abs(dx)) return;
     if (begun.kind === "player") {
       if (expandedPlayer?.player === begun.surface) closeExpandedPlayer();
       return;
@@ -2605,7 +2677,8 @@
     const passive = {capture:true,passive:true};
     document.addEventListener("touchstart", startSwipe, passive);
     document.addEventListener("touchend", endSwipe, passive);
-    document.addEventListener("touchcancel", ()=>{ swipe = null; }, passive);
+    document.addEventListener("touchmove", moveSwipe, passive);
+    document.addEventListener("touchcancel", dropCover, passive);
     document.addEventListener("click", guardShuffleTap, true);
     function openDevices(event) {
       if (!enabled) return;

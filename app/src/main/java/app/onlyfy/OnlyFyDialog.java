@@ -63,27 +63,42 @@ final class OnlyFyDialog {
         button(dialog.getButton(AlertDialog.BUTTON_POSITIVE),true);
         button(dialog.getButton(AlertDialog.BUTTON_NEGATIVE),false);
         button(dialog.getButton(AlertDialog.BUTTON_NEUTRAL),false);
+        // Keep the buttons out of the rounded corners.
+        Button done = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (done != null && done.getParent() instanceof LinearLayout) ((LinearLayout)done.getParent()).setPadding(dp(c,16),dp(c,6),dp(c,16),dp(c,14));
     }
     static final class Builder extends AlertDialog.Builder {
-        private CharSequence heading;
+        private CharSequence heading, subheading;
         Builder(Context context) { super(context,android.R.style.Theme_Material_Dialog_Alert); }
         @Override public Builder setTitle(CharSequence title) { heading=title; return this; }
         @Override public Builder setTitle(int title) { return setTitle(getContext().getText(title)); }
+        /** A small second line; puts the logo beside the title to leave more room for the content. */
+        Builder setSubtitle(CharSequence text) { subheading=text; return this; }
         @Override public AlertDialog create() {
             if (heading != null && heading.length()>0) {
                 Context c=getContext();
                 LinearLayout header = new LinearLayout(c);
-                header.setOrientation(LinearLayout.VERTICAL);
-                header.setGravity(Gravity.START);
+                boolean beside = subheading != null;
+                header.setOrientation(beside ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+                header.setGravity(beside ? Gravity.CENTER_VERTICAL : Gravity.START);
                 header.setPadding(dp(c,24),dp(c,20),dp(c,24),dp(c,12));
                 ImageView icon = new ImageView(c); icon.setImageResource(R.drawable.loading_logo);
                 icon.setContentDescription("OnlyFy");
                 LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(c,42),dp(c,42));
-                size.bottomMargin=dp(c,12); header.addView(icon,size);
+                if (beside) size.setMarginEnd(dp(c,14)); else size.bottomMargin=dp(c,12);
+                header.addView(icon,size);
                 TextView text = new TextView(c);
                 text.setText(heading); text.setTextColor(Color.WHITE); text.setTextSize(22);
                 text.setTypeface(null,Typeface.BOLD);
-                header.addView(text,new LinearLayout.LayoutParams(-1,-2));
+                if (beside) {
+                    LinearLayout words = new LinearLayout(c);
+                    words.setOrientation(LinearLayout.VERTICAL);
+                    TextView second = new TextView(c);
+                    second.setTag("onlyfy-subtitle");
+                    second.setText(subheading); second.setTextColor(BODY); second.setTextSize(14);
+                    words.addView(text); words.addView(second);
+                    header.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+                } else header.addView(text,new LinearLayout.LayoutParams(-1,-2));
                 setCustomTitle(header);
             }
             AlertDialog dialog=super.create();

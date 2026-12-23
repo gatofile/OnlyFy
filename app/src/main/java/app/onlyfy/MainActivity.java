@@ -598,59 +598,27 @@ public final class MainActivity extends Activity {
             applied.accept(mobile);
             return onlyFySettingsDialog;
         }
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20),dp(20),dp(20),dp(8));
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.loading_logo);
-        logo.setContentDescription("OnlyFy");
-        LinearLayout.LayoutParams icon = new LinearLayout.LayoutParams(dp(48),dp(48));
-        icon.bottomMargin = dp(12);
-        content.addView(logo,icon);
-        TextView heading = new TextView(this);
-        heading.setText("OnlyFy settings"); heading.setTextColor(Color.WHITE);
-        heading.setTextSize(23); heading.setTypeface(null, android.graphics.Typeface.BOLD);
-        addSettingsRow(content,heading);
-        Switch automatic = new Switch(this);
-        automatic.setText("Automatically check for updates");
-        automatic.setTag("onlyfy-automatic");
-        automatic.setChecked(updates.automaticUpdatesEnabled());
-        automatic.setMinHeight(dp(56));
-        automatic.setOnCheckedChangeListener((button, checked) -> updates.setAutomaticUpdates(checked));
-        styleSettingsSwitch(automatic); addSettingsRow(content,automatic);
-        Switch layout = settingsSwitch("Mobile layout","onlyfy-layout",mobile);
-        addSettingsRow(content,layout);
-        Button check = settingsButton("Check for updates","onlyfy-check",false);
-        addSettingsRow(content,check);
-        Button car = settingsButton("Android Auto","onlyfy-android-auto",false);
-        addSettingsRow(content,car);
-        Button links = settingsButton("Configure links","onlyfy-links",false);
-        addSettingsRow(content,links);
-        Button problem = settingsButton("Report a problem","onlyfy-report",false);
-        addSettingsRow(content,problem);
+        AlertDialog[] menu = new AlertDialog[1];
+        java.util.function.Function<Runnable,Runnable> leave = action -> () -> { menu[0].dismiss(); ui.post(action); };
+        SettingsList list = new SettingsList(this);
+        list.group(null);
+        Switch layout = list.toggle(R.drawable.ic_settings_phone, "Mobile layout", "Fit Spotify to the phone\u2019s screen", "onlyfy-layout", mobile);
+        list.entry(R.drawable.ic_settings_car, "Android Auto", "List size, and closing after a drive", "onlyfy-android-auto", leave.apply(this::androidAutoSettings));
+        list.entry(R.drawable.ic_settings_link, "Configure links", "Open Spotify links in OnlyFy", "onlyfy-links", leave.apply(this::openLinkSettings));
+        list.group(null);
+        list.entry(R.drawable.ic_settings_more, "More settings", "Updates, playback, look and tools", "onlyfy-more", leave.apply(this::settings));
+        list.entry(R.drawable.ic_settings_report, "Report a problem", "Tell us what went wrong", "onlyfy-report", leave.apply(this::reportProblem));
         Button support = settingsButton("\u2665  Support OnlyFy on Ko-fi","onlyfy-kofi",true);
         support.setContentDescription("Support OnlyFy on Ko-fi");
-        addSettingsRow(content,support);
-        TextView version = new TextView(this);
-        version.setText("Version " + installedVersion());
-        version.setTag("onlyfy-version");
-        version.setPadding(dp(4),dp(6),dp(4),dp(4));
-        version.setTextColor(0xffaeb9c4);
-        content.addView(version,new LinearLayout.LayoutParams(-1,-2));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(content);
-        AlertDialog dialog = new OnlyFyDialog.Builder(this).setView(scroll).setPositiveButton("Done",null)
-            .setNeutralButton("More settings",(d,w) -> ui.post(this::settings)).create();
+        support.setOnClickListener(v -> { menu[0].dismiss(); openExternal(KOFI); });
+        list.add(support);
+        AlertDialog dialog = menu[0] = new OnlyFyDialog.Builder(this).setTitle("OnlyFy settings")
+            .setSubtitle("Version " + installedVersion()).setView(list.view()).setPositiveButton("Done",null).create();
         dialog.setOnDismissListener(d -> {
             onlyFySettingsDialog=null;
             // The page saves the layout and reloads once, when the menu closes.
             applied.accept(layout.isChecked());
         });
-        check.setOnClickListener(v -> { dialog.dismiss(); ui.post(() -> updates.check(true)); });
-        car.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::androidAutoSettings); });
-        links.setOnClickListener(v -> { dialog.dismiss(); ui.post(this::openLinkSettings); });
-        problem.setOnClickListener(v -> { dialog.dismiss(); reportProblem(); });
-        support.setOnClickListener(v -> { dialog.dismiss(); openExternal(KOFI); });
         onlyFySettingsDialog=dialog;
         dialog.show();
         return dialog;
@@ -840,56 +808,49 @@ public final class MainActivity extends Activity {
     }
 
     AlertDialog settings() {
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20),dp(12),dp(20),dp(8));
-        ScrollView scroll = new ScrollView(this); scroll.addView(content);
-        AlertDialog menu = new OnlyFyDialog.Builder(this).setTitle("More settings")
-            .setView(scroll).setPositiveButton("Done",null).create();
-        java.util.function.BiConsumer<String,Runnable> entry = (name, action) -> {
-            Button row = new Button(this); row.setText(name); styleSettingsButton(row,false);
-            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); row.setPadding(dp(14),0,dp(14),0);
-            row.setOnClickListener(v -> { menu.dismiss(); action.run(); });
-            addSettingsRow(content,row);
-        };
-        entry.accept("What's new", this::whatsNew);
-        entry.accept("uBlock Origin settings", () -> {
-            if (app.ready) showExtension("ublock");
-            else Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
-        });
-        entry.accept("Background playback", () -> new OnlyFyDialog.Builder(this).setTitle("Background playback")
+        AlertDialog[] dialog = new AlertDialog[1];
+        java.util.function.Function<Runnable,Runnable> leave = action -> () -> { dialog[0].dismiss(); action.run(); };
+        SettingsList list = new SettingsList(this);
+        list.group("Updates");
+        list.entry(R.drawable.ic_settings_download, "Check for updates", "Look for a new version now", "onlyfy-check", leave.apply(() -> ui.post(() -> updates.check(true))));
+        Switch automatic = list.toggle(R.drawable.ic_settings_refresh, "Automatic check", "Look for updates when OnlyFy opens", "onlyfy-automatic", updates.automaticUpdatesEnabled());
+        automatic.setOnCheckedChangeListener((button, checked) -> updates.setAutomaticUpdates(checked));
+        Switch betas = list.toggle(R.drawable.ic_settings_beta, "Beta updates", "Get new things early, with more bugs", "onlyfy-beta-updates", updates.betaUpdatesEnabled());
+        betas.setOnCheckedChangeListener((button, checked) -> updates.setBetaUpdates(checked));
+        list.entry(R.drawable.ic_settings_news, "What's new", "What every version added", "onlyfy-whats-new", leave.apply(this::whatsNew));
+        list.group("Playback");
+        list.entry(R.drawable.ic_settings_background, "Background playback", "How music keeps playing", "onlyfy-background", leave.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Background playback")
             .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")
             .setPositiveButton("App settings", (x,w) -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))))
-            .setNegativeButton("Close", null).show());
-        entry.accept("Spotify app conflict", this::showSpotifyConflict);
-        entry.accept("Audio quality", () -> new OnlyFyDialog.Builder(this).setTitle("Spotify audio quality")
+            .setNegativeButton("Close", null).show()));
+        list.entry(R.drawable.ic_settings_audio, "Audio quality", "What the web player allows", "onlyfy-audio", leave.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Spotify audio quality")
             .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
-            .setPositiveButton("Close", null).show());
-        entry.accept("About OnlyFy", () -> new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
-            .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Turn on Beta updates in More settings to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
-            .setPositiveButton("Close", null).show());
-        entry.accept("Free up space", () -> StorageMaintenance.manual(app, this));
-        entry.accept("Reload player", () -> new OnlyFyDialog.Builder(this).setTitle("Reload player?")
-            .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
-            .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
-            .setNegativeButton("Cancel",null).show());
-        Switch animation = settingsSwitch("Animations","onlyfy-animations",app.animations());
+            .setPositiveButton("Close", null).show()));
+        list.entry(R.drawable.ic_settings_conflict, "Spotify app conflict", "If the Spotify app stops the music", "onlyfy-conflict", leave.apply(this::showSpotifyConflict));
+        list.group("Look");
+        Switch animation = list.toggle(R.drawable.ic_settings_animation, "Animations", "Movement in menus and the player", "onlyfy-animations", app.animations());
         animation.setOnCheckedChangeListener((button, checked) -> {
             app.saveAnimations(checked);
             app.phoneUi.sendAnimations();
-            OnlyFyDialog.animate(menu.getWindow());
+            OnlyFyDialog.animate(dialog[0].getWindow());
         });
-        addSettingsRow(content,animation);
-        Switch betas = settingsSwitch("Beta updates","onlyfy-beta-updates",updates.betaUpdatesEnabled());
-        betas.setOnCheckedChangeListener((button, checked) -> updates.setBetaUpdates(checked));
-        addSettingsRow(content,betas);
-        Switch yeatFy = new Switch(this);
-        yeatFy.setTag("onlyfy-yeat-fy");
-        yeatFy.setText(R.string.yeatify_name);
-        yeatFy.setChecked(isYeatFy());
-        styleSettingsSwitch(yeatFy);
+        Switch yeatFy = list.toggle(R.drawable.ic_settings_face, getString(R.string.yeatify_name), "Another name, icon and start screen", "onlyfy-yeat-fy", isYeatFy());
         yeatFy.setOnCheckedChangeListener((button,enabled) -> setYeatFy(enabled));
-        addSettingsRow(content,yeatFy);
+        list.group("Tools");
+        list.entry(R.drawable.ic_settings_shield, "uBlock Origin settings", "The built-in blocker", "onlyfy-ublock", leave.apply(() -> {
+            if (app.ready) showExtension("ublock");
+            else Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
+        }));
+        list.entry(R.drawable.ic_settings_storage, "Free up space", "Delete temporary files", "onlyfy-storage", leave.apply(() -> StorageMaintenance.manual(app, this)));
+        list.entry(R.drawable.ic_settings_refresh, "Reload player", "If the page gets stuck", "onlyfy-reload", leave.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Reload player?")
+            .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
+            .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
+            .setNegativeButton("Cancel",null).show()));
+        list.entry(R.drawable.ic_settings_info, "About OnlyFy", "Version and licenses", "onlyfy-about", leave.apply(() -> new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
+            .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Turn on Beta updates in More settings to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
+            .setPositiveButton("Close", null).show()));
+        AlertDialog menu = dialog[0] = new OnlyFyDialog.Builder(this).setTitle("More settings")
+            .setSubtitle("OnlyFy " + installedVersion()).setView(list.view()).setPositiveButton("Done",null).create();
         menu.show();
         return menu;
     }

@@ -1,0 +1,5 @@
+• Fixed the sleep timer button, which did nothing when you tapped it.
+• Change songs by swiping the big cover left or right in the full player. The cover follows your finger. Swiping the small player no longer changes the song.
+• Four new home screen widgets: a large player, one with the cover, one with only buttons, and a round play button.
+• OnlyFy settings and More settings have a new look, with icons and short explanations.
+• Check for updates and the automatic check are now in More settings.

@@ -136,6 +136,12 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         View moreContent = more[0].getWindow().getDecorView();
         android.widget.Switch betas = moreContent.findViewWithTag("onlyfy-beta-updates");
+        android.widget.Switch automatic = moreContent.findViewWithTag("onlyfy-automatic");
+        check(automatic != null && !automatic.isChecked(), "Settings switches do not reflect current state");
+        runOnMainSync(() -> automatic.setChecked(true));
+        check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
+        runOnMainSync(() -> automatic.setChecked(false));
+        check(!activity.updates.automaticUpdatesEnabled(), "Turning automatic updates off was not persisted");
         check(betas!=null && !betas.isChecked() && !activity.updates.betaUpdatesEnabled(),"Beta updates should default off");
         runOnMainSync(()->betas.setChecked(true));
         check(activity.updates.betaUpdatesEnabled(),"Beta opt-in was not persisted");
@@ -148,9 +154,9 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(rows(more[0], "What's new").size() == 1, "What's new should be in More settings");
         check(moreContent.findViewWithTag("onlyfy-report") == null, "Report a problem should be in OnlyFy settings");
         FyApp settingsApp = (FyApp)activity.getApplication();
-        for (String moved : new String[]{"onlyfy-layout", "onlyfy-automatic", "onlyfy-android-auto", "onlyfy-links", "onlyfy-check"})
+        for (String moved : new String[]{"onlyfy-layout", "onlyfy-android-auto", "onlyfy-links"})
             check(moreContent.findViewWithTag(moved) == null, moved + " should only be in OnlyFy settings");
-        for (String gone : new String[]{"Spotify home", "Check for updates", "Automatically check for updates", "Android Auto", "Open Spotify links", "Mobile layout"})
+        for (String gone : new String[]{"Spotify home", "Android Auto", "Open Spotify links", "Mobile layout"})
             check(rows(more[0], gone).isEmpty(), gone + " should no longer be in More settings");
         android.widget.Switch animation = moreContent.findViewWithTag("onlyfy-animations");
         check(animation != null && animation.isChecked() && settingsApp.animations(), "Animations should default on");
@@ -158,7 +164,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> animation.setChecked(false));
         check(!settingsApp.animations(), "Turning animations off was not persisted");
         check(more[0].getWindow().getAttributes().windowAnimations == 0, "More settings should close at once with animations off");
-        runOnMainSync(() -> { animation.setChecked(true); rows(more[0], "Spotify app conflict").get(0).performClick(); });
+        runOnMainSync(() -> { animation.setChecked(true); moreContent.findViewWithTag("onlyfy-conflict").performClick(); });
         check(settingsApp.animations(), "Turning animations on was not persisted");
         waitForIdleSync();
         check(!more[0].isShowing(), "The conflict entry did not leave More settings");
@@ -190,16 +196,13 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> { auto[0].dismiss(); dialog[0] = activity.showOnlyFySettings(true,layout::set); });
         waitForIdleSync();
         View content = dialog[0].getWindow().getDecorView();
-        android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
-        for (String moved : new String[]{"onlyfy-beta-updates", "onlyfy-close-after-car", "onlyfy-animations"})
+        for (String moved : new String[]{"onlyfy-automatic", "onlyfy-check", "onlyfy-beta-updates", "onlyfy-close-after-car", "onlyfy-animations"})
             check(content.findViewWithTag(moved) == null, moved + " should no longer be in OnlyFy settings");
-        TextView version = content.findViewWithTag("onlyfy-version");
+        TextView version = content.findViewWithTag("onlyfy-subtitle");
 
-        check(automatic != null && !automatic.isChecked(), "Settings switches do not reflect current state");
         String installedVersion = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
         check(version != null && ("Version " + installedVersion).contentEquals(version.getText()),
                 "Wrong settings version: expected " + installedVersion + ", displayed " + (version == null ? "(missing)" : version.getText()));
-        check(content.findViewWithTag("onlyfy-check") != null, "Missing settings actions");
         TextView support = content.findViewWithTag("onlyfy-kofi");
         View report = content.findViewWithTag("onlyfy-report");
         check(report != null && report.hasOnClickListeners(), "OnlyFy settings should offer to report a problem");
@@ -210,15 +213,14 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(mobile != null && mobile.isChecked(), "Mobile layout switch does not reflect the current layout");
         check(content.findViewWithTag("onlyfy-android-auto") != null && content.findViewWithTag("onlyfy-links") != null,
             "Android Auto and Configure links should be in OnlyFy settings");
-        runOnMainSync(() -> automatic.setChecked(true));
-        check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
-        runOnMainSync(() -> { automatic.setChecked(false); dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); });
+        runOnMainSync(() -> { dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); });
         waitForIdleSync();
-        check(layout.get() && !activity.updates.automaticUpdatesEnabled(), "Settings did not persist selected state");
+        check(layout.get(), "Settings did not persist selected state");
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
         waitForIdleSync();
         runOnMainSync(() -> {
-            ((android.widget.Switch)dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-layout")).setChecked(false);
+            // Anywhere on the row works, not only the switch.
+            ((View)dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-layout").getParent()).performClick();
             dialog[0].dismiss();
         });
         waitForIdleSync();
@@ -228,7 +230,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> more[0] = activity.settings());
         waitForIdleSync();
         android.widget.Switch yeat = more[0].getWindow().getDecorView().findViewWithTag("onlyfy-yeat-fy");
-        check(yeat != null && !yeat.isChecked() && "YeatiFy".contentEquals(yeat.getText()),
+        check(yeat != null && !yeat.isChecked() && "YeatiFy".contentEquals(yeat.getContentDescription()),
             "YeatiFy should be named correctly and default off");
         checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
         try {
@@ -246,6 +248,9 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         check(activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing(), "Configure links did not open setup");
         runOnMainSync(() -> { activity.linkSetupDialog.dismiss(); dialog[0] = activity.showOnlyFySettings(true,layout::set); });
+        waitForIdleSync();
+        check(dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-more").hasOnClickListeners(), "More settings cannot be opened");
+        runOnMainSync(() -> { dialog[0].dismiss(); dialog[0] = activity.settings(); });
         waitForIdleSync();
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-check").performClick());
         await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
@@ -853,12 +858,12 @@ public final class SmokeInstrumentation extends Instrumentation {
         // The widget's own buttons, pressed as the home screen does.
         for (int press=0; press<2; press++) {
             boolean playing = app.playing;
-            runOnMainSync(() -> PlayerWidget.views(app).apply(activity, new android.widget.FrameLayout(activity)).findViewById(R.id.widget_play).performClick());
+            runOnMainSync(() -> PlayerWidget.views(app, R.layout.player_widget).apply(activity, new android.widget.FrameLayout(activity)).findViewById(R.id.widget_play).performClick());
             await(() -> app.playing != playing, "The widget's button did not " + (playing ? "pause" : "play"));
         }
         // The end of the song: a skipped song does not count, the end of the next one does.
         runOnMainSync(() -> { songAt(app, 15); app.sleepTimer.startEndOfSong(); });
-        runOnMainSync(() -> PlayerWidget.views(app).apply(activity, new android.widget.FrameLayout(activity)).findViewById(R.id.widget_next).performClick());
+        runOnMainSync(() -> PlayerWidget.views(app, R.layout.player_widget).apply(activity, new android.widget.FrameLayout(activity)).findViewById(R.id.widget_next).performClick());
         await(() -> "OnlyFy Next".equals(app.title), "The next song did not start");
         SystemClock.sleep(500L);
         check(app.playing && app.sleepTimer.active(), "Skipping a song ended the sleep timer");
@@ -880,12 +885,24 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     private void checkWidget(MainActivity activity, FyApp app, String title, String button) {
         runOnMainSync(() -> {
-            View widget = PlayerWidget.views(app).apply(activity, new android.widget.FrameLayout(activity));
-            View play = widget.findViewById(R.id.widget_play), next = widget.findViewById(R.id.widget_next);
-            check(title.contentEquals(((TextView)widget.findViewById(R.id.widget_title)).getText()) &&
-                "Test artist".contentEquals(((TextView)widget.findViewById(R.id.widget_artist)).getText()), "The widget shows another song");
-            check(button.contentEquals(play.getContentDescription()) && play.hasOnClickListeners() &&
-                next.getVisibility() == View.VISIBLE && next.hasOnClickListeners() && widget.hasOnClickListeners(), "The widget cannot control playback");
+            var manager = android.appwidget.AppWidgetManager.getInstance(activity);
+            var offered = new java.util.HashSet<String>();
+            if (manager != null) for (var info : manager.getInstalledProvidersForPackage(activity.getPackageName(), null))
+                offered.add(info.provider.getClassName() + info.initialLayout);
+            for (PlayerWidget kind : PlayerWidget.KINDS) {
+                String name = kind.getClass().getSimpleName();
+                check(offered.isEmpty() || offered.contains(kind.getClass().getName() + kind.layout()), name + " is not in the phone's widget list");
+                View widget = PlayerWidget.views(app, kind.layout()).apply(activity, new android.widget.FrameLayout(activity));
+                TextView song = widget.findViewById(R.id.widget_title), artist = widget.findViewById(R.id.widget_artist);
+                check(song == null || title.contentEquals(song.getText()) && "Test artist".contentEquals(artist.getText()), name + " shows another song");
+                View play = widget.findViewById(R.id.widget_play);
+                check(button.contentEquals(play.getContentDescription()) && play.hasOnClickListeners() && widget.hasOnClickListeners(), name + " cannot play or pause");
+                for (int id : new int[]{R.id.widget_previous, R.id.widget_next}) {
+                    View skip = widget.findViewById(id);
+                    check(skip == null || skip.getVisibility() == View.VISIBLE && skip.hasOnClickListeners(), name + " cannot change songs");
+                }
+            }
+            check(PlayerWidget.KINDS.length == 5 && (offered.isEmpty() || offered.size() == 5), "Wrong number of widgets: " + offered);
         });
     }
 

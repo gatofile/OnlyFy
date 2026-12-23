@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">The song, with play and next</string>
+    <string name="widget_large">A bigger cover, with previous, play and next</string>
+    <string name="widget_cover">The cover of the song, with play</string>
+    <string name="widget_buttons">Previous, play and next</string>
+    <string name="widget_button">One round play button</string>
+</resources>
