@@ -1,34 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_card"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_card"
-    android:gravity="center"
-    android:orientation="horizontal"
-    android:padding="4dp">
+    android:layout_height="match_parent">
 
-    <ImageButton
+    <ImageView
+        android:id="@+id/widget_back"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_card" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <ImageButton
             android:id="@+id/widget_previous"
-            android:layout_width="48dp"
+            android:layout_width="0dp"
             android:layout_height="48dp"
+            android:layout_weight="1"
             android:background="@android:color/transparent"
             android:contentDescription="Previous song"
             android:src="@drawable/ic_previous" />
 
-    <ImageButton
+        <ImageButton
             android:id="@+id/widget_play"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
             android:background="@drawable/widget_play"
             android:contentDescription="Play"
+            android:tint="#101318"
             android:src="@drawable/ic_play" />
 
-    <ImageButton
+        <ImageButton
             android:id="@+id/widget_next"
-            android:layout_width="48dp"
+            android:layout_width="0dp"
             android:layout_height="48dp"
+            android:layout_weight="1"
             android:background="@android:color/transparent"
             android:contentDescription="Next song"
             android:src="@drawable/ic_next" />
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>

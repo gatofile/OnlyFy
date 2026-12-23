@@ -8,10 +8,10 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Shader;
-import android.view.View;
 import android.widget.RemoteViews;
 
 /** Home screen player: cover, song, play or pause, and next. The classes below show the same in other forms. */
@@ -72,28 +72,28 @@ public class PlayerWidget extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_title, song ? app.title : "OnlyFy");
         views.setTextViewText(R.id.widget_artist, song ? app.artist : "Tap to play music");
         boolean fills = layout == R.layout.player_widget_cover, round = layout == R.layout.player_widget_button;
+        Bitmap art = song ? app.artwork : null;
         if (layout == R.layout.player_widget_buttons) { /* no cover */ }
-        else if (song && app.artwork != null) views.setImageViewBitmap(R.id.widget_cover,
+        else if (art != null) views.setImageViewBitmap(R.id.widget_cover,
             // Android 12 and later cut the whole widget to its rounded shape.
-            fills ? rounded(app.artwork, 480, android.os.Build.VERSION.SDK_INT < 31 ? 64 : 0) : round ? rounded(app.artwork, 192, 96) :
-            layout == R.layout.player_widget_large ? rounded(app.artwork, 320, 40) : rounded(app.artwork, 192, 28));
-        else if (round) views.setImageViewResource(R.id.widget_cover, android.R.color.transparent);
-        else views.setImageViewResource(R.id.widget_cover, R.drawable.loading_logo);
+            fills ? rounded(art, 480, android.os.Build.VERSION.SDK_INT < 31 ? 64 : 0, 0) :
+            // Darker, so that the white symbol on it stays readable.
+            round ? rounded(art, 240, 120, 0x73000000) :
+            layout == R.layout.player_widget_large ? rounded(art, 360, 48, 0) : rounded(art, 200, 40, 0));
+        else views.setImageViewResource(R.id.widget_cover, fills && android.os.Build.VERSION.SDK_INT >= 31 ? R.drawable.widget_art_full : round ? R.drawable.widget_round : R.drawable.widget_art);
+        if (!fills && !round) views.setInt(R.id.widget_back, "setColorFilter", art == null ? 0xff17303c : cardColor(art));
         views.setImageViewResource(R.id.widget_play, app.playing && song ? R.drawable.ic_pause : R.drawable.ic_play);
         views.setContentDescription(R.id.widget_play, app.playing && song ? "Pause" : "Play");
         // Only the web player can start music, so without one the button opens the app.
         views.setOnClickPendingIntent(R.id.widget_play,
             song ? PlaybackService.action(app, app.playing ? "pause" : "play") : open);
-        // The widget with only buttons keeps its shape; there they open the app too.
-        int without = layout == R.layout.player_widget_buttons ? View.VISIBLE : View.GONE;
-        views.setViewVisibility(R.id.widget_next, song ? View.VISIBLE : without);
-        views.setViewVisibility(R.id.widget_previous, song ? View.VISIBLE : without);
+        // Without a song every button opens the app, so the widget keeps its shape.
         views.setOnClickPendingIntent(R.id.widget_next, song ? PlaybackService.action(app, "next") : open);
         views.setOnClickPendingIntent(R.id.widget_previous, song ? PlaybackService.action(app, "previous") : open);
         return views;
     }
 
-    private static Bitmap rounded(Bitmap cover, int size, int corner) {
+    private static Bitmap rounded(Bitmap cover, int size, int corner, int shade) {
         int side = Math.min(cover.getWidth(), cover.getHeight());
         Bitmap result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         BitmapShader shader = new BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -104,6 +104,28 @@ public class PlayerWidget extends AppWidgetProvider {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         paint.setShader(shader);
         new Canvas(result).drawRoundRect(0, 0, size, size, corner, corner, paint);
+        if (shade != 0) {
+            Paint over = new Paint(Paint.ANTI_ALIAS_FLAG);
+            over.setColor(shade);
+            new Canvas(result).drawRoundRect(0, 0, size, size, corner, corner, over);
+        }
         return result;
+    }
+
+    /** The strongest color of the cover, dark enough for white text. */
+    static int cardColor(Bitmap cover) {
+        Bitmap small = Bitmap.createScaledBitmap(cover, 16, 16, true);
+        double red = 0, green = 0, blue = 0, all = 0;
+        float[] hsv = new float[3];
+        for (int i = 0; i < 256; i++) {
+            int color = small.getPixel(i % 16, i / 16);
+            Color.colorToHSV(color, hsv);
+            double weight = .02 + hsv[1] * hsv[2];
+            red += Color.red(color) * weight; green += Color.green(color) * weight; blue += Color.blue(color) * weight; all += weight;
+        }
+        Color.RGBToHSV((int)(red / all), (int)(green / all), (int)(blue / all), hsv);
+        hsv[1] = Math.min(hsv[1], .75f);
+        hsv[2] = Math.max(.2f, Math.min(hsv[2], .4f));
+        return Color.HSVToColor(hsv);
     }
 }

@@ -1587,10 +1587,20 @@ async function testSleepTimerAndSwipes(browser) {
   const [a,b,close] = await Promise.all([sleep,dots,page.locator('[data-onlyfy-now-playing-header]>button').first()].map(part=>part.boundingBox()));
   assert.ok(Math.abs(a.y-b.y)<1 && a.x+a.width<=b.x && b.x-a.x-a.width<=20 && close.x+close.width<a.x && b.x+b.width<=390 && a.width>=44 && a.height>=44,
     'Sleep timer is not left of the three dots: ' + JSON.stringify([close,a,b]));
-  const items = ()=>page.locator('[role=menu][aria-label="Sleep timer"] [role=menuitem]').allTextContents();
+  const items = ()=>page.locator('[role=menu][aria-label="Sleep timer"] [role=menuitem]').evaluateAll(all=>all.map(el=>el.getAttribute('aria-label') || el.textContent));
+  const status = ()=>page.locator('[data-onlyfy-sleep="status"]').textContent();
   const choose = async name=>{ await sleep.tap(); await page.getByRole('menuitem',{name}).tap(); };
   await sleep.tap();
-  assert.deepEqual(await items(),['Stop in 15 minutes','Stop in 30 minutes','Stop in 1 hour','Stop when this song ends']);
+  const choices = ['Stop in 15 minutes','Stop in 30 minutes','Stop in 45 minutes','Stop in 1 hour','Stop when this song ends'];
+  assert.deepEqual(await items(),choices);
+  assert.equal(await status(),'Choose when the music stops');
+  await page.waitForFunction(()=>{ const menu = document.querySelector('[data-onlyfy-sleep-menu][data-onlyfy-menu-sheet]'); return menu && !menu.getAnimations().length; });
+  const look = await page.locator('[data-onlyfy-sleep-menu]').evaluate(menu=>{
+    const box = el=>el.getBoundingClientRect(), sheet = box(menu), buttons = [...menu.querySelectorAll('button')].map(box);
+    return {whole:sheet.left >= 0 && sheet.right <= innerWidth && sheet.top >= 0 && sheet.bottom <= innerHeight && menu.scrollHeight <= menu.clientHeight+1 && menu.scrollWidth <= menu.clientWidth+1,
+      row:buttons.slice(0,4).every(b=>b.top === buttons[0].top && Math.abs(b.width-buttons[0].width) < 1), below:buttons[4].top >= buttons[0].bottom, big:buttons.every(b=>b.height >= 48 && b.width >= 48)};
+  });
+  assert.deepEqual(look,{whole:true,row:true,below:true,big:true});
   if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({path:'phone-screens/sleep-menu.png'}); }
   await sleep.tap();
   assert.deepEqual(await items(),[],'A second tap should close the sleep menu');
@@ -1598,18 +1608,22 @@ async function testSleepTimerAndSwipes(browser) {
   await page.touchscreen.tap(60,500);
   assert.deepEqual(await items(),[],'A tap elsewhere should close the sleep menu');
   assert.equal(await full.count(),1);
-  for (const name of ['Stop in 15 minutes','Stop in 30 minutes','Stop in 1 hour','Stop when this song ends']) await choose(name);
-  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{minutes:15},{minutes:30},{minutes:60},{song:true}]);
+  for (const name of choices) await choose(name);
+  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{minutes:15},{minutes:30},{minutes:45},{minutes:60},{song:true}]);
   const color = ()=>sleep.evaluate(el=>getComputedStyle(el).color);
   const off = await color();
   await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:14.5*60000}));
   assert.notEqual(await color(),off,'A running timer should be visible');
-  if (process.env.SHOTS) await page.screenshot({path:'phone-screens/sleep-on.png'});
-  await choose('Turn off (15 min left)');
+  await sleep.tap();
+  assert.equal(await status(),'Music stops in 15 min');
+  if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({path:'phone-screens/sleep-on.png'}); }
+  await sleep.tap();
+  await choose('Turn off timer');
   assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{}]);
   await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:true,left:0}));
   await sleep.tap();
-  assert.equal((await items()).at(-1),'Turn off (stops after this song)');
+  assert.equal((await items()).at(-1),'Turn off timer');
+  assert.equal(await status(),'Music stops when this song ends');
   await sleep.tap();
   await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:0}));
   assert.equal(await color(),off);

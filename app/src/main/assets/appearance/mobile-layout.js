@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.41b";
+  const APP_VERSION = "1.5.49.42b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1387,8 +1387,8 @@
       .map(([label,control])=>[label,()=>control.click()]));
   }
 
-  /** A menu of OnlyFy's own, placed and closed like Spotify's. */
-  function showPlayerMenu(name, trigger, actions) {
+  /** A menu of OnlyFy's own, placed and closed like Spotify's. An item is a name or a finished button. */
+  function showPlayerMenu(name, trigger, actions, prepare) {
     const menu = document.createElement("div");
     // Spotify hides every div right below the body that has no id or class.
     menu.id = "onlyfy-player-menu";
@@ -1398,7 +1398,10 @@
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role","menuitem");
-      item.textContent = label;
+      if (label instanceof Node) {
+        item.append(...label.childNodes);
+        for (const {name:key,value} of label.attributes) item.setAttribute(key,value);
+      } else item.textContent = label;
       item.addEventListener("click",()=>{
         menu.remove();
         action();
@@ -1406,6 +1409,7 @@
       menu.append(item);
     }
     if (!menu.childElementCount) return;
+    prepare?.(menu);
     menu.addEventListener("keydown",event=>{
       if (event.key==="Escape") {
         menu.remove();
@@ -1440,15 +1444,42 @@
     }
     // The app keeps the time, so that a reload or a locked phone cannot lose it.
     const set = wanted=>()=>{ try { phonePort?.postMessage({sleepTimer:wanted}); } catch (_) {} };
+    const part = (tag,kind,text)=>{
+      const el = document.createElement(tag);
+      el.setAttribute("data-onlyfy-sleep",kind);
+      if (text) el.textContent = text;
+      return el;
+    };
+    const time = (number,unit,name)=>{
+      const tile = part("div","time");
+      tile.setAttribute("aria-label",name);
+      tile.append(part("b","number",number),part("span","unit",unit));
+      return tile;
+    };
+    const song = part("div","song");
+    song.setAttribute("aria-label","Stop when this song ends");
+    song.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span>End of this song</span>';
+    song.toggleAttribute("data-onlyfy-active",sleepTimer.song);
     const actions = [
-      ["Stop in 15 minutes",set({minutes:15})],
-      ["Stop in 30 minutes",set({minutes:30})],
-      ["Stop in 1 hour",set({minutes:60})],
-      ["Stop when this song ends",set({song:true})]
+      [time("15","min","Stop in 15 minutes"),set({minutes:15})],
+      [time("30","min","Stop in 30 minutes"),set({minutes:30})],
+      [time("45","min","Stop in 45 minutes"),set({minutes:45})],
+      [time("1","hour","Stop in 1 hour"),set({minutes:60})],
+      [song,set({song:true})]
     ];
-    if (sleepTimer.song) actions.push(["Turn off (stops after this song)",set({})]);
-    else if (sleepTimer.until > 0) actions.push(["Turn off (" + sleepMinutesLeft() + " min left)",set({})]);
-    showPlayerMenu("Sleep timer",sleepButton,actions);
+    const active = sleepTimer.song || sleepTimer.until > 0;
+    if (active) actions.push([part("div","off","Turn off timer"),set({})]);
+    showPlayerMenu("Sleep timer",sleepButton,actions,menu=>{
+      menu.setAttribute("data-onlyfy-sleep-menu","");
+      const header = part("div","header"), words = part("div","words");
+      const icon = part("span","icon");
+      icon.innerHTML = sleepButton.innerHTML;
+      words.append(part("b","title","Sleep timer"),part("span","status",sleepTimer.song ? "Music stops when this song ends" :
+        active ? "Music stops in " + sleepMinutesLeft() + " min" : "Choose when the music stops"));
+      header.toggleAttribute("data-onlyfy-active",active);
+      header.append(icon,words);
+      menu.prepend(header);
+    });
   }
 
   async function showPlayerSongOptions(event) {

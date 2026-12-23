@@ -9,6 +9,6 @@
     android:description="@string/widget_buttons"
     android:initialLayout="@layout/player_widget_buttons"
     android:previewLayout="@layout/player_widget_buttons"
-    android:previewImage="@drawable/loading_logo"
+    android:previewImage="@drawable/widget_art"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

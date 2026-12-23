@@ -153,7 +153,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         if (wanted.optBoolean("song")) {
             app.sleepTimer.startEndOfSong();
             message = "Music will stop when this song ends";
-        } else if (minutes == 15 || minutes == 30 || minutes == 60) {
+        } else if (minutes == 15 || minutes == 30 || minutes == 45 || minutes == 60) {
             app.sleepTimer.startMinutes(minutes);
             message = "Music will stop in " + (minutes == 60 ? "1 hour" : minutes + " minutes");
         } else {

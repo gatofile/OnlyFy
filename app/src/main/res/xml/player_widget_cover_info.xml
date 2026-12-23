@@ -9,6 +9,6 @@
     android:description="@string/widget_cover"
     android:initialLayout="@layout/player_widget_cover"
     android:previewLayout="@layout/player_widget_cover"
-    android:previewImage="@drawable/loading_logo"
+    android:previewImage="@drawable/widget_art"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

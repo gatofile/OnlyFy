@@ -1,7 +1,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="56dp"
-    android:minResizeWidth="180dp"
+    android:minResizeWidth="236dp"
     android:minResizeHeight="56dp"
     android:targetCellWidth="4"
     android:targetCellHeight="1"
@@ -9,6 +9,6 @@
     android:description="@string/widget_player"
     android:initialLayout="@layout/player_widget"
     android:previewLayout="@layout/player_widget"
-    android:previewImage="@drawable/loading_logo"
+    android:previewImage="@drawable/widget_art"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />
