@@ -265,6 +265,12 @@ jobs:
             if grep -F 'FAIL:' dialog-layout.txt; then echo "::error::$(grep -F -m1 'FAIL:' dialog-layout.txt | head -c 600)"; exit 1; fi
             grep -F 'PASS: GeckoView dialog layout and actions.' dialog-layout.txt
             adb shell am force-stop app.onlyfi
+            adb shell settings put global animator_duration_scale 1
+            adb shell am instrument -w -e dialogLayout true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee dialog-motion.txt
+            if grep -F 'FAIL:' dialog-motion.txt; then echo "::error::$(grep -F -m1 'FAIL:' dialog-motion.txt | head -c 600)"; exit 1; fi
+            grep -F 'PASS: GeckoView dialog layout and actions.' dialog-motion.txt
+            adb shell settings put global animator_duration_scale 0
+            adb shell am force-stop app.onlyfi
             adb shell pm set-app-links-allowed --user 0 --package app.onlyfi true
             adb shell pm set-app-links-user-selection --user 0 --package app.onlyfi true open.spotify.com spotify.link spotify.app.link
             adb shell pm get-app-links --user 0 app.onlyfi

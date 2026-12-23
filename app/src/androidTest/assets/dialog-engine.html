@@ -47,6 +47,8 @@ async function checkExpandedPlayer(){
   play.onclick=()=>plays++;
   await wait(()=>cover.hasAttribute("data-onlyfy-open-player"));
   // Measure when each movement begins; a slow phone may be past it by the next check.
+  // With animations off in Android, the player must open and close at once.
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const starts=[],animate=Element.prototype.animate;
   Element.prototype.animate=function(...args){
     const motion=animate.apply(this,args);
@@ -56,7 +58,7 @@ async function checkExpandedPlayer(){
   cover.click();
   await wait(()=>player.hasAttribute("data-onlyfy-now-playing"));
   const art=player.querySelector("[data-onlyfy-now-playing-art]");
-  check(starts.length===1&&Math.abs(starts[0]-cover.width)<2,"cover did not start from the small player "+starts);
+  check(still?!starts.length:starts.length===1&&Math.abs(starts[0]-cover.width)<2,"cover did not start from the small player "+starts);
   await wait(()=>!player.getAnimations({subtree:true}).length);
   const rect=art.getBoundingClientRect();
   check(rect.width>cover.width && rect.right<=visualViewport.width,"expanded artwork bounds");
@@ -66,7 +68,7 @@ async function checkExpandedPlayer(){
   play.click();
   check(plays===1,"original Play action didn't run");
   player.querySelector("[data-onlyfy-now-playing-header] button").click();
-  check(starts.length===2&&Math.abs(starts[1]-rect.width)<2,"expanded player closed without its animation "+starts);
+  check(still?!starts.length&&!player.hasAttribute("data-onlyfy-now-playing"):starts.length===2&&Math.abs(starts[1]-rect.width)<2,"expanded player closed without its animation "+starts);
   await wait(()=>!player.hasAttribute("data-onlyfy-now-playing"));
   check(!player.matches(":popover-open")&&!player.getAnimations({subtree:true}).length,"expanded player didn't close");
   Element.prototype.animate=animate;
