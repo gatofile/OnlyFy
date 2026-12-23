@@ -250,7 +250,7 @@ jobs:
           profile: pixel_7
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: |
-            adb shell settings put global hide_error_dialogs 1
+            adb shell settings put global hide_error_dialogs 1 && sleep 1
             adb install previous.apk
             adb shell dumpsys package app.onlyfi | grep -F "versionName=$PREVIOUS_VERSION"
             adb logcat -c

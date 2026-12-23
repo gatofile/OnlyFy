@@ -266,23 +266,41 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(() -> !dialog.isShowing(), tag + " did not open");
     }
 
-    /** The window that has the keys, also when it belongs to Android or another app. */
-    private String focusedWindow() {
-        try (java.io.InputStream stream = new android.os.ParcelFileDescriptor.AutoCloseInputStream(getUiAutomation().executeShellCommand("dumpsys window"))) {
+    private String shell(String command) {
+        try (java.io.InputStream stream = new android.os.ParcelFileDescriptor.AutoCloseInputStream(getUiAutomation().executeShellCommand(command))) {
             java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
             byte[] buffer = new byte[8192]; int n;
             while ((n = stream.read(buffer)) != -1) bytes.write(buffer, 0, n);
-            for (String line : bytes.toString().split("\n")) if (line.contains("mCurrentFocus")) return line.trim();
-        } catch (java.io.IOException error) { return error.toString(); }
+            return bytes.toString();
+        } catch (java.io.IOException error) { throw new AssertionError(error); }
+    }
+
+    /** The window that has the keys, also when it belongs to Android or another app. */
+    private String focusedWindow() {
+        for (String line : shell("dumpsys window").split("\n")) if (line.contains("mCurrentFocus")) return line.trim();
         return "nothing";
+    }
+
+    /** Closes Android's pop-up about another app that stopped, such as the home screen of a slow test phone. OnlyFy's own stays, and fails the test. */
+    private void closeForeignError() {
+        var error = java.util.regex.Pattern.compile("Application (?:Not Responding|Error): ([\\w.]+)").matcher(focusedWindow());
+        if (!error.find() || error.group(1).startsWith("app.onlyfi")) return;
+        android.util.Log.i("OnlyFyTest", "Closing the pop-up of " + error.group(1));
+        shell("am force-stop " + error.group(1));
     }
 
     /** Presses Back once the menu holds the keys: on a slow phone it is drawn before it does. */
     private void back(java.util.function.Supplier<android.app.AlertDialog> menu, String name) {
         long started = SystemClock.elapsedRealtime();
-        try {
-            await(() -> showing(menu.get()) && menu.get().getWindow().getDecorView().hasWindowFocus(), name + " never got the focus");
-        } catch (AssertionError error) { throw new AssertionError(error.getMessage() + "; it is on " + focusedWindow(), error); }
+        java.util.concurrent.atomic.AtomicBoolean focused = new java.util.concurrent.atomic.AtomicBoolean();
+        while (!focused.get()) {
+            runOnMainSync(() -> focused.set(showing(menu.get()) && menu.get().getWindow().getDecorView().hasWindowFocus()));
+            if (focused.get()) break;
+            long waited = SystemClock.elapsedRealtime() - started;
+            check(waited < 60_000L, name + " never got the focus; it is on " + focusedWindow());
+            if (waited > 3_000L) closeForeignError();
+            SystemClock.sleep(200L);
+        }
         android.util.Log.i("OnlyFyTest", name + " had the focus after " + (SystemClock.elapsedRealtime() - started) + " ms");
         android.app.AlertDialog open = menu.get();
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
