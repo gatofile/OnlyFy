@@ -32,6 +32,7 @@ const fixture = '<!doctype html><meta name="viewport" content="width=device-widt
         };
       },{mobile,html:rows(120)});
       await page.addStyleTag({path:dir+'dark.css'});
+      await page.addScriptTag({path:dir+'spotify-labels.js'});
       await page.addScriptTag({path:dir+'mobile-layout.js'});
       await page.waitForFunction(()=>document.querySelector('#main-view [data-onlyfy-song-menu]'));
       await page.waitForTimeout(300);

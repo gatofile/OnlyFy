@@ -3,6 +3,8 @@
   "use strict";
   if(window!==window.top)return;
   let currentToken, previousSurface=null, nextCursor=null, listComplete=false;
+  // Spotify's names for its buttons, in every language we know them in.
+  const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const main = () => document.querySelector("#main-view") || document.querySelector("[data-testid=main-view],[data-testid=main-view-container],main,.Root__main-view");
   const libraryRoots = () => {
     const control=document.querySelector("#onlyfy-library")?.getAttribute?.("aria-controls");
@@ -69,7 +71,21 @@
   const titleSelector='[data-testid=primary-text],[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-testid=list-row-title],[data-testid=library-item-title],[data-testid=queue-track-title],[data-testid=track-title],[data-encore-id=text]';
   const playSelector='[data-testid=play-button],[data-testid=play-track-button],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i],button[aria-label^="Pause " i],button[aria-label^="Pausar " i]';
   const actionPlay='[data-testid=action-bar] [data-testid=play-button],[data-testid=action-bar] button[aria-label^="Play" i],[data-testid=action-bar] button[aria-label^="Reproduzir" i],[data-testid=action-bar] button[aria-label^="Pause" i],[data-testid=action-bar] button[aria-label^="Pausar" i]';
-  const listPlaying = b => !!b && /^(pause|pausar|pausa|mettre en pause|anhalten|pausieren)\b/i.test(b.getAttribute("aria-label")||"");
+  const listPlaying = b => !!b && (/^(pause|pausar|pausa|mettre en pause|anhalten|pausieren)\b/i.test(b.getAttribute("aria-label")||"") || says("pause",b.getAttribute("aria-label")));
+  // Song rows give their play button only a name, in Spotify's own language.
+  const playNamed=b=>{const name=b?.getAttribute?.("aria-label");return !!name&&(says("play",name)||says("pause",name));};
+  const isPlay=el=>!!el?.matches&&(el.matches(playSelector)||el.matches("button")&&playNamed(el));
+  function playButtons(root){
+    const found=[...(root?.querySelectorAll?.(playSelector)||[])];
+    return found.length||!globalThis.onlyfySpotify?found:[...(root?.querySelectorAll?.("button[aria-label]")||[])].filter(playNamed);
+  }
+  function playButton(row){
+    const found=row?.querySelector?.(playSelector)||playButtons(row)[0];
+    if(found||!row?.matches?.(trackRows))return found||null;
+    // A language we have no names for: Play comes before the title of the song.
+    const first=row.querySelector("button"),title=row.querySelector('a[href*="/track/"]');
+    return first&&title&&first.compareDocumentPosition(title)&4&&!first.matches('[data-testid="more-button"],[aria-haspopup]')?first:null;
+  }
   function listPlayButton(root){
     if(!root)return null;
     const asButton=el=>!el||!el.matches?el:el.matches('button,[role="button"]')?el:el.querySelector?.('button,[role="button"]')||el.closest?.('button,[role="button"]');
@@ -301,13 +317,13 @@
   // Recover plain track rows with an actual play control and title.
   function plainTrackRows(root) {
     const found=[];
-    for(const button of root.querySelectorAll(playSelector)){
+    for(const button of playButtons(root)){
       let node=button.parentElement;
       for(let depth=0;node&&node!==root&&depth<6;node=node.parentElement,depth++){
         if(node.matches?.(trackRows+","+looseTrackRows))break;
         const title=firstField(node,trackTitleFields,true);
         const artist=firstField(node,artistFields.split(","));
-        if((title||artist)&&node.querySelectorAll(playSelector).length===1&&rowTitle(node,"track")&&subtitleFor(node,"/track/",rowTitle(node,"track"))){
+        if((title||artist)&&playButtons(node).length===1&&rowTitle(node,"track")&&subtitleFor(node,"/track/",rowTitle(node,"track"))){
           if(!node.closest?.('[data-testid="action-bar"],[data-testid="playlist-header"],[data-testid="album-header"]'))found.push(node);
           break;
         }
@@ -321,7 +337,7 @@
     if(!row?.matches?.(looseTrackRows))return false;
     const title=firstField(row,trackTitleFields,true);
     const artist=firstField(row,artistFields.split(","));
-    const play=row.querySelector?.(playSelector);
+    const play=playButton(row);
     return !!(title && (artist||play) || artist&&play&&rowTitle(row,"track"));
   }
   function searchSectionKind(row) {
@@ -380,7 +396,7 @@
     // Prefer outer rows with actual metadata; keep one logical entity per row.
     for(const row of rowCandidates) {
       if(librarySource&&!rendered(row))continue;
-      if(search&&row.matches?.(playSelector))continue;
+      if(search&&isPlay(row))continue;
       const declared=searchType(row);
       if(search&&!declared&&row.matches?.('button,[role="button"]')&&
          !row.querySelector?.(titleSelector+',h1,h2,h3,img'))continue;
@@ -400,7 +416,7 @@
         (librarySource&&filtered?metadataKind(row)||fallback:localKind(row,filtered?kind:fallback));
       if(!realKind || (kind && kind!==realKind)) continue;
       if(source==="queue" && row.querySelector?.(trackRows+",[role=listitem],[role=row]"))continue;
-      if(source==="queue" && !row.matches?.(trackRows) && !row.querySelector?.(titleSelector) && !row.querySelector?.(playSelector))continue;
+      if(source==="queue" && !row.matches?.(trackRows) && !row.querySelector?.(titleSelector) && !playButton(row))continue;
       const title=rowTitle(row,realKind);
       if(search&&filtered&&!declared&&!row.matches?.(cards)&&!imageFrom(row))continue;
       if(!title || (librarySource && /^(?:playlists|artists|albums|liked songs|your library|create|search|recently played|recents|preferences|expand|collapse)$/i.test(title) && !row.querySelector?.("img"))) continue;
@@ -704,9 +720,9 @@
     const root=library();
     const toggle=()=>libraryRoots().map(root=>root.querySelector?.('[data-testid=expand-library-button],[data-testid=expand-your-library],[data-testid=expand-library],[data-testid=collapse-library-button],[data-testid=collapse-your-library],button[aria-label*="Your Library" i],button[title*="Your Library" i],button[aria-label*="biblioteca" i]')).find(Boolean);
     if(!entries(root,null,target).length){
-      const button=toggle();
+      const button=toggle()||libraryRoots().flatMap(root=>[...(root.querySelectorAll?.("button[aria-label]")||[])]).find(b=>says("libraryOpen",b.getAttribute("aria-label")));
       const description=(button?.getAttribute("aria-label")||button?.getAttribute("title")||"");
-      if(button && (button.getAttribute("aria-expanded")==="false" || /expand|open|expandir|abrir/i.test(description) ||
+      if(button && (button.getAttribute("aria-expanded")==="false" || /expand|open|expandir|abrir/i.test(description) || says("libraryOpen",description) ||
           (!description && button.getAttribute("aria-expanded")!=="true")))button.click();
     }
     const kind={playlists:"playlist",artists:"artist",albums:"album"}[target];
@@ -806,7 +822,9 @@
         (item.artwork&&item.artwork===other.artwork ||
           (!item.artwork||!other.artwork)&&other.subtitle===item.subtitle)));
   }
-  const queueButton=()=>document.querySelector('[data-testid="control-button-queue"],[data-testid="queue-button"],button[aria-label="Queue" i],button[aria-label="Fila" i],button[aria-label="Fila de reprodução" i]');
+  const queueButton=()=>document.querySelector('[data-testid="control-button-queue"],[data-testid="queue-button"],button[aria-label="Queue" i],button[aria-label="Fila" i],button[aria-label="Fila de reprodução" i]')||
+    (globalThis.onlyfySpotify&&[...(document.querySelectorAll?.("button[aria-label]")||[])].find(b=>says("queue",b.getAttribute("aria-label"))))||null;
+  const queueName=text=>/^(queue|play queue|fila|fila de reprodução)$/i.test(text||"")||says("queue",text);
   const queueSelector='[data-testid="queue-panel"],[data-testid="queue-container"],#queue-panel,[data-testid="queue-page"],[data-testid="queue-tracklist"],.main-queue-queue,[data-onlyfy-player-pane="queue"]';
   function queuePanel(){
     const direct=document.querySelector(queueSelector);
@@ -816,12 +834,13 @@
     const rails=[controlled,...(document.querySelectorAll?.('#Desktop_PanelContainer_Id[aria-label],[data-testid="right-sidebar"],.Root__right-sidebar,#expanded-panel-portal')||[])];
     for(const rail of rails){
       if(!rail?.querySelector || rail.closest?.('[hidden],[aria-hidden="true"]'))continue;
-      if(rail===controlled || /^(queue|play queue|fila|fila de reprodução)$/i.test(rail.getAttribute?.("aria-label")||"") ||
-          [...(rail.querySelectorAll?.('h1,h2,h3,[role="heading"]')||[])].some(h=>/^(queue|play queue|fila|fila de reprodução)$/i.test(label(h))))return rail;
+      if(rail===controlled || queueName(rail.getAttribute?.("aria-label")) ||
+          [...(rail.querySelectorAll?.('h1,h2,h3,[role="heading"]')||[])].some(h=>queueName(label(h))))return rail;
     }
     return null;
   }
-  const queueEmpty=panel=>!!panel?.querySelector?.('[data-testid="empty-state"],[data-testid="empty-queue"],[data-testid="queue-empty"]')||/^(?:your queue is empty|queue is empty|a tua fila está vazia|a fila está vazia)[.!]?$/im.test(panel?.innerText||"");
+  const queueEmpty=panel=>!!panel?.querySelector?.('[data-testid="empty-state"],[data-testid="empty-queue"],[data-testid="queue-empty"]')||/^(?:your queue is empty|queue is empty|a tua fila está vazia|a fila está vazia)[.!]?$/im.test(panel?.innerText||"")||
+    (panel?.innerText||"").split("\n").some(line=>says("queueEmpty",line));
   async function queueBrowse(allowScroll=true){
     if(!queuePanel()){
       const button=queueButton();
@@ -903,7 +922,7 @@
     const before=route(),oldRoot=main(),oldText=oldRoot?.textContent;
     const titleNode=leafTexts(row).find(x=>x.text===saved.title)?.el;
     const clickable=el=>{
-      if(!el||el.matches?.(playSelector)||/^(?:play|pause|more options|menu|reproduzir|pausar)\b/i.test(el.getAttribute?.("aria-label")||""))return false;
+      if(!el||isPlay(el)||/^(?:play|pause|more options|menu|reproduzir|pausar)\b/i.test(el.getAttribute?.("aria-label")||""))return false;
       const link=itemPath(el);
       return !link||link.startsWith("/"+kind+"/");
     };
@@ -983,14 +1002,14 @@
   }
   function clickPlay(button) {
     if(!button||button.disabled||button.getAttribute("aria-disabled")==="true"||currentToken?.cancelled) return false;
-    if(!/^(pause|pausar)/i.test(button.getAttribute("aria-label")||"")) { if(currentToken)currentToken.clicked=true;button.click(); }
+    if(!/^(pause|pausar)/i.test(button.getAttribute("aria-label")||"")&&!listPlaying(button)) { if(currentToken)currentToken.clicked=true;button.click(); }
     return true;
   }
   function trackButton(target,listOnly=false) {
     for(const a of [...(!listOnly&&queuePanel()?candidates(queuePanel()):[]),...(main()?candidates(main()):[])]) {
       if(itemPath(a)!==target) continue;
       const row=a.closest(trackRows+",[role=row],[role=listitem],li")|| (main()?plainTrackRows(main()).find(el=>el.contains?.(a)):null);
-      const b=row?.querySelector(playSelector);
+      const b=playButton(row);
       if(b) return b;
     }
     return null;
@@ -999,10 +1018,10 @@
     if(target.startsWith("/onlyfy-local/track/")) {
       const row=await getLocal(target);
       if(!row?.isConnected) return false;
-      if(clickPlay(row.querySelector(playSelector))) return true;
+      if(clickPlay(playButton(row))) return true;
       // Track rows normally expose a play button on hover; ask the row to reveal it.
       row.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));
-      return clickPlay(await waitFor(()=>row.querySelector(playSelector),2000));
+      return clickPlay(await waitFor(()=>playButton(row),2000));
     }
     const p=path(target);
     if(!p || /^\/(genre|section)\//.test(p)) return false;
@@ -1017,7 +1036,7 @@
       const row=link?.closest(trackRows+",[role=row]")||plainTrackRows(main()).find(el=>el.contains?.(link));
       if(row) {
         row.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));
-        if(clickPlay(await waitFor(()=>row.querySelector(playSelector),1000)))return true;
+        if(clickPlay(await waitFor(()=>playButton(row),1000)))return true;
       }
     }
     if(entry&&detailPath(entry.source||""))return false;
@@ -1026,7 +1045,8 @@
   }
   function explicitNoResults(){
     const root=main();
-    return !!root?.querySelector?.('[data-testid="search-no-results"],[data-testid="no-results"],[data-testid="empty-search"]') || /(?:no results found|no results for|no matching results|nenhum resultado|sem resultados)/i.test(root?.innerText||"");
+    return !!root?.querySelector?.('[data-testid="search-no-results"],[data-testid="no-results"],[data-testid="empty-search"]') || /(?:no results found|no results for|no matching results|nenhum resultado|sem resultados)/i.test(root?.innerText||"") ||
+      (root?.innerText||"").split("\n").some(line=>says("noResults",line));
   }
   const normalizeSearch=value=>value.normalize("NFKD").toLowerCase().replace(/\p{M}|['’]/gu,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
   function searchFilter(name) {

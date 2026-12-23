@@ -3,13 +3,16 @@
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
   let texts = {}, reportedLanguage = "";
-  const APP_VERSION = "1.5.49.46b";
+  // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
+  const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
+  const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
+  const APP_VERSION = "1.5.49.47b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
-  const OPTION_POPUP = '[role="listbox"]:not(#search-dropdown,[data-testid="search-dropdown"])';
+  const OPTION_POPUP = '[role="listbox"]:not(#search-dropdown,[data-testid="search-dropdown"],[data-orientation="horizontal"],[data-testid="carousel-scroller"] *)';
   const DEVICE_PICKER = '[data-testid=connect-device-picker],[data-testid=device-picker-popover],[data-testid=device-picker]';
   const FLOAT_SELECTOR = [MENU_SELECTOR,INTERACTIVE_TIP,DEVICE_PICKER,OPTION_POPUP].join(",");
   let enabled = false;
@@ -31,7 +34,7 @@
     if (record.type === "characterData") return true;
     return [...record.addedNodes,...record.removedNodes].every(node => node.nodeType === 3);
   }
-  const POPUP = '[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,#context-menu,[data-testid="context-menu"],' +
+  const POPUP = '[role="menu"],[role="listbox"]:not([data-orientation="horizontal"]),[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,#context-menu,[data-testid="context-menu"],' +
     DEVICE_PICKER;
   function addsPopup(record) {
     if (record.type === "attributes") return record.attributeName === "role" && record.target.matches(POPUP);
@@ -58,6 +61,8 @@
   const SEARCH_DROPDOWN = '#search-dropdown,[data-testid="search-dropdown"]';
   const SEARCH_TRACK = '#main-view [data-testid="tracklist-row"]';
   const SEARCH_PLAY = '[data-testid="play-button"],[data-testid="play-track-button"],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i]';
+  const isPlay = el => !!el && (el.matches(SEARCH_PLAY) || el.matches("button") && says("play",el.getAttribute("aria-label")));
+  const findPlay = row => row.querySelector(SEARCH_PLAY) || [...row.querySelectorAll("button[aria-label]")].find(isPlay);
   const CONNECT_BAR = '[data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar,.EgAo7_ZXuNWqXBv5I4ag';
   const CONNECT_BUTTON = '[data-testid=connect-device-button],[data-testid=device-picker-button],button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]';
   let libraryOpen = false;
@@ -225,7 +230,8 @@
         if (panel.matches('#main-view,#global-nav-bar,[data-testid="now-playing-bar"]')) break;
         const action = [...panel.querySelectorAll('button,[role="button"]')].find(button => {
           const label = normalized(button.getAttribute("aria-label") || button.textContent);
-          return cancelLabel.test(label) || /^(done|concluído|concluir|fertig|terminé|listo)$/i.test(label);
+          return cancelLabel.test(label) || says("cancel",label) || says("done",label) ||
+            /^(done|concluído|concluir|fertig|terminé|listo)$/i.test(label);
         });
         if (action) return {input,panel,action};
       }
@@ -323,7 +329,7 @@
     const playlistList = picker && (surfaces.find(el => el === options) ||
       surfaces.find(el => picker.panel.contains(el)) ||
       surfaces.find(el => el.matches(MENU_SELECTOR) && [...el.querySelectorAll(MENU_ITEM)].some(item =>
-        /^(new playlist|liked songs|nova playlist|músicas curtidas)$/i.test(item.textContent.trim()))));
+        says("newPlaylist",item.textContent) || /^(new playlist|liked songs|nova playlist|músicas curtidas)$/i.test(item.textContent.trim()))));
     const covered = new Set();
     if (picker) {
       picker.panel.toggleAttribute("data-onlyfy-menu-covered",Boolean(modal && !modal.contains(picker.panel)));
@@ -433,14 +439,17 @@
     const headings = document.querySelectorAll('h1,h2,h3,h4,[role="heading"],[data-encore-id="type"],[data-encore-id="text"],p,span,div:not(:has(*)),#modal-root div,#generic-modal div');
     for (const heading of headings) {
       const label = normalized(heading.textContent);
-      const type = clearHeading.test(label) ? "queue" : alreadyAdded.test(label) ? "duplicate" : null;
+      const type = clearHeading.test(label) || says("clearQueueQuestion",label) ? "queue" :
+        alreadyAdded.test(label) || says("alreadyAdded",label) ? "duplicate" : null;
       if (!type || !visible(heading) ||
           heading.closest('[hidden],[aria-hidden="true"]')) continue;
       for (let panel = heading.parentElement, depth=0; panel && panel!==document.body && depth<8; panel=panel.parentElement,depth++) {
         const buttons = [...panel.querySelectorAll(buttonSelector)].filter(visible);
         const label = button => normalized(button.getAttribute("aria-label") || button.textContent);
-        const cancel = buttons.find(button => (type==="queue" ? cancelLabel : dontAdd).test(label(button)));
-        const clear = buttons.find(button => (type==="queue" ? clearLabel : addAnyway).test(label(button)));
+        const cancel = buttons.find(button => (type==="queue" ? cancelLabel : dontAdd).test(label(button)) ||
+          says(type==="queue" ? "cancel" : "dontAdd",label(button)));
+        const clear = buttons.find(button => (type==="queue" ? clearLabel : addAnyway).test(label(button)) ||
+          says(type==="queue" ? "clearQueue" : "addAnyway",label(button)));
         if (!cancel || !clear || cancel===clear) continue;
         if (buttons.length>8 || panel.matches('#main-view,[data-testid="now-playing-bar"]')) break;
         let row=cancel.parentElement;
@@ -704,7 +713,7 @@
     const buttons = [...library.querySelectorAll('button,[role="button"]')];
     const create = buttons.find(button => button.matches('[data-testid="library-create-button"],[data-testid="create-library-item"]') ||
       [button.textContent,button.getAttribute("aria-label")].some(label =>
-        /^(create|criar|crear|créer|erstellen)$/i.test((label || "").trim())));
+        says("create",label) || /^(create|criar|crear|créer|erstellen)$/i.test((label || "").trim())));
     const rect = create?.getBoundingClientRect();
     const rtl = getComputedStyle(library).direction === "rtl";
     const resize = rect?.width && buttons.find(button => {
@@ -733,29 +742,50 @@
     }) || [...library.querySelectorAll('button,[role="button"]')].find(el => {
       if (el.closest('[role="grid"],[data-encore-id="listRow"]')) return false;
       const label = [el.getAttribute("aria-label"),el.title].join(" ");
-      return /(?:expand|collapse) (?:your )?library/i.test(label);
-    });
+      return /(?:expand|collapse) (?:your )?library/i.test(label) || libraryState(el);
+    }) || unnamedLibraryToggle(library);
+  }
+
+  /** What Spotify's own name for the library button says: "open", "close" or "". */
+  function libraryState(button) {
+    const names = [button.getAttribute("aria-label"),button.title];
+    return names.some(name=>says("libraryOpen",name)) ? "open" : names.some(name=>says("libraryClose",name)) ? "close" : "";
+  }
+
+  /** The button that opens the narrow strip of covers, in a language whose names we do not have. */
+  function unnamedLibraryToggle(library) {
+    const rows = [...library.querySelectorAll('[role="grid"] [role="row"],[data-encore-id="listRow"]')].filter(visible).slice(0,6);
+    if (!rows.length || rows.some(hasReadableText)) return null;
+    return [...library.querySelectorAll('button,[role="button"]')].find(el=>visible(el) && el.querySelector("svg") &&
+      !el.closest('[role="grid"],[data-encore-id="listRow"],[role="listbox"]') && !el.hasAttribute("aria-haspopup") &&
+      !el.matches('[data-testid="library-create-button"],[data-testid="create-library-item"]') &&
+      ![el.getAttribute("aria-label"),el.textContent].some(label=>says("create",label)));
+  }
+
+  function hasReadableText(element) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (!walker.currentNode.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walker.currentNode);
+      const rect = range.getBoundingClientRect();
+      if (rect.width >= 12 && rect.height >= 8 && visible(walker.currentNode.parentElement)) return true;
+    }
+    return false;
   }
 
   function compactLibrary(toggle) {
     if (!toggle) return false;
     const label = [toggle.getAttribute("aria-label"),toggle.title].join(" ");
+    const state = libraryState(toggle);
+    if (state) return state === "open";
     if (/(?:collapse|close|shrink) (?:your )?library/i.test(label) ||
         toggle.getAttribute("aria-expanded") === "true") return false;
     if (/(?:expand|open) (?:your )?library/i.test(label) ||
         toggle.getAttribute("aria-expanded") === "false") return true;
     // Localized labels and shared test IDs: the compact header has only
     // an icon. Expanded headers have actual visible text.
-    const walker = document.createTreeWalker(toggle, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) {
-      if (!walker.currentNode.textContent.trim()) continue;
-      const range = document.createRange();
-      range.selectNodeContents(walker.currentNode);
-      const rect = range.getBoundingClientRect();
-      if (rect.width >= 12 && rect.height >= 8 && visible(walker.currentNode.parentElement))
-        return false;
-    }
-    return true;
+    return !hasReadableText(toggle);
   }
 
   function expandLibrary(library) {
@@ -798,7 +828,7 @@
         (el.getAttribute("aria-label").trim().toLowerCase() === label || el.querySelector(".Zd85PTpVPKbaRgAxiDDr")));
       surfaces.unshift(...landmarks);
       const heading = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')].find(el =>
-        /^(queue|play queue|fila de reprodução|fila)$/i.test(el.textContent.trim()) &&
+        (says("queue",el.textContent) || /^(queue|play queue|fila de reprodução|fila)$/i.test(el.textContent.trim())) &&
         !el.closest('[hidden],[aria-hidden="true"]'));
       if (heading) {
         const host = heading.closest(PLAYER_PANES.queue) || heading.closest('aside,section,[role="dialog"]') ||
@@ -1560,7 +1590,7 @@
     if (!enabled || !event.isTrusted) return;
     const button = event.target.closest('button');
     const player = button?.closest(PLAYER);
-    if (!player || !button.matches(TRANSPORT_CONTROLS[0]) ||
+    if (!player || !button.matches(TRANSPORT_CONTROLS[0] + ',[data-onlyfy-transport-slot="1"]') ||
         !button.closest('[data-onlyfy-playback-controls]') || button.disabled) return;
     const now = performance.now();
     if (lastShuffleTap?.player === player && now-lastShuffleTap.time < 300) {
@@ -1577,6 +1607,13 @@
       const buttons = TRANSPORT_CONTROLS.map(selector=>[...transport.querySelectorAll(selector)]
         .filter(node=>node.matches("button,[role=button]"))
         .sort((a,b)=>Number(visible(b))-Number(visible(a)) || Number(b.hasAttribute("data-testid"))-Number(a.hasAttribute("data-testid")))[0]);
+      // Shuffle has only a name, in Spotify's language: go by its place next to Play.
+      if (buttons[2] && !buttons.every(Boolean)) {
+        const all = [...transport.querySelectorAll("button,[role=button]")];
+        const row = visible(buttons[2]) ? all.filter(visible) : all;
+        const middle = row.indexOf(buttons[2]);
+        buttons.forEach((button,index)=>{ if (!button) buttons[index] = row[middle+index-2]; });
+      }
       if (buttons.every(Boolean) && new Set(buttons).size===buttons.length) {
         buttons.forEach((button,index)=>{
           slots.set(button,String(index+1));
@@ -1768,7 +1805,7 @@
       }
       // Search rows without track links can still expose native track actions.
       for(const row of document.querySelectorAll('#main-view [role="row"],#search-dropdown [role="option"],#search-dropdown [role="listitem"]')) {
-        if(row.querySelector(SEARCH_PLAY) && findNativeSongMenu(row) && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
+        if(findPlay(row) && findNativeSongMenu(row) && !row.closest('[hidden],[aria-hidden="true"]')) nextRows.add(row);
       }
       // Search suggestions, home song cards and alternative queue markup.
       for(const link of document.querySelectorAll(SONG_LINK)) {
@@ -1832,13 +1869,13 @@
   function syncQueueHeader(panel) {
     const queue=panel?.getAttribute("data-onlyfy-player-pane")==="queue"?panel:null;
     const heading=queue && [...queue.querySelectorAll('h1,h2,h3,header,[role="heading"],[data-encore-id="type"],span,div:not(:has(*))')].find(el=>
-      /^(queue|play queue|fila|fila de reprodução|warteschlange)$/i.test(el.textContent.trim()) && visible(el));
+      (says("queue",el.textContent) || /^(queue|play queue|fila|fila de reprodução|warteschlange)$/i.test(el.textContent.trim())) && visible(el));
     let header=heading && (heading.closest("header") || heading.parentElement !== queue && heading.parentElement?.querySelector("button") && heading.parentElement || heading);
     // Spotify sometimes puts the visible heading and close action inside a
     // separate sticky/absolute wrapper. Keep that wrapper in normal flow.
     if(header && queue?.contains(header)) for(let el=header.parentElement;el && el!==queue;el=el.parentElement) {
       if(el.querySelector("[data-testid=tracklist-row],[data-testid=queue-track],[role=row],[role=listitem],li,ol")) break;
-      if(el.querySelector("button") && !/now playing|next in queue|next from/i.test(el.textContent)) header=el;
+      if(el.querySelector("button") && !/now playing|next in queue|next from/i.test(el.textContent) && !mentions("queueSection",el.textContent)) header=el;
       else break;
     }
     const path=[];
@@ -2098,7 +2135,8 @@
   }
 
   function hideProfileUpdates() {
-    const updates = /^(?:your updates|as tuas atualizações|suas atualizações)(?:\s*\d+)?$/i;
+    const pattern = /^(?:your updates|as tuas atualizações|suas atualizações)(?:\s*\d+)?$/i;
+    const updates = {test:text=>pattern.test(text) || says("updates",text.replace(/\s*\d+$/,""))};
     for (const action of document.querySelectorAll(
       '[data-testid="your-updates-menu-item"],[data-testid*="user-widget-dropdown-whats-new"],' +
       '[data-testid="user-widget-dropdown"] li,' + MENU_SELECTOR.split(",").map(selector=>
@@ -2143,7 +2181,7 @@
         !!surface.closest('[data-testid="user-widget-dropdown"]');
       for (const action of surface.querySelectorAll(actions)) {
         const names = [action.getAttribute("aria-label"),action.title,action.textContent].map(normalized);
-        const hidden = action.matches('[data-testid*="open-in-desktop" i]') || names.some(text=>label.test(text)) ||
+        const hidden = action.matches('[data-testid*="open-in-desktop" i]') || names.some(text=>label.test(text) || says("desktopApp",text)) ||
           profile && action.id !== ITEM_ID &&
             (/\/download\/?(?:[?#]|$)/i.test(action.getAttribute("href") || "") || names.some(text=>download.test(text)));
         const row = action.closest("li");
@@ -2154,8 +2192,9 @@
   }
 
   function hideSmartShuffleNotices(root) {
-    const notice = /^(?:(?:added|removed) smart shuffle recommendations(?: (?:to|from) (?:the )?queue)?|(?:adicionadas|removidas) recomendações (?:da |do )?(?:reprodução aleatória inteligente|smart shuffle)(?: (?:à|da) fila)?)[.!]?$/i;
-    if (!/smart shuffle|aleatória inteligente/i.test(root?.textContent || "")) return;
+    const pattern = /^(?:(?:added|removed) smart shuffle recommendations(?: (?:to|from) (?:the )?queue)?|(?:adicionadas|removidas) recomendações (?:da |do )?(?:reprodução aleatória inteligente|smart shuffle)(?: (?:à|da) fila)?)[.!]?$/i;
+    const notice = {test:text=>pattern.test(text) || says("shuffleNotice",text)};
+    if (!/smart shuffle|aleatória inteligente/i.test(root?.textContent || "") && !mentions("shuffleNotice",root?.textContent)) return;
     for (const label of [root, ...root.querySelectorAll('div,p,span,[role="status"],[role="alert"],[aria-live]')]) {
       if (!notice.test(normalized(label.textContent))) continue;
       if (label.closest('#main-view,' + MENU_SELECTOR + ',' + PLAYER)) continue;
@@ -2316,7 +2355,7 @@
     }
     if (home) for (const heading of home.querySelectorAll('h1,h2,h3,h4,[role="heading"]')) {
       const title = heading.textContent.replace(/\s+/g," ").trim();
-      if (!EDUCATION_HEADING.test(title)) continue;
+      if (!EDUCATION_HEADING.test(title) && !says("gettingStarted",title)) continue;
       // Preserve actual playlist/album links and content carrying this title.
       const mediaLink = 'a[href*="/playlist/"],a[href*="/album/"],a[href*="/track/"],a[href*="/artist/"]';
       if (heading.closest(mediaLink) || heading.querySelector(mediaLink)) continue;
@@ -2506,7 +2545,8 @@
 
   function dismissNativePopup(el) {
     const cancel = [...el.querySelectorAll(buttonSelector)].find(button => visible(button) &&
-      cancelLabel.test(normalized(button.getAttribute("aria-label") || button.textContent)));
+      cancelLabel.test(normalized(button.getAttribute("aria-label") || button.textContent)) ||
+      says("cancel",button.getAttribute("aria-label") || button.textContent));
     if (cancel) {
       cancel.click();
       return;
@@ -2676,12 +2716,13 @@
 
   const PLAY_PAUSE = '[data-testid="control-button-playpause"],[data-testid="play-pause-button"]';
   const PAUSE_LABEL = /^(pause|pausar|pausa|mettre en pause|anhalten)\b/i;
+  const pauses = label => PAUSE_LABEL.test(normalized(label)) || says("pause",label);
   let playbackCheck;
   let pausedAt = performance.now();
   let resumeAfterReload;
 
   function transportPlaying(transport) {
-    return PAUSE_LABEL.test(normalized(transport?.getAttribute("aria-label"))) ||
+    return pauses(transport?.getAttribute("aria-label")) ||
       navigator.mediaSession?.playbackState === "playing" ||
       [...document.querySelectorAll("audio,video")].some(media=>!media.paused&&!media.ended&&media.readyState>=3);
   }
@@ -2709,9 +2750,9 @@
     clearTimeout(playbackCheck);
     const label=normalized(control.getAttribute("aria-label")||control.textContent);
     const transportTap = control.matches(PLAY_PAUSE);
-    if (transportTap && PAUSE_LABEL.test(label)) pausedAt = performance.now();
+    if (transportTap && pauses(label)) pausedAt = performance.now();
     if (control.disabled || control.getAttribute("aria-disabled")==="true" ||
-        PAUSE_LABEL.test(label)) return;
+        pauses(label)) return;
     const path = location.pathname;
     const track = transportTap && songPath(currentSong(control.closest(PLAYER)));
     const idleResume = allowIdleRecovery && phoneSurface && track && performance.now() - pausedAt >= 60_000;
@@ -2922,8 +2963,8 @@
       }
       const control = event.target.closest('button,[role="button"]');
       if (control?.matches('[data-testid="search-icon"]')) dismissPlayerPanesForSearch();
-      if (control?.matches(SEARCH_PLAY) && control.closest(SEARCH_DROPDOWN)) closeSearchSuggestions();
-      if(event.isTrusted&&control?.matches(SEARCH_PLAY+',[data-testid="control-button-playpause"],[data-testid="play-pause-button"]'))
+      if (isPlay(control) && control.closest(SEARCH_DROPDOWN)) closeSearchSuggestions();
+      if(event.isTrusted&&(isPlay(control)||control?.matches(PLAY_PAUSE)))
         checkPlaybackStart(control);
       scheduleScan();
     }, true);

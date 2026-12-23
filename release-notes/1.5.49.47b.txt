@@ -1,0 +1,4 @@
+• Going back in OnlyFy settings returns to the previous menu instead of closing everything.
+• The player buttons and the library work with Spotify in any language. The buttons no longer bunch up on the left, in the bar and in the big player, and the library no longer opens as a strip of covers.
+• Shuffle, repeat, the queue and other parts that depended on Spotify being in English or Portuguese now know 32 languages, on the phone and in the car.
+• The search filters are one row that scrolls sideways again, without the empty space next to the search field.

@@ -331,17 +331,22 @@ html.onlyfy-mobile-layout [data-onlyfy-dialog-actions] :is(button,[role="button"
   padding-inline: clamp(12px, 4vw, 24px) !important;
   margin-inline: 0 !important;
 }
-html.onlyfy-mobile-layout [role="listbox"]:not(#search-dropdown,[data-testid="search-dropdown"]) {
+html.onlyfy-mobile-layout [role="listbox"]:not(#search-dropdown,[data-testid="search-dropdown"],[data-orientation="horizontal"],[data-testid="carousel-scroller"] *) {
   box-sizing: border-box !important;
   min-width: 0 !important;
   max-width: calc(100vw - 16px) !important;
   max-height: calc(100dvh - 16px) !important;
   overflow: auto;
 }
-html.onlyfy-mobile-layout [role="listbox"] [role="option"] {
+html.onlyfy-mobile-layout [role="listbox"]:not([data-orientation="horizontal"],[data-testid="carousel-scroller"] *) [role="option"] {
   min-height: var(--of-hit);
   max-width: 100%;
   white-space: normal;
+}
+/* Search filters are one row that scrolls sideways, not a list of choices. */
+html.onlyfy-mobile-layout :is([role="listbox"][data-orientation="horizontal"],[data-testid="carousel-scroller"] [role="listbox"]) [role="option"] {
+  flex: 0 0 auto !important;
+  white-space: nowrap;
 }
 /* Interactive Spotify prompts also use tooltip semantics. Hide only hints. */
 html.onlyfy-mobile-layout :is([role="tooltip"],[data-encore-id="tooltip"],[data-testid="tooltip"]):not(:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])),
@@ -545,6 +550,15 @@ html.onlyfy-mobile-layout [data-onlyfy-playback-controls] {
   place-items: center;
   padding-inline: var(--of-hit) !important;
   gap: 0 !important;
+}
+/* Other buttons than the usual five: spread them evenly as they come. */
+html.onlyfy-mobile-layout [data-onlyfy-playback-controls]:not(:has([data-onlyfy-transport-slot])) {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-evenly !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-playback-controls]:not(:has([data-onlyfy-transport-slot])) > div:has(button) {
+  display: contents !important;
 }
 html.onlyfy-mobile-layout [data-onlyfy-playback-controls] [data-onlyfy-transport-path] {
   display: contents !important;
@@ -961,7 +975,8 @@ html.onlyfy-mobile-layout.onlyfy-search-page #main-view :is([role="row"],[data-t
   pointer-events: auto !important;
   touch-action: manipulation;
 }
-html.onlyfy-mobile-layout #global-nav-bar [data-testid="browse-button"] { display: none !important; }
+html.onlyfy-mobile-layout #global-nav-bar [data-testid="browse-button"],
+html.onlyfy-mobile-layout #global-nav-bar form[role="search"] div:has(> [data-testid="browse-button"]):not(:has([data-testid="clear-button"],[data-testid="search-input"])) { display: none !important; }
 html.onlyfy-mobile-layout [data-testid="tracklist-row"] > :last-child > button,
 html.onlyfy-mobile-layout [data-testid="action-bar-row"] > [data-testid="more-button"] {
   min-width: 40px !important;

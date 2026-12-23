@@ -587,6 +587,21 @@ const {chromium}=require("playwright-core");
    "https://dailymix-images.scdn.co/image/late");
  assert.ok(!lateArtwork.items.some(row=>row.path==="/section/made"));
  assert.equal(await page.evaluate(()=>document.querySelector("main").scrollTop),0);
+ // Spotify in German, and in a language we have no names for: a song's play button has only a name.
+ await page.addScriptTag({content:fs.readFileSync("app/src/main/assets/appearance/spotify-labels.js","utf8")});
+ for(const [name,save] of [["Lucid Dreams von Juice WRLD wiedergeben","Zu Lieblingssongs hinzufügen"],["Qwe Lucid Dreams","Asd"]]){
+   await page.evaluate(()=>openEntity("/playlist/music"));
+   await page.evaluate(([name,save])=>{
+     window.playCount=0;window.saved=0;
+     for(const row of document.querySelectorAll('[data-testid="tracklist-row"]')){
+       const play=row.querySelector('[data-testid="play-track-button"]');
+       play.removeAttribute("data-testid");play.textContent="";play.setAttribute("aria-label",name);row.prepend(play);
+       const add=document.createElement("button");add.setAttribute("aria-label",save);add.onclick=()=>window.saved++;row.append(add);
+     }
+   },[name,save]);
+   assert.equal((await req("play","/track/lucid")).ok,true,name);
+   assert.deepEqual(await page.evaluate(()=>[window.playCount,window.saved]),[1,0],name);
+ }
  console.log("PASS: real DOM shelf order, sibling artwork, mixed library categories, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

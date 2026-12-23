@@ -11,7 +11,10 @@
     } catch (_) { return ""; }
   };
   const enabled = b => b && !b.disabled && b.getAttribute("aria-disabled") !== "true" && b.getClientRects().length;
-  const pauseLabel = b => /^(pause|pausar|pausa|mettre en pause|anhalten|pausieren)\b/i.test(b?.getAttribute("aria-label") || "");
+  // Spotify's names for its buttons, in every language we know them in.
+  const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
+  const pauseLabel = b => /^(pause|pausar|pausa|mettre en pause|anhalten|pausieren)\b/i.test(b?.getAttribute("aria-label") || "") ||
+    says("pause",b?.getAttribute("aria-label"));
   const globalButton = () => document.querySelector('[data-testid="control-button-playpause"], [data-testid="play-pause-button"]');
   const playing = () => {
     try { if (navigator.mediaSession?.playbackState === "playing") return true; } catch (_) {}
@@ -98,6 +101,12 @@
       ...(document.querySelectorAll?.(primary)||[]),document.querySelector(primary),
       ...(player?.querySelectorAll?.(specific+","+fallback)||[]),player?.querySelector?.(specific),player?.querySelector?.(fallback)
     ]);
+    // Shuffle often has only a translated name: it is the button right before Previous.
+    if(name==="shuffle"){
+      const row=[...(player?.querySelectorAll?.('[data-testid="general-controls"] button')||[])];
+      const back=row.findIndex(b=>b.getAttribute?.("data-testid")==="control-button-skip-back");
+      if(back>0)choices.add(row[back-1]);
+    }
     let unpainted=null;
     for(let b of choices){
       if(!b)continue;
@@ -117,11 +126,17 @@
     const label=(b.getAttribute("aria-label")||b.getAttribute("title")||"").toLowerCase();
     const pressed=b.getAttribute("aria-checked")??b.getAttribute("aria-pressed")??b.getAttribute("data-active")??b.getAttribute("data-state");
     if(name==="repeat"){
+      if(says("repeatOne",label)||pressed==="mixed")return 2;
+      if(says("repeatAll",label))return 1;
+      if(says("repeatOff",label))return 0;
       if(b.querySelector?.('[data-testid="repeat-one"], [data-testid="repeat-one-icon"]') ||
          /disable repeat|desativar repeti|turn off repeat/.test(label))return 2;
       if(/enable repeat one|ativar repeti.*uma|repeat one song/.test(label))return 1;
     }
     if(name==="shuffle"){
+      if(says("shuffleSmart",label))return 2;
+      if(says("shuffleOn",label))return 1;
+      if(says("shuffleOff",label))return 0;
       if(/disable smart shuffle|turn off smart shuffle|desativar.*aleat.ria inteligente/.test(label)||pressed==="mixed")return 2;
       if(/enable smart shuffle|turn on smart shuffle|ativar.*aleat.ria inteligente/.test(label))return 1;
     }
@@ -176,7 +191,8 @@
     const root=document.querySelector?.('#main-view,[data-testid="main-view-container"],main');
     if(!root?.querySelectorAll)return null;
     const selectors='[data-testid="shuffle-button"],[data-testid="context-shuffle-button"],[data-testid="shuffle-control"],[data-testid="shuffle-play-button"],button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[aria-label*="baralh" i]';
-    for(let b of root.querySelectorAll(selectors)){
+    const named=b=>["shuffleOff","shuffleOn","shuffleSmart"].some(name=>says(name,b.getAttribute?.("aria-label")));
+    for(let b of [...root.querySelectorAll(selectors),...[...root.querySelectorAll("button[aria-label]")].filter(named)]){
       if(!b.matches?.('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
       if(!b||b.matches?.('[data-testid="control-button-shuffle"]')||b.disabled||b.getAttribute("aria-disabled")==="true")continue;
       if(b.closest?.('[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar,[data-testid="tracklist-row"],[role="row"],[data-testid="card"],[data-encore-id="card"]'))continue;
