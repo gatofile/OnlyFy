@@ -2155,3 +2155,29 @@ html [data-onlyfy-onboarding-hidden][data-onlyfy-onboarding-hidden] {
 html.onlyfy-mobile-layout [data-testid="now-playing-bar"] :is([data-testid="connect-device-button"],[data-testid="device-picker-button"],button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]) {
   display: none !important;
 }
+
+/* A new version is waiting: a dot on the way to OnlyFy settings. */
+html[data-onlyfy-update] [data-testid="user-widget-link"] {
+  position: relative !important;
+  overflow: visible !important;
+}
+html[data-onlyfy-update] [data-testid="user-widget-link"]::after,
+html[data-onlyfy-update] #onlyfy-settings-button::after {
+  /* Not one of the decorations that are taken off the avatar. */
+  content: "" !important;
+  display: block !important;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #00aff0;
+}
+html[data-onlyfy-update] [data-testid="user-widget-link"]::after {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  box-shadow: 0 0 0 2px #121212;
+  pointer-events: none;
+}
+html[data-onlyfy-update] #onlyfy-settings-button::after {
+  margin-inline-start: 10px;
+}

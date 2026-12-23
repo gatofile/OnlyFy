@@ -602,6 +602,45 @@ const {chromium}=require("playwright-core");
    assert.equal((await req("play","/track/lucid")).ok,true,name);
    assert.deepEqual(await page.evaluate(()=>[window.playCount,window.saved]),[1,0],name);
  }
+ // The same song twice in a playlist: two rows, and each plays its own.
+ await page.evaluate(()=>{
+   openEntity("/playlist/twice");
+   window.played=[];
+   const main=document.querySelector("main");
+   main.onscroll=null;main.style.cssText="height:600px;overflow:auto";
+   main.innerHTML='<div data-testid="playlist-header"><h1>Twice</h1></div><div role="grid" aria-rowcount="5" data-testid="playlist-tracklist">'+
+     ["one","two","one","three"].map((id,i)=>'<div role="row" aria-rowindex="'+(i+2)+'"><div data-testid="tracklist-row" style="height:50px"><a href="/track/'+id+'">Song '+id+
+     '</a><a href="/artist/a">A</a><button data-testid="play-track-button" onclick="window.played.push('+(i+1)+')">Play</button></div></div>').join("")+'</div>';
+ });
+ const twiceSongs=async()=>(await req("browse","/playlist/twice",{allowScroll:true})).items.filter(row=>row.title!=="Play all");
+ const twice=await twiceSongs();
+ assert.deepEqual(twice.map(row=>row.title),["Song one","Song two","Song one","Song three"]);
+ assert.equal(new Set(twice.map(row=>row.path)).size,4);
+ assert.deepEqual((await twiceSongs()).map(row=>row.path),twice.map(row=>row.path));
+ for(const row of [twice[2],twice[0]])assert.equal((await req("play",row.path,{entry:row})).ok,true);
+ assert.deepEqual(await page.evaluate(()=>window.played),[3,1]);
+ // The library's types and its filter have other names in other languages.
+ for(const [playlist,artist,album,filter,clear] of [["Playlist","Künstler*in","Album","Künstler*innen","Filter löschen"],
+     ["Playlista","Wykonawca","Album","Wykonawcy","Wyczyść filtry"],["プレイリスト","アーティスト","アルバム","アーティスト","検索条件をクリア"]]){
+   // A new page each time: the library keeps what it has seen.
+   const other=await browser.newPage({viewport:{width:430,height:900}});
+   await other.route("**/*",route=>route.request().url()==="https://open.spotify.com/"?route.fulfill({contentType:"text/html; charset=utf-8",
+     body:'<main id="main-view"></main><aside id="Desktop_LeftSidebar_Id"></aside>'}):route.abort());
+   await other.goto("https://open.spotify.com/");
+   for(const file of ["spotify-labels.js","car-catalog.js"])await other.addScriptTag({content:fs.readFileSync("app/src/main/assets/appearance/"+file,"utf8")});
+   await other.evaluate(([playlist,artist,album,filter,clear])=>{
+     document.querySelector("aside").innerHTML='<button id="only" aria-pressed="true"></button><button id="all"></button><div role="grid" aria-label="Lib"></div>';
+     const only=document.querySelector("#only"),all=document.querySelector("#all"),grid=document.querySelector("aside [role=grid]");
+     only.textContent=filter;all.setAttribute("aria-label",clear);all.textContent="x";
+     const draw=on=>{only.setAttribute("aria-pressed",on);all.hidden=!on;grid.innerHTML=[["My mix",playlist+" · me"],["ABBA",artist],["Arrival",album+" · ABBA"]]
+       .filter((_,i)=>!on||i===1).map(([title,type],i)=>'<div role="row"><div role="gridcell"><div data-encore-id="listRow"><img width="40" height="40" src="https://i.scdn.co/image/l'+title.length+
+         '"><span data-encore-id="text">'+title+'</span><small>'+type+'</small></div></div></div>').join("");};
+     all.onclick=()=>draw(false);draw(true);
+   },[playlist,artist,album,filter,clear]);
+   const items=(await other.evaluate(()=>onlyfyCatalog({action:"browse",target:"library",allowScroll:true},{cancelled:false}))).items;
+   assert.deepEqual(items.map(row=>[row.title,row.path.split("/").at(-2)]),[["My mix","playlist"],["ABBA","artist"],["Arrival","album"]],artist);
+   await other.close();
+ }
  console.log("PASS: real DOM shelf order, sibling artwork, mixed library categories, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

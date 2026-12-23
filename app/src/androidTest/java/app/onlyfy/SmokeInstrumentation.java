@@ -597,6 +597,10 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(late.finishStartup(true)==null,"Startup must proceed without an update result");
             late.acceptResult(update,false,false);
             check(late.finishStartup(true)==null,"A late update must not reopen the startup window");
+            check(late.waiting()==update,"A late update must show its dot");
+            late.setAutomaticUpdates(false);
+            check(late.waiting()==null,"No dot when updates are not checked");
+            late.setAutomaticUpdates(true);
             UpdatePrompt manualOffer=late.offer(update,false);
             check(manualOffer!=null&&manualOffer.isShowing(),"A late automatic result must not have shown a dialog");
             manualOffer.dismiss();
@@ -1055,6 +1059,40 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(calls.get() == 2, "A page was opened twice for the same covers");
     }
 
+    /** uBlock's settings must not touch the music or the page under them. */
+    private void checkBlockerSettings(MainActivity activity, FyApp app) {
+        await(() -> app.ready, "uBlock Origin did not start");
+        for (int visit = 0; visit < 2; visit++) {
+            java.util.concurrent.atomic.AtomicInteger pages = new java.util.concurrent.atomic.AtomicInteger();
+            org.mozilla.geckoview.GeckoSession.ProgressDelegate[] before = new org.mozilla.geckoview.GeckoSession.ProgressDelegate[1];
+            java.util.concurrent.atomic.AtomicReference<String> title = new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(() -> {
+                before[0] = app.session.getProgressDelegate();
+                app.session.setProgressDelegate(new org.mozilla.geckoview.GeckoSession.ProgressDelegate() {
+                    @Override public void onPageStart(org.mozilla.geckoview.GeckoSession s, String url) { pages.incrementAndGet(); }
+                });
+                activity.showExtension("ublock");
+                org.mozilla.geckoview.GeckoView options = activity.getWindow().getDecorView().findViewWithTag("onlyfy-options");
+                check(options != null && options.getSession() != app.session, "uBlock's settings took the place of the player");
+                org.mozilla.geckoview.GeckoSession.ContentDelegate shown = options.getSession().getContentDelegate();
+                options.getSession().setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate() {
+                    @Override public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String text) { title.set(text); }
+                    @Override public void onCrash(org.mozilla.geckoview.GeckoSession s) { shown.onCrash(s); }
+                    @Override public void onKill(org.mozilla.geckoview.GeckoSession s) { shown.onKill(s); }
+                });
+            });
+            await(() -> title.get() != null && title.get().contains("uBlock"), "uBlock's settings did not load");
+            SystemClock.sleep(3_000L);
+            check(app.playing && activity.showingOptions(), "Opening uBlock's settings stopped the music");
+            runOnMainSync(activity::onBackPressed);
+            waitForIdleSync();
+            check(!activity.showingOptions(), "Back did not close uBlock's settings");
+            SystemClock.sleep(1_000L);
+            runOnMainSync(() -> app.session.setProgressDelegate(before[0]));
+            check(app.playing && pages.get() == 0, "uBlock's settings left the page or stopped the music");
+        }
+    }
+
     private void checkSleepTimerAndWidget(MainActivity activity, FyApp app, android.media.session.MediaController controller) {
         checkWidget(activity, app, "OnlyFy Test", "Pause");
         // A set time, with the player going on until then.
@@ -1376,7 +1414,10 @@ public final class SmokeInstrumentation extends Instrumentation {
                 carController.getTransportControls().skipToPrevious();
                 await(() -> carHasTitle("OnlyFy Test"), "Car previous did not reach Gecko media session");
             }
-            if (phoneMediaTest) checkSleepTimerAndWidget(activity, app, controller);
+            if (phoneMediaTest) {
+                checkSleepTimerAndWidget(activity, app, controller);
+                checkBlockerSettings(activity, app);
+            }
             android.app.NotificationManager notifications = activity.getSystemService(android.app.NotificationManager.class);
             // MediaSession state can become visible before Android's notification service
             // has finished posting the foreground media notification, especially after an upgrade.
@@ -1469,6 +1510,12 @@ public final class SmokeInstrumentation extends Instrumentation {
             result.putString("stream", carMediaTest
                 ? "PASS: Android Auto media browser cold start, shared session, live metadata, next/previous/seek, background pause/resume, stop and cleanup.\n"
                 : "PASS: phone browser playback, Android player pause/resume, background playback and notification cleanup.\n");
+            runOnMainSync(() -> {
+                app.sleepTimer.start(10_000L);
+                check(app.sleepTimer.active() && app.sleepTimer.volume() <= 1, "The sleep timer did not start");
+                app.dismissPhoneTask();
+                check(!app.sleepTimer.active() && app.sleepTimer.volume() == 1, "Closing OnlyFy left the sleep timer on");
+            });
             activity.runOnUiThread(() -> new android.os.Handler(android.os.Looper.getMainLooper())
                 .postDelayed(activity::finishAndRemoveTask, 2_000L));
             finish(Activity.RESULT_OK, result);

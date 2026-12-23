@@ -41,11 +41,26 @@ KEYS = {
     'desktopApp': ['contextmenu.open_desktop_app'],
     'gettingStarted': ['web-player.onboarding-checklist.menu.title', 'web-player.onboarding-checklist.shelf.title'],
     'noResults': ['search.empty-results-title'],
+    'playlist': [X + 'type-playlist', 'playlist', 'card.tag.playlist', 'web-player.search-modal.result.playlist'],
+    'artist': [X + 'type-artist', 'artist', 'card.tag.artist', 'web-player.search-modal.result.artist'],
+    'album': [X + 'type-album', 'album', 'card.tag.album', 'web-player.search-modal.result.album'],
+    'playlists': ['shared.library.filter.playlist', 'playlists', 'search.title.playlists'],
+    'artists': ['artists', 'search.title.artists', 'web-player.user-page.following.filter-artists'],
+    'albums': ['albums', 'search.title.albums', 'artist.albums'],
+    'songs': ['search.title.tracks'],
+    'podcasts': ['podcasts', 'search.title.shows', 'search.title.podcast-and-shows', 'web-player.recents.content-type.podcasts'],
+    'audiobooks': ['shared.library.filter.book', 'search.title.audiobooks', 'web-player.recents.content-type.audiobooks'],
+    'clearFilters': [X + 'clear_filters', 'web-player.clear-filter', 'web-player.liked-songs.clear-filter'],
+    'everything': ['search.title.all'],
+    'likedSongs': ['shared.library.entity-row.liked-songs.title', 'sidebar.liked_songs'],
+    'moreOptions': ['ad-formats.more-options', 'web-player.taste-profile.tell-us-more.more'],
 }
 # A name that means both of these somewhere cannot tell them apart.
 OPPOSITES = [('libraryOpen', 'libraryClose'), ('pause', 'play'), ('shuffleOff', 'shuffleOn'), ('shuffleOff', 'shuffleSmart'),
              ('shuffleOn', 'shuffleSmart'), ('repeatOff', 'repeatAll'), ('repeatOff', 'repeatOne'), ('repeatAll', 'repeatOne'),
-             ('cancel', 'clearQueue'), ('dontAdd', 'addAnyway')]
+             ('cancel', 'clearQueue'), ('dontAdd', 'addAnyway'),
+             ('playlist', 'artist'), ('playlist', 'album'), ('artist', 'album'), ('playlists', 'artists'),
+             ('playlists', 'albums'), ('artists', 'albums'), ('songs', 'playlists'), ('songs', 'artists'), ('songs', 'albums')]
 
 
 def flat(tree, prefix=''):

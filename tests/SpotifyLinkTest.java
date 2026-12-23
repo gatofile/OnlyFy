@@ -24,6 +24,12 @@ public final class SpotifyLinkTest {
                 "spotify:track:%2F", "spotify:unknown:abc", "spotify:track:abc#oops",
                 "https://open.spotify.com\\@evil.test/" })
             expect(bad, null);
+        for (String host : new String[] {"accounts.google.com","accounts.google.pt","accounts.google.de","accounts.google.co.uk",
+                "accounts.google.com.br","accounts.google.co.jp","accounts.youtube.com","myaccount.google.com","consent.google.com","gds.google.com"})
+            if (!SpotifyLink.isGoogleSignIn(host)) throw new AssertionError("Google sign-in blocked: " + host);
+        for (String host : new String[] {null,"","google.com","www.google.com","accounts.google","accounts.google.evil.com","accounts.google.com.evil",
+                "accounts.google.com.evil.com","accounts.google.co.uk.evil.com","evilaccounts.google.com","accounts-google.com","accounts.google.org.uk","youtube.com"})
+            if (SpotifyLink.isGoogleSignIn(host)) throw new AssertionError("Not a Google sign-in address: " + host);
         System.out.println("PASS: Spotify link normalization and rejection.");
     }
 }

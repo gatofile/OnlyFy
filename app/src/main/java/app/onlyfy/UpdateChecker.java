@@ -88,7 +88,18 @@ final class UpdateChecker {
     void setAutomaticUpdates(boolean enabled) {
         preferences.edit().putBoolean("autoDownload",enabled).apply();
         if (enabled) { lastAttempt=-1; promptedCode=0; }
+        showWaiting();
     }
+    /** A newer version that is known and not installed yet, or null. */
+    UpdateInfo waiting() {
+        if (!automaticUpdatesEnabled()) return null;
+        if (allowed(ready)) return ready;
+        boolean beta=betaUpdatesEnabled();
+        UpdateInfo release=completed!=null && completed.beta()==beta && !completed.failed()
+            ? completed.release() : cachedOffer(beta);
+        return allowed(release) ? release : null;
+    }
+    private void showWaiting() { ((FyApp)activity.getApplication()).phoneUi.sendUpdate(); }
     boolean betaUpdatesEnabled() { return preferences.getBoolean(BETA_PREF,false); }
     private boolean allowed(UpdateInfo release) { return release!=null && (!release.prerelease || betaUpdatesEnabled()); }
     void setBetaUpdates(boolean enabled) {
@@ -105,6 +116,7 @@ final class UpdateChecker {
             }
             if (dialogRelease!=null && dialogRelease.prerelease && dialog!=null) dialog.dismiss();
         }
+        showWaiting();
     }
     boolean hasStartedCheck() { return lastAttempt>=0; }
     void pause() { foreground=false; dismissDownloadProgress(); }
@@ -197,7 +209,7 @@ final class UpdateChecker {
                 catch (ExecutionException error) { failed=true; }
             }
             if (release!=null) failed=false;
-            else if (!failed) clearOldFiles(null);
+            else if (!failed) clearOldFiles();
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             failed=true;
@@ -213,6 +225,7 @@ final class UpdateChecker {
         completed=new CheckResult(release,beta,failed);
         completedAt=SystemClock.elapsedRealtime();
         if (!failed) cacheOffer(beta,release);
+        showWaiting();
         if (!manualRequested) return;
         manualRequested=false;
         if (foreground) showManualResult(completed);
@@ -270,10 +283,11 @@ final class UpdateChecker {
 
     private File directory() { return new File(activity.getCacheDir(),"updates"); }
     private File apk(UpdateInfo release) { return new File(directory(),release.sha256+".apk"); }
-    private void clearOldFiles(File keep) {
+    private File partial(UpdateInfo release) { return new File(directory(),release.sha256+".part"); }
+    private void clearOldFiles(File... keep) {
         File[] files=directory().listFiles();
         if (files!=null) for (File f:files)
-            if (!f.equals(keep) && (f.getName().endsWith(".apk") || f.getName().endsWith(".part"))) f.delete();
+            if (!Arrays.asList(keep).contains(f) && (f.getName().endsWith(".apk") || f.getName().endsWith(".part"))) f.delete();
     }
 
     UpdatePrompt offer(UpdateInfo release, boolean manual) {
@@ -319,25 +333,28 @@ final class UpdateChecker {
         if (foreground) showDownloadProgress();
         download=network.submit(()->{
             File destination=apk(release);
-            File tmp=null;
             boolean success=false;
             try {
                 if (!directory().isDirectory() && !directory().mkdirs()) throw new IOException("Cache unavailable");
-                clearOldFiles(destination);
+                clearOldFiles(destination,partial(release));
                 if (!destination.isFile()) {
-                    tmp=File.createTempFile("onlyfy-", ".part",directory());
-                    HttpsURLConnection connection=open(release.apkUrl,false);
-                    try (InputStream input=connection.getInputStream(); OutputStream out=new FileOutputStream(tmp)) {
-                        UpdateDownload.copy(input,out,connection.getContentLengthLong(),release.sha256,percent->{
-                            if (!allowed(release)) throw new CancellationException();
-                            ui.post(() -> {
-                                if (closed || request!=downloadId) return;
-                                downloadPercent=percent;
-                                if (downloadPrompt!=null) downloadPrompt.setDownloadProgress(percent);
-                            });
+                    // What an earlier try saved is kept, and only the rest is asked for.
+                    File part=partial(release);
+                    UpdateDownload.resume(part,release.sha256,from->{
+                        HttpsURLConnection connection=open(release.apkUrl,false,from);
+                        try {
+                            return new UpdateDownload.Answer(connection.getInputStream(),connection.getContentLengthLong(),
+                                connection.getResponseCode()==206 ? connection.getHeaderField("Content-Range") : null,connection::disconnect);
+                        } catch (IOException | RuntimeException error) { connection.disconnect(); throw error; }
+                    },percent->{
+                        if (!allowed(release)) throw new CancellationException();
+                        ui.post(() -> {
+                            if (closed || request!=downloadId) return;
+                            downloadPercent=percent;
+                            if (downloadPrompt!=null) downloadPrompt.setDownloadProgress(percent);
                         });
-                    } finally { connection.disconnect(); }
-                    if (!tmp.renameTo(destination)) throw new IOException("Could not save update");
+                    },1_000L);
+                    if (!part.renameTo(destination)) throw new IOException("Could not save update");
                 } else {
                     try (InputStream cached=new FileInputStream(destination)) {
                         UpdateDownload.copy(cached,new OutputStream(){
@@ -356,7 +373,7 @@ final class UpdateChecker {
                 success=true;
             } catch (Exception failed) {
                 destination.delete();
-            } finally { if (tmp!=null) tmp.delete(); }
+            }
             boolean verified=success;
             if (Thread.currentThread().isInterrupted()) return;
             ui.post(()->{
@@ -419,7 +436,7 @@ final class UpdateChecker {
     }
 
     private String fetch(String address,int limit) throws IOException {
-        HttpsURLConnection connection=open(address,true);
+        HttpsURLConnection connection=open(address,true,0);
         try (InputStream input=connection.getInputStream(); ByteArrayOutputStream bytes=new ByteArrayOutputStream()) {
             byte[] buffer=new byte[2048];
             for (int count; (count=input.read(buffer))!=-1;) {
@@ -430,7 +447,7 @@ final class UpdateChecker {
         } finally { connection.disconnect(); }
     }
 
-    private HttpsURLConnection open(String address, boolean feed) throws IOException {
+    private HttpsURLConnection open(String address, boolean feed, long from) throws IOException {
         URL url=new URL(address);
         for (int redirects=0;redirects<6;redirects++) {
             if (!"https".equalsIgnoreCase(url.getProtocol())) throw new IOException("Insecure update redirect");
@@ -438,6 +455,7 @@ final class UpdateChecker {
             connection.setConnectTimeout(8_000); connection.setReadTimeout(feed?8_000:30_000);
             connection.setInstanceFollowRedirects(false); connection.setUseCaches(false);
             connection.setRequestProperty("Accept",feed?"application/json":"application/octet-stream");
+            if (from>0) connection.setRequestProperty("Range","bytes="+from+"-");
             connection.setRequestProperty("User-Agent","OnlyFy-UpdateChecker");
             boolean keep=false;
             try {
@@ -452,7 +470,8 @@ final class UpdateChecker {
                         host.equals("github-releases.githubusercontent.com"))) throw new IOException("Unexpected update host");
                     url=next; continue;
                 }
-                if (status!=200) throw new IOException("Update feed unavailable: "+status);
+                if (from>0 && status==416) throw new UpdateDownload.StartOver();
+                if (status!=200 && !(from>0 && status==206)) throw new IOException("Update feed unavailable: "+status);
                 keep=true;
                 return connection;
             } finally { if (!keep) connection.disconnect(); }

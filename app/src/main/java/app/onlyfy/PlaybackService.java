@@ -295,11 +295,15 @@ public final class PlaybackService extends Service {
             .setSmallIcon(R.drawable.ic_play).setContentTitle(app.title).setContentText(app.artist)
             .setCategory(Notification.CATEGORY_TRANSPORT).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openApp()).setOnlyAlertOnce(true).setShowWhen(false)
-            .setOngoing(app.playing || waitingForNext).setColor(0xff00aff0)
-            .addAction(new Notification.Action.Builder(app.playing ? R.drawable.ic_pause : R.drawable.ic_play,
-                Texts.t(app.playing ? "Pause" : "Play"), action(app.playing ? "pause" : "play")).build())
-            .addAction(new Notification.Action.Builder(R.drawable.ic_close, Texts.t("Stop"), action("stop")).build())
-            .setStyle(new Notification.MediaStyle().setMediaSession((MediaSession.Token) session.getSessionToken().getToken()).setShowActionsInCompactView(0, 1));
+            .setOngoing(app.playing || waitingForNext).setColor(0xff00aff0);
+        // Android 13 and later draws its own buttons for the media session.
+        boolean skip = android.os.Build.VERSION.SDK_INT < 33;
+        if (skip) builder.addAction(new Notification.Action.Builder(R.drawable.ic_previous, Texts.t("Previous song"), action("previous")).build());
+        builder.addAction(new Notification.Action.Builder(app.playing ? R.drawable.ic_pause : R.drawable.ic_play,
+                Texts.t(app.playing ? "Pause" : "Play"), action(app.playing ? "pause" : "play")).build());
+        if (skip) builder.addAction(new Notification.Action.Builder(R.drawable.ic_next, Texts.t("Next song"), action("next")).build());
+        builder.addAction(new Notification.Action.Builder(R.drawable.ic_close, Texts.t("Stop"), action("stop")).build())
+            .setStyle(new Notification.MediaStyle().setMediaSession((MediaSession.Token) session.getSessionToken().getToken()).setShowActionsInCompactView(skip ? new int[]{0, 1, 2} : new int[]{0, 1}));
         if (app.artwork != null) builder.setLargeIcon(app.artwork);
         return builder.build();
     }

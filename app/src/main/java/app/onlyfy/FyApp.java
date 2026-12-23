@@ -33,7 +33,7 @@ public final class FyApp extends Application {
         return session.isOpen() && phonePageReady && pagePainted && error == null &&
             (dismissedAt == 0 || SystemClock.elapsedRealtime() - dismissedAt < KEEP_PAGE_MS);
     }
-    String title = "Spotify", artist = "", error;
+    String title = "Spotify", artist = "", album = "", error;
     double position, duration, playbackRate = 1;
     long positionUpdatedAt = SystemClock.elapsedRealtime(), mediaFeatures, artworkGeneration;
     Bitmap artwork;
@@ -150,9 +150,12 @@ public final class FyApp extends Application {
             }
             @Override public void onMetadata(GeckoSession s, org.mozilla.geckoview.MediaSession m, org.mozilla.geckoview.MediaSession.Metadata data) {
                 String nextTitle = data.title == null ? "Spotify" : data.title;
-                if (!title.equals(nextTitle)) artwork = null;
+                String nextArtist = data.artist == null ? "" : data.artist, nextAlbum = data.album == null ? "" : data.album;
+                // Two songs in a row can have the same name.
+                if (!title.equals(nextTitle) || !artist.equals(nextArtist) || !album.equals(nextAlbum)) artwork = null;
                 title = nextTitle;
-                artist = data.artist == null ? "" : data.artist;
+                artist = nextArtist;
+                album = nextAlbum;
                 sleepTimer.playbackChanged();
                 PlaybackService.refresh();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
@@ -489,11 +492,14 @@ public final class FyApp extends Application {
     /** Swiping away the phone activity need not destroy a connected car's browser.
      * With no car, stop audio and services and let Android reclaim the idle process. */
     void dismissPhoneTask() {
-        if (closing || carRequested) return;
+        if (closing) return;
+        if (carRequested) { sleepTimer.cancel(); return; }
         dismissedAt = SystemClock.elapsedRealtime();
         cancelFocusResume();
         if (media != null) media.pause();
         playing=false;
+        // Paused first, so that a fading song is not heard at full volume.
+        sleepTimer.cancel();
         if(playback!=null)playback.stop();
         if(session!=null)session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
         stopService(new Intent(this,PlaybackService.class));

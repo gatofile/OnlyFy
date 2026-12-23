@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.5.49.48b";
+  const APP_VERSION = "1.5.49.49b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1500,6 +1500,11 @@
     el.addEventListener("scroll",()=>{
       // A hidden wheel has no position.
       if (!el.clientHeight) return;
+      // A turn that was still going when the wheel was locked.
+      if (wheel.locked) {
+        if (Math.round(el.scrollTop/WHEEL_ROW) !== middle) wheel.place(0);
+        return;
+      }
       wheel.value = Math.round(Math.max(0,el.scrollTop)/WHEEL_ROW)%count;
       show();
       changed();
@@ -2620,8 +2625,8 @@
 
   function dismissNativePopup(el) {
     const cancel = [...el.querySelectorAll(buttonSelector)].find(button => visible(button) &&
-      cancelLabel.test(normalized(button.getAttribute("aria-label") || button.textContent)) ||
-      says("cancel",button.getAttribute("aria-label") || button.textContent));
+      (cancelLabel.test(normalized(button.getAttribute("aria-label") || button.textContent)) ||
+      says("cancel",button.getAttribute("aria-label") || button.textContent)));
     if (cancel) {
       cancel.click();
       return;
@@ -2748,6 +2753,7 @@
           if (!Number.isFinite(fadeLevel)) fadeLevel = 1;
           fadeMedia();
         }
+        if (message?.type === "update") document.documentElement?.toggleAttribute("data-onlyfy-update",message.available === true);
         if (message?.type === "sleepTimer") {
           const left = Number(message.left);
           sleepTimer = {song:message.song === true,until:left > 0 ? performance.now()+left : 0};

@@ -1081,6 +1081,16 @@ async function test(browser) {
   assert.equal(await page.locator('#profile-updates').isVisible(),false);
   assert.equal(await toggle.textContent(),'OnlyFy settings');
   assert.equal(await toggle.getAttribute('aria-haspopup'),'dialog');
+  // A new version puts a dot on the way to the settings, and takes no room.
+  const dots=()=>page.evaluate(()=>['[data-testid=user-widget-link]','#onlyfy-settings-button'].map(name=>{ const dot=getComputedStyle(document.querySelector(name),'::after'); return dot.display + ' ' + dot.content + ' ' + dot.width; }));
+  const size=()=>page.locator('[data-testid=user-widget-link]').evaluate(el=>[el.offsetWidth,el.offsetHeight]);
+  const plain=await size();
+  assert.ok(!(await dots()).some(dot=>dot.endsWith('10px')));
+  await page.evaluate(()=>document.documentElement.setAttribute('data-onlyfy-update',''));
+  assert.deepEqual(await dots(),['block "" 10px','block "" 10px']);
+  assert.deepEqual(await size(),plain);
+  if(process.env.SHOTS) await page.screenshot({path:'phone-screens/update-dot.png'});
+  await page.evaluate(()=>document.documentElement.removeAttribute('data-onlyfy-update'));
   assert.equal(await page.locator('#onlyfy-mobile-layout-toggle,#onlyfy-app-version').count(),0);
   await page.evaluate(()=>{window.edits=0;new MutationObserver(()=>window.edits++).observe(document.querySelector('[role=menu]'),{childList:true,subtree:true})});
   await page.waitForTimeout(150);
@@ -1662,6 +1672,10 @@ async function testSleepTimerAndSwipes(browser) {
   assert.deepEqual(await time(),[24,0]);
   await press('Minutes','ArrowUp',3);
   assert.deepEqual(await time(),[24,0],'More than 24 hours');
+  // Also when the minutes were still turning.
+  await wheel('Minutes').evaluate(el=>{ el.scrollTop -= 48; });
+  await still('Minutes');
+  assert.deepEqual(await time(),[24,0],'The locked minutes moved');
   await start.tap();
   assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{minutes:1440}]);
   await sleep.tap();

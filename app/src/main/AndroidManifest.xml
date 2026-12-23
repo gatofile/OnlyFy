@@ -56,7 +56,7 @@
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:enableOnBackInvokedCallback="true"
             android:resizeableActivity="true" android:supportsPictureInPicture="false"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="adjustResize">
             <!-- Spotify owns these domains, so Android 12+ requires user approval in Open by default. -->
             <intent-filter android:autoVerify="true">

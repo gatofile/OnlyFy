@@ -36,6 +36,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         sendLayout();
         sendAnimations();
         sendSleepTimer();
+        sendUpdate();
         if (app.sleepTimer.volume() < 1) sendVolume();
         if (pendingResume != null && android.os.SystemClock.elapsedRealtime() < resumeDeadline) {
             try {
@@ -188,6 +189,18 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
             port.postMessage(new JSONObject().put("type", "volume").put("level", app.sleepTimer.volume()));
         } catch (JSONException | RuntimeException ignored) {
             // A new page starts at full volume and is told when it connects.
+        }
+    }
+
+    /** A dot on the way to OnlyFy settings, for a new version found while the app was in use. */
+    void sendUpdate() {
+        if (port == null) return;
+        MainActivity phone = app.activity.get();
+        try {
+            port.postMessage(new JSONObject().put("type", "update")
+                .put("available", phone != null && phone.updates != null && phone.updates.waiting() != null));
+        } catch (JSONException | RuntimeException ignored) {
+            // The next page that connects is told.
         }
     }
 

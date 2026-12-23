@@ -52,4 +52,11 @@ final class SpotifyLink {
     }
 
     private SpotifyLink() {}
+
+    /** Google ends a sign-in on the address of the person's own country, such as accounts.google.co.uk. */
+    static boolean isGoogleSignIn(String host) {
+        return host != null && (host.matches("accounts\\.google\\.(com|[a-z]{2}|com?\\.[a-z]{2})") ||
+            host.equals("accounts.youtube.com") || host.equals("myaccount.google.com") ||
+            host.equals("consent.google.com") || host.equals("gds.google.com"));
+    }
 }

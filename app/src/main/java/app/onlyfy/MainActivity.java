@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
     private int startupPageProgress=-1;
     private ImageView startupLogo, startupWordmark;
     private TextView startupBrandName;
-    private boolean fullscreen, showingOptions, mobileLayout;
+    private boolean fullscreen, mobileLayout;
     private boolean phoneVisible, viewAttached, startupSlow;
     private boolean viewComposited, startupRetried, foreground, documentLoaded, loadFailed;
     // A page gets this long after its last sign of progress, and this long to
@@ -45,7 +45,8 @@ public final class MainActivity extends Activity {
     private LinearLayout miniPlayer;
     private TextView miniTitle, miniArtist, miniPlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private String optionsUrl;
+    // uBlock's settings open over the player, which goes on behind them.
+    private GeckoView optionsView;
     UpdateChecker updates;
     AlertDialog onlyFySettingsDialog, moreSettingsDialog, openedDialog;
     private Runnable optionsBack;
@@ -125,7 +126,6 @@ public final class MainActivity extends Activity {
         app.session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override public void onLocationChange(GeckoSession s, String url, List<GeckoSession.PermissionDelegate.ContentPermission> permissions, Boolean hasGesture) {
                 if (url != null && allowed(url)) {
-                    showingOptions = false;
                     Uri uri = Uri.parse(url);
                     if ("https".equals(uri.getScheme()) && "open.spotify.com".equals(uri.getHost()))
                         lastWebDocument = url;
@@ -139,7 +139,7 @@ public final class MainActivity extends Activity {
                     ui.post(() -> app.openSpotifyLink(spotifyTarget));
                     return GeckoResult.fromValue(AllowOrDeny.DENY);
                 }
-                if (allowed(request.uri) || (showingOptions && optionsUrl != null && request.uri.startsWith(Uri.parse(optionsUrl).getScheme() + "://" + Uri.parse(optionsUrl).getHost() + "/"))) return GeckoResult.fromValue(AllowOrDeny.ALLOW);
+                if (allowed(request.uri)) return GeckoResult.fromValue(AllowOrDeny.ALLOW);
                 if (request.hasUserGesture) openExternal(request.uri);
                 return GeckoResult.fromValue(AllowOrDeny.DENY);
             }
@@ -206,7 +206,7 @@ public final class MainActivity extends Activity {
                 app.pagePainted=false;
                 startupPageProgress=0;
                 startupSlow=false;
-                standaloneDocument = showingOptions || "data".equals(uri.getScheme()) ||
+                standaloneDocument = "data".equals(uri.getScheme()) ||
                     ("https".equals(uri.getScheme()) && "accounts.spotify.com".equals(uri.getHost()));
                 if(startup.isShown())showStartupState();
                 watchStartup(LOAD_WAIT_MS);
@@ -325,7 +325,7 @@ public final class MainActivity extends Activity {
         if (!keptPage) return;
         keptPage = false;
         Runnable check = () -> {
-            if (!foreground || app.closing || app.playing || showingOptions || probe != 0 && app.phoneUi.responded(probe)) return;
+            if (!foreground || app.closing || app.playing || showingOptions() || probe != 0 && app.phoneUi.responded(probe)) return;
             loadHome();
             showStartupState();
             watchStartup(LOAD_WAIT_MS);
@@ -399,8 +399,7 @@ public final class MainActivity extends Activity {
         host = host.toLowerCase(java.util.Locale.ROOT);
         return host.equals("spotify.com") || host.endsWith(".spotify.com")
             || (SpotifyLink.isShortHost(host) && SpotifyLink.webUrl(url) != null)
-            || host.equals("accounts.google.com") || host.equals("myaccount.google.com")
-            || host.equals("consent.google.com") || host.equals("accounts.google.pt")
+            || SpotifyLink.isGoogleSignIn(host)
             || host.equals("appleid.apple.com") || host.equals("www.facebook.com");
     }
 
@@ -459,7 +458,7 @@ public final class MainActivity extends Activity {
     private void activatePhoneBrowser() {
         if (!foreground || !viewAttached || !app.session.isOpen()) return;
         app.session.setActive(true);
-        app.session.setFocused(true);
+        app.session.setFocused(!showingOptions());
         if (app.navigationStarted) app.runtime.getWebExtensionController().setTabActive(app.session, true);
     }
 
@@ -558,7 +557,7 @@ public final class MainActivity extends Activity {
 
     private void checkWebView() {
         if (!foreground || app.closing) return;
-        webProbe = webPageVisible() && !showingOptions ? app.phoneUi.probe(false) : 0;
+        webProbe = webPageVisible() && !showingOptions() ? app.phoneUi.probe(false) : 0;
         if (webProbe != 0) ui.postDelayed(webProbeTimeout, 3500L);
         ui.postDelayed(webMonitor, 15_000L);
     }
@@ -569,7 +568,7 @@ public final class MainActivity extends Activity {
             missedWebProbes = 0;
         } else {
             activatePhoneBrowser();
-            if (++missedWebProbes >= 2 && !app.playing && !startupRetried && !showingOptions) {
+            if (++missedWebProbes >= 2 && !app.playing && !startupRetried && !showingOptions()) {
                 startupRetried = true;
                 reloadBrowser();
             }
@@ -581,7 +580,7 @@ public final class MainActivity extends Activity {
 
     boolean recoverIdlePlayback() {
         long now = android.os.SystemClock.elapsedRealtime();
-        if (!foreground || !webPageVisible() || showingOptions || !hasWindowFocus() ||
+        if (!foreground || !webPageVisible() || showingOptions() || !hasWindowFocus() ||
                 isFinishing() || isDestroyed() || app.playing || app.carRequested ||
                 (lastIdlePlaybackRecovery != 0 && now - lastIdlePlaybackRecovery < 60_000L)) return false;
         lastIdlePlaybackRecovery = now;
@@ -590,7 +589,7 @@ public final class MainActivity extends Activity {
     }
 
     void offerPlaybackRecovery() {
-        if(!foreground||!webPageVisible()||showingOptions||isFinishing()||isDestroyed()||
+        if(!foreground||!webPageVisible()||showingOptions()||isFinishing()||isDestroyed()||
             !hasWindowFocus()||playbackRecovery!=null&&playbackRecovery.isShowing())return;
         playbackRecovery=new OnlyFyDialog.Builder(this).setTitle("Playback didn’t start")
             .setMessage("You can reload the player and try again. Your sign-in is kept.")
@@ -641,7 +640,7 @@ public final class MainActivity extends Activity {
         if (Intent.ACTION_VIEW.equals(intent.getAction())) {
             String target = SpotifyLink.webUrl(intent.getDataString());
             if (target != null) {
-                showingOptions = false;
+                closeOptions();
                 if (fullscreen) app.session.exitFullScreen();
                 app.openSpotifyLink(target);
             }
@@ -649,7 +648,7 @@ public final class MainActivity extends Activity {
             intent.setData(null);
         }
         if ("app.onlyfy.SETTINGS".equals(intent.getAction())) root.post(this::settings);
-        if ("app.onlyfy.HOME".equals(intent.getAction()) && app.ready) app.session.loadUri("https://open.spotify.com/");
+        if ("app.onlyfy.HOME".equals(intent.getAction()) && app.ready) { closeOptions(); app.session.loadUri("https://open.spotify.com/"); }
         intent.setAction(Intent.ACTION_MAIN);
     }
 
@@ -703,6 +702,12 @@ public final class MainActivity extends Activity {
         java.util.function.Function<Runnable,Runnable> leave = action -> () -> { menu[0].dismiss(); ui.post(action); };
         java.util.function.Function<java.util.function.Supplier<AlertDialog>,Runnable> open = next -> leave.apply(() -> goesBack(next.get(),back));
         SettingsList list = new SettingsList(this);
+        UpdateInfo update = updates.waiting();
+        if (update != null) {
+            list.group(null);
+            list.entry(R.drawable.ic_settings_download, "Update available", Texts.t("Version %s", update.versionName),
+                "onlyfy-update", leave.apply(() -> updates.offer(update,true)));
+        }
         list.group(null);
         Switch layout = list.toggle(R.drawable.ic_settings_phone, "Mobile layout", "Fit Spotify to the phone\u2019s screen", "onlyfy-layout", mobile);
         list.entry(R.drawable.ic_settings_car, "Android Auto", "List size, and closing after a drive", "onlyfy-android-auto", open.apply(this::androidAutoSettings));
@@ -1127,19 +1132,74 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void showExtension(String key) {
+    void showExtension(String key) {
         WebExtension ext = app.extensions.get(key);
         if (ext == null || ext.metaData == null || ext.metaData.optionsPageUrl == null) return;
-        optionsUrl = ext.metaData.optionsPageUrl; showingOptions = true;
-        app.session.loadUri(optionsUrl);
+        closeOptions();
+        Uri page = Uri.parse(ext.metaData.optionsPageUrl);
+        GeckoSession options = new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(false)
+            .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE).build());
+        options.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
+            @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest request) {
+                Uri uri = Uri.parse(request.uri);
+                if (java.util.Objects.equals(page.getScheme(), uri.getScheme()) && java.util.Objects.equals(page.getHost(), uri.getHost()))
+                    return GeckoResult.fromValue(AllowOrDeny.ALLOW);
+                if (request.hasUserGesture) openExternal(request.uri);
+                return GeckoResult.fromValue(AllowOrDeny.DENY);
+            }
+            @Override public GeckoResult<GeckoSession> onNewSession(GeckoSession s, String uri) {
+                openExternal(uri);
+                return null;
+            }
+        });
+        options.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override public void onCrash(GeckoSession s) { ui.post(MainActivity.this::closeOptions); }
+            @Override public void onKill(GeckoSession s) { ui.post(MainActivity.this::closeOptions); }
+        });
+        options.setPromptDelegate(app.session.getPromptDelegate());
+        options.open(app.runtime);
+        GeckoView shown = new GeckoView(this);
+        // Drawn in the window itself, so that the player's own surface stays below it.
+        shown.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW);
+        shown.setBackgroundColor(STARTUP_COLOR);
+        shown.setTag("onlyfy-options");
+        shown.setClickable(true);
+        shown.setSession(options);
+        optionsView = shown;
+        root.addView(shown, new FrameLayout.LayoutParams(-1,-1));
+        app.session.setFocused(false);
+        shown.requestFocus();
+        options.loadUri(page.toString());
+    }
+
+    boolean showingOptions() { return optionsView != null; }
+
+    /** The music page was never left, so it is still where the person was. */
+    private void closeOptions() {
+        if (optionsView == null) return;
+        GeckoView shown = optionsView;
+        optionsView = null;
+        GeckoSession options = shown.releaseSession();
+        root.removeView(shown);
+        if (options != null) options.close();
+        view.requestFocus();
+        activatePhoneBrowser();
+    }
+
+    /** Settings must not come back in another window after this one is gone. */
+    private static void dismissSilently(AlertDialog menu) {
+        if (menu == null) return;
+        menu.setOnDismissListener(null);
+        menu.dismiss();
     }
 
     @Override public void onBackPressed() {
-        if (showingOptions) {
-            // Reattach normal delegates without destroying the persistent browser profile.
-            showingOptions = false; app.session.loadUri("https://open.spotify.com/");
-            if (optionsBack != null) optionsBack.run();
+        if (showingOptions()) {
+            closeOptions();
+            Runnable back = optionsBack;
             optionsBack = null;
+            if (back != null) back.run();
             return;
         }
         if (fullscreen) { app.session.exitFullScreen(); return; }
@@ -1247,7 +1307,11 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         if (Build.VERSION.SDK_INT >= 33 && backCallback != null)
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+        closeOptions();
         if (onlyFySettingsDialog != null) onlyFySettingsDialog.dismiss();
+        dismissSilently(moreSettingsDialog);
+        dismissSilently(openedDialog);
+        dismissSilently(problemDialog);
         updates.close();
         if (linkSetupDialog != null) linkSetupDialog.dismiss();
         if (conflictDialog != null) conflictDialog.dismiss();

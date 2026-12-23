@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.5.49.49b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T22:44:52Z",
+  "body": "• In the car, your library and search work with Spotify in all 32 languages. A song that is twice in a playlist also shows twice.\n• Opening the uBlock Origin settings no longer stops the music, and Back returns to the page you were on.\n• An update download that loses its connection continues where it stopped.\n• A blue dot on your profile picture shows that an update is waiting. You find it at the top of OnlyFy settings.\n• Closing OnlyFy from the recent apps turns off the sleep timer. A timer of exactly 24 hours always starts.\n• Signing in with Google stays inside OnlyFy in every country.\n• Two songs in a row with the same name no longer show the same cover.\n• Connecting a keyboard no longer closes the open menu, and Back closes pop-ups more reliably.\n• The player notification has Previous and Next buttons on Android 12 and older. Newer versions already had them."
+ },
+ {
   "tag_name": "v1.5.49.48b",
   "draft": false,
   "prerelease": true,
