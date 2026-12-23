@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.5.49.48b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T20:36:10Z",
+  "body": "• OnlyFy speaks all 32 languages of Spotify, on the phone, in the car and in the widgets. It uses the same language as Spotify, or the one you choose in More settings > Language. These notes stay in English.\n• The sleep timer has two wheels, like the timer of your phone: one for hours and one for minutes. Choose any time up to 24 hours, such as 1 h 19 min.\n• The strip behind All, Music and Podcasts on the home page no longer changes colour when you scroll."
+ },
+ {
   "tag_name": "v1.5.49.47b",
   "draft": false,
   "prerelease": true,

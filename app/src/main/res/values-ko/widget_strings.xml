@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">곡과 재생, 다음 버튼</string>
+    <string name="widget_large">더 큰 커버와 이전, 재생, 다음 버튼</string>
+    <string name="widget_cover">곡 커버와 재생 버튼</string>
+    <string name="widget_buttons">이전, 재생, 다음</string>
+    <string name="widget_button">둥근 재생 버튼 하나</string>
+</resources>

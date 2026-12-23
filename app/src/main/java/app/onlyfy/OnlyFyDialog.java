@@ -64,9 +64,16 @@ final class OnlyFyDialog {
         button(dialog.getButton(AlertDialog.BUTTON_POSITIVE),true);
         button(dialog.getButton(AlertDialog.BUTTON_NEGATIVE),false);
         button(dialog.getButton(AlertDialog.BUTTON_NEUTRAL),false);
-        // Keep the buttons out of the rounded corners.
         Button done = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        if (done != null && done.getParent() instanceof LinearLayout) ((LinearLayout)done.getParent()).setPadding(dp(c,16),dp(c,6),dp(c,16),dp(c,14));
+        if (done != null && done.getParent() instanceof LinearLayout) {
+            LinearLayout bar = (LinearLayout)done.getParent();
+            // Keep the buttons out of the rounded corners, and apart, beside or above each other.
+            bar.setPadding(dp(c,16),dp(c,6),dp(c,16),dp(c,14));
+            GradientDrawable gap = new GradientDrawable();
+            gap.setColor(Color.TRANSPARENT); gap.setSize(dp(c,8),dp(c,8));
+            bar.setDividerDrawable(gap);
+            bar.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        }
     }
     static final class Builder extends AlertDialog.Builder {
         private CharSequence heading, subheading;
@@ -111,6 +118,8 @@ final class OnlyFyDialog {
             // Build the content now, so that the size and look are final before the
             // first frame. Styling a dialog that already shows makes it jump.
             dialog.create();
+            if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setLayoutDirection(
+                Texts.rightToLeft() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
             style(dialog);
             return dialog;
         }

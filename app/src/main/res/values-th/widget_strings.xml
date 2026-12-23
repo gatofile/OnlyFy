@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">เพลง พร้อมปุ่มเล่นและถัดไป</string>
+    <string name="widget_large">ปกใหญ่ขึ้น พร้อมปุ่มก่อนหน้า เล่น และถัดไป</string>
+    <string name="widget_cover">ปกเพลง พร้อมปุ่มเล่น</string>
+    <string name="widget_buttons">ก่อนหน้า เล่น และถัดไป</string>
+    <string name="widget_button">ปุ่มเล่นทรงกลมหนึ่งปุ่ม</string>
+</resources>

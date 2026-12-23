@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Melodia, cu redare și următoarea</string>
+    <string name="widget_large">O copertă mai mare, cu anterioara, redare și următoarea</string>
+    <string name="widget_cover">Coperta melodiei, cu redare</string>
+    <string name="widget_buttons">Anterioara, redare și următoarea</string>
+    <string name="widget_button">Un buton rotund de redare</string>
+</resources>

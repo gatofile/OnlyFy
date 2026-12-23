@@ -30,7 +30,8 @@ final class SleepTimer {
 
     double volume() { return volume; }
 
-    static boolean offered(int minutes) { return minutes >= 5 && minutes <= 60 && minutes % 5 == 0; }
+    /** Up to a whole day. */
+    static boolean offered(int minutes) { return minutes >= 1 && minutes <= 24 * 60; }
 
     void startMinutes(int minutes) { start(minutes * 60_000L); }
 

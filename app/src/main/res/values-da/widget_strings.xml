@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Sangen med afspil og næste</string>
+    <string name="widget_large">Et større cover med forrige, afspil og næste</string>
+    <string name="widget_cover">Sangens cover med afspil</string>
+    <string name="widget_buttons">Forrige, afspil og næste</string>
+    <string name="widget_button">Én rund afspilningsknap</string>
+</resources>

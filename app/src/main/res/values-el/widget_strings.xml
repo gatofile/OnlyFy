@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Το τραγούδι, με αναπαραγωγή και επόμενο</string>
+    <string name="widget_large">Μεγαλύτερο εξώφυλλο, με προηγούμενο, αναπαραγωγή και επόμενο</string>
+    <string name="widget_cover">Το εξώφυλλο του τραγουδιού, με αναπαραγωγή</string>
+    <string name="widget_buttons">Προηγούμενο, αναπαραγωγή και επόμενο</string>
+    <string name="widget_button">Ένα στρογγυλό κουμπί αναπαραγωγής</string>
+</resources>

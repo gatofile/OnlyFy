@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Трек с кнопками «Слушать» и «Далее»</string>
+    <string name="widget_large">Большая обложка с кнопками «Назад», «Слушать» и «Далее»</string>
+    <string name="widget_cover">Обложка трека с кнопкой «Слушать»</string>
+    <string name="widget_buttons">Назад, слушать и далее</string>
+    <string name="widget_button">Одна круглая кнопка воспроизведения</string>
+</resources>

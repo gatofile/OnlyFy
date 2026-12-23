@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Пісня з кнопками «Слухати» й «Далі»</string>
+    <string name="widget_large">Більша обкладинка з кнопками «Назад», «Слухати» й «Далі»</string>
+    <string name="widget_cover">Обкладинка пісні з кнопкою «Слухати»</string>
+    <string name="widget_buttons">Назад, слухати й далі</string>
+    <string name="widget_button">Одна кругла кнопка відтворення</string>
+</resources>

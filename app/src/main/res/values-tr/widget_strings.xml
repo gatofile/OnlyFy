@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Şarkı, çal ve sonraki ile</string>
+    <string name="widget_large">Daha büyük kapak; önceki, çal ve sonraki ile</string>
+    <string name="widget_cover">Şarkının kapağı, çal ile</string>
+    <string name="widget_buttons">Önceki, çal ve sonraki</string>
+    <string name="widget_button">Tek yuvarlak çal düğmesi</string>
+</resources>

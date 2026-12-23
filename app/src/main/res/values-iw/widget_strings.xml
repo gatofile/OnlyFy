@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">השיר, עם השמעה והבא</string>
+    <string name="widget_large">עטיפה גדולה יותר, עם הקודם, השמעה והבא</string>
+    <string name="widget_cover">עטיפת השיר, עם השמעה</string>
+    <string name="widget_buttons">הקודם, השמעה והבא</string>
+    <string name="widget_button">כפתור השמעה עגול אחד</string>
+</resources>

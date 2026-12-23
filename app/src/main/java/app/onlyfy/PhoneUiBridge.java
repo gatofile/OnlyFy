@@ -173,7 +173,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
             message = Texts.t("Music will stop when this song ends");
         } else if (SleepTimer.offered(minutes)) {
             app.sleepTimer.startMinutes(minutes);
-            message = minutes == 60 ? Texts.t("Music will stop in 1 hour") : Texts.t("Music will stop in %s minutes", minutes);
+            message = Texts.t("Music will stop in %s", Texts.duration(minutes));
         } else {
             app.sleepTimer.cancel();
             message = Texts.t("Sleep timer off");

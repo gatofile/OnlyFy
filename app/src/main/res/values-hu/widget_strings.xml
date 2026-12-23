@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">A dal, lejátszás és következő gombbal</string>
+    <string name="widget_large">Nagyobb borító, előző, lejátszás és következő gombbal</string>
+    <string name="widget_cover">A dal borítója, lejátszás gombbal</string>
+    <string name="widget_buttons">Előző, lejátszás és következő</string>
+    <string name="widget_button">Egy kerek lejátszás gomb</string>
+</resources>

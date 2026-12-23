@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Ang kanta, may play at susunod</string>
+    <string name="widget_large">Mas malaking cover, may nakaraan, play at susunod</string>
+    <string name="widget_cover">Ang cover ng kanta, may play</string>
+    <string name="widget_buttons">Nakaraan, play at susunod</string>
+    <string name="widget_button">Isang bilog na play button</string>
+</resources>

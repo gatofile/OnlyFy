@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Kappale sekä toista ja seuraava</string>
+    <string name="widget_large">Suurempi kansikuva sekä edellinen, toista ja seuraava</string>
+    <string name="widget_cover">Kappaleen kansikuva ja toista</string>
+    <string name="widget_buttons">Edellinen, toista ja seuraava</string>
+    <string name="widget_button">Yksi pyöreä toistopainike</string>
+</resources>

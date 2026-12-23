@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.5.49.47b";
+  const APP_VERSION = "1.5.49.48b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1454,8 +1454,72 @@
     requestAnimationFrame(()=>menu.querySelector(MENU_ITEM)?.focus({preventScroll:true}));
   }
 
-  function sleepMinutesLeft() {
-    return Math.max(1,Math.ceil((sleepTimer.until-performance.now())/60000));
+  /** Such as "1 h 19 min". */
+  function sleepTimeLeft() {
+    const minutes = Math.max(1,Math.ceil((sleepTimer.until-performance.now())/60000)), hours = Math.floor(minutes/60);
+    return [hours && tr("%s h",hours),minutes%60 && tr("%s min",minutes%60)].filter(Boolean).join(" ");
+  }
+
+  const WHEEL_ROW = 48; // as in dark.css
+  let sleepChoice = {hours:0,minutes:30};
+  /** A wheel of numbers, turned with a finger or the arrow keys. A round one starts over after the last number. */
+  function sleepWheel(kind, name, count, start, round, changed) {
+    const el = document.createElement("div"), copies = round ? 5 : 1, middle = Math.floor(copies/2)*count;
+    el.setAttribute("data-onlyfy-sleep","wheel");
+    el.setAttribute("role","spinbutton");
+    el.tabIndex = 0;
+    for (const [key,value] of Object.entries({label:name,valuemin:0,valuemax:count-1})) el.setAttribute("aria-"+key,value);
+    for (let i=0;i<copies*count;i++) {
+      const row = document.createElement("div");
+      row.textContent = round ? String(i%count).padStart(2,"0") : i;
+      row.addEventListener("click",()=>{ if (!wheel.locked) el.scrollTo({top:i*WHEEL_ROW,behavior:"smooth"}); });
+      el.append(row);
+    }
+    let chosen = null;
+    const wheel = {el,kind,value:start,locked:false,
+      place(value) {
+        wheel.value = value;
+        el.scrollTop = (middle+value)*WHEEL_ROW;
+        show();
+      },
+      lock(locked) {
+        wheel.locked = locked;
+        el.toggleAttribute("data-onlyfy-locked",locked);
+        el.setAttribute("aria-disabled",String(locked));
+        if (locked) wheel.place(0);
+      }};
+    const show = ()=>{
+      const row = el.children[Math.max(0,Math.min(copies*count-1,Math.round(el.scrollTop/WHEEL_ROW)))];
+      if (row !== chosen) {
+        chosen?.removeAttribute("data-onlyfy-chosen");
+        row.setAttribute("data-onlyfy-chosen","");
+        chosen = row;
+      }
+      el.setAttribute("aria-valuenow",wheel.value);
+    };
+    el.addEventListener("scroll",()=>{
+      // A hidden wheel has no position.
+      if (!el.clientHeight) return;
+      wheel.value = Math.round(Math.max(0,el.scrollTop)/WHEEL_ROW)%count;
+      show();
+      changed();
+    },{passive:true});
+    // Back to the middle once it stands still, so that it never reaches an end.
+    if (round) el.addEventListener("scrollend",()=>{
+      const row = Math.round(el.scrollTop/WHEEL_ROW);
+      if (Math.abs(row-middle-count/2) > count) wheel.place(row%count);
+    });
+    el.addEventListener("keydown",event=>{
+      const step = {ArrowUp:1,ArrowDown:-1}[event.key];
+      if (!step || wheel.locked) return;
+      event.preventDefault();
+      event.stopPropagation();
+      wheel.place(round ? (wheel.value+step+count)%count : Math.max(0,Math.min(count-1,wheel.value+step)));
+      changed();
+    });
+    // The menu gets its size only after it was added to the page.
+    new ResizeObserver(()=>{ if (el.clientHeight) wheel.place(wheel.value); }).observe(el);
+    return wheel;
   }
 
   function syncSleepButton() {
@@ -1481,37 +1545,48 @@
       if (text) el.textContent = text;
       return el;
     };
-    const time = (number,unit,name)=>{
-      const tile = part("div","time");
-      tile.setAttribute("aria-label",name);
-      tile.append(part("b","number",number),part("span","unit",unit));
-      return tile;
-    };
     const song = part("div","song");
     song.setAttribute("aria-label",tr("Stop when this song ends"));
     song.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span></span>';
     song.querySelector("span").textContent = tr("End of this song");
     song.toggleAttribute("data-onlyfy-active",sleepTimer.song);
+    let start;
+    const chosen = ()=>hours.value*60+minutes.value;
+    const changed = ()=>{
+      // A whole day is the longest.
+      if ((hours.value === 24) !== minutes.locked) minutes.lock(!minutes.locked);
+      if (start) start.disabled = !chosen();
+    };
+    const hours = sleepWheel("hours",tr("Hours"),25,sleepChoice.hours,false,changed);
+    const minutes = sleepWheel("minutes",tr("Minutes"),60,sleepChoice.minutes,true,changed);
     const actions = [
-      ...Array.from({length:12},(_,i)=>{
-        const minutes = (i+1)*5;
-        return [minutes === 60 ? time("1",tr("hour"),tr("Stop in 1 hour")) : time(String(minutes),tr("min"),tr("Stop in %s minutes",minutes)),set({minutes})];
-      }),
+      [part("div","start",tr("Start timer")),()=>{
+        sleepChoice = {hours:hours.value,minutes:minutes.value};
+        set({minutes:chosen()})();
+      }],
       [song,set({song:true})]
     ];
     const active = sleepTimer.song || sleepTimer.until > 0;
     if (active) actions.push([part("div","off",tr("Turn off timer")),set({})]);
     showPlayerMenu(tr("Sleep timer"),sleepButton,actions,menu=>{
       menu.setAttribute("data-onlyfy-sleep-menu","");
+      // OnlyFy may speak Arabic or Hebrew while Spotify does not.
+      menu.dir = "auto";
       const header = part("div","header"), words = part("div","words");
       const icon = part("span","icon");
       icon.innerHTML = sleepButton.innerHTML;
       words.append(part("b","title",tr("Sleep timer")),part("span","status",sleepTimer.song ? tr("Music stops when this song ends") :
-        active ? tr("Music stops in %s min",sleepMinutesLeft()) : tr("Choose when the music stops")));
+        active ? tr("Music stops in %s",sleepTimeLeft()) : tr("Choose when the music stops")));
       header.toggleAttribute("data-onlyfy-active",active);
       header.append(icon,words);
-      menu.prepend(header);
+      const time = part("div","time");
+      for (const {el,kind} of [hours,minutes]) time.append(part("span",kind,el.getAttribute("aria-label")),el);
+      menu.prepend(header,time);
+      start = menu.querySelector('[data-onlyfy-sleep="start"]');
     });
+    hours.place(hours.value);
+    minutes.place(minutes.value);
+    changed();
   }
 
   async function showPlayerSongOptions(event) {

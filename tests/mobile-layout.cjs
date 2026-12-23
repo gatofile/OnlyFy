@@ -1,6 +1,6 @@
 // Synthetic signed-in controls. Run with playwright-core and CHROME=/path/to/chrome.
 const { chromium } = require('playwright-core');
-const assert = require('node:assert/strict');
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 // The full player is open and its opening movement is over.
 const playerSettled = async page => {
   await page.locator('[data-onlyfy-now-playing]').waitFor();
@@ -1595,33 +1595,100 @@ async function testSleepTimerAndSwipes(browser) {
   const status = ()=>page.locator('[data-onlyfy-sleep="status"]').textContent();
   const choose = async name=>{ await sleep.tap(); await page.getByRole('menuitem',{name}).tap(); };
   await sleep.tap();
-  const minutes = Array.from({length:12},(_,i)=>(i+1)*5);
-  const choices = [...minutes.slice(0,-1).map(count=>`Stop in ${count} minutes`),'Stop in 1 hour','Stop when this song ends'];
+  const choices = ['Start timer','Stop when this song ends'];
   assert.deepEqual(await items(),choices);
   assert.equal(await status(),'Choose when the music stops');
-  await page.waitForFunction(()=>{ const menu = document.querySelector('[data-onlyfy-sleep-menu][data-onlyfy-menu-sheet]'); return menu && !menu.getAnimations().length; });
+  const settledMenu = ()=>page.waitForFunction(()=>{ const menu = document.querySelector('[data-onlyfy-sleep-menu][data-onlyfy-menu-sheet]'); return menu && !menu.getAnimations().length; });
+  await settledMenu();
   const look = await page.locator('[data-onlyfy-sleep-menu]').evaluate(menu=>{
-    const box = el=>el.getBoundingClientRect(), sheet = box(menu), buttons = [...menu.querySelectorAll('button')].map(box);
+    const box = el=>el.getBoundingClientRect(), sheet = box(menu), buttons = [...menu.querySelectorAll('button')].map(box), wheels = [...menu.querySelectorAll('[role=spinbutton]')].map(box);
     return {whole:sheet.left >= 0 && sheet.right <= innerWidth && sheet.top >= 0 && sheet.bottom <= innerHeight && menu.scrollHeight <= menu.clientHeight+1 && menu.scrollWidth <= menu.clientWidth+1,
-      row:[0,4,8].every(first=>buttons.slice(first,first+4).every(b=>b.top === buttons[first].top && Math.abs(b.width-buttons[0].width) < 1)),
-      below:[4,8,12].every(i=>buttons[i].top >= buttons[i-4].bottom), big:buttons.every(b=>b.height >= 48 && b.width >= 48)};
+      wheels:wheels.length === 2 && wheels[0].top === wheels[1].top && wheels[0].right <= wheels[1].left && Math.abs(wheels[0].width-wheels[1].width) < 1 && wheels[0].bottom <= buttons[0].top,
+      big:buttons.every(b=>b.height >= 48 && b.width >= 200)};
   });
-  assert.deepEqual(look,{whole:true,row:true,below:true,big:true});
+  assert.deepEqual(look,{whole:true,wheels:true,big:true});
+  const wheel = name=>page.getByRole('spinbutton',{name});
+  // What the wheels say, and the numbers that really stand in the middle.
+  const time = ()=>page.locator('[data-onlyfy-sleep-menu] [role=spinbutton]').evaluateAll(wheels=>wheels.map(el=>{
+    const b = el.getBoundingClientRect(), shown = [...el.children].find(row=>{ const r = row.getBoundingClientRect(); return Math.abs(r.top+r.height/2-b.top-b.height/2) < 2; });
+    if (Number(shown?.textContent) !== Number(el.getAttribute('aria-valuenow')) || !shown.hasAttribute('data-onlyfy-chosen')) throw new Error(`Wheel shows ${shown?.textContent}, says ${el.getAttribute('aria-valuenow')}`);
+    return Number(shown.textContent);
+  }));
+  const still = name=>wheel(name).evaluate(el=>new Promise(done=>{ let last = -1, same = 0; const look = ()=>{ same = el.scrollTop === last ? same+1 : 0; last = el.scrollTop; same > 12 ? done() : requestAnimationFrame(look); }; look(); }));
+  const turn = async (name,rows)=>{
+    const b = await wheel(name).boundingBox(), x = b.x+b.width/2, y = b.y+b.height/2;
+    await cast.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    const far = -rows*48, steps = 20;
+    for (let i=1;i<=steps;i++) { await cast.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+far*i/steps}]}); await page.waitForTimeout(16); }
+    await page.waitForTimeout(120);
+    await cast.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await still(name);
+  };
+  assert.deepEqual(await time(),[0,30]);
   if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({path:'phone-screens/sleep-menu.png'}); }
+  // A finger turns one wheel, which stops on a number and leaves the player and the other wheel alone.
+  await turn('Hours',2);
+  const [turned,rest] = await time();
+  assert.ok(turned >= 1 && turned <= 3 && rest === 30,'The hour wheel did not follow the finger: ' + [turned,rest]);
+  await turn('Minutes',-3);
+  const [kept,fewer] = await time();
+  assert.ok(kept === turned && fewer >= 26 && fewer <= 28,'The minute wheel did not follow the finger: ' + [kept,fewer]);
+  assert.equal(await full.count(),1,'Turning a wheel closed the player');
+  // The keys give any time; the minutes go round.
+  const press = async (name,key,times)=>{ await wheel(name).focus(); for (let i=0;i<times;i++) await page.keyboard.press(key); };
+  await press('Hours','ArrowDown',turned);
+  await press('Minutes','ArrowDown',fewer);
+  assert.deepEqual(await time(),[0,0]);
+  const start = page.getByRole('menuitem',{name:'Start timer'});
+  assert.ok(await start.isDisabled(),'A timer of no time can be started');
+  await press('Minutes','ArrowDown',1);
+  assert.deepEqual(await time(),[0,59]);
+  await press('Minutes','ArrowUp',20);
+  await press('Hours','ArrowUp',1);
+  assert.deepEqual(await time(),[1,19]);
+  // Round and round never comes to an end.
+  await wheel('Minutes').evaluate(el=>el.scrollTo({top:0}));
+  await still('Minutes');
+  await page.waitForFunction(()=>document.querySelectorAll('[role=spinbutton]')[1].scrollTop > 48*60);
+  assert.deepEqual(await time(),[1,0]);
+  await press('Minutes','ArrowUp',19);
+  await start.tap();
+  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{minutes:79}]);
+  // It remembers, and 24 hours is the longest.
+  await sleep.tap();
+  await settledMenu();
+  assert.deepEqual(await time(),[1,19]);
+  await press('Hours','ArrowUp',30);
+  assert.deepEqual(await time(),[24,0]);
+  await press('Minutes','ArrowUp',3);
+  assert.deepEqual(await time(),[24,0],'More than 24 hours');
+  await start.tap();
+  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{minutes:1440}]);
+  await sleep.tap();
+  await settledMenu();
+  await press('Hours','ArrowDown',24);
+  await press('Minutes','ArrowUp',1);
+  assert.deepEqual(await time(),[0,1],'The minutes stayed locked');
   await sleep.tap();
   assert.deepEqual(await items(),[],'A second tap should close the sleep menu');
   await sleep.tap();
-  await page.touchscreen.tap(60,500);
+  await page.touchscreen.tap(60,300);
   assert.deepEqual(await items(),[],'A tap elsewhere should close the sleep menu');
   assert.equal(await full.count(),1);
-  for (const name of choices) await choose(name);
-  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[...minutes.map(count=>({minutes:count})),{song:true}]);
+  await choose('Stop when this song ends');
+  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{song:true}]);
   const color = ()=>sleep.evaluate(el=>getComputedStyle(el).color);
   const off = await color();
   await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:14.5*60000}));
   assert.notEqual(await color(),off,'A running timer should be visible');
   await sleep.tap();
   assert.equal(await status(),'Music stops in 15 min');
+  for (const [left,words] of [[60,'1 h'],[78.5,'1 h 19 min'],[1440,'24 h']]) {
+    await sleep.tap();
+    await page.evaluate(left=>window.phoneMessage({type:'sleepTimer',song:false,left:left*60000}),left);
+    await sleep.tap();
+    assert.equal(await status(),'Music stops in ' + words);
+  }
   if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({path:'phone-screens/sleep-on.png'}); }
   await sleep.tap();
   await choose('Turn off timer');
@@ -1708,9 +1775,11 @@ async function testFadeAndLanguage(browser) {
   assert.deepEqual(await page.evaluate(()=>window.languages),['pt-PT'],'The language of Spotify was not reported once');
   await page.evaluate(()=>{ document.documentElement.lang = 'de'; });
   await page.waitForFunction(()=>window.languages.at(-1) === 'de');
-  const {languages,page:texts} = require('../app/src/main/assets/languages.json');
-  for (const [index,language] of languages.entries()) {
-    const words = Object.fromEntries(Object.entries(texts).map(([english,translated])=>[english,translated[index]]));
+  const folder = path.join(__dirname,'../app/src/main/assets/languages');
+  for (const file of fs.readdirSync(folder)) {
+    const language = file.replace('.json',''), words = JSON.parse(fs.readFileSync(path.join(folder,file),'utf8')).page;
+    // The smallest phones too.
+    await page.setViewportSize({width:320,height:568});
     await page.evaluate(texts=>window.phoneMessage({type:'texts',texts}),words);
     await page.getByRole('button',{name:words['Open Now Playing'],exact:true}).tap();
     await playerSettled(page);
@@ -1724,8 +1793,9 @@ async function testFadeAndLanguage(browser) {
     // Longer words must fit too.
     const cut = await menu.evaluate(menu=>[menu,...menu.querySelectorAll('*')].filter(el=>!el.closest('svg') && el.scrollWidth > el.clientWidth+1 && getComputedStyle(el).display !== 'inline').map(el=>el.textContent));
     assert.deepEqual(cut,[],'Words are cut off in ' + language);
+    assert.equal(await menu.evaluate(menu=>getComputedStyle(menu).direction),/^(ar|he)$/.test(language) ? 'rtl' : 'ltr');
     const sheet = await menu.boundingBox();
-    assert.ok(sheet.x >= 0 && sheet.x+sheet.width <= 360 && sheet.y >= 0 && sheet.y+sheet.height <= 640,'The sleep menu leaves the screen in ' + language);
+    assert.ok(sheet.x >= 0 && sheet.x+sheet.width <= 320 && sheet.y >= 0 && sheet.y+sheet.height <= 568,'The sleep menu leaves the screen in ' + language);
     if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({path:`phone-screens/sleep-${language}.png`}); }
     await page.getByRole('menuitem',{name:words['Turn off timer'],exact:true}).tap();
     await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:0}));
@@ -1738,6 +1808,32 @@ async function testFadeAndLanguage(browser) {
   }
   await page.close();
   console.log('PASS: the sleep timer fade and the return to each own volume, and OnlyFy in the language of Spotify.');
+}
+
+// Spotify colours the strip behind All, Music, Podcasts like a cover while the home page scrolls.
+async function testHomeStrip(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const strip = `<div class="new-name" style="position:sticky;top:0;z-index:1;padding-top:8px"><div class="other-name tint" style="--background-base:rgb(72, 40, 88);opacity:.6;position:absolute;inset:0"></div><div class="contentSpacing"><button>All</button><button>Music</button></div></div>
+    <div class="card"><div class="art" style="--background-base:rgb(1, 2, 3);height:20px"></div><span>Card</span></div>`;
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:fixture.replace(/(<div data-testid="home-page"[^>]*>)/,'$1' + strip)}));
+  await page.goto('https://open.spotify.com/');
+  // As Spotify's own style sheet does it.
+  await page.addStyleTag({content:'.tint,.art{background-color:var(--background-base)}.tint:after{content:"";position:absolute;inset:0;background:#0009}'});
+  const look = ()=>page.locator('.tint').evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el,'::after').content]);
+  assert.deepEqual(await look(),['rgb(72, 40, 88)','""']);
+  await page.addStyleTag({content:'.tint{transition:background 1s}'});
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.evaluate(()=>{ window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}}}; });
+  await page.addScriptTag({path:dir+'spotify-labels.js'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout'));
+  for (const color of ['rgb(72, 40, 88)','rgb(200, 30, 30)']) {
+    await page.locator('.tint').evaluate((el,color)=>el.style.setProperty('--background-base',color),color);
+    assert.deepEqual(await look(),['rgb(18, 18, 18)','none'],'The strip of the home page changed its colour');
+  }
+  assert.equal(await page.locator('.art').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(1, 2, 3)','A cover on the home page lost its colour');
+  await page.close();
+  console.log('PASS: the strip at the top of the home page keeps its colour.');
 }
 
 async function testMenuAnimation(browser) {
@@ -2368,5 +2464,5 @@ async function testSpotifyLanguages(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await test(browser); } finally { await browser.close(); }
+  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
 })();

@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Låten, med spela och nästa</string>
+    <string name="widget_large">Ett större omslag, med föregående, spela och nästa</string>
+    <string name="widget_cover">Låtens omslag, med spela</string>
+    <string name="widget_buttons">Föregående, spela och nästa</string>
+    <string name="widget_button">En rund spelknapp</string>
+</resources>

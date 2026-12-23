@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Bài hát, có nút phát và tiếp theo</string>
+    <string name="widget_large">Ảnh bìa lớn hơn, có nút trước, phát và tiếp theo</string>
+    <string name="widget_cover">Ảnh bìa bài hát, có nút phát</string>
+    <string name="widget_buttons">Trước, phát và tiếp theo</string>
+    <string name="widget_button">Một nút phát hình tròn</string>
+</resources>

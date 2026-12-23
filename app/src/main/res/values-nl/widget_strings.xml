@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Het nummer, met afspelen en volgende</string>
+    <string name="widget_large">Een grotere hoes, met vorige, afspelen en volgende</string>
+    <string name="widget_cover">De hoes van het nummer, met afspelen</string>
+    <string name="widget_buttons">Vorige, afspelen en volgende</string>
+    <string name="widget_button">Eén ronde afspeelknop</string>
+</resources>

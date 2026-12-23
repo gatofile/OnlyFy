@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Utwór z przyciskami odtwarzania i następnego</string>
+    <string name="widget_large">Większa okładka z poprzednim, odtwarzaniem i następnym</string>
+    <string name="widget_cover">Okładka utworu z przyciskiem odtwarzania</string>
+    <string name="widget_buttons">Poprzedni, odtwórz i następny</string>
+    <string name="widget_button">Jeden okrągły przycisk odtwarzania</string>
+</resources>

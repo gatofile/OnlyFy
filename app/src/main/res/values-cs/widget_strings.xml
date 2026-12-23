@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Skladba s tlačítky přehrát a další</string>
+    <string name="widget_large">Větší obal s předchozí, přehrát a další</string>
+    <string name="widget_cover">Obal skladby s tlačítkem přehrát</string>
+    <string name="widget_buttons">Předchozí, přehrát a další</string>
+    <string name="widget_button">Jedno kulaté tlačítko přehrávání</string>
+</resources>

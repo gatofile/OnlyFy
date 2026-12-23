@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">الأغنية، مع زري التشغيل والتالي</string>
+    <string name="widget_large">غلاف أكبر، مع أزرار السابق والتشغيل والتالي</string>
+    <string name="widget_cover">غلاف الأغنية، مع زر التشغيل</string>
+    <string name="widget_buttons">السابق والتشغيل والتالي</string>
+    <string name="widget_button">زر تشغيل دائري واحد</string>
+</resources>

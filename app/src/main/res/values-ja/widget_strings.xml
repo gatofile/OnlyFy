@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">曲と、再生・次へのボタン</string>
+    <string name="widget_large">大きなカバーと、前へ・再生・次へのボタン</string>
+    <string name="widget_cover">曲のカバーと再生ボタン</string>
+    <string name="widget_buttons">前へ、再生、次へ</string>
+    <string name="widget_button">丸い再生ボタン1つ</string>
+</resources>

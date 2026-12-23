@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Lagu, dengan putar dan berikutnya</string>
+    <string name="widget_large">Sampul lebih besar, dengan sebelumnya, putar, dan berikutnya</string>
+    <string name="widget_cover">Sampul lagu, dengan putar</string>
+    <string name="widget_buttons">Sebelumnya, putar, dan berikutnya</string>
+    <string name="widget_button">Satu tombol putar bulat</string>
+</resources>

@@ -1,20 +1,28 @@
 // Every text of the app must have its translations, with the same places for numbers and names.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname,'..'), main = path.join(root,'app/src/main');
-const {languages,page,app} = JSON.parse(fs.readFileSync(path.join(main,'assets/languages.json'),'utf8'));
+const folder = path.join(main,'assets/languages');
+const languages = fs.readdirSync(folder).map(name=>name.replace('.json','')).sort();
+const texts = Object.fromEntries(languages.map(language=>[language,JSON.parse(fs.readFileSync(path.join(folder,language+'.json'),'utf8'))]));
+const {page,app} = texts.es;
 const read = file=>fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
 const text = literal=>{ try { return JSON.parse(literal.replace(/\\'/g,"'").replace(/\\0/g,'\\u0000')); } catch (_) { return literal; } };
 const LITERAL = /"(?:[^"\\\n]|\\.)*"/g;
 
-assert.deepEqual(languages,['es','pt','fr','de','it']);
+// Every language that Spotify has.
+const wanted = 'ar cs da de el en es es-419 fi fil fr he hi hu id it ja ko nb nl pl pt pt-BR ro ru sv th tr uk vi zh-CN zh-TW'.split(' ');
+assert.deepEqual(languages,wanted.filter(language=>language !== 'en'));
+const list = name=>[...read(path.join(main,'java/app/onlyfy/Texts.java')).match(new RegExp(name + ' = List\\.of\\(([^)]*(?:\\)[^;][^)]*)*)\\);'))[1].matchAll(/"([^"]+)"/g)].map(match=>match[1]);
+assert.deepEqual(list('CODES').sort(),wanted);
+assert.equal(new Set(list('NAMES')).size,wanted.length);
 const places = value=>(value.match(/%(?:\d+\$)?[sd]/g) || []).sort();
-for (const [part,texts] of Object.entries({page,app})) for (const [english,translated] of Object.entries(texts)) {
-  assert.equal(translated.length,languages.length,`${part}: "${english}" lacks a language`);
-  translated.forEach((value,i)=>{
-    assert.ok(value.trim(),`${part}: "${english}" is empty in ${languages[i]}`);
-    assert.deepEqual(places(value),places(english),`${part}: "${english}" lost a number or name in ${languages[i]}`);
-    assert.equal(value.split('\n\n').length,english.split('\n\n').length,`${part}: "${english}" lost a paragraph in ${languages[i]}`);
-  });
+for (const [language,parts] of Object.entries(texts)) for (const [part,expected] of Object.entries({page,app})) {
+  assert.deepEqual(Object.keys(parts[part]).sort(),Object.keys(expected).sort(),`${language} lacks texts`);
+  for (const [english,value] of Object.entries(parts[part])) {
+    assert.ok(value.trim(),`${part}: "${english}" is empty in ${language}`);
+    assert.deepEqual(places(value),places(english),`${part}: "${english}" lost a number or name in ${language}`);
+    assert.equal(value.split('\n\n').length,english.split('\n\n').length,`${part}: "${english}" lost a paragraph in ${language}`);
+  }
 }
 
 // The arguments of a call, up to its closing bracket.
@@ -49,7 +57,7 @@ for (const file of fs.readdirSync(java)) {
   for (const [,literal] of source.matchAll(/\bnew OnlyFyDialog\.Builder\([^)]*\)\s*\.setTitle\(("(?:[^"\\\n]|\\.)*")/g)) used.add(text(literal));
 }
 assert.ok(used.size > 100,'The texts of the app were not found: ' + used.size);
-const missing = [...used].filter(value=>!NOT_TEXT.test(value) && !(value in app));
+const missing = [...used].filter(value=>!NOT_TEXT.test(value) && !(value in app) && !(value in page));
 assert.deepEqual(missing,[],'Texts without translations');
 const strings = Object.fromEntries([...read(path.join(main,'res/values/update_strings.xml')).matchAll(/<string name="(\w+)"[^>]*>([\s\S]*?)<\/string>/g)]
   .map(([,name,value])=>[name,value.replace(/\\'/g,"'").replace(/\\n/g,'\n').replace(/&amp;/g,'&').replace(/^"|"$/g,'')]));
@@ -58,7 +66,7 @@ for (const [name,value] of Object.entries(strings)) { literals.add(value); if (v
 const script = read(path.join(main,'assets/appearance/mobile-layout.js'));
 const named = [...calls(script,'tr('),...calls(script,'nameControl(')].flatMap(args=>(args.match(LITERAL) || []).map(text));
 assert.ok(named.length > 15,'The texts of the page were not found');
-assert.deepEqual(named.filter(value=>/[A-Z%]|^(?:min|hour)$/.test(value) && !(value in page)),[],'Page texts without translations');
+assert.deepEqual(named.filter(value=>/[A-Z%]/.test(value) && !(value in page)),[],'Page texts without translations');
 const inScript = new Set((script.match(LITERAL) || []).map(text));
 const other = ['car-background.js','car-browser.js','car-catalog.js','car-player.js'].map(name=>path.join(main,'assets/appearance',name)).map(read).join('\n');
 assert.deepEqual(Object.keys(page).filter(value=>!inScript.has(value)),[],'Translations of page texts that no longer exist');
@@ -68,5 +76,6 @@ assert.deepEqual(Object.keys(app).filter(value=>!literals.has(value) && !other.i
 const names = file=>[...read(file).matchAll(/<string name="(\w+)"/g)].map(match=>match[1]).sort();
 const spanish = names(path.join(main,'res/values-es/widget_strings.xml'));
 assert.ok(spanish.length);
-for (const language of languages) assert.deepEqual(names(path.join(main,`res/values-${language}/widget_strings.xml`)),spanish);
+const folders = {'es-419':'b+es+419',he:'iw',id:'in','pt-BR':'pt-rBR','zh-CN':'zh-rCN','zh-TW':'zh-rTW'};
+for (const language of languages) assert.deepEqual(names(path.join(main,`res/values-${folders[language] || language}/widget_strings.xml`)),spanish);
 console.log(`PASS: ${Object.keys(app).length+Object.keys(page).length} texts in ${languages.length} languages, none missing.`);

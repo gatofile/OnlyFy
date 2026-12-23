@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">歌曲，附播放和下一首按鈕</string>
+    <string name="widget_large">更大的封面，附上一首、播放和下一首按鈕</string>
+    <string name="widget_cover">歌曲封面，附播放按鈕</string>
+    <string name="widget_buttons">上一首、播放和下一首</string>
+    <string name="widget_button">一個圓形播放按鈕</string>
+</resources>

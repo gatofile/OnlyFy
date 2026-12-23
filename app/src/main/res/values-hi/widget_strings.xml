@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">गाना, चलाएँ और अगला के साथ</string>
+    <string name="widget_large">बड़ा कवर, पिछला, चलाएँ और अगला के साथ</string>
+    <string name="widget_cover">गाने का कवर, चलाएँ के साथ</string>
+    <string name="widget_buttons">पिछला, चलाएँ और अगला</string>
+    <string name="widget_button">एक गोल चलाएँ बटन</string>
+</resources>

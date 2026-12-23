@@ -329,9 +329,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             runOnMainSync(() -> { dialog[0].dismiss(); dialog[0] = activity.languageSettings(); });
             waitForIdleSync();
             var list = dialog[0].getListView();
-            check(list.getCount() == 7 && list.getCheckedItemPosition() == 0, "Wrong language choices");
+            check(list.getCount() == 33 && list.getCheckedItemPosition() == 0, "Wrong language choices");
             int german = Texts.NAMES.indexOf("Deutsch") + 1;
-            runOnMainSync(() -> list.performItemClick(list.getChildAt(german), german, german));
+            runOnMainSync(() -> list.performItemClick(list.getAdapter().getView(german, null, list), german, german));
             waitForIdleSync();
             check("de".equals(Texts.chosen(activity)) && "Abbrechen".equals(Texts.t("Cancel")), "German was not chosen");
             // A choice wins over Spotify; an unknown language is English.
@@ -340,10 +340,23 @@ public final class SmokeInstrumentation extends Instrumentation {
                 Texts.choose(app, Texts.SAME_AS_SPOTIFY);
                 check("fr".equals(Texts.code()), "Going back to Spotify's language failed");
                 Texts.spotifyUses(app, "ja");
+                check("ja".equals(Texts.code()) && "キャンセル".equals(Texts.t("Cancel")), "OnlyFy did not follow Spotify into Japanese");
+                Texts.spotifyUses(app, "eo");
                 check("en".equals(Texts.code()) && "Cancel".equals(Texts.t("Cancel")), "An unknown language should be English");
                 check(!Texts.spotifyUses(app, "<b>"), "A wrong language was accepted");
             });
-            for (String language : Texts.CODES) {
+            String[][] tags = {{"es", "es"}, {"es-ES", "es"}, {"es-419", "es-419"}, {"es-MX", "es-419"}, {"pt", "pt"}, {"pt-PT", "pt"}, {"pt-BR", "pt-BR"},
+                {"zh-CN", "zh-CN"}, {"zh-Hans-HK", "zh-CN"}, {"zh-TW", "zh-TW"}, {"zh-Hant-HK", "zh-TW"}, {"iw-IL", "he"}, {"in-ID", "id"},
+                {"no", "nb"}, {"nn-NO", "nb"}, {"tl", "fil"}, {"fil-PH", "fil"}, {"de_AT", "de"}, {"en-GB", "en"}, {"eo", "en"}};
+            for (String[] tag : tags) check(tag[1].equals(Texts.match(tag[0])), tag[0] + " became " + Texts.match(tag[0]));
+            for (String language : Texts.CODES) runOnMainSync(() -> {
+                check(language.equals(Texts.match(language)), language + " cannot be chosen");
+                Texts.choose(app, language);
+                check(language.equals(Texts.code()) && (language.equals("en") || !"Cancel".equals(Texts.t("Cancel"))), language + " was not read");
+                check(Texts.duration(79).contains("19") && !Texts.duration(60).contains("0") && !Texts.duration(1440).contains(" 0"), "Wrong time in " + language);
+            });
+            // Long words, other scripts and both directions.
+            for (String language : java.util.List.of("en", "pt", "de", "el", "hu", "ar", "th", "ja")) {
                 runOnMainSync(() -> { Texts.choose(app, language); app.languageChanged(); });
                 checkSettled("More settings " + language, activity::settings);
                 checkSettled("OnlyFy settings " + language, () -> activity.showOnlyFySettings(true, mobile -> {}));
@@ -1022,8 +1035,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> { app.sleepTimer.start(1_500L); app.sleepTimer.cancel(); });
         SystemClock.sleep(2_500L);
         check(app.playing && app.sleepTimer.volume() == 1, "A sleep timer that was turned off paused the music or kept it quiet");
-        for (int minutes=0; minutes<=70; minutes++)
-            check(SleepTimer.offered(minutes) == (minutes > 0 && minutes <= 60 && minutes % 5 == 0), "Wrong sleep timer choice " + minutes);
+        for (int minutes=-1; minutes<=1500; minutes++)
+            check(SleepTimer.offered(minutes) == (minutes > 0 && minutes <= 1440), "Wrong sleep timer choice " + minutes);
         // The widget's own buttons, pressed as the home screen does.
         for (int press=0; press<2; press++) {
             boolean playing = app.playing;
