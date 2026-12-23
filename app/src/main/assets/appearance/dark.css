@@ -682,10 +682,10 @@ html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-on
   grid-column: auto;
   flex-direction: column;
   gap: 0;
-  min-height: 76px !important;
-  padding: 8px 4px !important;
+  min-height: 60px !important;
+  padding: 6px 4px !important;
 }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="number"] { font-size: 24px; font-weight: 700; line-height: 1.15; }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="number"] { font-size: 21px; font-weight: 700; line-height: 1.15; }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="unit"] { color: #aeb9c4; font-size: 13px; }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="song"] svg { color: #6fd0f7; }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="song"][data-onlyfy-active] { border-color: #00aff0; background: #17303c; }

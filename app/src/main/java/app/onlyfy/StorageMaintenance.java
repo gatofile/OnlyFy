@@ -27,16 +27,16 @@ final class StorageMaintenance {
             clear(app, prefs, null);
     }
     static void manual(FyApp app, Activity activity) {
-        if (app.playing) { Toast.makeText(activity, "Pause music before clearing cache.", Toast.LENGTH_SHORT).show(); return; }
+        if (app.playing) { Toast.makeText(activity, Texts.t("Pause music before clearing cache."), Toast.LENGTH_SHORT).show(); return; }
         if (app.runtime != null) clear(app, app.getSharedPreferences("storage-maintenance", Context.MODE_PRIVATE), activity);
     }
     private static void clear(FyApp app, SharedPreferences prefs, Activity activity) {
         app.runtime.getStorageController().clearData(StorageController.ClearFlags.NETWORK_CACHE |
                 StorageController.ClearFlags.IMAGE_CACHE).accept(ignored -> {
             prefs.edit().putLong("cache-cleaned", System.currentTimeMillis()).apply();
-            if (activity != null) activity.runOnUiThread(() -> Toast.makeText(activity, "Browser cache cleared. Your account and settings are kept.", Toast.LENGTH_LONG).show());
+            if (activity != null) activity.runOnUiThread(() -> Toast.makeText(activity, Texts.t("Browser cache cleared. Your account and settings are kept."), Toast.LENGTH_LONG).show());
         }, error -> {
-            if (activity != null) activity.runOnUiThread(() -> Toast.makeText(activity, "Could not clear cache. Try again later.", Toast.LENGTH_SHORT).show());
+            if (activity != null) activity.runOnUiThread(() -> Toast.makeText(activity, Texts.t("Could not clear cache. Try again later."), Toast.LENGTH_SHORT).show());
         });
     }
 }

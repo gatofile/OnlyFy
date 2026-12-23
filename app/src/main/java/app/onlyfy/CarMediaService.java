@@ -110,8 +110,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             items.add(tab("home", "Home", R.drawable.ic_car_home));
             items.add(tab("library", "Library", R.drawable.ic_car_library));
             items.add(tab("search", "Search", R.drawable.ic_car_search));
-            items.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+"queue","Queue","",false));
-            if(!PlaybackService.hasTrack())items.add(new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(CURRENT).setTitle("Play music").build(),MediaBrowser.MediaItem.FLAG_PLAYABLE));
+            items.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+"queue",Texts.t("Queue"),"",false));
+            if(!PlaybackService.hasTrack())items.add(new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(CURRENT).setTitle(Texts.t("Play music")).build(),MediaBrowser.MediaItem.FLAG_PLAYABLE));
             result.sendResult(compat(items)); return;
         }
         String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
@@ -135,10 +135,10 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     private List<MediaBrowser.MediaItem> displayRows(String parent,List<MediaBrowser.MediaItem> items) {
         if(!items.isEmpty())return items.subList(0,Math.min(items.size(),320));
-        String title=loading.contains(parent)?"Still loading — refresh":
-            failed.contains(parent)?"Tap to retry":"No music found — refresh";
+        String title=Texts.t(loading.contains(parent)?"Still loading — refresh":
+            failed.contains(parent)?"Tap to retry":"No music found — refresh");
         return Collections.singletonList(CarBrowseBridge.item(RETRY+parent,title,
-            failed.contains(parent)?"Check connection or sign in on phone":"",false));
+            failed.contains(parent)?Texts.t("Check connection or sign in on phone"):"",false));
     }
 
     private static String browseTarget(String parent) {
@@ -209,7 +209,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             JSONObject next=ok?response.optJSONObject("nextCursor"):null;
             if(next!=null&&CarBrowseBridge.isLibraryList(target)&&!next.toString().equals(String.valueOf(cursor))){
                 String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
-                entries.add(CarBrowseBridge.item(id,"More library items","",false));
+                entries.add(CarBrowseBridge.item(id,Texts.t("More library items"),"",false));
             }
             List<MediaBrowser.MediaItem> items=displayRows(parent,entries);
             finishReplies(parent,items);
@@ -245,12 +245,13 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             result.sendResult(compat(app.carBrowse.knownItem(itemId))); return;
         }
         MediaDescription.Builder item = new MediaDescription.Builder()
-            .setMediaId(CURRENT).setTitle(PlaybackService.hasTrack()?app.title:"Play music").setSubtitle(PlaybackService.hasTrack()?app.artist:"Start OnlyFy");
+            .setMediaId(CURRENT).setTitle(PlaybackService.hasTrack()?app.title:Texts.t("Play music")).setSubtitle(PlaybackService.hasTrack()?app.artist:Texts.t("Start OnlyFy"));
         if (app.artwork != null) item.setIconBitmap(app.artwork);
         result.sendResult(compat(new MediaBrowser.MediaItem(item.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE)));
     }
 
     private MediaBrowser.MediaItem tab(String id,String title,int icon) {
+        title=Texts.t(title);
         android.graphics.drawable.Drawable drawable=getDrawable(icon);
         android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(96,96,android.graphics.Bitmap.Config.ARGB_8888);
         if(drawable!=null) {

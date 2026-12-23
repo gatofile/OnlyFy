@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Il brano, con riproduci e successivo</string>
+    <string name="widget_large">Copertina più grande, con precedente, riproduci e successivo</string>
+    <string name="widget_cover">La copertina del brano, con riproduci</string>
+    <string name="widget_buttons">Precedente, riproduci e successivo</string>
+    <string name="widget_button">Un pulsante rotondo per riprodurre</string>
+</resources>

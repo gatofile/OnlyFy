@@ -39,7 +39,7 @@ final class SettingsList {
     void group(String name) {
         if (name != null) {
             TextView label = new TextView(activity);
-            label.setText(name);
+            label.setText(Texts.t(name));
             label.setTextColor(ICON);
             label.setTextSize(13);
             label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -78,7 +78,7 @@ final class SettingsList {
         Switch toggle = new Switch(activity);
         toggle.setTag(tag);
         toggle.setChecked(checked);
-        toggle.setContentDescription(title);
+        toggle.setContentDescription(Texts.t(title));
         toggle.setMinHeight(dp(48));
         ColorStateList thumb = new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
             new int[]{ACCENT, 0xffb0b7c0});
@@ -123,13 +123,13 @@ final class SettingsList {
         LinearLayout words = new LinearLayout(activity);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView name = new TextView(activity);
-        name.setText(title);
+        name.setText(Texts.t(title));
         name.setTextColor(Color.WHITE);
         name.setTextSize(16);
         words.addView(name);
         if (summary != null) {
             TextView more = new TextView(activity);
-            more.setText(summary);
+            more.setText(Texts.t(summary));
             more.setTextColor(MUTED);
             more.setTextSize(13);
             words.addView(more);

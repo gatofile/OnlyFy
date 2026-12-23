@@ -2,6 +2,7 @@ package app.onlyfy;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -70,10 +71,14 @@ final class OnlyFyDialog {
     static final class Builder extends AlertDialog.Builder {
         private CharSequence heading, subheading;
         Builder(Context context) { super(context,android.R.style.Theme_Material_Dialog_Alert); }
-        @Override public Builder setTitle(CharSequence title) { heading=title; return this; }
+        @Override public Builder setTitle(CharSequence title) { heading=Texts.t(title); return this; }
+        @Override public Builder setMessage(CharSequence message) { super.setMessage(Texts.t(message)); return this; }
+        @Override public Builder setPositiveButton(CharSequence text, DialogInterface.OnClickListener action) { super.setPositiveButton(Texts.t(text),action); return this; }
+        @Override public Builder setNegativeButton(CharSequence text, DialogInterface.OnClickListener action) { super.setNegativeButton(Texts.t(text),action); return this; }
+        @Override public Builder setNeutralButton(CharSequence text, DialogInterface.OnClickListener action) { super.setNeutralButton(Texts.t(text),action); return this; }
         @Override public Builder setTitle(int title) { return setTitle(getContext().getText(title)); }
         /** A small second line; puts the logo beside the title to leave more room for the content. */
-        Builder setSubtitle(CharSequence text) { subheading=text; return this; }
+        Builder setSubtitle(CharSequence text) { subheading=Texts.t(text); return this; }
         @Override public AlertDialog create() {
             if (heading != null && heading.length()>0) {
                 Context c=getContext();

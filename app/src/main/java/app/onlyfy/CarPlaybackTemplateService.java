@@ -54,7 +54,15 @@ public final class CarPlaybackTemplateService extends CarAppService {
     }
 
     @Override @NonNull public Session onCreateSession(@NonNull SessionInfo info) {
-        return new CarSession();
+        CarSession started = new CarSession();
+        latest = new java.lang.ref.WeakReference<>(started);
+        return started;
+    }
+
+    private static java.lang.ref.WeakReference<CarSession> latest = new java.lang.ref.WeakReference<>(null);
+    static void languageChanged() {
+        CarSession session = latest.get();
+        if (session != null && !session.closed && session.app != null) session.changed();
     }
 
     private static final class CarSession extends Session {
@@ -191,7 +199,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             // Publish the current state and bind the token to this host before it requests the template.
             PlaybackService.refresh();
             if (registerNativePlayback()) manager.push(new PlayerScreen(this));
-            else androidx.car.app.CarToast.makeText(getCarContext(),"Playback screen unavailable. Try again.",androidx.car.app.CarToast.LENGTH_SHORT).show();
+            else androidx.car.app.CarToast.makeText(getCarContext(),Texts.t("Playback screen unavailable. Try again."),androidx.car.app.CarToast.LENGTH_SHORT).show();
         }
         void loadArtwork(List<MediaBrowser.MediaItem> items) {
             if(closed)return;
@@ -417,7 +425,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                         };
                     }
                     if (message != null)
-                        androidx.car.app.CarToast.makeText(getCarContext(),message,androidx.car.app.CarToast.LENGTH_SHORT).show();
+                        androidx.car.app.CarToast.makeText(getCarContext(),Texts.t(message),androidx.car.app.CarToast.LENGTH_SHORT).show();
                 }
             }));
         }
@@ -462,7 +470,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                         return;
                     }
                 }
-                if(visible&&requestedPage>=0&&!ok)androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more tracks",androidx.car.app.CarToast.LENGTH_SHORT).show();
+                if(visible&&requestedPage>=0&&!ok)androidx.car.app.CarToast.makeText(getCarContext(),Texts.t("Could not load more tracks"),androidx.car.app.CarToast.LENGTH_SHORT).show();
                 requestedPage=-1;
                 refreshCatalog();
             }));
@@ -497,7 +505,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     goToPage(preparedPage);
                     loadMoreFailed=stopped;
                 }else if(loadMoreFailed)
-                    androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more songs",androidx.car.app.CarToast.LENGTH_SHORT).show();
+                    androidx.car.app.CarToast.makeText(getCarContext(),Texts.t("Could not load more songs"),androidx.car.app.CarToast.LENGTH_SHORT).show();
             }
             pageBack.setEnabled(hasPreviousPage());
             // The loading screen already returned the list to its top.
@@ -633,7 +641,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     if(destroyed||session.closed||generation!=token)return;
                     playPending=false;invalidate();
                     if(response!=null&&response.optBoolean("ok"))session.player();
-                    else androidx.car.app.CarToast.makeText(getCarContext(),"Could not play song",androidx.car.app.CarToast.LENGTH_SHORT).show();
+                    else androidx.car.app.CarToast.makeText(getCarContext(),Texts.t("Could not play song"),androidx.car.app.CarToast.LENGTH_SHORT).show();
                 }));
             } else if(depth<3 && item.getMediaId().startsWith(CarBrowseBridge.PREFIX)) {
                 CatalogScreen detail=new CatalogScreen(session,item.getMediaId().substring(CarBrowseBridge.PREFIX.length()),
@@ -662,14 +670,14 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 String kind=href.startsWith("/album/")||href.startsWith("/onlyfy-local/album/")?"Album":
                     href.startsWith("/artist/")||href.startsWith("/onlyfy-local/artist/")?"Artist":
                     href.startsWith("/playlist/")||href.startsWith("/onlyfy-local/playlist/")?"Playlist":"Song";
-                row.addText(kind);
+                row.addText(Texts.t(kind));
             }
             if(!text(d.getSubtitle()).isEmpty())row.addText(text(d.getSubtitle()));
             if((!isArtistPage()||artistReady) && (item.isPlayable() || depth<3))row.setOnClickListener(()->choose(item));
             return row.build();
         }
         Row button(String name,int res,Runnable callback) {
-            return new Row.Builder().setTitle(name).setImage(icon(getCarContext(),res))
+            return new Row.Builder().setTitle(Texts.t(name)).setImage(icon(getCarContext(),res))
                 .setOnClickListener(callback::run).build();
         }
         int limit(int type,int cap) {
@@ -755,7 +763,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 }
                 if(!tabs)section.setTitle(title);
                 if(artistPending){
-                    if (loading) section.addItem(new Row.Builder().setTitle("Opening artist…").build());
+                    if (loading) section.addItem(new Row.Builder().setTitle(Texts.t("Opening artist…")).build());
                     else section.addItem(button("Retry artist",R.drawable.ic_car_library,()->{lateRefreshes=0;load();invalidate();}));
                 }
                 if(listControls){
@@ -839,8 +847,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 }
             }
             if(display.isEmpty() && !listControls && nextCursor==null) {
-                Row.Builder status=new Row.Builder().setTitle(failed?"Could not load music":"No music found");
-                if(failed)status.addText(!tabs?"Page or song list did not finish loading. Tap to retry.":"library".equals(target)?"Could not read the library. Tap to retry.":"Check your connection and sign in on your phone");
+                Row.Builder status=new Row.Builder().setTitle(Texts.t(failed?"Could not load music":"No music found"));
+                if(failed)status.addText(Texts.t(!tabs?"Page or song list did not finish loading. Tap to retry.":"library".equals(target)?"Could not read the library. Tap to retry.":"Check your connection and sign in on your phone"));
                 status.setOnClickListener(()->{loaded=false;load();invalidate();});
                 b.addSection(new RowSection.Builder().addItem(status.build()).build());
             }
@@ -852,10 +860,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 @Override public void onSearchTextChanged(@NonNull String value){
                     if(value.isEmpty()&&!query.isEmpty())submit("");
                 }
-            }).setSearchHint("Songs, artists, albums").setInitialSearchText(query).setShowKeyboardByDefault(reopenSearchKeyboard);
+            }).setSearchHint(Texts.t("Songs, artists, albums")).setInitialSearchText(query).setShowKeyboardByDefault(reopenSearchKeyboard);
             ActionStrip.Builder actions=new ActionStrip.Builder();
             if(!query.isEmpty())
-                actions.addAction(new Action.Builder().setTitle("Clear").setOnClickListener(this::clearSearch).build());
+                actions.addAction(new Action.Builder().setTitle(Texts.t("Clear")).setOnClickListener(this::clearSearch).build());
             if(session.controller!=null)
                 actions.addAction(new Action.Builder().setIcon(icon(getCarContext(),R.drawable.ic_car_now_playing))
                     .setOnClickListener(session::player).build());
@@ -872,10 +880,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(start<end&&visible&&items==results)session.loadArtwork(results.subList(start,end));
             });
             if(!query.isEmpty()&&items.isEmpty()&&session.controller!=null)
-                list.addItem(new Row.Builder().setTitle(failed?"Search failed — submit again":"No results").build());
+                list.addItem(new Row.Builder().setTitle(Texts.t(failed?"Search failed — submit again":"No results")).build());
             return b.setItemList(list.build()).build();
         }
-        Tab tab(String id,String label,int res){return new Tab.Builder().setContentId(id).setTitle(label).setIcon(icon(getCarContext(),res)).build();}
+        Tab tab(String id,String label,int res){return new Tab.Builder().setContentId(id).setTitle(Texts.t(label)).setIcon(icon(getCarContext(),res)).build();}
         Template withTabs(Template content) {
             return new TabTemplate.Builder(new TabTemplate.TabCallback(){
                 @Override public void onTabSelected(@NonNull String id){
@@ -917,16 +925,16 @@ public final class CarPlaybackTemplateService extends CarAppService {
     // actions for the lower playback controls, not duplicate header toggles.
     static MediaPlaybackTemplate playbackTemplate(){
         return new MediaPlaybackTemplate.Builder().setHeader(new Header.Builder()
-            .setTitle("Now playing").setStartHeaderAction(Action.BACK).build()).build();
+            .setTitle(Texts.t("Now playing")).setStartHeaderAction(Action.BACK).build()).build();
     }
     private static final class PlayerScreen extends Screen {
         final CarSession session;
         PlayerScreen(CarSession session){super(session.getCarContext());this.session=session;}
         @Override @NonNull public Template onGetTemplate() {
             if(session.controller==null){
-                if(session.failed)return new MessageTemplate.Builder("Could not connect to playback")
+                if(session.failed)return new MessageTemplate.Builder(Texts.t("Could not connect to playback"))
                     .setHeader(new Header.Builder().setTitle("OnlyFy").setStartHeaderAction(Action.BACK).build())
-                    .addAction(new Action.Builder().setTitle("Retry").setOnClickListener(()->{session.connect();invalidate();}).build()).build();
+                    .addAction(new Action.Builder().setTitle(Texts.t("Retry")).setOnClickListener(()->{session.connect();invalidate();}).build()).build();
                 return new PaneTemplate.Builder(new Pane.Builder().setLoading(true).build())
                     .setHeader(new Header.Builder().setTitle("OnlyFy").setStartHeaderAction(Action.BACK).build()).build();
             }

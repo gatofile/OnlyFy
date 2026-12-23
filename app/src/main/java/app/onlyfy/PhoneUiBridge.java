@@ -32,9 +32,11 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         menuOpen = false;
         incoming.setDelegate(this);
         updateSurface();
+        sendTexts();
         sendLayout();
         sendAnimations();
         sendSleepTimer();
+        if (app.sleepTimer.volume() < 1) sendVolume();
         if (pendingResume != null && android.os.SystemClock.elapsedRealtime() < resumeDeadline) {
             try {
                 incoming.postMessage(pendingResume);
@@ -50,10 +52,16 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
             JSONObject state = (JSONObject)message;
             if (state.optBoolean("homeOpened")) {
                 homeRequested = false;
+                MainActivity phone = app.activity.get();
+                if (phone != null) phone.homeOpened();
                 return;
             }
             if (state.has("pong")) {
                 lastPong = state.optInt("pong");
+                return;
+            }
+            if (state.has("language")) {
+                if (Texts.spotifyUses(app, state.optString("language"))) app.languageChanged();
                 return;
             }
             JSONObject sleep = state.optJSONObject("sleepTimer");
@@ -137,6 +145,16 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         }
     }
 
+    /** Sent to every page that connects, and again when the language changes. */
+    void sendTexts() {
+        if (port == null) return;
+        try {
+            port.postMessage(new JSONObject().put("type", "texts").put("texts", Texts.page()));
+        } catch (JSONException | RuntimeException ignored) {
+            // The next page that connects gets them.
+        }
+    }
+
     /** Sent to every page that connects, and again when the switch changes. */
     void sendAnimations() {
         if (port == null) return;
@@ -152,15 +170,25 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         String message;
         if (wanted.optBoolean("song")) {
             app.sleepTimer.startEndOfSong();
-            message = "Music will stop when this song ends";
-        } else if (minutes == 15 || minutes == 30 || minutes == 45 || minutes == 60) {
+            message = Texts.t("Music will stop when this song ends");
+        } else if (SleepTimer.offered(minutes)) {
             app.sleepTimer.startMinutes(minutes);
-            message = "Music will stop in " + (minutes == 60 ? "1 hour" : minutes + " minutes");
+            message = minutes == 60 ? Texts.t("Music will stop in 1 hour") : Texts.t("Music will stop in %s minutes", minutes);
         } else {
             app.sleepTimer.cancel();
-            message = "Sleep timer off";
+            message = Texts.t("Sleep timer off");
         }
         android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    /** The sleep timer makes the page's players quieter, or as loud as they were. */
+    void sendVolume() {
+        if (port == null) return;
+        try {
+            port.postMessage(new JSONObject().put("type", "volume").put("level", app.sleepTimer.volume()));
+        } catch (JSONException | RuntimeException ignored) {
+            // A new page starts at full volume and is told when it connects.
+        }
     }
 
     /** The page shows the timer; the app keeps it. */

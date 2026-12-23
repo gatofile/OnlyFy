@@ -34,6 +34,10 @@ public final class MainActivity extends Activity {
     private android.net.ConnectivityManager.NetworkCallback networkBack;
     private AlertDialog playbackRecovery;
     private String lastWebDocument;
+    // A page kept from before goes to Home behind the loading screen, and proves that it still answers.
+    private static final long HOME_WAIT_MS = 1_500L, KEPT_PAGE_WAIT_MS = 2_500L;
+    private boolean waitingForHome, keptPage;
+    private final Runnable homeTimeout = this::homeOpened;
     private int webProbe, missedWebProbes;
     private final Runnable startupWatchdog = this::checkStartup;
     private final Runnable webMonitor = this::checkWebView;
@@ -93,7 +97,7 @@ public final class MainActivity extends Activity {
         applyBranding(isYeatFy());
         startupProgress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         startupProgress.setTag("onlyfy-startup-progress");
-        startupProgress.setContentDescription("Spotify page loading progress");
+        startupProgress.setContentDescription(Texts.t("Spotify page loading progress"));
         startupProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.brand_blue)));
         startupProgress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.brand_blue)));
         startupProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff303840));
@@ -292,14 +296,40 @@ public final class MainActivity extends Activity {
                 (action == null || Intent.ACTION_MAIN.equals(action))) {
             if (!app.session.isOpen()) lastWebDocument = "https://open.spotify.com/";
             else if (app.carRequested) app.phoneUi.requestHome();
-            else {
-                app.phonePageReady = false;
-                app.openSpotifyLink("https://open.spotify.com/");
-            }
+            else if (app.canKeepPage()) {
+                keptPage = waitingForHome = true;
+                app.phoneUi.requestHome();
+                ui.postDelayed(homeTimeout, HOME_WAIT_MS);
+            } else loadHome();
         }
         showStartupState();
         handleIntent(launch);
 
+    }
+
+    private void loadHome() {
+        app.phonePageReady = false;
+        app.pagePainted = false;
+        app.openSpotifyLink("https://open.spotify.com/");
+    }
+
+    void homeOpened() {
+        ui.removeCallbacks(homeTimeout);
+        if (!waitingForHome) return;
+        waitingForHome = false;
+        showStartupState();
+    }
+
+    private void checkKeptPage(int probe) {
+        if (!keptPage) return;
+        keptPage = false;
+        Runnable check = () -> {
+            if (!foreground || app.closing || app.playing || showingOptions || probe != 0 && app.phoneUi.responded(probe)) return;
+            loadHome();
+            showStartupState();
+            watchStartup(LOAD_WAIT_MS);
+        };
+        if (probe == 0) check.run(); else ui.postDelayed(check, KEPT_PAGE_WAIT_MS);
     }
 
     private void createMiniPlayer() {
@@ -314,9 +344,9 @@ public final class MainActivity extends Activity {
         LinearLayout labels = new LinearLayout(this);
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.setGravity(Gravity.CENTER_VERTICAL);
-        miniTitle = new TextView(this); miniTitle.setText("Not playing");
+        miniTitle = new TextView(this); miniTitle.setText(Texts.t("Not playing"));
         miniTitle.setTextColor(Color.WHITE); miniTitle.setTextSize(14); miniTitle.setSingleLine(true); miniTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        miniArtist = new TextView(this); miniArtist.setText("Choose a track in Spotify");
+        miniArtist = new TextView(this); miniArtist.setText(Texts.t("Choose a track in Spotify"));
         miniArtist.setTextColor(Color.LTGRAY); miniArtist.setTextSize(11); miniArtist.setSingleLine(true); miniArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
         labels.addView(miniTitle, new LinearLayout.LayoutParams(-1, -2));
         labels.addView(miniArtist, new LinearLayout.LayoutParams(-1, -2));
@@ -347,10 +377,10 @@ public final class MainActivity extends Activity {
 
     void updateMiniPlayer() {
         if (!mobileLayout || miniPlayer == null) return;
-        miniTitle.setText(app.title == null || app.title.isEmpty() ? "Not playing" : app.title);
-        miniArtist.setText(app.artist == null || app.artist.isEmpty() ? "Choose a track in Spotify" : app.artist);
+        miniTitle.setText(app.title == null || app.title.isEmpty() ? Texts.t("Not playing") : app.title);
+        miniArtist.setText(app.artist == null || app.artist.isEmpty() ? Texts.t("Choose a track in Spotify") : app.artist);
         miniPlay.setText(app.playing ? "Ⅱ" : "▶");
-        miniPlay.setContentDescription(app.playing ? "Pause" : "Play");
+        miniPlay.setContentDescription(Texts.t(app.playing ? "Pause" : "Play"));
     }
 
     private static void flatten(GeckoSession.PromptDelegate.ChoicePrompt.Choice[] input, java.util.ArrayList<GeckoSession.PromptDelegate.ChoicePrompt.Choice> out) {
@@ -377,7 +407,7 @@ public final class MainActivity extends Activity {
         Uri uri = Uri.parse(url);
         if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) return;
         try { startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)); }
-        catch (ActivityNotFoundException e) { Toast.makeText(this, "No browser available for this link", Toast.LENGTH_SHORT).show(); }
+        catch (ActivityNotFoundException e) { Toast.makeText(this, Texts.t("No browser available for this link"), Toast.LENGTH_SHORT).show(); }
     }
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -389,7 +419,7 @@ public final class MainActivity extends Activity {
     private void applyBranding(boolean yeat) {
         String name = yeat ? getString(R.string.yeatify_name) : "OnlyFy";
         startupLogo.setImageResource(yeat ? R.drawable.yeat_photo : R.drawable.loading_logo);
-        startupLogo.setContentDescription(yeat ? "Photo of Yeat" : "OnlyFy logo");
+        startupLogo.setContentDescription(yeat ? Texts.t("Photo of Yeat") : Texts.t("OnlyFy logo"));
         startupBrandName.setVisibility(yeat ? View.VISIBLE : View.GONE);
         startupWordmark.setVisibility(yeat ? View.GONE : View.VISIBLE);
         setTitle(name);
@@ -422,7 +452,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean webPageVisible() {
-        return app.navigationStarted && app.phonePageReady && viewComposited && app.error == null;
+        return !waitingForHome && app.navigationStarted && app.phonePageReady && viewComposited && app.error == null;
     }
 
     private void activatePhoneBrowser() {
@@ -585,9 +615,9 @@ public final class MainActivity extends Activity {
         startupProgress.setIndeterminate(waiting&&(startupPageProgress<0||finishingPage));
         if(!startupProgress.isIndeterminate())
             startupProgress.setProgress(Math.max(0,startupPageProgress));
-        String status=app.error!=null?app.error:startupSlow?"Spotify is taking longer to load.":
-            !app.navigationStarted?"Starting OnlyFy…":finishingPage?"Getting the player ready…":"Loading Spotify…";
-        if(retry)status += "\nTap to retry";
+        String status=Texts.t(app.error!=null?app.error:startupSlow?"Spotify is taking longer to load.":
+            !app.navigationStarted?"Starting OnlyFy…":finishingPage?"Getting the player ready…":"Loading Spotify…");
+        if(retry)status += "\n" + Texts.t("Tap to retry");
         if(!android.text.TextUtils.equals(startupStatus.getText(),status))startupStatus.setText(status);
     }
 
@@ -658,11 +688,11 @@ public final class MainActivity extends Activity {
         list.entry(R.drawable.ic_settings_more, "More settings", "Updates, playback, look and tools", "onlyfy-more", leave.apply(this::settings));
         list.entry(R.drawable.ic_settings_report, "Report a problem", "Tell us what went wrong", "onlyfy-report", leave.apply(this::reportProblem));
         Button support = settingsButton("\u2665  Support OnlyFy on Ko-fi","onlyfy-kofi",true);
-        support.setContentDescription("Support OnlyFy on Ko-fi");
+        support.setContentDescription(Texts.t("Support OnlyFy on Ko-fi"));
         support.setOnClickListener(v -> { menu[0].dismiss(); openExternal(KOFI); });
         list.add(support);
         AlertDialog dialog = menu[0] = new OnlyFyDialog.Builder(this).setTitle("OnlyFy settings")
-            .setSubtitle("Version " + installedVersion()).setView(list.view()).setPositiveButton("Done",null).create();
+            .setSubtitle(Texts.t("Version %s", installedVersion())).setView(list.view()).setPositiveButton("Done",null).create();
         dialog.setOnDismissListener(d -> {
             onlyFySettingsDialog=null;
             // The page saves the layout and reloads once, when the menu closes.
@@ -675,7 +705,7 @@ public final class MainActivity extends Activity {
 
     private Switch settingsSwitch(String text, String tag, boolean checked) {
         Switch toggle = new Switch(this);
-        toggle.setText(text);
+        toggle.setText(Texts.t(text));
         toggle.setTag(tag);
         toggle.setChecked(checked);
         toggle.setMinHeight(dp(56));
@@ -685,7 +715,7 @@ public final class MainActivity extends Activity {
 
     private Button settingsButton(String text, String tag, boolean primary) {
         Button button = new Button(this);
-        button.setText(text);
+        button.setText(Texts.t(text));
         button.setAllCaps(false);
         button.setTag(tag);
         button.setMinHeight(dp(48));
@@ -694,7 +724,7 @@ public final class MainActivity extends Activity {
     }
 
     private static String listSizeText(int size) {
-        return size == CatalogPagination.WHOLE_LIST ? "Infinite (whole list)" : size + " songs per page";
+        return size == CatalogPagination.WHOLE_LIST ? Texts.t("Infinite (whole list)") : Texts.t("%s songs per page", size);
     }
 
     AlertDialog androidAutoSettings() {
@@ -709,11 +739,11 @@ public final class MainActivity extends Activity {
         sizeLabel.setTextColor(Color.WHITE);
         sizeLabel.setTextSize(16);
         sizeLabel.setPadding(dp(4),dp(6),dp(4),0);
-        sizeLabel.setText("List size: " + listSizeText(app.carListSize()));
+        sizeLabel.setText(Texts.t("List size: %s", listSizeText(app.carListSize())));
         content.addView(sizeLabel,new LinearLayout.LayoutParams(-1,-2));
         SeekBar size = new SeekBar(this);
         size.setTag("onlyfy-list-size");
-        size.setContentDescription("List size");
+        size.setContentDescription(Texts.t("List size"));
         size.setMax(CatalogPagination.LAST_POSITION);
         size.setProgress(CatalogPagination.positionOf(app.carListSize()));
         size.setMinimumHeight(dp(48));
@@ -724,7 +754,7 @@ public final class MainActivity extends Activity {
             @Override public void onProgressChanged(SeekBar bar, int position, boolean fromUser) {
                 int songs = CatalogPagination.sizeAt(position);
                 app.saveCarListSize(songs);
-                sizeLabel.setText("List size: " + listSizeText(songs));
+                sizeLabel.setText(Texts.t("List size: %s", listSizeText(songs)));
                 if (Build.VERSION.SDK_INT >= 30) bar.setStateDescription(listSizeText(songs));
             }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
@@ -732,7 +762,7 @@ public final class MainActivity extends Activity {
         });
         addSettingsRow(content,size);
         TextView help = new TextView(this);
-        help.setText("List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens, without Previous and Next buttons. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.");
+        help.setText(Texts.t("List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens, without Previous and Next buttons. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto."));
         help.setTextColor(0xffaeb9c4);
         help.setTextSize(15);
         help.setPadding(dp(4),dp(6),dp(4),dp(4));
@@ -761,7 +791,7 @@ public final class MainActivity extends Activity {
         content.setPadding(dp(20),dp(4),dp(20),dp(8));
         EditText description = new EditText(this);
         description.setTag("onlyfy-report-text");
-        description.setHint("What went wrong, and what were you doing?");
+        description.setHint(Texts.t("What went wrong, and what were you doing?"));
         description.setHintTextColor(0xffaeb9c4);
         description.setTextColor(Color.WHITE);
         description.setTextSize(16);
@@ -785,14 +815,14 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Open GitHub",(d,w) -> openExternal(ProblemReport.issueUrl(description.getText().toString(),version,details)))
             .setNeutralButton("Share",(d,w) -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_SUBJECT,"Problem in OnlyFy " + version)
-                .putExtra(Intent.EXTRA_TEXT,ProblemReport.text(description.getText().toString(),details)),"Share report")))
+                .putExtra(Intent.EXTRA_TEXT,ProblemReport.text(description.getText().toString(),details)),Texts.t("Share report"))))
             .setNegativeButton("Cancel",null).show();
         return problemDialog;
     }
 
     private TextView settingsText(String text) {
         TextView view = new TextView(this);
-        view.setText(text);
+        view.setText(Texts.t(text));
         view.setTextColor(OnlyFyDialog.BODY);
         view.setTextSize(15);
         view.setLineSpacing(dp(3),1f);
@@ -867,7 +897,7 @@ public final class MainActivity extends Activity {
         String installed = installedVersion();
         for (ReleaseNotes release : ReleaseNotes.only(releases,betas)) {
             TextView name = settingsText(release.version() +
-                (release.version().equals(installed) ? " · Installed" : ""));
+                (release.version().equals(installed) ? " · " + Texts.t("Installed") : ""));
             name.setTextColor(Color.WHITE);
             name.setTextSize(17);
             name.setTypeface(null,android.graphics.Typeface.BOLD);
@@ -875,7 +905,7 @@ public final class MainActivity extends Activity {
             content.addView(name,new LinearLayout.LayoutParams(-1,-2));
             if (!release.date().isEmpty()) {
                 TextView date = settingsText(java.time.LocalDate.parse(release.date())
-                    .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)));
+                    .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(Texts.locale())));
                 date.setTextColor(0xffaeb9c4);
                 date.setTextSize(13);
                 content.addView(date,new LinearLayout.LayoutParams(-1,-2));
@@ -907,6 +937,8 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Close", null).show()));
         list.entry(R.drawable.ic_settings_conflict, "Spotify app conflict", "If the Spotify app stops the music", "onlyfy-conflict", leave.apply(this::showSpotifyConflict));
         list.group("Look");
+        int language = Texts.CODES.indexOf(Texts.chosen(this));
+        list.entry(R.drawable.ic_settings_language, "Language", language < 0 ? "Same as Spotify" : Texts.NAMES.get(language), "onlyfy-language", leave.apply(this::languageSettings));
         Switch animation = list.toggle(R.drawable.ic_settings_animation, "Animations", "Movement in menus and the player", "onlyfy-animations", app.animations());
         animation.setOnCheckedChangeListener((button, checked) -> {
             app.saveAnimations(checked);
@@ -918,7 +950,7 @@ public final class MainActivity extends Activity {
         list.group("Tools");
         list.entry(R.drawable.ic_settings_shield, "uBlock Origin settings", "The built-in blocker", "onlyfy-ublock", leave.apply(() -> {
             if (app.ready) showExtension("ublock");
-            else Toast.makeText(this, "Still loading. Try again in a moment.", Toast.LENGTH_SHORT).show();
+            else Toast.makeText(this, Texts.t("Still loading. Try again in a moment."), Toast.LENGTH_SHORT).show();
         }));
         list.entry(R.drawable.ic_settings_storage, "Free up space", "Delete temporary files", "onlyfy-storage", leave.apply(() -> StorageMaintenance.manual(app, this)));
         list.entry(R.drawable.ic_settings_refresh, "Reload player", "If the page gets stuck", "onlyfy-reload", leave.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Reload player?")
@@ -934,6 +966,26 @@ public final class MainActivity extends Activity {
         return menu;
     }
 
+
+    AlertDialog languageSettings() {
+        java.util.ArrayList<String> names = new java.util.ArrayList<>(Texts.NAMES);
+        names.add(0, Texts.t("Same as Spotify"));
+        AlertDialog dialog = new OnlyFyDialog.Builder(this).setTitle("Language")
+            .setSingleChoiceItems(names.toArray(new String[0]), Texts.CODES.indexOf(Texts.chosen(this)) + 1, (choice,which) -> {
+                choice.dismiss();
+                if (Texts.choose(this, which == 0 ? Texts.SAME_AS_SPOTIFY : Texts.CODES.get(which - 1))) app.languageChanged();
+                // Back to where the choice was made, now in the new language.
+                ui.post(() -> { if (!isFinishing() && !isDestroyed()) settings(); });
+            }).setNegativeButton("Cancel",null).create();
+        dialog.show();
+        return dialog;
+    }
+
+    void languageChanged() {
+        startupProgress.setContentDescription(Texts.t("Spotify page loading progress"));
+        updateMiniPlayer();
+        showStartupState();
+    }
 
     private boolean spotifyInstalled() {
         try {
@@ -1025,7 +1077,7 @@ public final class MainActivity extends Activity {
             startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:com.spotify.music")));
         } catch (ActivityNotFoundException error) {
-            Toast.makeText(this, "Couldn't open Spotify app settings", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Texts.t("Couldn't open Spotify app settings"), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1114,7 +1166,7 @@ public final class MainActivity extends Activity {
         activatePhoneBrowser();
         view.post(() -> {
             activatePhoneBrowser();
-            if (foreground) app.phoneUi.probe(true);
+            if (foreground) checkKeptPage(app.phoneUi.probe(true));
         });
         showStartupState();
         watchStartup(app.pagePainted && viewComposited ? READY_WAIT_MS : LOAD_WAIT_MS);

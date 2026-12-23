@@ -2,7 +2,8 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.45";
+  let texts = {}, reportedLanguage = "";
+  const APP_VERSION = "1.5.49.46b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -355,7 +356,7 @@
         const back = document.createElement("button");
         back.type = "button";
         back.setAttribute("data-onlyfy-menu-back","");
-        back.textContent = "‹ Back";
+        back.textContent = tr("‹ Back");
         back.addEventListener("click",event => {
           event.stopPropagation();
           showParentMenu(el,state);
@@ -647,7 +648,7 @@
     if (!button) {
       shortcut.type = "button";
       shortcut.id = LIBRARY_BUTTON;
-      shortcut.setAttribute("aria-label", "Library");
+      nameControl(shortcut,"Library");
       shortcut.setAttribute("aria-expanded", String(libraryOpen));
       shortcut.innerHTML = LIBRARY_ICON;
       shortcut.addEventListener("click", () => {
@@ -1003,7 +1004,7 @@
     const button=document.createElement("button");
     button.type="button";
     button.setAttribute(attribute,"");
-    button.setAttribute("aria-label",label);
+    nameControl(button,label);
     button.setAttribute("aria-haspopup","menu");
     button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
     button.addEventListener("pointerdown",event=>event.stopPropagation());
@@ -1228,7 +1229,7 @@
     const close = document.createElement("button");
     close.type = "button";
     close.setAttribute("data-onlyfy-player-back","");
-    close.setAttribute("aria-label","Close Now Playing");
+    nameControl(close,"Close Now Playing");
     close.addEventListener("click",()=>closeExpandedPlayer());
     header.append(close);
     addSleepButton(header);
@@ -1348,7 +1349,7 @@
         control.setAttribute("role","button");
         control.tabIndex = 0;
       }
-      control.setAttribute("aria-label","Open Now Playing");
+      control.setAttribute("aria-label",tr("Open Now Playing"));
       control.setAttribute("aria-expanded",String(!!expandedPlayer));
     }
     coverTrigger.image = image;
@@ -1378,11 +1379,11 @@
     const artists = playerMetadata.artist?.matches("a[href]") ? [playerMetadata.artist] :
       [...(playerMetadata.artist?.querySelectorAll('a[href*="/artist/"]') || [])];
     const actions = [
-      [add?.getAttribute("aria-label") || "Add to playlist",add],
-      ["Open song",playerMetadata.action || currentSong(player)?.closest("a[href],button")],
-      ...artists.map(artist=>["Go to " + artist.textContent.trim(),artist])
+      [add?.getAttribute("aria-label") || tr("Add to playlist"),add],
+      [tr("Open song"),playerMetadata.action || currentSong(player)?.closest("a[href],button")],
+      ...artists.map(artist=>[tr("Go to %s",artist.textContent.trim()),artist])
     ];
-    showPlayerMenu("Current song options",playerSongMenu,actions
+    showPlayerMenu(tr("Current song options"),playerSongMenu,actions
       .filter(([,control])=>control && !control.disabled)
       .map(([label,control])=>[label,()=>control.click()]));
   }
@@ -1431,7 +1432,7 @@
     if (!sleepButton) return;
     const active = sleepTimer.song || sleepTimer.until > 0;
     sleepButton.toggleAttribute("data-onlyfy-active",active);
-    const label = "Sleep timer" + (sleepTimer.song ? ", on until this song ends" : active ? ", on" : "");
+    const label = tr(sleepTimer.song ? "Sleep timer, on until this song ends" : active ? "Sleep timer, on" : "Sleep timer");
     if (sleepButton.getAttribute("aria-label") !== label) sleepButton.setAttribute("aria-label",label);
   }
 
@@ -1457,25 +1458,26 @@
       return tile;
     };
     const song = part("div","song");
-    song.setAttribute("aria-label","Stop when this song ends");
-    song.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span>End of this song</span>';
+    song.setAttribute("aria-label",tr("Stop when this song ends"));
+    song.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span></span>';
+    song.querySelector("span").textContent = tr("End of this song");
     song.toggleAttribute("data-onlyfy-active",sleepTimer.song);
     const actions = [
-      [time("15","min","Stop in 15 minutes"),set({minutes:15})],
-      [time("30","min","Stop in 30 minutes"),set({minutes:30})],
-      [time("45","min","Stop in 45 minutes"),set({minutes:45})],
-      [time("1","hour","Stop in 1 hour"),set({minutes:60})],
+      ...Array.from({length:12},(_,i)=>{
+        const minutes = (i+1)*5;
+        return [minutes === 60 ? time("1",tr("hour"),tr("Stop in 1 hour")) : time(String(minutes),tr("min"),tr("Stop in %s minutes",minutes)),set({minutes})];
+      }),
       [song,set({song:true})]
     ];
     const active = sleepTimer.song || sleepTimer.until > 0;
-    if (active) actions.push([part("div","off","Turn off timer"),set({})]);
-    showPlayerMenu("Sleep timer",sleepButton,actions,menu=>{
+    if (active) actions.push([part("div","off",tr("Turn off timer")),set({})]);
+    showPlayerMenu(tr("Sleep timer"),sleepButton,actions,menu=>{
       menu.setAttribute("data-onlyfy-sleep-menu","");
       const header = part("div","header"), words = part("div","words");
       const icon = part("span","icon");
       icon.innerHTML = sleepButton.innerHTML;
-      words.append(part("b","title","Sleep timer"),part("span","status",sleepTimer.song ? "Music stops when this song ends" :
-        active ? "Music stops in " + sleepMinutesLeft() + " min" : "Choose when the music stops"));
+      words.append(part("b","title",tr("Sleep timer")),part("span","status",sleepTimer.song ? tr("Music stops when this song ends") :
+        active ? tr("Music stops in %s min",sleepMinutesLeft()) : tr("Choose when the music stops")));
       header.toggleAttribute("data-onlyfy-active",active);
       header.append(icon,words);
       menu.prepend(header);
@@ -1978,14 +1980,50 @@
     } catch (_) { if(attempt<2)setTimeout(()=>{if(revision===settingRevision)loadSetting(attempt+1);},400*(attempt+1)); }
   }
 
+  // Spotify's player need not be part of the page, so remember what was played.
+  const playedMedia = [];
+  const ownVolumes = new WeakMap();
+  let fadeLevel = 1;
+  function watchPlayedMedia() {
+    try {
+      const page = window.wrappedJSObject || window;
+      const proto = page.HTMLMediaElement.prototype;
+      const play = proto.play;
+      const share = typeof exportFunction === "function" ? action=>exportFunction(action,page) : action=>action;
+      proto.play = share(function() {
+        try { remember(this); } catch (_) {}
+        return play.call(this);
+      });
+    } catch (_) {}
+  }
+  function remember(media) {
+    if (!playedMedia.includes(media)) playedMedia.unshift(media);
+    playedMedia.length = Math.min(playedMedia.length,4);
+    if (fadeLevel < 1) fadeMedia();
+  }
+  /** The sleep timer's fade: a part of each player's own volume, which comes back afterwards. */
+  function fadeMedia() {
+    for (const media of new Set([...playedMedia,...document.querySelectorAll("audio, video")])) {
+      if (fadeLevel < 1) {
+        if (!ownVolumes.has(media)) ownVolumes.set(media,media.volume);
+        media.volume = ownVolumes.get(media)*fadeLevel;
+      } else if (ownVolumes.has(media)) {
+        media.volume = ownVolumes.get(media);
+        ownVolumes.delete(media);
+      }
+    }
+  }
+  watchPlayedMedia();
+
   const watchedMedia = new WeakSet();
   function forceMaximumVolume() {
+    if (fadeLevel < 1) return;
     document.querySelectorAll("audio, video").forEach(media => {
       if (!watchedMedia.has(media)) {
         watchedMedia.add(media);
         media.addEventListener("pause", ()=>{pausedAt = performance.now();});
         media.addEventListener("volumechange", () => {
-          if (media.volume !== 1) media.volume = 1;
+          if (fadeLevel === 1 && media.volume !== 1) media.volume = 1;
         });
       }
       if (media.volume !== 1) media.volume = 1;
@@ -2044,7 +2082,7 @@
     item.setAttribute("role", "menuitem");
     item.setAttribute("aria-haspopup", "dialog");
     item.style.cssText = "display:flex;align-items:center;width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;";
-    item.textContent = "OnlyFy settings";
+    item.textContent = tr("OnlyFy settings");
     item.addEventListener("pointerenter", () => { item.style.background = "rgba(255,255,255,.12)"; });
     item.addEventListener("pointerleave", () => { item.style.background = "transparent"; });
     item.addEventListener("click", async event => {
@@ -2506,12 +2544,12 @@
     const anchor = visible(login) ? login : content;
     if (startupCandidate?.anchor !== anchor || startupCandidate.path !== location.pathname) {
       startupCandidate = {anchor,path:location.pathname,since:performance.now()};
-      setTimeout(scheduleScan,550);
-      if (imagePending) setTimeout(scheduleScan,3000);
+      setTimeout(scheduleScan,270);
+      if (imagePending) setTimeout(scheduleScan,1250);
       return false;
     }
     const age = performance.now()-startupCandidate.since;
-    startupSettled = age >= (imagePending ? 2800 : 500);
+    startupSettled = age >= (imagePending ? 1200 : 250);
     return startupSettled;
   }
 
@@ -2538,6 +2576,32 @@
     }
   }
 
+  // OnlyFy's own words follow Spotify's language, or the one chosen in the settings. The app has the translations.
+  function tr(english,part) {
+    const text = Object.hasOwn(texts,english) ? texts[english] : english;
+    return part === undefined ? text : text.replace("%s",()=>part);
+  }
+  /** A name that follows a later change of language. */
+  function nameControl(el,english) {
+    el.setAttribute("data-onlyfy-name",english);
+    el.setAttribute("aria-label",tr(english));
+  }
+  function showTexts(received) {
+    texts = received;
+    const named = [playerSongMenu,...document.querySelectorAll("[data-onlyfy-name]")];
+    for (const el of named) if (el?.hasAttribute("data-onlyfy-name")) nameControl(el,el.getAttribute("data-onlyfy-name"));
+    syncSleepButton();
+    coverTrigger?.control.setAttribute("aria-label",tr("Open Now Playing"));
+    const settings = document.getElementById(ITEM_ID);
+    if (settings) settings.textContent = tr("OnlyFy settings");
+  }
+  function reportLanguage(again) {
+    const language = document.documentElement?.lang;
+    if (!phonePort || !language || !again && language === reportedLanguage) return;
+    reportedLanguage = language;
+    try { phonePort.postMessage({language}); } catch (_) {}
+  }
+
   function connectPhoneUi() {
     if (phonePort) return;
     try {
@@ -2562,7 +2626,13 @@
           }
           scheduleScan();
         }
+        if (message?.type === "texts") showTexts(message.texts || {});
         if (message?.type === "playerAnimation") animations = message.enabled !== false;
+        if (message?.type === "volume") {
+          fadeLevel = Math.max(0,Math.min(1,Number(message.level)));
+          if (!Number.isFinite(fadeLevel)) fadeLevel = 1;
+          fadeMedia();
+        }
         if (message?.type === "sleepTimer") {
           const left = Number(message.left);
           sleepTimer = {song:message.song === true,until:left > 0 ? performance.now()+left : 0};
@@ -2582,6 +2652,7 @@
         }
       });
       reportedPhoneState = null;
+      reportLanguage(true);
       const connectedPort = phonePort;
       phonePort.onDisconnect.addListener(()=>{
         if (phonePort !== connectedPort) return;
@@ -2685,6 +2756,7 @@
       else if (location.pathname !== paneRoute || records.some(record => !playbackTick(record)))
         scheduleScan(true);
     });
+    new MutationObserver(() => reportLanguage()).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
     observer.observe(document.documentElement, {
       childList: true, subtree: true, characterData: true, attributes: true,
       attributeFilter: ["class", "style", "popover", "aria-hidden", "aria-expanded", "aria-pressed", "aria-label", "aria-busy", "title", "hidden", "role", "data-active", "data-testid", "stroke-dasharray", "stroke-dashoffset", "aria-describedby", "aria-controls", "src", "srcset", "href"]

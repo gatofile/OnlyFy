@@ -44,7 +44,7 @@ public class PlayerWidget extends AppWidgetProvider {
 
     /** Cheap to call on every playback report: only a visible change reaches the home screen. */
     static void refresh(FyApp app) {
-        java.util.List<Object> state = java.util.Arrays.asList(hasSong(app), app.playing, app.title, app.artist, app.artwork);
+        java.util.List<Object> state = java.util.Arrays.asList(Texts.code(), hasSong(app), app.playing, app.title, app.artist, app.artwork);
         if (state.equals(shown)) return;
         shown = state;
         try {
@@ -70,7 +70,7 @@ public class PlayerWidget extends AppWidgetProvider {
         PendingIntent open = PlaybackService.openApp(app);
         views.setOnClickPendingIntent(R.id.widget_card, open);
         views.setTextViewText(R.id.widget_title, song ? app.title : "OnlyFy");
-        views.setTextViewText(R.id.widget_artist, song ? app.artist : "Tap to play music");
+        views.setTextViewText(R.id.widget_artist, song ? app.artist : Texts.t("Tap to play music"));
         boolean fills = layout == R.layout.player_widget_cover, round = layout == R.layout.player_widget_button;
         Bitmap art = song ? app.artwork : null;
         if (layout == R.layout.player_widget_buttons) { /* no cover */ }
@@ -83,7 +83,9 @@ public class PlayerWidget extends AppWidgetProvider {
         else views.setImageViewResource(R.id.widget_cover, fills && android.os.Build.VERSION.SDK_INT >= 31 ? R.drawable.widget_art_full : round ? R.drawable.widget_round : R.drawable.widget_art);
         if (!fills && !round) views.setInt(R.id.widget_back, "setColorFilter", art == null ? 0xff17303c : cardColor(art));
         views.setImageViewResource(R.id.widget_play, app.playing && song ? R.drawable.ic_pause : R.drawable.ic_play);
-        views.setContentDescription(R.id.widget_play, app.playing && song ? "Pause" : "Play");
+        views.setContentDescription(R.id.widget_play, Texts.t(app.playing && song ? "Pause" : "Play"));
+        views.setContentDescription(R.id.widget_next, Texts.t("Next song"));
+        views.setContentDescription(R.id.widget_previous, Texts.t("Previous song"));
         // Only the web player can start music, so without one the button opens the app.
         views.setOnClickPendingIntent(R.id.widget_play,
             song ? PlaybackService.action(app, app.playing ? "pause" : "play") : open);

@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">A música, com reproduzir e seguinte</string>
+    <string name="widget_large">Capa maior, com anterior, reproduzir e seguinte</string>
+    <string name="widget_cover">A capa da música, com reproduzir</string>
+    <string name="widget_buttons">Anterior, reproduzir e seguinte</string>
+    <string name="widget_button">Um botão redondo para reproduzir</string>
+</resources>

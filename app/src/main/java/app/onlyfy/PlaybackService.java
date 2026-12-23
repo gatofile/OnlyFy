@@ -69,14 +69,24 @@ public final class PlaybackService extends Service {
     }
     private final LocalBinder browserBinder = new LocalBinder();
 
-    @Override public void onCreate() {
-        super.onCreate();
-        app = (FyApp)getApplication();
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "Media playback", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Silent playback controls for the lock screen and notification shade");
+    /** Android keeps the channel and only takes over its new name. */
+    private void nameChannel() {
+        NotificationChannel channel = new NotificationChannel(CHANNEL, Texts.t("Media playback"), NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription(Texts.t("Silent playback controls for the lock screen and notification shade"));
         channel.setSound(null, null); channel.enableVibration(false); channel.setShowBadge(false);
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
+    }
+    static void languageChanged() {
+        if (current == null) return;
+        current.nameChannel();
+        current.update(false);
+    }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        app = (FyApp)getApplication();
+        nameChannel();
         session = new MediaSessionCompat(this, "OnlyFy");
         session.setSessionActivity(openApp());
         session.setCallback(new MediaSessionCompat.Callback() {
@@ -159,7 +169,7 @@ public final class PlaybackService extends Service {
         if(car) session.setMetadata(new MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID,CarMediaService.CURRENT)
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE,"OnlyFy")
-            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST,"Press Play to start music").build());
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST,Texts.t("Press Play to start music")).build());
         else session.setMetadata(null);
         session.setPlaybackState(new PlaybackStateCompat.Builder()
             .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE |
@@ -228,9 +238,9 @@ public final class PlaybackService extends Service {
             int shuffle=app.carBrowse.shuffleMode(), repeat=app.carBrowse.repeatMode();
             // The host lays out native previous/play/next and inserts these
             // additional actions in this order, if it has enough space.
-            state.addCustomAction(CAR_SHUFFLE,shuffle<0?"Shuffle":shuffle==0?"Shuffle off":shuffle==1?"Shuffle on":"Smart Shuffle",
+            state.addCustomAction(CAR_SHUFFLE,Texts.t(shuffle<0?"Shuffle":shuffle==0?"Shuffle off":shuffle==1?"Shuffle on":"Smart Shuffle"),
                 shuffle<=0?R.drawable.ic_car_shuffle:shuffle==1?R.drawable.ic_car_shuffle_on:R.drawable.ic_car_shuffle_smart);
-            state.addCustomAction(CAR_REPEAT,repeat<0?"Loop":repeat==0?"Loop off":repeat==1?"Loop all":"Loop one",
+            state.addCustomAction(CAR_REPEAT,Texts.t(repeat<0?"Loop":repeat==0?"Loop off":repeat==1?"Loop all":"Loop one"),
                 repeat<=0?R.drawable.ic_car_repeat:repeat==1?R.drawable.ic_car_repeat_on:R.drawable.ic_car_repeat_one);
         }
         int playbackState=app.playing ? PlaybackStateCompat.STATE_PLAYING : starting ? PlaybackStateCompat.STATE_BUFFERING : PlaybackStateCompat.STATE_PAUSED;
@@ -287,8 +297,8 @@ public final class PlaybackService extends Service {
             .setContentIntent(openApp()).setOnlyAlertOnce(true).setShowWhen(false)
             .setOngoing(app.playing || waitingForNext).setColor(0xff00aff0)
             .addAction(new Notification.Action.Builder(app.playing ? R.drawable.ic_pause : R.drawable.ic_play,
-                app.playing ? "Pause" : "Play", action(app.playing ? "pause" : "play")).build())
-            .addAction(new Notification.Action.Builder(R.drawable.ic_close, "Stop", action("stop")).build())
+                Texts.t(app.playing ? "Pause" : "Play"), action(app.playing ? "pause" : "play")).build())
+            .addAction(new Notification.Action.Builder(R.drawable.ic_close, Texts.t("Stop"), action("stop")).build())
             .setStyle(new Notification.MediaStyle().setMediaSession((MediaSession.Token) session.getSessionToken().getToken()).setShowActionsInCompactView(0, 1));
         if (app.artwork != null) builder.setLargeIcon(app.artwork);
         return builder.build();

@@ -26,6 +26,13 @@ public final class FyApp extends Application {
     private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); } };
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
     boolean phonePageReady;
+    // A page kept after the app was swiped away opens at once, unless it is old.
+    private static final long KEEP_PAGE_MS = 2 * 60 * 60_000L;
+    private long dismissedAt;
+    boolean canKeepPage() {
+        return session.isOpen() && phonePageReady && pagePainted && error == null &&
+            (dismissedAt == 0 || SystemClock.elapsedRealtime() - dismissedAt < KEEP_PAGE_MS);
+    }
     String title = "Spotify", artist = "", error;
     double position, duration, playbackRate = 1;
     long positionUpdatedAt = SystemClock.elapsedRealtime(), mediaFeatures, artworkGeneration;
@@ -65,8 +72,20 @@ public final class FyApp extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
+        Texts.load(this);
         // A widget left over from a process that ended must not look like it still plays.
         if (getPackageName().equals(getProcessNameOrNull())) PlayerWidget.refresh(this);
+    }
+
+    /** Everything that is on screen now; the rest asks for its text when it shows. */
+    void languageChanged() {
+        phoneUi.sendTexts();
+        PlaybackService.languageChanged();
+        PlayerWidget.refresh(this);
+        CarMediaService.refreshSections();
+        CarPlaybackTemplateService.languageChanged();
+        MainActivity phone = activity.get();
+        if (phone != null) phone.languageChanged();
     }
 
     private static String getProcessNameOrNull() {
@@ -421,7 +440,7 @@ public final class FyApp extends Application {
             if(expectedVersion != null && (extension.metaData == null || !expectedVersion.equals(extension.metaData.version))) {
                 Log.e("OnlyFy", "Bundled extension version mismatch: " + folder + " expected=" + expectedVersion +
                     " actual=" + (extension.metaData == null ? "unknown" : extension.metaData.version));
-                error = "Could not update " + folder + ".";
+                error = Texts.t("Could not update %s.", folder);
                 completeInstall();
                 return;
             }
@@ -429,7 +448,7 @@ public final class FyApp extends Application {
         }), exception -> ui.post(() -> {
             if(extensionAttempt!=attempt)return;
             Log.e("OnlyFy", "Extension installation failed: " + folder, exception);
-            error = "Could not start " + folder + ".";
+            error = Texts.t("Could not start %s.", folder);
             completeInstall();
         }));
     }
@@ -471,6 +490,7 @@ public final class FyApp extends Application {
      * With no car, stop audio and services and let Android reclaim the idle process. */
     void dismissPhoneTask() {
         if (closing || carRequested) return;
+        dismissedAt = SystemClock.elapsedRealtime();
         cancelFocusResume();
         if (media != null) media.pause();
         playing=false;

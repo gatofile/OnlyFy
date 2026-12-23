@@ -119,12 +119,12 @@ assert 'playbackTemplate()' in template and 'PlaybackOptionsScreen' not in templ
 assert 'ic_car_now_playing' in template and 'if(!tabs)return content' not in template
 assert 'setActiveTabContentId(tabs?target:session.root.target)' in template
 activity = Path('app/src/main/java/app/onlyfy/MainActivity.java').read_text()
-assert '.setSubtitle("Version " + installedVersion())' in activity
+assert '.setSubtitle(Texts.t("Version %s", installedVersion()))' in activity
 assert 'getPackageInfo(getPackageName(), 0).versionName' in activity
 assert 'onMetadataChanged' in template and 'playingIcon' in template
 assert 'if(id.equals(target)){if(!loading)load();return;}' not in template
 assert 'button("Shuffle",R.drawable.ic_car_shuffle' in template
-assert 'row.addText(kind)' in template
+assert 'row.addText(Texts.t(kind))' in template
 assert 'lastSearch' not in template and 'cancelInteractiveBrowse' in template
 assert 'playList(String list,boolean shuffled)' in template
 assert 'requestFromList("playList",list,target,shuffled' in template

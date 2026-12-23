@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_player">Le titre, avec lecture et suivant</string>
+    <string name="widget_large">Une pochette plus grande, avec précédent, lecture et suivant</string>
+    <string name="widget_cover">La pochette du titre, avec lecture</string>
+    <string name="widget_buttons">Précédent, lecture et suivant</string>
+    <string name="widget_button">Un bouton de lecture rond</string>
+</resources>

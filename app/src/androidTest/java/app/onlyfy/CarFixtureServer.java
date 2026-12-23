@@ -56,6 +56,12 @@ final class CarFixtureServer implements AutoCloseable {
         audio.src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
         function play(title){navigator.mediaSession.metadata=new MediaMetadata({title,artist:'Car artist'});audio.play();}
         audio.addEventListener('playing',()=>{navigator.mediaSession.playbackState='playing';navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
+        let quiet=false;
+        audio.addEventListener('volumechange',()=>{
+          if(quiet===audio.volume<.5)return;
+          quiet=audio.volume<.5;
+          navigator.mediaSession.metadata=new MediaMetadata({title:quiet?'Quiet song':'Car song',artist:'Car artist'});
+        });
         audio.addEventListener('pause',()=>{
           navigator.mediaSession.playbackState='paused';
           for(const control of document.querySelectorAll('[data-testid=control-button-shuffle],[data-testid=control-button-repeat]')){

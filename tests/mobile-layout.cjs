@@ -1591,14 +1591,16 @@ async function testSleepTimerAndSwipes(browser) {
   const status = ()=>page.locator('[data-onlyfy-sleep="status"]').textContent();
   const choose = async name=>{ await sleep.tap(); await page.getByRole('menuitem',{name}).tap(); };
   await sleep.tap();
-  const choices = ['Stop in 15 minutes','Stop in 30 minutes','Stop in 45 minutes','Stop in 1 hour','Stop when this song ends'];
+  const minutes = Array.from({length:12},(_,i)=>(i+1)*5);
+  const choices = [...minutes.slice(0,-1).map(count=>`Stop in ${count} minutes`),'Stop in 1 hour','Stop when this song ends'];
   assert.deepEqual(await items(),choices);
   assert.equal(await status(),'Choose when the music stops');
   await page.waitForFunction(()=>{ const menu = document.querySelector('[data-onlyfy-sleep-menu][data-onlyfy-menu-sheet]'); return menu && !menu.getAnimations().length; });
   const look = await page.locator('[data-onlyfy-sleep-menu]').evaluate(menu=>{
     const box = el=>el.getBoundingClientRect(), sheet = box(menu), buttons = [...menu.querySelectorAll('button')].map(box);
     return {whole:sheet.left >= 0 && sheet.right <= innerWidth && sheet.top >= 0 && sheet.bottom <= innerHeight && menu.scrollHeight <= menu.clientHeight+1 && menu.scrollWidth <= menu.clientWidth+1,
-      row:buttons.slice(0,4).every(b=>b.top === buttons[0].top && Math.abs(b.width-buttons[0].width) < 1), below:buttons[4].top >= buttons[0].bottom, big:buttons.every(b=>b.height >= 48 && b.width >= 48)};
+      row:[0,4,8].every(first=>buttons.slice(first,first+4).every(b=>b.top === buttons[first].top && Math.abs(b.width-buttons[0].width) < 1)),
+      below:[4,8,12].every(i=>buttons[i].top >= buttons[i-4].bottom), big:buttons.every(b=>b.height >= 48 && b.width >= 48)};
   });
   assert.deepEqual(look,{whole:true,row:true,below:true,big:true});
   if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({path:'phone-screens/sleep-menu.png'}); }
@@ -1609,7 +1611,7 @@ async function testSleepTimerAndSwipes(browser) {
   assert.deepEqual(await items(),[],'A tap elsewhere should close the sleep menu');
   assert.equal(await full.count(),1);
   for (const name of choices) await choose(name);
-  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[{minutes:15},{minutes:30},{minutes:45},{minutes:60},{song:true}]);
+  assert.deepEqual(await page.evaluate(()=>window.sent.splice(0)),[...minutes.map(count=>({minutes:count})),{song:true}]);
   const color = ()=>sleep.evaluate(el=>getComputedStyle(el).color);
   const off = await color();
   await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:14.5*60000}));
@@ -1660,6 +1662,77 @@ async function testSleepTimerAndSwipes(browser) {
   assert.deepEqual(await clicks(),[]);
   await page.close();
   console.log('PASS: the sleep timer menu next to the three dots, and swipes that change the song on the big cover or close the player and lyrics.');
+}
+
+// The sleep timer's fade, and OnlyFy's own words in another language.
+async function testFadeAndLanguage(browser) {
+  const page = await browser.newPage({viewport:{width:360,height:640},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(4000);
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:fixture.replace('<!doctype html>','<!doctype html><html lang="pt-PT">')}));
+  await page.goto('https://open.spotify.com/');
+  await page.evaluate(()=>{
+    window.languages = [];
+    window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}},
+      runtime:{connectNative:()=>({onMessage:{addListener:callback=>window.phoneMessage=callback},onDisconnect:{addListener:()=>{}},
+        postMessage:message=>{ if (message.language) window.languages.push(message.language); }})}};
+    window.prompt = ()=>null;
+  });
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.getByRole('button',{name:'Open Now Playing'}).waitFor();
+
+  // Spotify's own player is not part of the page, so one of these is not either.
+  const levels = await page.evaluate(async ()=>{
+    const loud = document.createElement('audio'), own = new Audio(), late = new Audio(), result = [];
+    document.body.append(loud);
+    loud.play().catch(()=>{});
+    own.volume = .8;
+    own.play().catch(()=>{});
+    const read = ()=>result.push([loud,own,late].map(media=>Math.round(media.volume*1000)/1000));
+    const fade = async level=>{ window.phoneMessage({type:'volume',level}); await new Promise(done=>setTimeout(done,150)); read(); };
+    await fade(.5);
+    late.play().catch(()=>{});
+    read();
+    await fade(.25);
+    await fade(0);
+    await fade(1);
+    return result;
+  });
+  assert.deepEqual(levels,[[.5,.4,1],[.5,.4,.5],[.25,.2,.25],[0,0,0],[1,.8,1]],'The fade is wrong or did not end');
+
+  assert.deepEqual(await page.evaluate(()=>window.languages),['pt-PT'],'The language of Spotify was not reported once');
+  await page.evaluate(()=>{ document.documentElement.lang = 'de'; });
+  await page.waitForFunction(()=>window.languages.at(-1) === 'de');
+  const {languages,page:texts} = require('../app/src/main/assets/languages.json');
+  for (const [index,language] of languages.entries()) {
+    const words = Object.fromEntries(Object.entries(texts).map(([english,translated])=>[english,translated[index]]));
+    await page.evaluate(texts=>window.phoneMessage({type:'texts',texts}),words);
+    await page.getByRole('button',{name:words['Open Now Playing'],exact:true}).tap();
+    await playerSettled(page);
+    const sleep = page.getByRole('button',{name:words['Sleep timer'],exact:true});
+    await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:true,left:0}));
+    await page.getByRole('button',{name:words['Sleep timer, on until this song ends'],exact:true}).tap();
+    const menu = page.locator('[data-onlyfy-sleep-menu][data-onlyfy-menu-sheet]');
+    await menu.waitFor();
+    await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-sleep-menu]').getAnimations().length);
+    assert.equal(await menu.locator('[data-onlyfy-sleep="status"]').textContent(),words['Music stops when this song ends']);
+    // Longer words must fit too.
+    const cut = await menu.evaluate(menu=>[menu,...menu.querySelectorAll('*')].filter(el=>!el.closest('svg') && el.scrollWidth > el.clientWidth+1 && getComputedStyle(el).display !== 'inline').map(el=>el.textContent));
+    assert.deepEqual(cut,[],'Words are cut off in ' + language);
+    const sheet = await menu.boundingBox();
+    assert.ok(sheet.x >= 0 && sheet.x+sheet.width <= 360 && sheet.y >= 0 && sheet.y+sheet.height <= 640,'The sleep menu leaves the screen in ' + language);
+    if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({path:`phone-screens/sleep-${language}.png`}); }
+    await page.getByRole('menuitem',{name:words['Turn off timer'],exact:true}).tap();
+    await page.evaluate(()=>window.phoneMessage({type:'sleepTimer',song:false,left:0}));
+    await sleep.waitFor();
+    // A change while the player is open is seen at once.
+    await page.evaluate(()=>window.phoneMessage({type:'texts',texts:{}}));
+    await page.getByRole('button',{name:'Sleep timer',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Close Now Playing',exact:true}).tap();
+    await page.locator('[data-onlyfy-now-playing]').waitFor({state:'detached'});
+  }
+  await page.close();
+  console.log('PASS: the sleep timer fade and the return to each own volume, and OnlyFy in the language of Spotify.');
 }
 
 async function testMenuAnimation(browser) {
@@ -2229,5 +2302,5 @@ async function testOnboardingClutter(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await test(browser); } finally { await browser.close(); }
 })();

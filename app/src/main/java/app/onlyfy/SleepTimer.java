@@ -6,11 +6,13 @@ import android.os.SystemClock;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Pauses the music after a while, or when the current song ends. It lives in the
+/** Fades the music out and pauses it after a while, or when the current song ends. It lives in the
  * app rather than the page, so a reload or a locked phone cannot lose it. */
 final class SleepTimer {
     /** Just before the next song would start. */
     private static final long BEFORE_END_MS = 400, NEAR_END_MS = 3_000;
+    static final long FADE_MS = 30_000;
+    private static final long FADE_STEP_MS = 250;
     private final FyApp app;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable due = this::due;
@@ -18,22 +20,32 @@ final class SleepTimer {
     private boolean song, unknownLength;
     private String current;
     private long songEnd; // elapsedRealtime, or 0 when unknown
+    private final Runnable fade = this::fade, fullVolume = this::fullVolume;
+    private long fadeLength; // 0 while the music is at its normal volume
+    private double volume = 1;
 
     SleepTimer(FyApp app) { this.app = app; }
 
     boolean active() { return song || until > 0; }
 
+    double volume() { return volume; }
+
+    static boolean offered(int minutes) { return minutes >= 5 && minutes <= 60 && minutes % 5 == 0; }
+
     void startMinutes(int minutes) { start(minutes * 60_000L); }
 
     void start(long milliseconds) {
         clear();
+        fullVolume();
         until = SystemClock.elapsedRealtime() + milliseconds;
         ui.postDelayed(due, milliseconds);
+        fade();
         app.phoneUi.sendSleepTimer();
     }
 
     void startEndOfSong() {
         clear();
+        fullVolume();
         song = true;
         current = track();
         followSong();
@@ -42,18 +54,52 @@ final class SleepTimer {
 
     void cancel() {
         clear();
+        fullVolume();
         app.phoneUi.sendSleepTimer();
     }
 
     private void clear() {
         ui.removeCallbacks(due);
+        ui.removeCallbacks(fade);
         until = 0; song = false; unknownLength = false; current = null; songEnd = 0;
+    }
+
+    /** The last seconds get quieter, evenly to the ear. */
+    private void fade() {
+        ui.removeCallbacks(fade);
+        long end = song ? songEnd - BEFORE_END_MS : until;
+        if (end <= 0) return;
+        long left = end - SystemClock.elapsedRealtime();
+        if (left > FADE_MS) {
+            // Also after moving back, or on to another song, in the middle of a fade.
+            fullVolume();
+            ui.postDelayed(fade, left - FADE_MS);
+            return;
+        }
+        if (fadeLength == 0) fadeLength = Math.max(1, left);
+        double part = Math.max(0, Math.min(1, (double)left / fadeLength));
+        setVolume(part * part);
+        if (left > 0) ui.postDelayed(fade, Math.min(left, FADE_STEP_MS));
+    }
+
+    private void fullVolume() {
+        ui.removeCallbacks(fullVolume);
+        fadeLength = 0;
+        setVolume(1);
+    }
+
+    private void setVolume(double wanted) {
+        if (volume == wanted) return;
+        volume = wanted;
+        app.phoneUi.sendVolume();
     }
 
     private String track() { return app.title + "\n" + app.artist; }
 
     /** Called for every change of song, position and play state. */
     void playbackChanged() {
+        // Paused by the timer: the next song that is played is as loud as before.
+        if (!active() && volume < 1 && !app.playing) fullVolume();
         long now = SystemClock.elapsedRealtime();
         if (until > 0 && now >= until) {
             // It ran out while the music was already paused. Playing again is a new choice.
@@ -88,6 +134,7 @@ final class SleepTimer {
         if (app.playing) unknownLength = left < 0;
         songEnd = app.playing && left >= 0 ? SystemClock.elapsedRealtime() + left : 0;
         if (songEnd > 0) ui.postDelayed(due, Math.max(0, left - BEFORE_END_MS));
+        fade();
     }
 
     private void due() {
@@ -103,9 +150,14 @@ final class SleepTimer {
     }
 
     private void finish() {
-        cancel();
+        clear();
+        app.phoneUi.sendSleepTimer();
         app.cancelFocusResume();
-        if (app.media != null && app.playing) app.media.pause();
+        if (app.media != null && app.playing) {
+            // Stay silent until the music has really stopped.
+            app.media.pause();
+            ui.postDelayed(fullVolume, 2_000L);
+        } else fullVolume();
     }
 
     JSONObject state() throws JSONException {

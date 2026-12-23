@@ -64,6 +64,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         return styledItem(id,title,subtitle,playable,"","",null);
     }
     private static MediaBrowser.MediaItem styledItem(String id,String title,String subtitle,boolean playable,String artwork,String group,JSONObject row){
+        group=Texts.t(group);
         MediaDescription.Builder b=new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle);
         Uri image=CarArtworkProvider.register(artwork);
         if(image!=null)b.setIconUri(image);
@@ -86,6 +87,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             JSONObject row = array.optJSONObject(i);
             if (row == null) continue;
             String href=row.optString("path"), title=row.optString("title"), subtitle=row.optString("subtitle");
+            if (row.optBoolean("playAll")) title=Texts.t(title);
             if (!path(href) || title.trim().isEmpty()) continue;
             boolean playAll=row.optBoolean("playAll") && !isTrack(href);
             String id=(playAll ? PLAY : PREFIX)+href;

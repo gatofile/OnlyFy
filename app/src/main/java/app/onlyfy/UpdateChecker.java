@@ -72,7 +72,7 @@ final class UpdateChecker {
         if (waitingForPermission) {
             waitingForPermission=false;
             if (activity.getPackageManager().canRequestPackageInstalls()) install();
-            else Toast.makeText(activity,"Installation cancelled. Check for updates to try again.",Toast.LENGTH_LONG).show();
+            else Toast.makeText(activity,Texts.t("Installation cancelled. Check for updates to try again."),Toast.LENGTH_LONG).show();
         } else if (download!=null && allowed(downloadingRelease)) {
             showDownloadProgress();
         } else if (allowed(ready) && promptedCode!=ready.versionCode) {
@@ -130,7 +130,7 @@ final class UpdateChecker {
             return;
         }
         if (manual) {
-            if (!manualRequested) Toast.makeText(activity,"Checking for updates…",Toast.LENGTH_SHORT).show();
+            if (!manualRequested) Toast.makeText(activity,Texts.t("Checking for updates…"),Toast.LENGTH_SHORT).show();
             manualRequested=true;
         }
         if (running || (!manual && lastAttempt>=0 && now-lastAttempt<5*60_000L)) return;
@@ -397,7 +397,7 @@ final class UpdateChecker {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         } catch (RuntimeException error) {
             waitingForPermission=false;
-            Toast.makeText(activity,"Android could not open the installer. Check app installation permissions.",Toast.LENGTH_LONG).show();
+            Toast.makeText(activity,Texts.t("Android could not open the installer. Check app installation permissions."),Toast.LENGTH_LONG).show();
         }
     }
 

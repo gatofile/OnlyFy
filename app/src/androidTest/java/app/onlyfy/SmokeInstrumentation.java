@@ -258,6 +258,50 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(() -> activity.updates.hasStartedCheck(), "Manual check must work with automatic updates off");
     }
 
+    private void checkLanguages(MainActivity activity) {
+        FyApp app = (FyApp)activity.getApplication();
+        var prefs = activity.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE);
+        String before = prefs.getString("spotify_language", null);
+        android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
+        try {
+            check(Texts.SAME_AS_SPOTIFY.equals(Texts.chosen(activity)), "The language should be Spotify's by default");
+            runOnMainSync(() -> { if (Texts.spotifyUses(app, "pt-PT")) app.languageChanged(); dialog[0] = activity.settings(); });
+            waitForIdleSync();
+            check(!rows(dialog[0], "Idioma").isEmpty() && !rows(dialog[0], "O mesmo do Spotify").isEmpty(), "OnlyFy did not follow the language of Spotify");
+            runOnMainSync(() -> { dialog[0].dismiss(); dialog[0] = activity.languageSettings(); });
+            waitForIdleSync();
+            var list = dialog[0].getListView();
+            check(list.getCount() == 7 && list.getCheckedItemPosition() == 0, "Wrong language choices");
+            int german = Texts.NAMES.indexOf("Deutsch") + 1;
+            runOnMainSync(() -> list.performItemClick(list.getChildAt(german), german, german));
+            waitForIdleSync();
+            check("de".equals(Texts.chosen(activity)) && "Abbrechen".equals(Texts.t("Cancel")), "German was not chosen");
+            // A choice wins over Spotify; an unknown language is English.
+            runOnMainSync(() -> check(!Texts.spotifyUses(app, "fr") && "de".equals(Texts.code()), "Spotify's language replaced the chosen one"));
+            runOnMainSync(() -> {
+                Texts.choose(app, Texts.SAME_AS_SPOTIFY);
+                check("fr".equals(Texts.code()), "Going back to Spotify's language failed");
+                Texts.spotifyUses(app, "ja");
+                check("en".equals(Texts.code()) && "Cancel".equals(Texts.t("Cancel")), "An unknown language should be English");
+                check(!Texts.spotifyUses(app, "<b>"), "A wrong language was accepted");
+            });
+            for (String language : Texts.CODES) {
+                runOnMainSync(() -> { Texts.choose(app, language); app.languageChanged(); });
+                checkSettled("More settings " + language, activity::settings);
+                checkSettled("OnlyFy settings " + language, () -> activity.showOnlyFySettings(true, mobile -> {}));
+                checkSettled("Android Auto " + language, activity::androidAutoSettings);
+            }
+        } finally {
+            runOnMainSync(() -> {
+                var restore = prefs.edit().remove("language");
+                if (before == null) restore.remove("spotify_language"); else restore.putString("spotify_language", before);
+                restore.commit();
+                Texts.load(app);
+                app.languageChanged();
+            });
+        }
+    }
+
     private static java.util.ArrayList<View> rows(android.app.AlertDialog dialog, String text) {
         java.util.ArrayList<View> found = new java.util.ArrayList<>();
         dialog.getWindow().getDecorView().findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT);
@@ -824,6 +868,13 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(()->CarBrowseBridge.items(browseDuringPlayback.get()).stream().anyMatch(item->
                 "Car playlist".contentEquals(item.getDescription().getTitle())),"First Home request did not return Home content");
             check(app.playing&&carHasTitle("Car song"),"Returning Home interrupted the current song");
+            // The real player gets quieter, stops, and is as loud as before for the next song.
+            runOnMainSync(()->app.sleepTimer.start(4_000L));
+            await(()->carHasTitle("Quiet song")&&app.playing,"The sleep timer did not make the player quieter");
+            await(()->!app.playing,"The sleep timer did not pause the player");
+            await(()->carHasTitle("Car song"),"The player stayed quiet after the sleep timer");
+            carController.getTransportControls().play();
+            await(()->app.playing,"The player did not start again after the sleep timer");
             carController.getTransportControls().stop();
             await(()->carController.getPlaybackState().getState()==android.media.session.PlaybackState.STATE_PAUSED,
                 "Stop did not return to available idle player");
@@ -899,14 +950,19 @@ public final class SmokeInstrumentation extends Instrumentation {
         // A set time, with the player going on until then.
         runOnMainSync(() -> app.sleepTimer.start(1_500L));
         check(app.sleepTimer.active() && app.playing, "The sleep timer stopped the music at once");
+        await(() -> app.sleepTimer.volume() < .5, "The music did not fade before the sleep timer ended");
+        check(app.playing || app.sleepTimer.volume() < .1, "The music stopped before it was quiet");
         await(() -> !app.playing, "The sleep timer did not pause the music");
         check(!app.sleepTimer.active(), "The sleep timer did not end");
+        await(() -> app.sleepTimer.volume() == 1, "The volume did not come back after the sleep timer");
         checkWidget(activity, app, "OnlyFy Test", "Play");
         controller.getTransportControls().play();
         await(() -> app.playing, "Music did not play again after the sleep timer");
         runOnMainSync(() -> { app.sleepTimer.start(1_500L); app.sleepTimer.cancel(); });
         SystemClock.sleep(2_500L);
-        check(app.playing, "A sleep timer that was turned off paused the music");
+        check(app.playing && app.sleepTimer.volume() == 1, "A sleep timer that was turned off paused the music or kept it quiet");
+        for (int minutes=0; minutes<=70; minutes++)
+            check(SleepTimer.offered(minutes) == (minutes > 0 && minutes <= 60 && minutes % 5 == 0), "Wrong sleep timer choice " + minutes);
         // The widget's own buttons, pressed as the home screen does.
         for (int press=0; press<2; press++) {
             boolean playing = app.playing;
@@ -1052,6 +1108,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkStartupUpdateTiming(activity);
                 checkSharedDialogs(activity);
                 checkOnlyFySettings(activity);
+                checkLanguages(activity);
                 checkStartupProgress(activity);
                 result.putString("stream", "PASS: update prompt layout and actions.\nPASS: OnlyFy settings, automatic updates off, manual check and links.\nPASS: startup update timing, no late popup, and reuse on next launch.\nPASS: startup progress and retry states.\n");
                 finish(Activity.RESULT_OK, result);

@@ -50,6 +50,10 @@ final class UpdatePrompt extends Dialog {
         Button secondary = findViewById(R.id.update_secondary);
         progress = findViewById(R.id.update_progress);
         progressLabel = findViewById(R.id.update_progress_label);
+        ((TextView)findViewById(R.id.update_notes_title)).setText(text(R.string.update_notes_title));
+        progress.setContentDescription(text(R.string.update_progress_description));
+        progressLabel.setText(text(R.string.update_starting));
+        secondary.setText(text(R.string.update_later_action));
         primary.setBackground(OnlyFyDialog.action(activity,true));
         secondary.setBackground(OnlyFyDialog.action(activity,false));
         primary.setOnClickListener(view -> {
@@ -63,50 +67,52 @@ final class UpdatePrompt extends Dialog {
 
         switch (stage) {
             case AVAILABLE:
-                title.setText(R.string.update_available_title);
-                body.setText(R.string.update_available_body);
+                title.setText(text(R.string.update_available_title));
+                body.setText(text(R.string.update_available_body));
                 if (notes != null && !notes.isEmpty()) {
                     findViewById(R.id.update_notes_title).setVisibility(View.VISIBLE);
                     TextView added = findViewById(R.id.update_notes);
                     added.setText(notes);
                     added.setVisibility(View.VISIBLE);
                 }
-                primary.setText(R.string.update_download_action);
+                primary.setText(text(R.string.update_download_action));
                 break;
             case DOWNLOADING:
-                title.setText(R.string.update_downloading_title);
+                title.setText(text(R.string.update_downloading_title));
                 body.setVisibility(View.GONE);
                 findViewById(R.id.update_progress_group).setVisibility(View.VISIBLE);
                 progress.setIndeterminate(true);
                 primary.setVisibility(View.GONE);
-                secondary.setText(android.R.string.cancel);
+                secondary.setText(Texts.t("Cancel"));
                 setCancelable(false);
                 break;
             case READY:
-                title.setText(R.string.update_ready_title);
-                body.setText(R.string.update_ready_body);
-                primary.setText(R.string.update_install_action);
+                title.setText(text(R.string.update_ready_title));
+                body.setText(text(R.string.update_ready_body));
+                primary.setText(text(R.string.update_install_action));
                 break;
             case FAILED:
-                title.setText(R.string.update_failed_title);
-                body.setText(R.string.update_failed_body);
-                primary.setText(R.string.update_retry_action);
+                title.setText(text(R.string.update_failed_title));
+                body.setText(text(R.string.update_failed_body));
+                primary.setText(text(R.string.update_retry_action));
                 break;
         }
     }
 
     void setDownloadProgress(int percent) {
         if (percent >= 100) {
-            progressLabel.setText(R.string.update_verifying);
+            progressLabel.setText(text(R.string.update_verifying));
             progress.setIndeterminate(true);
         } else if (percent >= 0) {
             progress.setIndeterminate(false);
             progress.setProgress(percent);
             progressLabel.setText(NumberFormat.getPercentInstance().format(percent / 100.0));
         } else if (percent < -2) {
-            progressLabel.setText(getContext().getString(R.string.update_downloaded_amount, -percent - 2));
+            progressLabel.setText(Texts.t(getContext().getString(R.string.update_downloaded_amount), -percent - 2));
         }
     }
+
+    private String text(int id) { return Texts.t(getContext().getString(id)); }
 
     private int dp(int value) {
         return Math.round(value * getContext().getResources().getDisplayMetrics().density);
