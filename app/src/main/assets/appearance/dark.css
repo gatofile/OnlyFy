@@ -646,7 +646,7 @@ html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playin
   z-index: 2147482999 !important;
 }
 /* Only seen while the player opens and closes: the small player's color. */
-html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playing]::before {
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"]:is([data-onlyfy-now-playing],[data-onlyfy-player-closing])::before {
   content: "" !important;
   position: absolute !important;
   inset: 0 !important;
@@ -654,6 +654,47 @@ html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playin
   background: var(--of-small-player,#000) !important;
   opacity: 0;
   pointer-events: none;
+}
+/* The second half of closing: the small player's own layout at the top of the
+   still moving full one, whose background reaches down to the screen's end. */
+:where(html.onlyfy-mobile-layout [data-onlyfy-player-closing]) { color: inherit; }
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-player-closing] {
+  position: fixed !important;
+  inset: 0 0 auto !important;
+  height: var(--of-small-height) !important;
+  max-width: none !important;
+  max-height: none !important;
+  border: 0 !important;
+  background: none !important;
+  overflow: visible !important;
+  z-index: 2147482999 !important;
+}
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-player-closing]::before,
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-player-closing]::after {
+  inset: 0 0 auto !important;
+  height: 100dvh !important;
+}
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-player-closing]::before {
+  top: calc(0px - var(--of-player-scroll,0px)) !important;
+}
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-player-closing]::after {
+  content: "" !important;
+  position: absolute !important;
+  z-index: -2 !important;
+  background: linear-gradient(160deg, #30333b, #121315 68%) !important;
+  pointer-events: none;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-closing] :is([data-onlyfy-now-playing-header],[data-onlyfy-now-playing-title]) {
+  display: none !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-player-closing] > [data-onlyfy-now-playing-feature] {
+  position: absolute !important;
+  z-index: 1;
+  pointer-events: none;
+}
+/* The moving cover lands here. */
+html.onlyfy-mobile-layout [data-onlyfy-player-closing] [data-onlyfy-open-player] {
+  visibility: hidden !important;
 }
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-header] {
   box-sizing: border-box;

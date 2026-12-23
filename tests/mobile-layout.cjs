@@ -1310,18 +1310,38 @@ async function testPlayerAnimation(browser) {
     Element.prototype.animate = function(...args) {
       const motion = animate.apply(this,args);
       if (window.hold) motion.pause();
+      motion.born = window.time || 0;
       window.motions.push(motion);
       return motion;
+    };
+    // Move a held closing to this many milliseconds, ending what should have ended.
+    window.closeAt = time => {
+      window.time = time;
+      for (const motion of [...window.motions]) {
+        if (motion.playState === 'idle') continue; // cancelled by the player
+        if (time-motion.born >= motion.effect.getTiming().duration) motion.finish();
+        else motion.currentTime = time-motion.born;
+      }
     };
     window.at = part => window.motions.forEach(motion=>{ motion.currentTime = motion.effect.getTiming().duration * part; });
   });
   await page.addStyleTag({path:dir+'dark.css'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   const open = page.getByRole('button',{name:'Open Now Playing'});
-  const player = page.locator('[data-onlyfy-now-playing]');
+  const player = page.locator('[data-onlyfy-now-playing],[data-onlyfy-player-closing]');
   const art = page.locator('[data-onlyfy-now-playing-art]');
   await open.waitFor();
   const small = await page.locator('#art').boundingBox();
+  // Where each button of the small player sits, measured from the player's top.
+  const buttons = ()=>page.evaluate(()=>{
+    const player = document.querySelector('[data-testid="now-playing-bar"]'), top = player.getBoundingClientRect().top;
+    return [...player.querySelectorAll('button')].filter(button=>!button.closest('[data-onlyfy-now-playing-header]') && button.getClientRects().length)
+      .map(button=>{ const {x,y,width,height} = button.getBoundingClientRect(); return [x,y-top,width,height].map(Math.round); });
+  });
+  const visibility = ()=>page.evaluate(()=>Number(getComputedStyle(
+    [...document.querySelector('[data-testid="now-playing-bar"]').children].find(el=>el.querySelector('[data-testid="player-controls"]'))).opacity));
+  const smallButtons = await buttons();
+  assert.ok(smallButtons.length>3);
   const bar = await page.locator('[data-testid="now-playing-bar"]').boundingBox();
   const near = (a,b,message)=>assert.ok(Math.abs(a-b)<2,message + ': ' + a + ' instead of ' + b);
   const atSmallPlayer = async when => {
@@ -1372,16 +1392,31 @@ async function testPlayerAnimation(browser) {
   await page.waitForFunction(()=>window.menuOpen===false);
   assert.equal(await player.count(),1);
   for (const side of ['x','y','width']) near((await art.boundingBox())[side],full[side],'Cover ' + side + ' when closing starts');
-  await page.evaluate(()=>window.at(.5));
-  await shot('close-0.5');
-  for (const part of [.85,.999]) {
-    await page.evaluate(part=>window.at(part),part);
-    assert.deepEqual(await topColor(),barColor,'The closing player flashes in another color at ' + part);
-    await shot('close-' + part);
+  await page.evaluate(()=>window.closeAt(80));
+  assert.ok(await visibility()<.2,'The full controls should be gone before they change');
+  await page.evaluate(()=>window.closeAt(89.9));
+  const before = await art.boundingBox();
+  await page.evaluate(()=>window.closeAt(90));
+  await page.locator('[data-onlyfy-player-closing]').waitFor();
+  const after = await art.boundingBox();
+  for (const side of ['x','y','width']) near(after[side],before[side],'Cover ' + side + ' when the controls change');
+  let shown = await visibility();
+  assert.ok(shown<.1);
+  for (const time of [130,170,210,240,279]) {
+    await page.evaluate(time=>window.closeAt(time),time);
+    await shot('close-' + time);
+    assert.deepEqual(await buttons(),smallButtons,'The small controls are out of place at ' + time);
+    const now = await visibility();
+    assert.ok(now>shown,'The small controls should fade in while closing');
+    shown = now;
+    if (time>=240) assert.deepEqual(await topColor(),barColor,'The closing player flashes in another color at ' + time);
   }
+  assert.ok(shown>.95,'The small controls appeared out of nowhere: ' + shown);
   await atSmallPlayer('when closing ends');
-  await page.evaluate(()=>{ window.hold = false; window.motions.forEach(motion=>motion.finish()); });
+  await page.evaluate(()=>{ window.hold = false; window.motions.forEach(motion=>{ if (motion.playState !== 'idle') motion.finish(); }); });
   await player.waitFor({state:'detached'});
+  assert.equal(await visibility(),1);
+  assert.deepEqual(await buttons(),smallButtons);
   assert.deepEqual(await page.locator('[data-testid="now-playing-bar"]').boundingBox(),bar);
   assert.equal(await open.getAttribute('aria-expanded'),'false');
 

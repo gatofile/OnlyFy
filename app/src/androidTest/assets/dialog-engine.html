@@ -69,8 +69,9 @@ async function checkExpandedPlayer(){
   check(plays===1,"original Play action didn't run");
   player.querySelector("[data-onlyfy-now-playing-header] button").click();
   check(still?!starts.length&&!player.hasAttribute("data-onlyfy-now-playing"):starts.length===2&&Math.abs(starts[1]-rect.width)<2,"expanded player closed without its animation "+starts);
-  await wait(()=>!player.hasAttribute("data-onlyfy-now-playing"));
-  check(!player.matches(":popover-open")&&!player.getAnimations({subtree:true}).length,"expanded player didn't close");
+  await wait(()=>!player.hasAttribute("data-onlyfy-now-playing")&&!player.hasAttribute("data-onlyfy-player-closing")&&
+    !player.getAnimations({subtree:true}).length);
+  check(!player.matches(":popover-open"),"expanded player didn't close");
   Element.prototype.animate=animate;
   player.remove();
 }

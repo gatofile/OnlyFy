@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.36b";
+  const APP_VERSION = "1.5.49.37b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -947,7 +947,7 @@
   function smallPlayerPosition(player, image) {
     const bar = player.getBoundingClientRect(), cover = image.getBoundingClientRect();
     if (!bar.height || !cover.width) return null;
-    return {bar:innerHeight-bar.top, cover:innerHeight-cover.top, left:cover.left, width:cover.width};
+    return {bar:innerHeight-bar.top, height:bar.height, cover:innerHeight-cover.top, left:cover.left, width:cover.width};
   }
 
   // The color seen behind the small player: its own, or the page's below it.
@@ -962,7 +962,7 @@
   // The full player rises out of the small one while its cover grows from the
   // small cover's place. Both use the same timing, so their movements add up.
   function movePlayer(opening) {
-    const {player,art,feature,origin} = expandedPlayer;
+    const {player,art,origin} = expandedPlayer;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!playerAnimation || !origin || still || document.hidden || typeof player.animate !== "function") return [];
     const rise = Math.max(0,innerHeight-origin.bar);
@@ -984,10 +984,43 @@
         {transformOrigin:"0 0",transform:"none"}
       ]));
     }
-    for (const el of [...player.children,...feature.children]) {
-      if (el !== feature && el !== art) motions.push(run(el,[{opacity:0},{opacity:1}]));
-    }
     return motions;
+  }
+
+  let playerFades = [];
+  /** Fade everything but the cover, starting from how visible it is now. */
+  function fadePlayer({player,header,feature,art}, showing, timing, from) {
+    const parts = [...player.children,...feature.children].filter(el=>el !== feature && el !== art);
+    const start = parts.map(el=>from ?? getComputedStyle(el).opacity);
+    playerFades.forEach(fade=>fade.cancel());
+    playerFades = parts.map((el,i)=>el.animate([{opacity:start[i]},{opacity:showing ? 1 : 0}],
+      {...timing,fill:showing ? "none" : "forwards"}));
+    return playerFades[0];
+  }
+
+  // The small and full players share their buttons, so only one of them can be
+  // shown at a time. Closing hides the full one's first, then gives them their
+  // small form at the top of the moving player, where they appear as it lands.
+  function fadeToSmallPlayer(state, remaining) {
+    const hide = Math.min(90,remaining*.35);
+    fadePlayer(state,false,{duration:hide,easing:"linear"}).onfinish = ()=>{
+      if (expandedPlayer !== state || state.small) return;
+      showSmallControls(state);
+      fadePlayer(state,true,{duration:remaining-hide,easing:"ease-in"},0);
+    };
+  }
+
+  function showSmallControls(state) {
+    const {player,feature,origin} = state;
+    const from = player.getBoundingClientRect(), place = feature.getBoundingClientRect();
+    // Hold the cover where it is while everything around it changes.
+    const position = {left:place.left-from.left,top:place.top-from.top,width:place.width};
+    for (const side in position) feature.style[side] = position[side] + "px";
+    player.style.setProperty("--of-small-height",origin.height + "px");
+    player.style.setProperty("--of-player-scroll",player.scrollTop + "px");
+    player.removeAttribute("data-onlyfy-now-playing");
+    player.setAttribute("data-onlyfy-player-closing","");
+    state.small = true;
   }
 
   function stopPlayerMotion(state) {
@@ -1012,10 +1045,14 @@
     if (restoreFocus) {
       const state = expandedPlayer;
       if (state.closing) return;
-      if (state.motions.length && playerAnimation) state.motions.forEach(motion=>motion.reverse());
-      else state.motions = movePlayer(false);
+      let remaining = 280;
+      if (state.motions.length && playerAnimation) {
+        remaining = Number(state.motions[0].currentTime) || 0;
+        state.motions.forEach(motion=>motion.reverse());
+      } else state.motions = movePlayer(false);
       if (state.motions.length) {
         state.closing = true;
+        fadeToSmallPlayer(state,remaining);
         playerSongFallback?.remove();
         afterPlayerMotion(state,()=>finishClosingPlayer(true));
         syncPhoneMenuState();
@@ -1026,12 +1063,16 @@
   }
 
   function finishClosingPlayer(restoreFocus) {
-    const {player,header,feature} = expandedPlayer;
-    stopPlayerMotion(expandedPlayer);
+    const state = expandedPlayer, {player,header,feature} = state;
+    stopPlayerMotion(state);
+    // Landed before the buttons could change: let them appear from here instead.
+    if (!restoreFocus || !state.closing) playerFades.forEach(fade=>fade.cancel());
+    else if (!state.small) fadePlayer(state,true,{duration:120,easing:"linear"});
     playerSongFallback?.remove();
     lowerMenu(player,expandedPlayer);
     player.removeAttribute("data-onlyfy-now-playing");
-    player.style.removeProperty("--of-small-player");
+    player.removeAttribute("data-onlyfy-player-closing");
+    for (const name of ["small-player","small-height","player-scroll"]) player.style.removeProperty("--of-" + name);
     expandedPlayer = null;
     document.documentElement.classList.toggle("onlyfy-mobile-layout",enabled);
     syncViewport();
@@ -1090,7 +1131,10 @@
     close.focus({preventScroll:true});
     const state = expandedPlayer;
     state.motions = movePlayer(true);
-    if (state.motions.length) afterPlayerMotion(state,()=>stopPlayerMotion(state));
+    if (state.motions.length) {
+      fadePlayer(state,true,{duration:380,easing:"cubic-bezier(.2,.8,.2,1)"},0);
+      afterPlayerMotion(state,()=>stopPlayerMotion(state));
+    }
     syncPhoneMenuState();
   }
 
