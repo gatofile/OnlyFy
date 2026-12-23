@@ -78,23 +78,25 @@ assert 'queueSnapshot' in template and 'refreshQueueSnapshot' in template
 assert 'button("Shuffle Play"' not in template and 'button("Play"' in template
 assert '"Next songs"' in template and 'button(label,R.drawable.ic_car_next_page,advance)' in template
 assert template.index('section.addItem(button("Shuffle"') < template.index('section.addItem(button("Previous songs"') < template.index('section.addItem(row(display.get(i)))')
-assert 'listStart=earlierPages.removeLast();' in template and 'handleOnBackPressed(){\n                previousPage();' in template
+assert 'listStart=earlierPages.removeLast();' in template and 'if(preparingList)showList(false);\n                else previousPage();' in template
 assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in template
 assert 'Browse all tracks' not in template and 'CatalogPagination.shouldPrefetch' in template
 visible_callback = template.split('section.setOnItemVisibilityChangedListener', 1)[1].split('b.addSection', 1)[0]
 assert 'loadMoreSongs()' in visible_callback and 'nextPage(' not in visible_callback
 assert 'scrollActivity.observe' in visible_callback and 'scheduleScrollRefresh();' in visible_callback
 assert visible_callback.index('return;', visible_callback.index('scrollActivity.observe')) < visible_callback.index('loadMoreSongs()')
-# A playlist is one list, limited only by the car itself, and is shown only once
-# every track and cover is ready.
+# A playlist shows pages of 20 songs. A page is shown only once its songs and
+# covers are ready, and the next one is read only when it is asked for.
+assert 'static final int DETAIL_BATCH = 20;' in Path('app/src/main/java/app/onlyfy/CatalogPagination.java').read_text()
 assert 'home?24:Integer.MAX_VALUE' in template and 'CatalogPagination.DETAIL_BATCH' in template
 assert '||playPending||preparingList){' in template and 'CarArtworkProvider.prefetch(' in template
 prepare = template.split('private void prepareList(', 1)[1].split('private void showList(', 1)[0]
-assert prepare.index('if(nextCursor!=null)') < prepare.index('loadMoreSongs();') < prepare.index('showList();')
+assert prepare.index('if(nextCursor!=null&&catalogRows().size()<preparedPage+CatalogPagination.DETAIL_BATCH)') < prepare.index('loadMoreSongs();') < prepare.index('showList(true);')
 assert 'if(!tabs&&!playPending)b.setScrollStatePersistenceStrategy' in template
-assert template.count('showList();') == 1 and template.count('preparingList=false;') == 3
-# The finished list must not ask the host to reset its scroll position.
-assert 'preparingList=false;\n            resetScroll=false;' in template
+assert template.count('showList(true);') == 1 and template.count('showList(false);') == 1 and template.count('preparingList=false;') == 3
+# The finished page must not ask the host to reset its scroll position.
+show = template.split('private void showList(', 1)[1].split('private void preparePage(', 1)[0]
+assert show.index('goToPage(preparedPage);') < show.index('resetScroll=false;') < show.index('invalidate();')
 # The cover cache is never rescanned for each download.
 artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
 assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2

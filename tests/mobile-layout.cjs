@@ -1391,6 +1391,51 @@ async function testArtistLayout(browser) {
   console.log('PASS: artist hero, single action bar, stacked overview, full song rows, discography and native song controls at five phone widths; desktop styling unchanged.');
 }
 
+async function testRecommendedSongs(browser) {
+  // Spotify's own markup and sizes for the suggestions under a playlist: the
+  // first cell holds the cover (pulled 8px left), title and artist, no number.
+  const song=(i,end)=>`<div role="row"><div data-testid="tracklist-row" class="track"><div role="gridcell" aria-colindex="1" class="start"><div class="cover"><img alt=""><button class="play" aria-label="Play song ${i}">▶</button></div><div class="text"><a class="title" data-testid="internal-track-link" href="/track/123456789012345678901${i}"><div>${i?'Lean Wit Me':'A very long suggested song title that cannot fit on a phone'}</div></a><span class="badges"><span class="explicit">E</span></span><span class="artist"><span><a href="/artist/1">Juice WRLD</a></span></span></div></div>
+    <div role="gridcell" class="album"><span><a href="/album/1">Goodbye &amp; Good Riddance</a></span></div><div role="gridcell" class="date"></div><div role="gridcell" class="end">${end}</div></div></div>`;
+  const add='<button class="add" data-testid="add-to-playlist-button">Add</button>';
+  const body=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>*{box-sizing:border-box}body{margin:0;background:#121212;color:white;font:16px system-ui}
+  #main-view{height:100vh;overflow:auto}#recs{padding:0 16px}img{width:40px;height:40px;background:#a64;border-radius:4px;flex-shrink:0}button{border:0;color:white;background:#0008}a{color:inherit;text-decoration:none}
+  .track{height:56px;border:1px solid #0000;position:relative;display:grid;grid-gap:16px;padding:0 16px;grid-template-columns:[index] 16px [first] 6fr [var1] 4fr [var2] 3fr [last] minmax(120px,1fr)}
+  .start{display:flex;align-items:center;grid-column:first}.start>:not(:last-child){margin-inline-end:12px}.cover{display:flex;justify-content:center;align-items:center;position:relative;margin-inline-start:-8px}.cover .play{position:absolute;inset:0;border-radius:4px}
+  .text{display:grid;grid-template:"title title title" "badges prefix subtitle" / auto auto 1fr;align-items:center;column-gap:4px;min-width:0;padding-inline-end:8px}.title{grid-area:title;justify-self:start}.title div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.badges{grid-area:badges}.artist{grid-area:subtitle/badges/subtitle/subtitle}.badges:not(:empty)+.artist{grid-column-start:prefix}
+  .end{display:flex;align-items:center;justify-content:flex-end;grid-column:last}.add{min-height:32px;padding:4px 16px;border:1px solid #777;border-radius:16px}</style>
+  <div id="main-view"><section data-testid="playlist-page"><div data-testid="recommended-track" id="recs"><h2>Recommended</h2><div data-testid="track-list" role="grid">${song(0,add)}${song(1,add)}${song(2,'<div>2:55</div><button data-testid="more-button" aria-label="More options">···</button>')}</div></div></section></div>`;
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body}));
+  await page.goto('https://open.spotify.com/playlist/example');
+  await page.evaluate(()=>{window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true})}}};window.prompt=()=>null;window.taps=[];for(const name of ['play','add'])document.querySelector('.'+name).onclick=()=>window.taps.push(name);});
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout')&&document.querySelectorAll('[data-onlyfy-song-fallback]').length===2);
+  for(const width of [320,360,385,430]) {
+    await page.setViewportSize({width,height:844});
+    await page.waitForFunction(w=>innerWidth===w,width);
+    const rows=await page.evaluate(()=>[...document.querySelectorAll('.track')].map(row=>{
+      const r=sel=>{const b=row.querySelector(sel).getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right,bottom:b.bottom}};
+      const b=row.getBoundingClientRect();
+      return {row:{x:b.x,right:b.right,h:b.height},art:r('img'),play:r('.play'),title:r('.title'),artist:r('.artist a'),end:r('.end'),menu:r('[data-onlyfy-song-fallback],[data-testid="more-button"]'),add:!!row.querySelector('.add'),badge:r('.explicit'),album:r('.album').w,sw:row.scrollWidth,cw:row.clientWidth};
+    }));
+    for(const g of rows) {
+      const info=width+' '+JSON.stringify(g);
+      assert.ok(g.art.x>=g.row.x&&g.art.w===40&&g.art.h===40,'Suggested cover outside its row: '+info);
+      assert.ok(Math.abs(g.play.x-g.art.x)<1&&Math.abs(g.play.y-g.art.y)<1&&g.play.w===40&&g.play.h===40,'Play must sit exactly on the cover: '+info);
+      assert.ok(g.title.x>=g.art.right+4&&g.title.right<=g.end.x+1&&g.title.w>=80,'Suggested title is cut off: '+info);
+      assert.ok(g.artist.w>=60&&g.artist.y>=g.title.bottom-2&&g.badge.w>0,'Suggested artist is hidden: '+info);
+      assert.ok(g.album===0&&g.row.h===56&&g.end.right<=g.row.right+1&&g.sw<=g.cw+1,info);
+    }
+    for(const g of rows) assert.ok(g.menu.w>=36&&g.menu.right<=g.row.right+1&&(!g.add||g.end.w>=48&&g.end.right<=g.menu.x+1),'Add and the song menu overlap: '+width+' '+JSON.stringify(g));
+    if(process.env.SHOTS&&width===385) await page.screenshot({path:'phone-screens/recommended390.jpg',quality:85});
+  }
+  await page.locator('.play').first().tap(); await page.locator('.add').first().tap();
+  assert.deepEqual(await page.evaluate(()=>window.taps),['play','add']);
+  await page.close();
+  console.log('PASS: suggested songs under a playlist show their cover, title, artist and Add at four phone widths.');
+}
+
 async function testOnboardingClutter(browser) {
   const onboardingFixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
   <style>body{margin:0;background:#121212;color:white;font:16px system-ui}#global-nav-bar{display:flex;justify-content:space-between}
@@ -1502,5 +1547,5 @@ async function testOnboardingClutter(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await test(browser); } finally { await browser.close(); }
 })();

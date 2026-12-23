@@ -140,6 +140,9 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(version != null && ("Version " + installedVersion).contentEquals(version.getText()),
                 "Wrong settings version: expected " + installedVersion + ", displayed " + (version == null ? "(missing)" : version.getText()));
         check(content.findViewWithTag("onlyfy-check") != null, "Missing settings actions");
+        TextView support = content.findViewWithTag("onlyfy-kofi");
+        check(support != null && support.hasOnClickListeners() && "https://ko-fi.com/gatofile".equals(MainActivity.KOFI),
+            "Settings should offer the Ko-fi link");
         runOnMainSync(() -> automatic.setChecked(true));
         check(activity.updates.automaticUpdatesEnabled(), "Enabling automatic updates was not persisted");
         runOnMainSync(() -> { automatic.setChecked(false); dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); });
@@ -660,12 +663,12 @@ public final class SmokeInstrumentation extends Instrumentation {
                     await(() -> searchResult.get() != null,"Next playlist batch did not return");
                 }
             }
-            // The car reads the whole playlist in large batches before showing it.
+            // The car reads a playlist in pages of 20 songs.
             searchResult.set(null);
             runOnMainSync(() -> app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",null,
                 CatalogPagination.DETAIL_BATCH,searchResult::set));
             var whole = new java.util.ArrayList<String>();
-            for (int request = 0; request < 5; request++) {
+            for (int request = 0; request < 25; request++) {
                 await(() -> searchResult.get() != null,"Whole playlist batch did not return");
                 var response = searchResult.get();
                 check(response.optBoolean("ok"),"Whole playlist batch failed");

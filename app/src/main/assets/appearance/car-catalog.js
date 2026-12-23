@@ -630,6 +630,12 @@
           out.set(entry.path,{...entry,source:p,scrollTop:top,pageSkip:j});
         }
         const end=scroll?Math.max(0,scroll.scrollHeight-scroll.clientHeight):0;
+        // The grid counts its header: every declared track is mounted and was read above.
+        if(declared>1&&rows.length>=declared-1){
+          listComplete=true;
+          if(!cursor&&scroll&&rows.length)nextCursor={scroll:top,skip:rows.length};
+          break;
+        }
         if(out.size===batchSize&&scroll&&(top<end-4||!cursor)){
           nextCursor={scroll:top,skip:rows.length};
           break;

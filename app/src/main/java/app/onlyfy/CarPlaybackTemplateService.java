@@ -272,11 +272,11 @@ public final class CarPlaybackTemplateService extends CarAppService {
         int listStart, requestedPage=-1;
         boolean resetScroll, loadMoreFailed, artistReady;
         boolean reopenSearchKeyboard, resetSearchTemplate;
-        // A playlist or album stays on the loading screen until every track and cover is ready.
+        // A playlist or album page stays on the loading screen until its tracks and covers are ready.
         boolean preparingList;
         static final long COVER_WAIT_MS=8_000L, LOAD_RETRY_MS=1_000L;
         static final int LOAD_ATTEMPTS=3;
-        int failedLoads;
+        int failedLoads, preparedPage;
         int pageRevision;
         final CatalogPagination.ScrollActivity scrollActivity = new CatalogPagination.ScrollActivity();
         boolean refreshPending, headerPending;
@@ -290,7 +290,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed(){
-                previousPage();
+                // While a page is loading, Back returns to the page that was open.
+                if(preparingList)showList(false);
+                else previousPage();
             }
         };
         String listSignature="";
@@ -471,7 +473,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(loading||loadingMore||playPending||nextCursor==null||session.controller==null||(isArtistPage()&&!artistReady))return;
             JSONObject cursor=nextCursor;
             int token=generation;
-            int tracks=tabs?CatalogPagination.DEFAULT_BATCH:CatalogPagination.DETAIL_BATCH;
+            // A page can arrive in parts; ask only for the songs it still misses.
+            int tracks=tabs?CatalogPagination.DEFAULT_BATCH:
+                Math.max(1,preparedPage+CatalogPagination.DETAIL_BATCH-catalogRows().size());
             loadingMore=true;
             session.app.carBrowse.requestNextPage(target,cursor,tracks,response->session.ui.post(()->{
                 if(destroyed||session.closed||generation!=token)return;
@@ -487,14 +491,11 @@ public final class CarPlaybackTemplateService extends CarAppService {
                         if(seen.add(item.getMediaId()))merged.add(item);
                     items=merged;
                     JSONObject continuation=response.optJSONObject("nextCursor");
-                    nextCursor=continuation!=null&&!cursor.toString().equals(continuation.toString())?continuation:null;
+                    nextCursor=continuation!=null&&!response.optBoolean("complete")&&!cursor.toString().equals(continuation.toString())?continuation:null;
                 }
                 if(preparingList){
                     boolean progress=ok&&(nextCursor==null||items.size()>before);
-                    if(progress){
-                        failedLoads=0;
-                        loadCovers(before,()->{});
-                    }
+                    if(progress)failedLoads=0;
                     prepareList(token,progress);
                     return;
                 }
@@ -514,10 +515,11 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 refreshCatalog();
             }));
         }
-        /** Read the whole list, then its covers, before replacing the loading screen. */
+        /** Read one page of songs, then its covers, before replacing the loading screen.
+         * Nothing else is read until Next songs is tapped, so the car is left alone while scrolling. */
         private void prepareList(int token,boolean progress){
             if(!preparingList)return;
-            if(nextCursor!=null){
+            if(nextCursor!=null&&catalogRows().size()<preparedPage+CatalogPagination.DETAIL_BATCH){
                 if(progress){
                     loadMoreSongs();
                     if(loadingMore)return;
@@ -530,26 +532,48 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 // Offer the songs already read, with Retry loading below them.
                 loadMoreFailed=true;
             }
-            loadCovers(0,()->{if(token==generation)showList();});
+            int revision=pageRevision;
+            loadCovers(preparedPage,()->{if(token==generation&&revision==pageRevision)showList(true);});
         }
-        private void showList(){
+        private void showList(boolean ready){
             if(!preparingList||destroyed||session.closed)return;
             preparingList=false;
+            pageRevision++;
+            if(ready&&preparedPage>listStart){
+                if(catalogRows().size()>preparedPage){
+                    boolean stopped=loadMoreFailed;
+                    goToPage(preparedPage);
+                    loadMoreFailed=stopped;
+                }else if(loadMoreFailed)
+                    androidx.car.app.CarToast.makeText(getCarContext(),"Could not load more songs",androidx.car.app.CarToast.LENGTH_SHORT).show();
+            }
+            pageBack.setEnabled(hasPreviousPage());
+            // The loading screen already returned the list to its top.
             resetScroll=false;
             invalidate();
         }
-        private void retryLoading(){
-            if(tabs){loadMoreSongs();return;}
-            if(preparingList||loading||loadingMore||playPending||nextCursor==null)return;
-            resetPages();
+        /** Show the loading screen, then the page that starts at this song. */
+        private void preparePage(int start){
+            resetScrollRefresh();
+            pageRevision++;
+            preparedPage=start;
+            pageBack.setEnabled(start>listStart||hasPreviousPage());
+            loadMoreFailed=false;
             failedLoads=0;
             preparingList=true;
             invalidate();
             prepareList(generation,true);
         }
+        private void retryLoading(){
+            if(tabs){loadMoreSongs();return;}
+            if(preparingList||loading||loadingMore||playPending||nextCursor==null)return;
+            preparePage(listStart);
+        }
         private void loadCovers(int start,Runnable ready){
             List<Uri> covers=new ArrayList<>();
-            for(MediaBrowser.MediaItem item:items.subList(Math.min(start,items.size()),items.size()))
+            List<MediaBrowser.MediaItem> rows=catalogRows();
+            for(MediaBrowser.MediaItem item:rows.subList(Math.min(start,rows.size()),
+                Math.min(start+CatalogPagination.DETAIL_BATCH,rows.size())))
                 if(item.getDescription().getIconUri()!=null)covers.add(item.getDescription().getIconUri());
             CarArtworkProvider.prefetch(session.app,covers,COVER_WAIT_MS,session.ui,ready);
         }
@@ -574,24 +598,27 @@ public final class CarPlaybackTemplateService extends CarAppService {
             return !earlierPages.isEmpty();
         }
         private void previousPage(){
-            if(playPending)return;
+            if(playPending||preparingList)return;
             if(earlierPages.isEmpty())return;
             resetScrollRefresh();
             pageRevision++;
             listStart=earlierPages.removeLast();
             requestedPage=-1;
+            // Its songs and covers are still in memory, so this opens at once.
+            if(!tabs){preparePage(listStart);return;}
             pageBack.setEnabled(hasPreviousPage());
             resetScroll=true;
             loadMoreFailed=false;
             invalidate();
         }
         private void nextPage(int end){
-            if(requestedPage>=0)return;
-            if(catalogRows().size()>end){
+            if(requestedPage>=0||preparingList)return;
+            if(!tabs){
+                if(catalogRows().size()>end||nextCursor!=null)preparePage(end);
+            }else if(catalogRows().size()>end){
                 openPage(end);
             }else if(nextCursor!=null){
                 requestedPage=end;
-                if(!tabs)androidx.car.app.CarToast.makeText(getCarContext(),"Loading more songs…",androidx.car.app.CarToast.LENGTH_SHORT).show();
                 loadMoreSongs();
             }
         }
@@ -601,7 +628,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             final String wanted=search?query:target;
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
-            nextCursor=null;loadingMore=false;preparingList=false;failedLoads=0;resetPages();
+            nextCursor=null;loadingMore=false;preparingList=false;failedLoads=0;preparedPage=0;resetPages();
             items=Collections.emptyList();
             loading=true;failed=false;loaded=true;artistReady=false;
             session.app.carBrowse.requestLatestBrowse(search?"searchBrowse":"browse",wanted,browseSource,
@@ -621,7 +648,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
                         preparingList=true;
                         // Spotify's own row count confirms that nothing is left to read.
                         if(response.optBoolean("complete"))nextCursor=null;
-                        loadCovers(0,()->{});
                         prepareList(token,true);
                     }else invalidate();
                     // A header can mount before the song rows; keep Play available
@@ -746,8 +772,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(!home){
                 RowSection.Builder section=new RowSection.Builder();
                 if(listStart>0&&listStart>=display.size())resetPages();
-                // Every song is in one list. Paging remains only for a car whose
-                // own row limit is shorter than the list, so no song is lost.
+                // Playlists and albums show a short page of songs. A car whose own
+                // row limit is lower still gets shorter pages, so no song is lost.
                 boolean previousSongs=!tabs&&!artistPending&&hasPreviousPage()&&budget>=2;
                 listControls=!tabs && !artistPending && playableList!=null && budget>=(previousSongs?4:3);
                 int controls=(listControls?2:0)+(previousSongs?1:0);
@@ -759,7 +785,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 int start=listStart;
                 int available=display.size()-start;
                 boolean hasCursor=nextCursor!=null;
-                CatalogPagination.Window window=CatalogPagination.window(available,budget,hasCursor,loadMoreFailed);
+                CatalogPagination.Window window=tabs?CatalogPagination.window(available,budget,hasCursor,loadMoreFailed):
+                    CatalogPagination.page(available,budget,hasCursor,loadMoreFailed);
                 int count=window.tracks();
                 int end=start+count;
                 boolean hasNextPage=window.hasNextPage();

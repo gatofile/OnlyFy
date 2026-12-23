@@ -42,6 +42,7 @@ public final class MainActivity extends Activity {
     private AlertDialog onlyFySettingsDialog;
     private android.window.OnBackInvokedCallback backCallback;
     AlertDialog linkSetupDialog;
+    static final String KOFI = "https://ko-fi.com/gatofile";
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
 
     @Override public void onCreate(Bundle state) {
@@ -623,6 +624,12 @@ public final class MainActivity extends Activity {
         check.setTag("onlyfy-check");
         check.setMinHeight(dp(48));
         styleSettingsButton(check,false); addSettingsRow(content,check);
+        Button support = new Button(this);
+        support.setText("Support OnlyFy on Ko-fi");
+        support.setAllCaps(false);
+        support.setTag("onlyfy-kofi");
+        support.setMinHeight(dp(48));
+        styleSettingsButton(support,false); addSettingsRow(content,support);
         TextView version = new TextView(this);
         version.setText("Version " + installedVersion());
         version.setTag("onlyfy-version");
@@ -639,6 +646,7 @@ public final class MainActivity extends Activity {
             applied.accept(mobile);
         });
         check.setOnClickListener(v -> { dialog.dismiss(); ui.post(() -> updates.check(true)); });
+        support.setOnClickListener(v -> { dialog.dismiss(); openExternal(KOFI); });
         onlyFySettingsDialog=dialog;
         dialog.show();
         return dialog;

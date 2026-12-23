@@ -462,7 +462,7 @@ html.onlyfy-mobile-layout [data-testid="tracklist-row"] > :first-child:not(:nth-
   display: grid !important;
   place-items: center !important;
 }
-html.onlyfy-mobile-layout [data-testid="tracklist-row"] > :first-child:not(:nth-last-child(2)):has(button) span:not(button span),
+html.onlyfy-mobile-layout [data-testid="tracklist-row"]:not([data-testid="recommended-track"] *) > :first-child:not(:nth-last-child(2)):has(button) span:not(button span),
 html.onlyfy-mobile-layout [data-testid="tracklist-row"] > :last-child > div:not(:has(button)) {
   display: none !important;
 }
@@ -848,6 +848,52 @@ html.onlyfy-mobile-layout [data-testid="tracklist-row"]:has(> [role="gridcell"]:
 html.onlyfy-mobile-layout [data-testid="tracklist-row"] > [role="gridcell"]:first-child:nth-last-child(2) {
   width: auto !important;
   overflow: hidden !important;
+}
+/* Recommended songs under a playlist have no number either: their first cell
+   holds the artwork, title and artist, followed by album, date and Add. */
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"] {
+  grid-template-columns: minmax(0,1fr) !important;
+  grid-auto-columns: auto !important;
+  grid-auto-flow: column !important;
+}
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"] > [role="gridcell"]:nth-child(2):not(:last-child) {
+  display: none !important;
+}
+/* OnlyFy's song menu sits at the end of the row, after the Add button. */
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"]:has(> [data-onlyfy-song-fallback]) {
+  padding-inline-end: 46px !important;
+}
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"] > [role="gridcell"]:has(> [data-testid="add-to-playlist-button"]) {
+  display: flex !important;
+  align-items: center !important;
+}
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"] > [role="gridcell"]:first-child {
+  display: flex !important;
+  align-items: center !important;
+  width: auto !important;
+  overflow: hidden !important;
+}
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"] > [role="gridcell"]:first-child > :first-child {
+  position: relative !important;
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  height: 40px !important;
+  margin-inline-start: 0 !important;
+}
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"] > [role="gridcell"]:first-child > :first-child button {
+  width: 40px !important;
+  height: 40px !important;
+  min-height: 0 !important;
+}
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"] > [role="gridcell"]:first-child > :last-child:not(:first-child) {
+  flex: 1 1 0 !important;
+  grid-template-columns: auto auto minmax(0,1fr) !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+html.onlyfy-mobile-layout #main-view [data-testid="recommended-track"] [data-testid="tracklist-row"] > [role="gridcell"]:first-child > :last-child > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 @media (max-width: 600px) {
   /* After returning Home the site can leave the empty search pill expanded

@@ -3,8 +3,9 @@ package app.onlyfy;
 /** Android Auto reports the end of the visible range as an exclusive index. */
 final class CatalogPagination {
     static final int DEFAULT_BATCH = 50;
-    // Playlists and albums are read whole; larger batches need fewer round trips.
-    static final int DETAIL_BATCH = 200;
+    // A playlist or album shows this many songs at a time, between Previous songs
+    // and Next songs, and reads only the page that was asked for.
+    static final int DETAIL_BATCH = 20;
 
     private CatalogPagination() {}
 
@@ -50,6 +51,17 @@ final class CatalogPagination {
         int tracks = visibleTracks(available, rowBudget, hasCursor);
         boolean hasNextPage = available > tracks || hasCursor && available >= rowBudget;
         return new Window(tracks, hasNextPage, !hasNextPage && hasCursor && failed && tracks < rowBudget);
+    }
+
+    /** One page of a playlist or album: at most DETAIL_BATCH songs besides its buttons. */
+    static Window page(int available, int rowBudget, boolean hasCursor, boolean failed) {
+        // Retry loading replaces Next songs when a page stopped part way.
+        boolean partial = hasCursor && failed && available < DETAIL_BATCH;
+        if (partial && available < rowBudget) return new Window(available, false, true);
+        boolean more = hasCursor || available > DETAIL_BATCH;
+        int budget = Math.min(rowBudget, DETAIL_BATCH + (more ? 1 : 0));
+        int tracks = more && budget > 1 ? Math.min(available, budget - 1) : visibleTracks(available, budget, hasCursor);
+        return new Window(tracks, available > tracks || hasCursor, false);
     }
 
     static boolean shouldPrefetch(int last, int controls, int visible, int buffered, boolean hasCursor) {

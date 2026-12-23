@@ -465,7 +465,7 @@ const {chromium}=require("playwright-core");
  assert.deepEqual(late.map(x=>x.title),Array.from({length:200},(_,i)=>"Late "+(i+1)));
  assert.ok(late.every(x=>x.artwork),"A row was read before its cover");
  console.log("PASS: 200 late-rendering rows in order with covers; page times "+pageTimes.join(", ")+" ms");
- // The car reads a whole long playlist before showing it.
+ // The car reads a long playlist in pages of 20 songs, one for each tap on Next songs.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/whole");
    document.querySelector("main").innerHTML='<div id="whole" data-onlyfy-scroll-owner style="height:600px;overflow:auto"><div role="grid" aria-rowcount="421" data-testid="playlist-tracklist" style="height:23520px;position:relative"></div></div>';
@@ -474,17 +474,19 @@ const {chromium}=require("playwright-core");
      space.innerHTML=Array.from({length:Math.min(14,420-first)},(_,k)=>{const i=first+k;return '<div role="row" aria-rowindex="'+(i+2)+'" data-testid="tracklist-row" style="position:absolute;width:100%;top:'+i*56+'px;height:56px"><img src="https://i.scdn.co/image/whole'+i+'"><a href="/track/whole'+i+'">Whole '+(i+1)+'</a></div>'}).join("");};
    scroller.addEventListener("scroll",()=>setTimeout(rows,90));rows();
  });
- const wholeStarted=Date.now();
- batch=await req("browse","/playlist/whole",{trackBatchSize:200});
+ batch=await req("browse","/playlist/whole",{trackBatchSize:20});
  const whole=batch.items.slice(1);let wholeRequests=1;
- while(batch.nextCursor&&wholeRequests<8){
-   batch=await req("browsePage","/playlist/whole",{cursor:batch.nextCursor,trackBatchSize:200});
-   wholeRequests++;assert.ok(batch.ok);whole.push(...batch.items.slice(1));
+ let slowestPage=0;
+ while(batch.nextCursor&&wholeRequests<30){
+   const pageStarted=Date.now();
+   batch=await req("browsePage","/playlist/whole",{cursor:batch.nextCursor,trackBatchSize:20});
+   slowestPage=Math.max(slowestPage,Date.now()-pageStarted);
+   wholeRequests++;assert.ok(batch.ok);assert.equal(batch.items.slice(1).length,20);whole.push(...batch.items.slice(1));
  }
  assert.equal(batch.nextCursor,undefined);
  assert.deepEqual(whole.map(x=>x.title),Array.from({length:420},(_,i)=>"Whole "+(i+1)));
  assert.ok(whole.every(x=>x.artwork),"A row was read before its cover");
- console.log("PASS: whole 420-track playlist read in "+wholeRequests+" requests, "+(Date.now()-wholeStarted)+" ms");
+ console.log("PASS: whole 420-track playlist read in "+wholeRequests+" pages of 20, slowest page "+slowestPage+" ms");
  // A fully mounted short playlist opens without waiting for more tracks.
  for(const [declared,complete] of [[13,true],[80,undefined]]){
    await page.evaluate(declared=>{
@@ -495,6 +497,9 @@ const {chromium}=require("playwright-core");
    const short=await req("browse","/playlist/short"+declared);
    assert.equal(short.items.length,13);assert.equal(short.complete,complete);
    assert.ok(short.nextCursor,"Late rows must stay reachable");
+   // Songs that fill the page exactly must still be recognised as the whole list.
+   const exact=await req("browse","/playlist/short"+declared,{trackBatchSize:12});
+   assert.equal(exact.items.length,13);assert.equal(exact.complete,complete);
  }
  console.log("PASS: queue in a controlled sidebar, playable linkless queue row and artist search priority");
  await page.evaluate(()=>{
