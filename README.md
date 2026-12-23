@@ -1,12 +1,12 @@
 # OnlyFy
 
-OnlyFy is an independent Android app that runs Spotify’s desktop web player in GeckoView. It adds a phone-friendly layout, background playback with Android media controls, and a native Android Auto interface. Sign in with your existing Spotify account.
+OnlyFy is an independent Android app that runs Spotify’s desktop web player in GeckoView. It adds a phone-friendly layout, background playback with Android media controls, home screen widgets, a sleep timer, and a native Android Auto interface. Sign in with your existing Spotify account.
 
-[Download the latest stable APK](https://github.com/gatofile/OnlyFy/releases/latest) · [Browse all releases](https://github.com/gatofile/OnlyFy/releases) · [Report an issue](https://github.com/gatofile/OnlyFy/issues)
+[Download the latest stable APK](https://github.com/gatofile/OnlyFy/releases/latest) · [Browse all releases](https://github.com/gatofile/OnlyFy/releases) · [Report an issue](https://github.com/gatofile/OnlyFy/issues) · [Support on Ko-fi](https://ko-fi.com/gatofile)
 
 ## Install
 
-1. Download OnlyFy from the latest GitHub release. Use the **standard APK** if you’re unsure which to pick. The **ARM64 APK** is smaller and requires an ARM64 Android device.
+1. Download OnlyFy from the latest GitHub release. Use the **standard APK** if you’re unsure which to pick. The **ARM64 APK** is smaller and requires an ARM64 Android device, but updates inside the app always download the standard APK.
 2. Open the APK and follow Android’s installation prompts. You may need to allow installs from the app that opened the APK.
 3. Open OnlyFy and sign in to Spotify. Install updates over the existing copy to keep your sign-in and settings.
 
@@ -14,14 +14,15 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 
 ## Phone player
 
-- **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. If loading stalls, the screen offers **Tap to retry**.
+- **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. A page that is already visible opens even if it is slow to finish. If loading stalls, the screen offers **Tap to retry**, and OnlyFy tries again by itself when a lost connection returns.
 - **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. Turn it off in **OnlyFy settings** to use the desktop layout.
 - **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer** that stops the music after 15, 30, 45 or 60 minutes or at the end of the song.
 - **Swipes**: left or right on the big cover in the expanded player changes the song. Down closes the expanded player, Lyrics or Queue.
-- **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**.
+- **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**. They take their color from the song’s cover.
 - **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
-- **What’s new** in OnlyFy settings lists the changes in each version, also offline and for versions whose release was deleted.
-- **More settings** includes the update options, uBlock Origin settings, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
+- **Animations** move the expanded player, Lyrics, Queue, menus and pop-ups. Turn them off in **More settings**.
+- **What’s new** in OnlyFy settings lists the changes in each version, also offline and for versions whose release was deleted. A **Betas** tab appears next to **Stable** when **Beta updates** is on.
+- **More settings** includes the update options, background playback and audio quality information, Spotify app conflict help, uBlock Origin settings, freeing up space, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
 
 To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure links**, then enable **Open supported links** for the Spotify domains Android lists. If the official Spotify app opens those links instead, disable its supported-link handling in Android settings. OnlyFy also handles standard `spotify:` content links.
 
@@ -33,13 +34,16 @@ To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure lin
 
 Available buttons, artwork placement, and list sizes depend on the Android Auto host. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
 
-To close OnlyFy and remove its player when you leave the car, turn on **OnlyFy settings → Android Auto → Close app when Android Auto ends**.
+**OnlyFy settings → Android Auto** has two options:
+
+- **List size** sets how many songs a playlist or album shows at a time: 10 to 100, or the whole list. The default is 20, with **Next songs** and **Previous songs** to move through the rest. Short lists open faster and scroll more smoothly.
+- **Close app when Android Auto ends** closes OnlyFy and removes its player when you leave the car. It is off by default.
 
 OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help with the legacy media entry. Android Auto applies separate eligibility rules to the newer car interface. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)
 
 ## Updates
 
-Open **OnlyFy settings** from Spotify’s profile menu, then **More settings**.
+Open **OnlyFy settings** from Spotify’s profile menu, then **More settings**. Someone on a beta also gets the next stable release.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
