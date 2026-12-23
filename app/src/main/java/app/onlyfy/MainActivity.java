@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
     UpdateChecker updates;
     private AlertDialog onlyFySettingsDialog;
     private android.window.OnBackInvokedCallback backCallback;
-    AlertDialog linkSetupDialog;
+    AlertDialog linkSetupDialog, conflictDialog;
     static final String KOFI = "https://ko-fi.com/gatofile";
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
 
@@ -789,10 +789,10 @@ public final class MainActivity extends Activity {
     void showSpotifyConflict() {
         OnlyFyDialog.Builder dialog = new OnlyFyDialog.Builder(this).setTitle("Spotify app conflict");
         if (!spotifyInstalled())
-            dialog.setMessage("The official Spotify app is not installed on this phone, so it cannot interrupt OnlyFy. There is nothing to fix.")
+            conflictDialog = dialog.setMessage("The official Spotify app is not installed on this phone, so it cannot interrupt OnlyFy. There is nothing to fix.")
                 .setPositiveButton("Close", null).show();
         else
-            dialog.setMessage("The official Spotify app is installed. If it is open in the background, it can take over playback and stop the music in OnlyFy.\n\nTo stop it, open its settings, tap Force stop, then return to OnlyFy. Android does not let OnlyFy do this for you.")
+            conflictDialog = dialog.setMessage("The official Spotify app is installed. If it is open in the background, it can take over playback and stop the music in OnlyFy.\n\nTo stop it, open its settings, tap Force stop, then return to OnlyFy. Android does not let OnlyFy do this for you.")
                 .setPositiveButton("Open Spotify app settings", (d, w) -> openSpotifyAppSettings())
                 .setNegativeButton("Close", null).show();
     }
@@ -989,6 +989,7 @@ public final class MainActivity extends Activity {
         if (onlyFySettingsDialog != null) onlyFySettingsDialog.dismiss();
         updates.close();
         if (linkSetupDialog != null) linkSetupDialog.dismiss();
+        if (conflictDialog != null) conflictDialog.dismiss();
         ui.removeCallbacksAndMessages(null);
         if (viewAttached) { view.releaseSession(); viewAttached=false; }
         if (app.activity.get() == this) {

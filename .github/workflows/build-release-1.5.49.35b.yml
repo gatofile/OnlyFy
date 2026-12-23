@@ -255,18 +255,21 @@ jobs:
             adb shell cmd package query-services --brief -a androidx.car.app.CarAppService -p app.onlyfi | grep -F 'app.onlyfi/'
             adb install update-ui-test.apk
             adb shell am instrument -w -e updatePrompt true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee update-ui.txt
+            if grep -F 'FAIL:' update-ui.txt; then echo "::error::$(grep -F -m1 'FAIL:' update-ui.txt | head -c 600)"; exit 1; fi
             grep -F 'PASS: update prompt layout and actions.' update-ui.txt
             grep -F 'PASS: startup update timing, no late popup, and reuse on next launch.' update-ui.txt
             grep -F 'PASS: startup progress and retry states.' update-ui.txt
             grep -F 'PASS: OnlyFy settings, automatic updates off, manual check and links.' update-ui.txt
             adb shell am force-stop app.onlyfi
             adb shell am instrument -w -e dialogLayout true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee dialog-layout.txt
+            if grep -F 'FAIL:' dialog-layout.txt; then echo "::error::$(grep -F -m1 'FAIL:' dialog-layout.txt | head -c 600)"; exit 1; fi
             grep -F 'PASS: GeckoView dialog layout and actions.' dialog-layout.txt
             adb shell am force-stop app.onlyfi
             adb shell pm set-app-links-allowed --user 0 --package app.onlyfi true
             adb shell pm set-app-links-user-selection --user 0 --package app.onlyfi true open.spotify.com spotify.link spotify.app.link
             adb shell pm get-app-links --user 0 app.onlyfi
             adb shell am instrument -w -e spotifyLinks true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee spotify-links.txt
+            if grep -F 'FAIL:' spotify-links.txt; then echo "::error::$(grep -F -m1 'FAIL:' spotify-links.txt | head -c 600)"; exit 1; fi
             grep -F 'PASS: Spotify links on cold and warm starts.' spotify-links.txt
             adb shell am force-stop app.onlyfi
             adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT | tee link-launch.txt
@@ -274,6 +277,7 @@ jobs:
             adb shell am force-stop app.onlyfi
             adb logcat -c
             adb shell am instrument -w -e phoneMedia true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee phone-media.txt
+            if grep -F 'FAIL:' phone-media.txt; then echo "::error::$(grep -F -m1 'FAIL:' phone-media.txt | head -c 600)"; exit 1; fi
             grep -F 'PASS: phone browser playback, Android player pause/resume, background playback and notification cleanup.' phone-media.txt || { adb logcat -d -b crash; adb logcat -d -s OnlyFy:V AndroidRuntime:E GeckoView:V; adb shell dumpsys notification | grep -F -C 4 app.onlyfi || true; adb shell dumpsys activity services app.onlyfi; exit 1; }
             adb shell am force-stop app.onlyfi
             adb logcat -c

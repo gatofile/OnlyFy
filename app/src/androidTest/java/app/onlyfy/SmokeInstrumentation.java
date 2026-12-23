@@ -117,9 +117,9 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(settingsApp.playerAnimation(), "Turning the player animation on was not persisted");
         waitForIdleSync();
         check(!more[0].isShowing(), "The conflict entry did not leave More settings");
-        await(() -> !activity.hasWindowFocus(), "Spotify app conflict did not show anything");
-        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        await(activity::hasWindowFocus, "The conflict message did not close");
+        check(activity.conflictDialog != null && activity.conflictDialog.isShowing(), "Spotify app conflict did not show anything");
+        runOnMainSync(() -> activity.conflictDialog.dismiss());
+        waitForIdleSync();
         android.app.AlertDialog[] auto = new android.app.AlertDialog[1];
         runOnMainSync(() -> auto[0] = activity.androidAutoSettings());
         waitForIdleSync();
