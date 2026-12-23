@@ -314,14 +314,30 @@ public final class SmokeInstrumentation extends Instrumentation {
             StringBuilder text = new StringBuilder();
             runOnMainSync(() -> {
                 android.widget.LinearLayout list = new android.widget.LinearLayout(activity);
-                activity.showWhatsNew(list, releases);
+                activity.showWhatsNew(list, releases, betas);
                 for (int i=0; i<list.getChildCount(); i++) text.append(((TextView)list.getChildAt(i)).getText()).append('|');
             });
             String shown = text.toString();
-            check(shown.contains("2.0.0|") && shown.contains("Stable thing|") && shown.contains("1.9.9|No notes for this version.|"),
-                "What's new misses normal versions: " + shown);
-            check(shown.contains("2.0.1b (beta)|") == betas && shown.contains("Beta thing\nSecond|") == betas,
-                "What's new should list betas only with beta updates on: " + shown);
+            check((shown.contains("2.0.0|") && shown.contains("Stable thing|") && shown.contains("1.9.9|No notes for this version.|")) == !betas,
+                "The stable tab should list the stable versions only: " + shown);
+            check((shown.contains("2.0.1b|") && shown.contains("Beta thing\nSecond|")) == betas,
+                "The betas tab should list the betas only: " + shown);
+            android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
+            runOnMainSync(() -> dialog[0] = activity.whatsNew());
+            waitForIdleSync();
+            View window = dialog[0].getWindow().getDecorView();
+            View stable = window.findViewWithTag("onlyfy-whats-new-stable"), beta = window.findViewWithTag("onlyfy-whats-new-betas");
+            android.widget.LinearLayout notes = window.findViewWithTag("onlyfy-whats-new");
+            check((beta != null) == betas && (stable != null) == betas, "The tabs should only show with beta updates on");
+            java.util.function.Supplier<String> first = () -> ((TextView)notes.getChildAt(0)).getText().toString();
+            if (betas) {
+                check(beta.isSelected() && first.get().endsWith("b · Installed"), "What's new should open on the installed beta: " + first.get());
+                runOnMainSync(stable::performClick);
+                check(stable.isSelected() && !beta.isSelected() && first.get().equals("1.5.49.15"), "Wrong stable tab: " + first.get());
+                runOnMainSync(beta::performClick);
+                check(beta.isSelected() && first.get().endsWith("b · Installed"), "Wrong betas tab: " + first.get());
+            } else check(first.get().equals("1.5.49.15"), "Without betas only stable versions should show: " + first.get());
+            runOnMainSync(dialog[0]::dismiss);
             check(!shown.contains("Secret") && !shown.contains("Invalid"), "What's new shows drafts or invalid versions: " + shown);
             java.util.List<ReleaseNotes> saved = activity.savedNotes();
             java.util.List<String> versions = new java.util.ArrayList<>();
@@ -465,7 +481,24 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(!bar.isIndeterminate()&&bar.getProgress()==0,"Retry should reset the progress");
             progress.onPageStop(app.session,true);
             check(bar.isIndeterminate(),"Preparing the player should show indeterminate progress");
+            progress.onPageStart(app.session,"about:blank");
+            progress.onPageStop(app.session,true);
             app.navigationStarted=true;
+            progress.onPageStart(app.session,"https://open.spotify.com/");
+            progress.onProgressChange(app.session,60);
+            check(!app.pagePainted,"A new page must not count as painted");
+            progress.onPageStart(app.session,"about:blank");
+            progress.onPageStop(app.session,true);
+            check(!bar.isIndeterminate()&&bar.getProgress()==60,"The browser's empty page must not look like a loaded Spotify");
+            progress.onPageStart(app.session,"https://open.spotify.com/");
+            app.session.getContentDelegate().onFirstComposite(app.session);
+            app.session.getContentDelegate().onFirstContentfulPaint(app.session);
+            check(bar.isShown(),"A painted page still gets a moment to finish");
+            activity.checkStartup();
+            check(!bar.isShown(),"A page that can be seen must open without its ready message");
+            app.phonePageReady=false;
+            activity.showStartupState();
+            check(bar.isShown(),"The loading screen should be back for the next check");
             app.phonePageReady=true;
             app.session.getContentDelegate().onFirstComposite(app.session);
             check(!bar.isShown(),"The progress bar must disappear when the player opens");

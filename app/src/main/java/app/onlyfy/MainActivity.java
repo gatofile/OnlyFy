@@ -27,7 +27,11 @@ public final class MainActivity extends Activity {
     private TextView startupBrandName;
     private boolean fullscreen, showingOptions, mobileLayout;
     private boolean phoneVisible, viewAttached, startupSlow;
-    private boolean viewComposited, startupRetried, foreground, documentLoaded;
+    private boolean viewComposited, startupRetried, foreground, documentLoaded, loadFailed;
+    // A page gets this long after its last sign of progress, and this long to
+    // report that it is ready once it can be seen. Then it opens anyway.
+    private static final long LOAD_WAIT_MS = 18_000L, READY_WAIT_MS = 5_000L;
+    private android.net.ConnectivityManager.NetworkCallback networkBack;
     private AlertDialog playbackRecovery;
     private String lastWebDocument;
     private int webProbe, missedWebProbes;
@@ -145,9 +149,9 @@ public final class MainActivity extends Activity {
             @Override public GeckoResult<String> onLoadError(GeckoSession s, String uri, WebRequestError error) {
                 if (phoneVisible) ui.post(() -> {
                     startupSlow=true;
+                    loadFailed=true;
                     showStartupState();
-                    if(foreground&&!app.playing&&!startupRetried)
-                        ui.postDelayed(startupWatchdog,900L);
+                    if(!app.playing&&!startupRetried) watchStartup(900L);
                 });
                 return null;
             }
@@ -157,10 +161,12 @@ public final class MainActivity extends Activity {
                 if (viewAttached && s == view.getSession()) {
                     viewComposited = true;
                     showStartupState();
+                    if (app.pagePainted) watchStartup(READY_WAIT_MS);
                 }
             }
             @Override public void onFirstContentfulPaint(GeckoSession s) {
                 app.pagePainted = true; showStartupState();
+                if (viewComposited) watchStartup(READY_WAIT_MS);
             }
             @Override public void onPaintStatusReset(GeckoSession s) {
                 if (!app.pagePainted) showStartupState();
@@ -184,21 +190,30 @@ public final class MainActivity extends Activity {
             @Override public void onKill(GeckoSession s) { recoverClosedBrowser(); }
         });
         app.session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
-            private boolean standaloneDocument;
+            private boolean standaloneDocument, blankDocument;
             @Override public void onPageStart(GeckoSession s, String url) {
                 Uri uri = Uri.parse(url == null ? "" : url);
+                // The browser's own empty first page says nothing about Spotify.
+                blankDocument = "about:blank".equals(url);
+                if (blankDocument) return;
                 documentLoaded=false;
+                loadFailed=false;
+                app.pagePainted=false;
                 startupPageProgress=0;
                 startupSlow=false;
                 standaloneDocument = showingOptions || "data".equals(uri.getScheme()) ||
                     ("https".equals(uri.getScheme()) && "accounts.spotify.com".equals(uri.getHost()));
                 if(startup.isShown())showStartupState();
+                watchStartup(LOAD_WAIT_MS);
             }
             @Override public void onProgressChange(GeckoSession s,int progress) {
+                if (blankDocument) return;
+                if (progress>startupPageProgress && !app.pagePainted) watchStartup(LOAD_WAIT_MS);
                 startupPageProgress=Math.max(startupPageProgress,Math.min(100,progress));
                 if(startup.isShown())showStartupState();
             }
             @Override public void onPageStop(GeckoSession s, boolean success) {
+                if (blankDocument) return;
                 documentLoaded=success;
                 if (success && standaloneDocument) app.phonePageReady = true;
                 if (!success && !app.phonePageReady) startupSlow = true;
@@ -417,11 +432,16 @@ public final class MainActivity extends Activity {
         if (app.navigationStarted) app.runtime.getWebExtensionController().setTabActive(app.session, true);
     }
 
-    private void checkStartup() {
+    private void watchStartup(long delay) {
+        ui.removeCallbacks(startupWatchdog);
+        if (foreground && !webPageVisible()) ui.postDelayed(startupWatchdog, delay);
+    }
+
+    void checkStartup() {
         if (!foreground || isFinishing() || webPageVisible()) return;
-        // The content script can miss a web layout variant. A completed
-        // document with real content and an attached compositor can still open.
-        if (documentLoaded && app.pagePainted && viewComposited && app.error==null) {
+        // The content script can miss a web layout variant or be late. A page
+        // that can be seen, or that already plays, must not stay hidden.
+        if (app.navigationStarted && viewComposited && app.error==null && !loadFailed && (app.pagePainted || app.playing)) {
             app.phonePageReady=true;
             showStartupState();
             return;
@@ -432,6 +452,36 @@ public final class MainActivity extends Activity {
         } else {
             startupSlow = true;
             showStartupState();
+            // Playing music rules out a reload, but the view can be attached again.
+            if (app.playing && viewAttached && !viewComposited) {
+                view.releaseSession();
+                view.setSession(app.session);
+                activatePhoneBrowser();
+                watchStartup(LOAD_WAIT_MS);
+            }
+        }
+    }
+
+    /** A page that failed without a connection loads again when the connection is back. */
+    private void watchNetwork(boolean watch) {
+        var manager = getSystemService(android.net.ConnectivityManager.class);
+        try {
+            if (networkBack != null) manager.unregisterNetworkCallback(networkBack);
+            networkBack = null;
+            if (!watch) return;
+            networkBack = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network network) {
+                    ui.postDelayed(() -> {
+                        if (!foreground || !loadFailed || !startupSlow || app.playing || webPageVisible()) return;
+                        startupRetried = false;
+                        reloadBrowser();
+                    }, 1500L);
+                }
+            };
+            manager.registerDefaultNetworkCallback(networkBack);
+        } catch (RuntimeException error) {
+            networkBack = null;
+            android.util.Log.w("OnlyFy","Cannot watch the connection",error);
         }
     }
 
@@ -456,8 +506,7 @@ public final class MainActivity extends Activity {
         }
         activatePhoneBrowser();
         showStartupState();
-        ui.removeCallbacks(startupWatchdog);
-        ui.postDelayed(startupWatchdog, 18_000L);
+        watchStartup(LOAD_WAIT_MS);
     }
 
     private void recoverClosedBrowser() {
@@ -549,8 +598,7 @@ public final class MainActivity extends Activity {
             startupPageProgress=-1;
             app.installExtensions();
             showStartupState();
-            ui.removeCallbacks(startupWatchdog);
-            ui.postDelayed(startupWatchdog,18_000L);
+            watchStartup(LOAD_WAIT_MS);
         } else if(startupSlow&&app.navigationStarted&&!app.playing) {
             reloadBrowser();
         }
@@ -760,21 +808,46 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
         // One height from the start, so that the pop-up stays still when the list arrives.
-        FrameLayout frame = new FrameLayout(this);
-        frame.addView(scroll,new FrameLayout.LayoutParams(-1,Math.round(getResources().getDisplayMetrics().heightPixels*.5f)));
-        AlertDialog dialog = new OnlyFyDialog.Builder(this).setTitle("What's new").setView(frame).setPositiveButton("Close",null).show();
-        loadWhatsNew(dialog,content);
-        return dialog;
-    }
-
-    /** The versions saved in the app show at once; GitHub only adds newer ones. */
-    private void loadWhatsNew(AlertDialog dialog, LinearLayout content) {
+        LinearLayout frame = new LinearLayout(this);
+        frame.setOrientation(LinearLayout.VERTICAL);
         java.util.List<ReleaseNotes> saved = savedNotes();
-        showWhatsNew(content,saved);
+        java.util.concurrent.atomic.AtomicReference<java.util.List<ReleaseNotes>> releases = new java.util.concurrent.atomic.AtomicReference<>(saved);
+        boolean betas = updates.betaUpdatesEnabled();
+        String installed = installedVersion();
+        boolean[] beta = {betas && saved.stream().anyMatch(release -> release.beta() && release.version().equals(installed))};
+        if (betas) {
+            LinearLayout tabs = new LinearLayout(this);
+            tabs.setPadding(dp(20),dp(4),dp(20),dp(8));
+            Button stableTab = settingsButton("Stable","onlyfy-whats-new-stable",!beta[0]);
+            Button betaTab = settingsButton("Betas","onlyfy-whats-new-betas",beta[0]);
+            java.util.function.Consumer<Boolean> select = chosen -> {
+                beta[0] = chosen;
+                styleSettingsButton(stableTab,!chosen);
+                styleSettingsButton(betaTab,chosen);
+                stableTab.setSelected(!chosen);
+                betaTab.setSelected(chosen);
+                showWhatsNew(content,releases.get(),chosen);
+                scroll.scrollTo(0,0);
+            };
+            stableTab.setSelected(!beta[0]);
+            betaTab.setSelected(beta[0]);
+            stableTab.setOnClickListener(v -> select.accept(false));
+            betaTab.setOnClickListener(v -> select.accept(true));
+            tabs.addView(stableTab,new LinearLayout.LayoutParams(0,-2,1));
+            LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0,-2,1);
+            second.setMarginStart(dp(8));
+            tabs.addView(betaTab,second);
+            frame.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
+        }
+        frame.addView(scroll,new LinearLayout.LayoutParams(-1,Math.round(getResources().getDisplayMetrics().heightPixels*.5f)));
+        AlertDialog dialog = new OnlyFyDialog.Builder(this).setTitle("What's new").setView(frame).setPositiveButton("Close",null).show();
+        // The versions saved in the app show at once; GitHub only adds newer ones.
+        showWhatsNew(content,saved,beta[0]);
         updates.releaseNotes(published -> {
-            java.util.List<ReleaseNotes> all = ReleaseNotes.merged(saved,published);
-            if (dialog.isShowing() && !all.equals(saved)) showWhatsNew(content,all);
+            releases.set(ReleaseNotes.merged(saved,published));
+            if (dialog.isShowing() && !releases.get().equals(saved)) showWhatsNew(content,releases.get(),beta[0]);
         });
+        return dialog;
     }
 
     java.util.List<ReleaseNotes> savedNotes() {
@@ -788,12 +861,12 @@ public final class MainActivity extends Activity {
         }
     }
 
-    void showWhatsNew(LinearLayout content, java.util.List<ReleaseNotes> releases) {
+    /** One tab: the stable versions, or the betas. */
+    void showWhatsNew(LinearLayout content, java.util.List<ReleaseNotes> releases, boolean betas) {
         content.removeAllViews();
-        boolean betas = updates.betaUpdatesEnabled();
         String installed = installedVersion();
-        for (ReleaseNotes release : ReleaseNotes.shown(releases,betas)) {
-            TextView name = settingsText(release.version() + (release.beta() ? " (beta)" : "") +
+        for (ReleaseNotes release : ReleaseNotes.only(releases,betas)) {
+            TextView name = settingsText(release.version() +
                 (release.version().equals(installed) ? " · Installed" : ""));
             name.setTextColor(Color.WHITE);
             name.setTextSize(17);
@@ -811,7 +884,7 @@ public final class MainActivity extends Activity {
             text.setPadding(dp(4),dp(2),dp(4),dp(14));
             content.addView(text,new LinearLayout.LayoutParams(-1,-2));
         }
-        if (!betas) addSettingsRow(content,settingsText("Beta versions are listed here when Beta updates is on."));
+        if (!updates.betaUpdatesEnabled()) addSettingsRow(content,settingsText("Betas get their own tab here when Beta updates is on."));
     }
 
     AlertDialog settings() {
@@ -1044,8 +1117,8 @@ public final class MainActivity extends Activity {
             if (foreground) app.phoneUi.probe(true);
         });
         showStartupState();
-        ui.removeCallbacks(startupWatchdog);
-        ui.postDelayed(startupWatchdog,18_000L);
+        watchStartup(app.pagePainted && viewComposited ? READY_WAIT_MS : LOAD_WAIT_MS);
+        watchNetwork(true);
         ui.postDelayed(webMonitor,6000L);
     }
     @Override public void onWindowFocusChanged(boolean hasFocus) {
@@ -1058,6 +1131,7 @@ public final class MainActivity extends Activity {
         ui.removeCallbacks(webMonitor);
         ui.removeCallbacks(webProbeTimeout);
         ui.removeCallbacks(startupWatchdog);
+        watchNetwork(false);
         updates.pause();
         if(playbackRecovery!=null)playbackRecovery.dismiss();
         app.session.setFocused(false);

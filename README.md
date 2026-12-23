@@ -47,7 +47,7 @@ Open **OnlyFy settings** from Spotify’s profile menu, then **More settings**.
 | **Beta updates** | Off | Includes GitHub pre-releases when enabled. Stable releases remain available with this setting off. |
 | **Check for updates** | Manual | Checks the selected channel even when automatic checks are off. |
 
-Phones that run 64-bit ARM apps download the smaller ARM64 file when a release has one; all others use the normal file. OnlyFy asks before downloading, shows what’s new, verifies the APK’s checksum, package, version, and signing certificate, then hands installation to Android for confirmation.
+Updates use the standard APK; the smaller ARM64 file stays on the release page for anyone who wants it. OnlyFy asks before downloading, shows what’s new, verifies the APK’s checksum, package, version, and signing certificate, then hands installation to Android for confirmation.
 
 ## Report a problem
 

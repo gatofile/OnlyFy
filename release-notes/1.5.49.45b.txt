@@ -1,0 +1,3 @@
+• Fixed cases where OnlyFy could stay on "Getting the player ready". A slow page is no longer thrown away while it still loads, a page that can already be seen opens within 5 seconds, and OnlyFy tries again by itself when your connection comes back.
+• What's new has two tabs, Stable and Betas. The Betas tab shows when Beta updates is on.
+• Updates download the normal file again (about 256 MB), because Android kept asking to scan the small one.

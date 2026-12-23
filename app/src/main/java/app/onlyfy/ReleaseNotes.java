@@ -35,10 +35,10 @@ record ReleaseNotes(String version, boolean beta, String date, String text) {
         return all;
     }
 
-    /** Betas are only listed for someone who asked for betas. */
-    static List<ReleaseNotes> shown(List<ReleaseNotes> all, boolean betas) {
+    /** Either the betas or the stable versions. */
+    static List<ReleaseNotes> only(List<ReleaseNotes> all, boolean betas) {
         List<ReleaseNotes> shown=new ArrayList<>();
-        for (ReleaseNotes release:all) if (betas || !release.beta()) shown.add(release);
+        for (ReleaseNotes release:all) if (release.beta()==betas) shown.add(release);
         return shown;
     }
 }
