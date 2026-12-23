@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.35b";
+  const APP_VERSION = "1.5.49.36b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -950,6 +950,15 @@
     return {bar:innerHeight-bar.top, cover:innerHeight-cover.top, left:cover.left, width:cover.width};
   }
 
+  // The color seen behind the small player: its own, or the page's below it.
+  function smallPlayerColor(player) {
+    for (let el = player.querySelector('[data-testid="player-controls"]')?.parentElement || player; el; el = el.parentElement) {
+      const color = getComputedStyle(el).backgroundColor;
+      if (/^rgb\(/.test(color)) return color;
+    }
+    return "#000";
+  }
+
   // The full player rises out of the small one while its cover grows from the
   // small cover's place. Both use the same timing, so their movements add up.
   function movePlayer(opening) {
@@ -962,7 +971,12 @@
       easing:opening ? "cubic-bezier(.2,.8,.2,1)" : "cubic-bezier(.4,0,.2,1)"};
     const run = (el,frames,options=timing)=>
       el.animate(opening ? frames : [...frames].reverse(),options);
-    const motions = [run(player,[{translate:"0 " + rise + "px"},{translate:"0 0"}])];
+    // Near the small player it has that player's color, so nothing flashes when they swap.
+    const cover = {translate:"0 " + player.scrollTop + "px"};
+    const shade = [{...cover,opacity:1,offset:0},{...cover,opacity:1,offset:.3},{...cover,opacity:0,offset:1}];
+    if (!opening) shade.forEach(frame=>{ frame.offset = 1-frame.offset; });
+    const motions = [run(player,[{translate:"0 " + rise + "px"},{translate:"0 0"}]),
+      run(player,shade,{...timing,pseudoElement:"::before"})];
     if (place.width) {
       const x = origin.left-place.left, y = innerHeight-origin.cover-rise-place.top;
       motions.push(run(art,[
@@ -1017,6 +1031,7 @@
     playerSongFallback?.remove();
     lowerMenu(player,expandedPlayer);
     player.removeAttribute("data-onlyfy-now-playing");
+    player.style.removeProperty("--of-small-player");
     expandedPlayer = null;
     document.documentElement.classList.toggle("onlyfy-mobile-layout",enabled);
     syncViewport();
@@ -1062,6 +1077,7 @@
     });
     feature.append(art,title);
     const origin = enabled ? smallPlayerPosition(player,image) : null;
+    player.style.setProperty("--of-small-player",smallPlayerColor(player));
     player.prepend(header,feature);
     expandedPlayer = {player,header,art,feature,title,origin,motions:[],closing:false};
     document.documentElement.classList.add("onlyfy-mobile-layout");

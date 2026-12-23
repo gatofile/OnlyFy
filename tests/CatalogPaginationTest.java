@@ -25,26 +25,7 @@ public final class CatalogPaginationTest {
             throw new AssertionError("Did not prefetch ahead of the end");
         if (CatalogPagination.shouldPrefetch(52, 2, 50, 50, true))
             throw new AssertionError("Prefetched despite having another batch cached");
-        CatalogPagination.ScrollActivity scroll = new CatalogPagination.ScrollActivity();
-        for (int first = 0; first <= 45; first += 5) {
-            long now = first * 15L;
-            scroll.observe(first, first + 5, now);
-            if (scroll.remaining(now + 75) == 0)
-                throw new AssertionError("A refresh could redraw rows mid-fling");
-        }
-        scroll.observe(45, 50, 900);
-        if (scroll.remaining(925) != 0)
-            throw new AssertionError("An unchanged range delayed the settled refresh");
-        scroll.observe(39, 44, 950);
-        if (scroll.remaining(1000) == 0)
-            throw new AssertionError("A reverse fling was treated as idle");
-        if (scroll.remaining(1200) != 0 || scroll.remaining(1200, CatalogPagination.ScrollActivity.COSMETIC_QUIET_MS) == 0)
-            throw new AssertionError("A cover change redrew the list right after scrolling");
-        scroll.reset();
-        if (scroll.remaining(1000) != 0)
-            throw new AssertionError("A new page inherited the previous scroll delay");
         System.out.println("PASS: up to 1000 ordered tracks in pages of 10 to 100 or as a whole list, or fewer when the car allows less");
-        System.out.println("PASS: refresh waits through rapid scroll and resumes after the range settles");
     }
 
     private static void verifyPage(CatalogPagination.Window page, int tracks, boolean next, boolean retry, String name) {

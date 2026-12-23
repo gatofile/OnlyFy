@@ -83,8 +83,11 @@ assert 'setOnItemVisibilityChangedListener' in template and 'requestNextPage' in
 assert 'Browse all tracks' not in template and 'CatalogPagination.shouldPrefetch' in template
 visible_callback = template.split('section.setOnItemVisibilityChangedListener', 1)[1].split('b.addSection', 1)[0]
 assert 'loadMoreSongs()' in visible_callback and 'nextPage(' not in visible_callback
-assert 'scrollActivity.observe' in visible_callback and 'scheduleScrollRefresh();' in visible_callback
-assert visible_callback.index('return;', visible_callback.index('scrollActivity.observe')) < visible_callback.index('loadMoreSongs()')
+# An open playlist or album gets no scroll reports and no refreshes: nothing may touch it while it glides.
+assert template.count('section.setOnItemVisibilityChangedListener') == 1 and 'if(tabs)section.setOnItemVisibilityChangedListener' in template
+refresh = template.split('void refreshCatalog() {', 1)[1].split('private boolean isArtistPage()', 1)[0]
+assert refresh.count('invalidate();') == 1 and 'if (tabs && visible && !destroyed && !session.closed) invalidate();' in refresh
+assert 'Bitmap cover=tabs?session.currentArtwork():null;' in template
 # A playlist shows pages of the chosen size, 20 songs by default. A page is shown only once its songs and
 # covers are ready, and the next one is read only when it is asked for.
 assert 'DEFAULT_PAGE = 20, MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;' in Path('app/src/main/java/app/onlyfy/CatalogPagination.java').read_text()
@@ -101,7 +104,7 @@ assert show.index('goToPage(preparedPage);') < show.index('resetScroll=false;') 
 artwork = Path('app/src/main/java/app/onlyfy/CarArtworkProvider.java').read_text()
 assert artwork.count('pruneOccasionally(') == 2 and artwork.count(' prune(') == 2
 assert 'catalog.refreshCatalog();' in template
-# A song change only touches the header, and never rebuilds a finished playlist.
+# A song change only touches the tabs' header, never a playlist.
 metadata_callback = template.split('public void onMetadataChanged', 1)[1].split('CatalogScreen root;', 1)[0]
 assert 'catalog.refreshHeader();' in metadata_callback and 'refreshCatalog' not in metadata_callback
 assert 'controller.getMetadata()' not in template and 'b.addSection(builtSection);' in template

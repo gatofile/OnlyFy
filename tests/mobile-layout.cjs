@@ -1331,10 +1331,24 @@ async function testPlayerAnimation(browser) {
   };
   const shot = async name => { if (process.env.SHOTS) await page.screenshot({path:'phone-screens/player-' + name + '.png'}); };
 
+  // The background actually drawn at the top of the player, where the small one sits.
+  const topColor = async()=>{
+    const {y} = await player.boundingBox();
+    const png = await page.screenshot({clip:{x:2,y:Math.ceil(y)+3,width:1,height:1}});
+    return page.evaluate(async src=>{
+      const image = new Image(); image.src = src; await image.decode();
+      const context = document.createElement('canvas').getContext('2d');
+      context.drawImage(image,0,0);
+      return [...context.getImageData(0,0,1,1).data].slice(0,3);
+    },'data:image/png;base64,' + png.toString('base64'));
+  };
+  const barColor = [9,20,33];
+  await page.evaluate(color=>{ document.querySelector('[data-testid="now-playing-bar"]').style.backgroundColor = 'rgb(' + color + ')'; },barColor);
   await page.evaluate(()=>{ window.hold = true; });
   await open.tap();
   await player.waitFor();
   await atSmallPlayer('when opening starts');
+  assert.deepEqual(await topColor(),barColor,'The player opened in another color than the small one');
   let previous = await art.boundingBox();
   for (const part of [.1,.25,.5]) {
     await page.evaluate(part=>window.at(part),part);
@@ -1347,6 +1361,7 @@ async function testPlayerAnimation(browser) {
   await page.evaluate(()=>window.motions.forEach(motion=>motion.finish()));
   await playerSettled(page);
   await shot('open-1');
+  assert.ok((await topColor())[0]>40,'The full player lost its own background');
   const full = await art.boundingBox();
   assert.ok(full.width>390*.7 && (await player.boundingBox()).y===0);
   assert.equal(await player.evaluate(el=>getComputedStyle(el).translate),'none');
@@ -1359,7 +1374,11 @@ async function testPlayerAnimation(browser) {
   for (const side of ['x','y','width']) near((await art.boundingBox())[side],full[side],'Cover ' + side + ' when closing starts');
   await page.evaluate(()=>window.at(.5));
   await shot('close-0.5');
-  await page.evaluate(()=>window.at(.999));
+  for (const part of [.85,.999]) {
+    await page.evaluate(part=>window.at(part),part);
+    assert.deepEqual(await topColor(),barColor,'The closing player flashes in another color at ' + part);
+    await shot('close-' + part);
+  }
   await atSmallPlayer('when closing ends');
   await page.evaluate(()=>{ window.hold = false; window.motions.forEach(motion=>motion.finish()); });
   await player.waitFor({state:'detached'});

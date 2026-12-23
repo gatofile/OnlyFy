@@ -280,15 +280,12 @@ public final class CarPlaybackTemplateService extends CarAppService {
         // Read when a list opens, so changing the setting never moves a list already on screen.
         int pageSize=CatalogPagination.DEFAULT_PAGE;
         int pageRevision;
-        final CatalogPagination.ScrollActivity scrollActivity = new CatalogPagination.ScrollActivity();
-        boolean refreshPending, headerPending;
         Bitmap shownCover;
-        // A finished playlist is built once. Refreshing the header reuses it, so
+        // A finished playlist is built once. Asking for it again reuses it, so
         // hundreds of rows are not rebuilt on the thread that serves them.
         RowSection builtSection;
         List<Object> builtFrom;
         List<MediaBrowser.MediaItem> builtItems;
-        final Runnable refreshAfterScroll = this::applyScrollRefresh;
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed(){
@@ -318,67 +315,20 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 } else if(event==Lifecycle.Event.ON_STOP || event==Lifecycle.Event.ON_DESTROY) {
                     visible=false;
                     session.ui.removeCallbacks(refreshQueue);
-                    resetScrollRefresh();
                     if(event==Lifecycle.Event.ON_DESTROY){destroyed=true;generation++;}
                 }
             });
         }
 
+        /** Only the tabs are refreshed. An open playlist or album is left alone, because
+         * any new template can stop the car's list while it is still gliding. */
         void refreshCatalog() {
-            if (!visible || destroyed || session.closed) return;
-            if (tabs) {
-                invalidate();
-                return;
-            }
-            refreshPending = true;
-            scheduleScrollRefresh();
+            if (tabs && visible && !destroyed && !session.closed) invalidate();
         }
 
-        /** The header shows the playing cover. Nothing else here depends on the song. */
+        /** The header of the tabs shows the playing cover. */
         void refreshHeader() {
-            if (!visible || destroyed || session.closed) return;
-            Bitmap cover = session.currentArtwork();
-            if (cover == shownCover) return;
-            if (tabs) {
-                invalidate();
-                return;
-            }
-            // Between two songs there is briefly no cover; wait for the real one.
-            if (cover == null) return;
-            headerPending = true;
-            scheduleScrollRefresh();
-        }
-
-        private long refreshDelay() {
-            return scrollActivity.remaining(android.os.SystemClock.uptimeMillis(), refreshPending
-                ? CatalogPagination.ScrollActivity.QUIET_MS : CatalogPagination.ScrollActivity.COSMETIC_QUIET_MS);
-        }
-
-        private void scheduleScrollRefresh() {
-            session.ui.removeCallbacks(refreshAfterScroll);
-            session.ui.postDelayed(refreshAfterScroll, refreshDelay());
-        }
-
-        private void applyScrollRefresh() {
-            if (!visible || destroyed || session.closed) return;
-            if (refreshDelay() > 0) {
-                scheduleScrollRefresh();
-                return;
-            }
-            Bitmap cover = headerPending ? session.currentArtwork() : null;
-            boolean headerChanged = cover != null && cover != shownCover;
-            if (refreshPending || headerChanged) {
-                refreshPending = false;
-                headerPending = false;
-                invalidate();
-            }
-        }
-
-        private void resetScrollRefresh() {
-            session.ui.removeCallbacks(refreshAfterScroll);
-            scrollActivity.reset();
-            refreshPending = false;
-            headerPending = false;
+            if (session.currentArtwork() != shownCover) refreshCatalog();
         }
 
         private boolean isArtistPage() {
@@ -556,7 +506,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         /** Show the loading screen, then the page that starts at this song. */
         private void preparePage(int start){
-            resetScrollRefresh();
             pageRevision++;
             preparedPage=start;
             pageBack.setEnabled(start>listStart||hasPreviousPage());
@@ -584,12 +533,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
             invalidate();
         }
         private void resetPages(){
-            resetScrollRefresh();
             pageRevision++;
             listStart=0;requestedPage=-1;earlierPages.clear();pageBack.setEnabled(false);resetScroll=true;loadMoreFailed=false;
         }
         private void goToPage(int start){
-            resetScrollRefresh();
             pageRevision++;
             earlierPages.addLast(listStart);
             listStart=start;
@@ -602,7 +549,6 @@ public final class CarPlaybackTemplateService extends CarAppService {
         private void previousPage(){
             if(playPending||preparingList)return;
             if(earlierPages.isEmpty())return;
-            resetScrollRefresh();
             pageRevision++;
             listStart=earlierPages.removeLast();
             requestedPage=-1;
@@ -617,6 +563,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(requestedPage>=0||preparingList)return;
             if(!tabs){
                 if(catalogRows().size()>end||nextCursor!=null)preparePage(end);
+                // Spotify turned out to have no more songs: remove the button.
+                else invalidate();
             }else if(catalogRows().size()>end){
                 openPage(end);
             }else if(nextCursor!=null){
@@ -730,7 +678,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
         }
         private SectionedItemTemplate.Builder sectionTemplate() {
             SectionedItemTemplate.Builder b=new SectionedItemTemplate.Builder();
-            Bitmap cover=session.currentArtwork();
+            // An open playlist is never refreshed for a new song, so its button has no cover to go stale.
+            Bitmap cover=tabs?session.currentArtwork():null;
             shownCover=cover;
             // API 9 supplies its own playback entry when we have no cover.
             if (session.controller!=null)
@@ -829,17 +778,13 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     section.addItem(button("Retry loading",R.drawable.ic_car_library,this::retryLoading));
                 }
                 if(count>0||controls>0||canRetry||artistPending){
-                    section.setOnItemVisibilityChangedListener((first,last)->{
+                    // The car reports every scroll of a list that has this listener. Playlists and
+                    // albums have nothing to load while scrolling, so they do without it.
+                    if(tabs)section.setOnItemVisibilityChangedListener((first,last)->{
                         if(!visible||destroyed||token!=generation||revision!=pageRevision||start!=listStart||artistPending)return;
-                        if(tabs){
-                            if(items!=rendered)return;
-                            int from=start+Math.max(0,first-controls),to=Math.min(end,start+last-controls+4);
-                            if(from<to)session.loadArtwork(display.subList(from,to));
-                        }else{
-                            scrollActivity.observe(first,last,android.os.SystemClock.uptimeMillis());
-                            if(refreshPending||headerPending)scheduleScrollRefresh();
-                            return;
-                        }
+                        if(items!=rendered)return;
+                        int from=start+Math.max(0,first-controls),to=Math.min(end,start+last-controls+4);
+                        if(from<to)session.loadArtwork(display.subList(from,to));
                         int buffered=catalogRows().size()-end;
                         boolean nearEnd=CatalogPagination.shouldPrefetch(last,controls,count,buffered,nextCursor!=null);
                         if(!nearEnd)loadMoreFailed=false;

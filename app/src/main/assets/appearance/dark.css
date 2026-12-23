@@ -645,6 +645,16 @@ html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playin
   overscroll-behavior: contain;
   z-index: 2147482999 !important;
 }
+/* Only seen while the player opens and closes: the small player's color. */
+html.onlyfy-mobile-layout [data-testid="now-playing-bar"][data-onlyfy-now-playing]::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: -1 !important;
+  background: var(--of-small-player,#000) !important;
+  opacity: 0;
+  pointer-events: none;
+}
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-header] {
   box-sizing: border-box;
   display: flex;
