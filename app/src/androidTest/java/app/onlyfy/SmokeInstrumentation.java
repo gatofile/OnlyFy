@@ -330,13 +330,20 @@ public final class SmokeInstrumentation extends Instrumentation {
             android.widget.LinearLayout notes = window.findViewWithTag("onlyfy-whats-new");
             check((beta != null) == betas && (stable != null) == betas, "The tabs should only show with beta updates on");
             java.util.function.Supplier<String> first = () -> ((TextView)notes.getChildAt(0)).getText().toString();
+            // Each tab starts with its newest version, and the installed one is marked.
+            String running = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+            java.util.function.Function<Boolean, String> newest = wanted -> activity.savedNotes().stream()
+                .filter(release -> release.beta() == wanted).findFirst().map(ReleaseNotes::version)
+                .map(version -> version.equals(running) ? version + " · Installed" : version).orElse("");
             if (betas) {
-                check(beta.isSelected() && first.get().endsWith("b · Installed"), "What's new should open on the installed beta: " + first.get());
+                boolean betaInstalled = running.contains("b");
+                check(beta.isSelected() == betaInstalled && stable.isSelected() != betaInstalled &&
+                    first.get().equals(newest.apply(betaInstalled)), "What's new should open on the installed version: " + first.get());
                 runOnMainSync(stable::performClick);
-                check(stable.isSelected() && !beta.isSelected() && first.get().equals("1.5.49.15"), "Wrong stable tab: " + first.get());
+                check(stable.isSelected() && !beta.isSelected() && first.get().equals(newest.apply(false)), "Wrong stable tab: " + first.get());
                 runOnMainSync(beta::performClick);
-                check(beta.isSelected() && first.get().endsWith("b · Installed"), "Wrong betas tab: " + first.get());
-            } else check(first.get().equals("1.5.49.15"), "Without betas only stable versions should show: " + first.get());
+                check(beta.isSelected() && !stable.isSelected() && first.get().equals(newest.apply(true)), "Wrong betas tab: " + first.get());
+            } else check(first.get().equals(newest.apply(false)), "Without betas only stable versions should show: " + first.get());
             runOnMainSync(dialog[0]::dismiss);
             check(!shown.contains("Secret") && !shown.contains("Invalid"), "What's new shows drafts or invalid versions: " + shown);
             java.util.List<ReleaseNotes> saved = activity.savedNotes();

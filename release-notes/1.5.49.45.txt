@@ -1,0 +1,29 @@
+Everything new since 1.5.49.15:
+
+Android Auto
+• Steadier scrolling in playlists and albums
+• Choose how many songs a list shows: 10 to 100, or the whole list
+• Songs that are in the queue twice stay separate
+• Option to close OnlyFy when Android Auto ends
+
+Player
+• Swipe the big cover to change the song, and swipe down to close the player, lyrics or queue
+• Sleep timer: 15, 30 or 45 minutes, 1 hour, or when the song ends
+• Animations for the player, lyrics, queue, menus and pop-ups. You can turn them off in More settings
+
+Home screen
+• Five widgets that take their color from the song's cover
+
+Settings
+• New look, with icons and short explanations
+• What's new lists what every version added, also offline, with a Betas tab when Beta updates is on
+• Report a problem, and a Ko-fi link to support the app
+
+Updates
+• OnlyFy asks before downloading and shows what's new first
+
+Fixes
+• OnlyFy no longer gets stuck on "Getting the player ready" when the page has already loaded, and tries again when your connection comes back
+• No more flashes when the player closes or when going from lyrics to the queue
+• Recommended songs under a playlist work again
+• The green and gray circles around the profile picture are gone
