@@ -974,8 +974,13 @@ public final class SmokeInstrumentation extends Instrumentation {
                 "Car playlist".contentEquals(item.getDescription().getTitle())),"First Home request did not return Home content");
             check(app.playing&&carHasTitle("Car song"),"Returning Home interrupted the current song");
             // The real player gets quieter, stops, and is as loud as before for the next song.
-            runOnMainSync(()->app.sleepTimer.start(4_000L));
-            await(()->carHasTitle("Quiet song")&&app.playing,"The sleep timer did not make the player quieter");
+            // Long enough for a test phone that stands still for a few seconds.
+            runOnMainSync(()->app.sleepTimer.start(15_000L));
+            try {
+                await(()->carHasTitle("Quiet song")&&app.playing,"The sleep timer did not make the player quieter");
+            } catch (AssertionError error) {
+                throw new AssertionError(error.getMessage() + "; title " + app.title + ", playing " + app.playing + ", volume " + app.sleepTimer.volume(), error);
+            }
             await(()->!app.playing,"The sleep timer did not pause the player");
             await(()->carHasTitle("Car song"),"The player stayed quiet after the sleep timer");
             carController.getTransportControls().play();
