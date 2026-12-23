@@ -7,6 +7,10 @@
         <item name="android:windowBackground">#0F0F0F</item>
         <item name="android:colorAccent">#00AFF0</item>
     </style>
+    <style name="OnlyFyDialogAnimation">
+        <item name="android:windowEnterAnimation">@anim/dialog_open</item>
+        <item name="android:windowExitAnimation">@anim/dialog_close</item>
+    </style>
     <style name="AppTheme" parent="BaseAppTheme" />
     <style name="YeatFySplashTheme" parent="AppTheme" />
     <string name="yeatify_name">YeatiFy</string>

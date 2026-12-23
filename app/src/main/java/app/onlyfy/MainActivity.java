@@ -755,10 +755,11 @@ public final class MainActivity extends Activity {
             .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
             .setPositiveButton("Reload", (x,w) -> { if (app.ready && app.session != null) app.session.reload(); })
             .setNegativeButton("Cancel",null).show());
-        Switch animation = settingsSwitch("Player animation","onlyfy-player-animation",app.playerAnimation());
+        Switch animation = settingsSwitch("Animations","onlyfy-animations",app.animations());
         animation.setOnCheckedChangeListener((button, checked) -> {
-            app.savePlayerAnimation(checked);
-            app.phoneUi.sendPlayerAnimation();
+            app.saveAnimations(checked);
+            app.phoneUi.sendAnimations();
+            OnlyFyDialog.animate(menu.getWindow());
         });
         addSettingsRow(content,animation);
         Switch betas = settingsSwitch("Beta updates","onlyfy-beta-updates",updates.betaUpdatesEnabled());

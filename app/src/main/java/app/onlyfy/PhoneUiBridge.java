@@ -33,7 +33,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         incoming.setDelegate(this);
         updateSurface();
         sendLayout();
-        sendPlayerAnimation();
+        sendAnimations();
         if (pendingResume != null && android.os.SystemClock.elapsedRealtime() < resumeDeadline) {
             try {
                 incoming.postMessage(pendingResume);
@@ -132,10 +132,10 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
     }
 
     /** Sent to every page that connects, and again when the switch changes. */
-    void sendPlayerAnimation() {
+    void sendAnimations() {
         if (port == null) return;
         try {
-            port.postMessage(new JSONObject().put("type", "playerAnimation").put("enabled", app.playerAnimation()));
+            port.postMessage(new JSONObject().put("type", "playerAnimation").put("enabled", app.animations()));
         } catch (JSONException | RuntimeException ignored) {
             // The next page that connects gets the saved choice.
         }

@@ -22,12 +22,14 @@ $("open").onclick=()=>{
   $("cancel").onclick=()=>$("backdrop").remove();
   $("confirm").onclick=()=>{$("queued").remove();$("backdrop").remove()};
 };
-const wait=async predicate=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50))}throw Error("timeout")};
+// A phone without a graphics chip can stop drawing for seconds the first time the player moves.
+const wait=async predicate=>{for(let i=0;i<400;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50))}throw Error("timeout "+predicate)};
 const check=(condition,msg)=>{if(!condition)throw Error(msg)};
 async function openAndCheck(){
   $("open").click();
   await wait(()=>$("panel")?.getAttribute("data-onlyfy-confirmation")==="queue");
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  await wait(()=>!$("panel").getAnimations().length);
   const panel=$("panel"),r=panel.getBoundingClientRect(),width=visualViewport.width,height=visualViewport.height;
   check(width<550,"not a phone viewport "+width);
   check(r.left>=6&&r.right<=width-6&&r.top>=6&&r.bottom<=height-6,"panel bounds "+JSON.stringify(r));

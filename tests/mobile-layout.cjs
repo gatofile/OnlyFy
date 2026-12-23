@@ -68,6 +68,15 @@ async function test(browser) {
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
   assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(15, 15, 15)');
+  // Menus are measured here where they end up; testMenuAnimation covers their movement.
+  await page.evaluate(()=>{
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function(...args) {
+      const motion = animate.apply(this,args);
+      if (args[1]?.duration === 220) motion.finish();
+      return motion;
+    };
+  });
   await page.evaluate(()=>{
     window.prompt=(message,mode)=>{
       if(message==="__ONLYFY_SETTINGS__") {window.openedOnlyFySettings=mode; return window.nextOnlyFyMode||mode;}
@@ -1458,6 +1467,131 @@ async function testPlayerAnimation(browser) {
   console.log('PASS: the player opens from and closes to its small cover, turns around, and can be switched off.');
 }
 
+// Spotify's menus and pop-ups move in when they open, once, and end exactly
+// where they were placed before they were animated.
+async function testMenuAnimation(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(4000);
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:
+    '<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;background:#121212;color:white;font:16px system-ui"><main id="main-view"><h1>Playlist</h1></main>'}));
+  await page.goto('https://open.spotify.com/');
+  await page.evaluate(()=>{
+    window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}},
+      runtime:{connectNative:()=>({onMessage:{addListener:callback=>window.phoneMessage=callback},onDisconnect:{addListener:()=>{}},postMessage:()=>{}})}};
+    window.prompt = ()=>null;
+    window.motions = [];
+    window.hold = true;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function(...args) {
+      const motion = animate.apply(this,args);
+      if (window.hold) motion.pause();
+      window.motions.push(motion);
+      return motion;
+    };
+    window.at = part=>window.motions.forEach(motion=>{ if (motion.playState !== 'idle') motion.currentTime = 220*part; });
+    window.end = ()=>window.motions.forEach(motion=>{ if (motion.playState !== 'idle') motion.finish(); });
+    window.items = names=>names.map(name=>`<button role="menuitem" style="display:block">${name}</button>`).join('');
+    window.add = html=>{ window.motions = []; document.body.insertAdjacentHTML('beforeend',html); };
+  });
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout') && window.phoneMessage);
+  const frames = ()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  const shot = async name=>{ if (process.env.SHOTS) await page.screenshot({path:'phone-screens/menu-' + name + '.png'}); };
+  const count = ()=>page.evaluate(()=>window.motions.length);
+  const box = id=>page.evaluate(id=>{ const {x,y,width,height} = document.getElementById(id).getBoundingClientRect(); return [x,y,width,height]; },id);
+  const same = (a,b,message)=>a.forEach((value,i)=>assert.ok(Math.abs(value-b[i])<1.5,message + ': ' + a + ' instead of ' + b));
+  const opens = async (id,html,kind,motions=1)=>{
+    await page.evaluate(html=>window.add(html),html);
+    await page.waitForFunction(([id,kind])=>document.getElementById(id).getAttribute('data-onlyfy-opening')===kind,[id,kind]);
+    await page.evaluate(()=>window.at(0));
+    const start = await box(id);
+    await page.evaluate(()=>window.at(.3));
+    await shot(id + '-0.3');
+    await page.evaluate(()=>window.at(.999));
+    const end = await box(id);
+    await page.evaluate(()=>window.end());
+    await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-opening]'));
+    await frames();
+    same(await box(id),end,id + ' jumped when its movement ended');
+    await shot(id);
+    // Anything Spotify does to an open menu must not start it again.
+    await page.evaluate(id=>document.getElementById(id).setAttribute('aria-label','Changed'),id);
+    await page.waitForTimeout(200);
+    assert.equal(await count(),motions,id + ' moved more than once');
+    return {start,end};
+  };
+  const menu = (id,names)=>`<div id="${id}" role="menu" style="position:absolute;left:200px;top:300px;width:200px">` +
+    names.map(name=>`<button role="menuitem" style="display:block">${name}</button>`).join('') + '</div>';
+
+  const sheet = await opens('sheet',menu('sheet',['Add to playlist','Share','Go to artist']),'sheet');
+  assert.ok(sheet.start[1]>=843,'The menu should rise from below the screen');
+  assert.ok(Math.abs(sheet.end[1]+sheet.end[3]-836)<2,'The menu should end at the bottom');
+
+  // A redrawn menu is already open.
+  await page.evaluate(html=>{ window.motions = []; document.getElementById('sheet').outerHTML = html; },menu('sheet',['Share','Go to artist']));
+  await page.waitForFunction(()=>document.getElementById('sheet').hasAttribute('data-onlyfy-menu-sheet'));
+  assert.equal(await count(),0,'A redrawn menu opened again');
+
+  // A submenu comes in from the side, over the menu it belongs to.
+  await page.locator('#sheet button').first().tap();
+  const sub = await opens('sub',menu('sub',['Copy link','Embed']),'submenu');
+  assert.ok(Math.abs(sub.start[0]-sub.end[0]-24)<2 && Math.abs(sub.start[1]-sub.end[1])<2);
+  await page.evaluate(()=>{ window.motions = []; });
+  await page.getByRole('button',{name:'‹ Back'}).tap();
+  await page.waitForFunction(()=>!document.getElementById('sheet').hasAttribute('data-onlyfy-menu-covered'));
+  assert.equal(await count(),0,'Going back opened the menu again');
+  await page.evaluate(()=>{ document.getElementById('sub').remove(); document.getElementById('sheet').remove(); });
+  await frames();
+
+  const centered = ({start,end},message)=>{
+    assert.ok(start[2]<end[2],message + ' should grow');
+    for (const i of [0,1]) assert.ok(Math.abs(start[i]+start[i+2]/2-end[i]-end[i+2]/2)<1.5,message + ' should grow around its middle');
+  };
+  centered(await opens('confirm','<div id="confirm"><h2>Clear queue?</h2><p>You cannot undo this.</p><div><button>Cancel</button><button>Clear</button></div></div>','card'),'The confirmation');
+  await page.evaluate(()=>document.getElementById('confirm').remove());
+  centered(await opens('panel','<div id="modal" role="dialog" aria-modal="true" style="position:fixed;inset:0;background:#0008"><section id="panel" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:320px;background:#333"><h2>Edit details</h2><input><button>Save</button></section></div>','card'),'The dialog');
+  await page.evaluate(()=>document.getElementById('modal').remove());
+  await frames();
+
+  // Spotify draws the list of the playlist picker outside of its panel; they move as one.
+  const picker = '<div id="picker"><h2>Add to playlist</h2><input placeholder="Find a playlist" aria-controls="lists"><div><button>Cancel</button></div></div>' +
+    '<div id="lists" role="listbox">' + Array.from({length:8},(_,i)=>`<div role="option" style="height:48px">Playlist ${i}</div>`).join('') + '</div>';
+  await page.evaluate(html=>window.add(html),picker);
+  await page.waitForFunction(()=>document.getElementById('lists').hasAttribute('data-onlyfy-opening'));
+  const distance = async()=>(await box('lists'))[1]-(await box('picker'))[1];
+  await page.evaluate(()=>window.at(.2));
+  const moving = await distance();
+  await shot('picker-0.2');
+  await page.evaluate(()=>window.end());
+  await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-opening]'));
+  await frames();
+  assert.ok(Math.abs(moving-await distance())<2,'The list of playlists left its panel');
+  await shot('picker');
+  await page.evaluate(()=>['picker','lists'].forEach(id=>document.getElementById(id).remove()));
+  await frames();
+
+  // By itself the movement ends; switched off or reduced, there is none.
+  await page.evaluate(html=>{ window.hold = false; window.add(html); },menu('real',['Share']));
+  await page.waitForFunction(()=>window.motions.length===1 && !document.querySelector('[data-onlyfy-opening]'));
+  const instant = async message=>{
+    await page.evaluate(html=>{ document.getElementById('real')?.remove(); window.add(html); },menu('real',['Share']));
+    await page.waitForFunction(()=>document.getElementById('real').hasAttribute('data-onlyfy-menu-sheet'));
+    await frames();
+    assert.equal(await count(),0,message);
+  };
+  await page.evaluate(()=>{ document.getElementById('real').remove(); });
+  await frames();
+  await page.evaluate(()=>window.phoneMessage({type:'playerAnimation',enabled:false}));
+  await instant('A menu moved with animations switched off');
+  await page.evaluate(()=>{ document.getElementById('real').remove(); window.phoneMessage({type:'playerAnimation',enabled:true}); });
+  await frames();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await instant('A menu moved although animations are reduced');
+  await page.close();
+  console.log('PASS: Spotify menus, submenus, pop-ups and the playlist picker move in once when they open, and can be switched off.');
+}
+
 async function testSearchVisibility(browser) {
   for(const mobile of [true,false]) {
     const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile});
@@ -1724,5 +1858,5 @@ async function testOnboardingClutter(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await test(browser); } finally { await browser.close(); }
+  try { await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await test(browser); } finally { await browser.close(); }
 })();

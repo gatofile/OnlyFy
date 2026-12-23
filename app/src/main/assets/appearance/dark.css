@@ -133,7 +133,6 @@ html.onlyfy-mobile-layout [data-onlyfy-floating-menu] {
   left: var(--of-menu-left, 8px) !important;
   top: var(--of-menu-top, 8px) !important;
   transform: none !important;
-  translate: none !important;
   margin: 0 !important;
   width: var(--of-menu-width, min(340px, calc(100vw - 16px))) !important;
   min-width: 0 !important;
@@ -189,7 +188,6 @@ html.onlyfy-mobile-layout :is([data-onlyfy-menu-sheet],[data-onlyfy-playlist-pic
   left: var(--of-menu-left) !important;
   top: var(--of-menu-bottom) !important;
   transform: translateY(-100%) !important;
-  translate: none !important;
   margin: 0 !important;
   width: var(--of-menu-width) !important;
   min-width: 0 !important;
@@ -207,6 +205,14 @@ html.onlyfy-mobile-layout :is([data-onlyfy-menu-sheet],[data-onlyfy-playlist-pic
   z-index: 2147483000 !important;
   visibility: visible !important;
   pointer-events: auto !important;
+}
+/* An !important value would also hold still the movement they open with. */
+html.onlyfy-mobile-layout :is([data-onlyfy-floating-menu],[data-onlyfy-menu-sheet],[data-onlyfy-playlist-picker]):not([data-onlyfy-opening]) {
+  translate: none !important;
+}
+@keyframes onlyfy-backdrop { from { opacity: 0; } }
+html.onlyfy-mobile-layout [data-onlyfy-opening="sheet"]::backdrop {
+  animation: onlyfy-backdrop .22s ease-out;
 }
 html.onlyfy-mobile-layout [data-onlyfy-menu-covered] {
   visibility: hidden !important;

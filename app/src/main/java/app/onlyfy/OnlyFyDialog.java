@@ -43,6 +43,12 @@ final class OnlyFyDialog {
         button.setPadding(dp(c,12),dp(c,8),dp(c,12),dp(c,8));
         button.setBackground(action(c,primary));
     }
+    /** Must run before the dialog shows; the switch in More settings turns the movement off. */
+    static void animate(Window window) {
+        if (window == null) return;
+        boolean on = ((FyApp)window.getContext().getApplicationContext()).animations();
+        window.setWindowAnimations(on ? R.style.OnlyFyDialogAnimation : 0);
+    }
     static void style(AlertDialog dialog) {
         Window window = dialog.getWindow();
         if (window == null) return;
@@ -81,6 +87,7 @@ final class OnlyFyDialog {
                 setCustomTitle(header);
             }
             AlertDialog dialog=super.create();
+            animate(dialog.getWindow());
             dialog.setOnShowListener(d->style(dialog));
             return dialog;
         }

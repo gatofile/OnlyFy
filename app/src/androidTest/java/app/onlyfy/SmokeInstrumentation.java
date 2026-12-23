@@ -109,12 +109,14 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(moreContent.findViewWithTag(moved) == null, moved + " should only be in OnlyFy settings");
         for (String gone : new String[]{"Spotify home", "Check for updates", "Automatically check for updates", "Android Auto", "Open Spotify links", "Mobile layout"})
             check(rows(more[0], gone).isEmpty(), gone + " should no longer be in More settings");
-        android.widget.Switch animation = moreContent.findViewWithTag("onlyfy-player-animation");
-        check(animation != null && animation.isChecked() && settingsApp.playerAnimation(), "Player animation should default on");
+        android.widget.Switch animation = moreContent.findViewWithTag("onlyfy-animations");
+        check(animation != null && animation.isChecked() && settingsApp.animations(), "Animations should default on");
+        check(more[0].getWindow().getAttributes().windowAnimations == R.style.OnlyFyDialogAnimation, "More settings should open animated");
         runOnMainSync(() -> animation.setChecked(false));
-        check(!settingsApp.playerAnimation(), "Turning the player animation off was not persisted");
+        check(!settingsApp.animations(), "Turning animations off was not persisted");
+        check(more[0].getWindow().getAttributes().windowAnimations == 0, "More settings should close at once with animations off");
         runOnMainSync(() -> { animation.setChecked(true); rows(more[0], "Spotify app conflict").get(0).performClick(); });
-        check(settingsApp.playerAnimation(), "Turning the player animation on was not persisted");
+        check(settingsApp.animations(), "Turning animations on was not persisted");
         waitForIdleSync();
         check(!more[0].isShowing(), "The conflict entry did not leave More settings");
         check(activity.conflictDialog != null && activity.conflictDialog.isShowing(), "Spotify app conflict did not show anything");
@@ -146,7 +148,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         View content = dialog[0].getWindow().getDecorView();
         android.widget.Switch automatic = content.findViewWithTag("onlyfy-automatic");
-        for (String moved : new String[]{"onlyfy-beta-updates", "onlyfy-close-after-car", "onlyfy-player-animation"})
+        for (String moved : new String[]{"onlyfy-beta-updates", "onlyfy-close-after-car", "onlyfy-animations"})
             check(content.findViewWithTag(moved) == null, moved + " should no longer be in OnlyFy settings");
         TextView version = content.findViewWithTag("onlyfy-version");
 

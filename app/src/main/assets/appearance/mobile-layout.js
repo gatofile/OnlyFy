@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "onlyfyMobileLayout";
   const ITEM_ID = "onlyfy-settings-button";
-  const APP_VERSION = "1.5.49.37b";
+  const APP_VERSION = "1.5.49.38b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -29,6 +29,12 @@
     if (record.type === "attributes") return ["class","style","aria-label","title"].includes(record.attributeName);
     if (record.type === "characterData") return true;
     return [...record.addedNodes,...record.removedNodes].every(node => node.nodeType === 3);
+  }
+  const POPUP = '[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,#context-menu,[data-testid="context-menu"],' +
+    DEVICE_PICKER;
+  function addsPopup(record) {
+    if (record.type === "attributes") return record.attributeName === "role" && record.target.matches(POPUP);
+    return [...record.addedNodes].some(node=>node.nodeType === 1 && (node.matches(POPUP) || node.querySelector(POPUP)));
   }
   function mark(el, attr) {
     if (!el.hasAttribute(attr)) el.setAttribute(attr, "");
@@ -156,7 +162,47 @@
     }
     state.ownedPopover = false;
   }
+  // Menus and pop-ups move in once, when they first show. Spotify removes its
+  // own at once on closing, so only opening is animated.
+  let animations = true;
+  const openings = new Map();
+  function canAnimate(el) {
+    return animations && !document.hidden && typeof el.animate === "function" &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  function openingFrames(el, kind) {
+    // Never start at opacity 0: that counts as a menu which isn't there.
+    if (kind === "sheet") return [{translate:"0 calc(100% + 8px)"},{translate:"0 0"}];
+    if (kind === "submenu") return [{translate:"24px 0",opacity:.01},{translate:"0 0",opacity:1}];
+    // Grow around the middle, also where a transform is what centers the card.
+    const {transform} = getComputedStyle(el);
+    const {e,f} = new DOMMatrix(transform === "none" ? "" : transform);
+    const transformOrigin = `calc(50% + ${e}px) calc(50% + ${f}px)`;
+    return [{scale:".94",opacity:.01,transformOrigin},{scale:"1",opacity:1,transformOrigin}];
+  }
+  function animateOpening(el, kind, frames) {
+    if (!canAnimate(el)) return;
+    stopOpening(el);
+    const motion = el.animate(frames || openingFrames(el,kind),{duration:220,easing:"cubic-bezier(.2,.8,.2,1)"});
+    openings.set(el,motion);
+    el.setAttribute("data-onlyfy-opening",kind);
+    motion.onfinish = ()=>{
+      stopOpening(el);
+      scheduleScan();
+    };
+    return motion;
+  }
+  function stopOpening(el) {
+    const motion = openings.get(el);
+    if (!motion) return;
+    openings.delete(el);
+    el.removeAttribute("data-onlyfy-opening");
+    motion.onfinish = null;
+    motion.cancel();
+  }
+
   function clearMenu(el, state) {
+    stopOpening(el);
     lowerMenu(el, state);
     state.back?.remove();
     for (const name of ["floating-menu","menu-sheet","menu-covered","playlist-list"])
@@ -186,8 +232,10 @@
     const next = enabled ? findPlaylistPicker() : null;
     if (playlistPicker && next?.panel === playlistPicker.panel && next.action === playlistPicker.action)
       return playlistPicker;
+    const replaced = !!playlistPicker && !!next;
     if (playlistPicker) {
       const {panel,reserve,footer} = playlistPicker;
+      stopOpening(panel);
       lowerMenu(panel,playlistPicker);
       panel.removeAttribute("data-onlyfy-playlist-picker");
       panel.removeAttribute("data-onlyfy-playlist-limited");
@@ -212,6 +260,7 @@
     next.footer = footer;
     next.reserve = reserve;
     liftMenu(panel,next);
+    if (!replaced) animateOpening(panel,"sheet");
     return next;
   }
 
@@ -237,10 +286,16 @@
   }
 
   function fitMenus(picker,modal) {
+    // Spotify can redraw an open menu as a new element; that one is already open.
+    let replaced = false;
+    const added = new Set();
     for (const [el, state] of positionedMenus) {
       if (!enabled || !menuVisible(el) || (modal && el.contains(modal)) || (!el.matches(FLOAT_SELECTOR) &&
           el.id !== picker?.input.getAttribute("aria-controls")) || (picker && el.contains(picker.panel)) ||
-          el.closest('[data-onlyfy-confirmation]')) clearMenu(el, state);
+          el.closest('[data-onlyfy-confirmation]')) {
+        replaced ||= el.hasAttribute("data-onlyfy-menu-sheet");
+        clearMenu(el, state);
+      }
     }
     if (!enabled) return;
     const viewport = window.visualViewport;
@@ -282,6 +337,7 @@
         const trigger = menuTrigger?.parent === parent ? menuTrigger?.item : null;
         state = {left:rect.left, top:rect.top, parent:parent !== el ? parent : null, trigger};
         positionedMenus.set(el, state);
+        added.add(el);
       }
       const inline = el === playlistList && picker.panel.contains(el);
       const sheet = el.matches(MENU_SELECTOR + "," + OPTION_POPUP) && el !== playlistList;
@@ -316,8 +372,7 @@
         set(el,"bottom",vy+vh-8);
         continue;
       }
-      const size = el.getBoundingClientRect();
-      set(el,"top",Math.min(Math.max(state.top,vy+8),Math.max(vy+8,vy+vh-size.height-8)));
+      set(el,"top",Math.min(Math.max(state.top,vy+8),Math.max(vy+8,vy+vh-el.offsetHeight-8)));
     }
     if (picker) {
       const detached = playlistList && !picker.panel.contains(playlistList);
@@ -337,11 +392,24 @@
           set(playlistList,"width",rect.width);
           set(playlistList,"height",listHeight);
           set(playlistList,"left",rect.left);
-          set(playlistList,"top",rect.top);
+          // While the panel still slides in, place the list where it will end up.
+          const bounds = panel.getBoundingClientRect(), opening = openings.get(panel);
+          set(playlistList,"top",rect.top-(opening ? bounds.bottom-Math.round(vy+vh-8) : 0));
+          if (opening && added.has(playlistList)) {
+            const motion = animateOpening(playlistList,"list",[{translate:`0 ${bounds.height+8}px`},{translate:"0 0"}]);
+            if (motion) motion.currentTime = opening.currentTime;
+          }
         } else set(playlistList,"height",available);
       }
     }
-    for (const el of surfaces) el.toggleAttribute("data-onlyfy-menu-covered",covered.has(el));
+    for (const el of surfaces) {
+      el.toggleAttribute("data-onlyfy-menu-covered",covered.has(el));
+      if (!added.has(el) || covered.has(el) || el === playlistList) continue;
+      const sheet = el.hasAttribute("data-onlyfy-menu-sheet");
+      if (!sheet) animateOpening(el,"card");
+      else if (positionedMenus.get(el).back) animateOpening(el,"submenu");
+      else if (!replaced) animateOpening(el,"sheet");
+    }
   }
 
   // Match a confirmation heading plus BOTH native actions, not the queue button.
@@ -380,6 +448,7 @@
     return found;
   }
   function releaseConfirmation(panel,state) {
+    stopOpening(panel);
     if (state.ownedPopover) {
       try { if (panel.matches(":popover-open")) panel.hidePopover(); } catch (_) {}
       if (panel.getAttribute("popover")==="manual") panel.removeAttribute("popover");
@@ -396,9 +465,13 @@
   }
   function fitConfirmations() {
     const found = enabled ? findConfirmations() : new Map();
+    let replaced = false;
     for (const [panel,state] of confirmations) {
       if (!found.has(panel) || (found.get(panel).row!==state.row || found.get(panel).clear!==state.clear ||
-          found.get(panel).cancel!==state.cancel || found.get(panel).type!==state.type)) releaseConfirmation(panel,state);
+          found.get(panel).cancel!==state.cancel || found.get(panel).type!==state.type)) {
+        replaced ||= found.size > 0;
+        releaseConfirmation(panel,state);
+      }
     }
     const viewport=window.visualViewport;
     const vw=viewport?.width || document.documentElement.clientWidth;
@@ -406,6 +479,7 @@
     const vx=viewport?.offsetLeft || 0, vy=viewport?.offsetTop || 0;
     for (const [panel,details] of found) {
       let state=confirmations.get(panel);
+      const added=!state;
       if (!state) {
         state={...details,ownedPopover:false,wrappers:new Set()};
         for (const action of [details.cancel,details.clear]) for(let el=action.parentElement;el && el!==details.row;el=el.parentElement) {
@@ -435,6 +509,7 @@
         const property="--of-confirm-"+key,pixels=Math.round(value)+"px";
         if (panel.style.getPropertyValue(property)!==pixels) panel.style.setProperty(property,pixels);
       }
+      if (added && !replaced) animateOpening(panel,"card");
     }
     return [...found.keys()].at(-1);
   }
@@ -458,6 +533,7 @@
     return root;
   }
   function restoreDialog(panel, state) {
+    stopOpening(panel);
     panel.removeAttribute("data-onlyfy-dialog-panel");
     panel.removeAttribute("data-onlyfy-dialog-padding");
     for (const key of ["width","height","x","y","base-x","base-y"])
@@ -485,6 +561,7 @@
       if (!panel) continue;
       active.add(panel);
       let state = fittedDialogs.get(panel);
+      const added = !state;
       const put = (key, value) => {
         const name = "--of-dialog-" + key;
         if (panel.style.getPropertyValue(name) !== value) panel.style.setProperty(name,value);
@@ -523,6 +600,7 @@
         row.removeAttribute("data-onlyfy-dialog-grid");
       }
       state.rows=rows;
+      if (openings.has(panel)) continue; // measured again once it is full size
       const rect=panel.getBoundingClientRect();
       for (const [axis,start,end,offset,size] of [
         ["x",rect.left,rect.right,vx,vw],["y",rect.top,rect.bottom,vy,vh]
@@ -531,6 +609,7 @@
         const shift=Math.round(Math.max(offset+8-start+old,Math.min(0,size+offset-8-end+old)));
         put(axis,shift+"px");
       }
+      if (added) animateOpening(panel,"card");
     }
     for (const [panel,state] of fittedDialogs)
       if (!active.has(panel)) restoreDialog(panel,state);
@@ -886,7 +965,6 @@
   let coverTrigger = null;
   let playerMetadata = {};
   let expandedPlayer = null;
-  let playerAnimation = true;
   let expandRequest = null;
   let phoneSurface = !browser.runtime?.connectNative;
   let nativeNowPlayingOpen = false;
@@ -964,7 +1042,7 @@
   function movePlayer(opening) {
     const {player,art,origin} = expandedPlayer;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!playerAnimation || !origin || still || document.hidden || typeof player.animate !== "function") return [];
+    if (!animations || !origin || still || document.hidden || typeof player.animate !== "function") return [];
     const rise = Math.max(0,innerHeight-origin.bar);
     const place = art.getBoundingClientRect();
     const timing = {fill:"both",duration:opening ? 380 : 280,
@@ -1046,7 +1124,7 @@
       const state = expandedPlayer;
       if (state.closing) return;
       let remaining = 280;
-      if (state.motions.length && playerAnimation) {
+      if (state.motions.length && animations) {
         remaining = Number(state.motions[0].currentTime) || 0;
         state.motions.forEach(motion=>motion.reverse());
       } else state.motions = movePlayer(false);
@@ -2217,7 +2295,7 @@
           }
           scheduleScan();
         }
-        if (message?.type === "playerAnimation") playerAnimation = message.enabled !== false;
+        if (message?.type === "playerAnimation") animations = message.enabled !== false;
         if (message?.type === "layout") {
           changeLayout(message.mobile === true);
         } else if (message?.type === "back") {
@@ -2328,7 +2406,9 @@
         if (record.type === "characterData") hideSmartShuffleNotices(record.target.parentElement);
         for (const node of record.addedNodes) hideSmartShuffleNotices(node.nodeType===1 ? node : node.parentElement);
       }
-      if (location.pathname !== paneRoute || records.some(record => !playbackTick(record)))
+      // Take over a new menu before it is painted in its desktop place.
+      if (enabled && !scanQueued && records.some(addsPopup)) scheduleScan();
+      else if (location.pathname !== paneRoute || records.some(record => !playbackTick(record)))
         scheduleScan(true);
     });
     observer.observe(document.documentElement, {

@@ -30,6 +30,7 @@ final class UpdatePrompt extends Dialog {
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         window.setDimAmount(.64f);
+        OnlyFyDialog.animate(window);
 
         View card = findViewById(R.id.update_card);
         card.setBackground(OnlyFyDialog.shape(activity,OnlyFyDialog.CARD,OnlyFyDialog.BORDER,24));
