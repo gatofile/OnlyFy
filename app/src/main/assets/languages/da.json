@@ -28,7 +28,7 @@
   "‹ Back": "‹ Tilbage"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "Bilen viser op til 300 sange ad gangen. Længere lister fortsætter med %s.",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "Bilen viser op til 1000 sange ad gangen. Længere lister fortsætter med %s.",
   "OnlyFy settings": "OnlyFy-indstillinger",
   "Language": "Sprog",
   "Same as Spotify": "Samme som Spotify",

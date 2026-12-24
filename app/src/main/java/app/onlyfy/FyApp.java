@@ -148,6 +148,7 @@ public final class FyApp extends Application {
             .usePrivateMode(false).suspendMediaWhenInactive(false)
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
             .viewportMode(savedMobileLayout()?GeckoSessionSettings.VIEWPORT_MODE_MOBILE:GeckoSessionSettings.VIEWPORT_MODE_DESKTOP).build());
+        session.setPromptDelegate(LEAVE_PAGE);
         session.setMediaSessionDelegate(new org.mozilla.geckoview.MediaSession.Delegate() {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; PlaybackService.refresh(); }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
@@ -307,6 +308,12 @@ public final class FyApp extends Application {
     }
 
     /** Spotify answered with an error instead of its page. It stays hidden and is loaded again, less often each time. */
+    /** A page that asks before it is left would keep a list or song from opening, unanswered. */
+    static final GeckoSession.PromptDelegate LEAVE_PAGE = new GeckoSession.PromptDelegate() {
+        @Override public GeckoResult<PromptResponse> onBeforeUnloadPrompt(GeckoSession s, BeforeUnloadPrompt p) {
+            return GeckoResult.fromValue(p.confirm(org.mozilla.geckoview.AllowOrDeny.ALLOW));
+        }
+    };
     boolean pageFailed;
     private int failedLoads;
     private long lastFailedLoad;

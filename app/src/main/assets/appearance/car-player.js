@@ -302,8 +302,9 @@
     if(!prepared.ok||token.cancelled)return prepared;
     const shuffled=data.shuffle===true;
     if(shuffled){
-      if(!await setShuffle(1,token,true))
-        return {ok:false,reason:mediaSignature()||playing()?"shuffle_not_ready":"shuffle_needs_track"};
+      // The switch may not work for what plays now; then it is set once the list plays.
+      if(!await setShuffle(1,token,true)&&!playing())
+        return {ok:false,reason:mediaSignature()?"shuffle_not_ready":"shuffle_needs_track"};
     }else{
       await setContextShuffle(0,token);
       if(mode("shuffle")>0)await setShuffle(0,token);
@@ -312,7 +313,7 @@
     const before=shuffled?mediaSignature():"";
     const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath},token);
     if(!result.ok||token.cancelled)return result;
-    const confirmed=result.listButton
+    const confirmed=result.started ? true : result.listButton
       ? await confirmShuffledList(prepared.listPath,before,token)
       : await confirmList({...prepared,...result},token);
     if(!confirmed)return {ok:false,requested:true,reason:"playback_not_confirmed"};
@@ -321,6 +322,15 @@
     const globalApplied=mode("shuffle")>=0?await setShuffle(0,token,true):null;
     const modeApplied=(contextApplied===true||globalApplied===true||(contextApplied===null&&globalApplied===null))&&globalApplied!==false;
     return {...result,modeApplied,contextApplied:contextApplied===true};
+  }
+  // Right after the page loads, its player can ignore the first press.
+  async function playSong(data,token){
+    let result=await globalThis.onlyfyCatalog(data,token);
+    for(let n=0;n<2&&result.ok&&!token.started&&!token.cancelled;n++){
+      if(await waitPlaying(token,6000))break;
+      result=await globalThis.onlyfyCatalog(data,token);
+    }
+    return result;
   }
   function decodeMessage(raw) {
     try {
@@ -335,7 +345,7 @@
     if (data.action==="cancel") {
       if (active?.id===data.id) {
         active.cancelled=true;
-        if (active.clicked && playing()) {
+        if (active.clicked && !active.preservePlayback && playing()) {
           const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();
           else document.querySelectorAll("audio").forEach(a=>a.pause());
         }
@@ -347,9 +357,9 @@
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false,preservePlayback:playing()};
     let result={ok:false};
-    try { result=await (data.action==="resume" ? (data.patient===true?patientResume(token,data.restart===true):resume(token)):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):data.action==="playList"?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
+    try { result=await (data.action==="resume" ? (data.patient===true?patientResume(token,data.restart===true):resume(token)):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):data.action==="playList"?playList(data,token):data.action==="play"?playSong(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
     if (token.cancelled) {
-      if (token.clicked && playing()) {
+      if (token.clicked && !token.preservePlayback && playing()) {
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();
         else document.querySelectorAll("audio").forEach(a=>a.pause());
       }

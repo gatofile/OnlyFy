@@ -28,7 +28,7 @@
   "‹ Back": "‹ वापस"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "कार एक बार में 300 गाने तक दिखाती है। इससे लंबी सूचियाँ %s से आगे बढ़ती हैं।",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "कार एक बार में 1000 गाने तक दिखाती है। इससे लंबी सूचियाँ %s से आगे बढ़ती हैं।",
   "OnlyFy settings": "OnlyFy सेटिंग",
   "Language": "भाषा",
   "Same as Spotify": "Spotify जैसी",

@@ -28,7 +28,7 @@
   "‹ Back": "‹ Vissza"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "Az autó egyszerre legfeljebb 300 dalt mutat. A hosszabb listák itt folytatódnak: %s.",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "Az autó egyszerre legfeljebb 1000 dalt mutat. A hosszabb listák itt folytatódnak: %s.",
   "OnlyFy settings": "OnlyFy-beállítások",
   "Language": "Nyelv",
   "Same as Spotify": "Ugyanaz, mint a Spotify",

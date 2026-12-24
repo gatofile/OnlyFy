@@ -28,7 +28,7 @@
   "‹ Back": "‹ 返回"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "汽车一次最多显示 300 首歌曲。更长的列表可通过“%s”继续浏览。",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "汽车一次最多显示 1000 首歌曲。更长的列表可通过“%s”继续浏览。",
   "OnlyFy settings": "OnlyFy 设置",
   "Language": "语言",
   "Same as Spotify": "与 Spotify 相同",

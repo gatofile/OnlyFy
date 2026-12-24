@@ -28,7 +28,7 @@
   "‹ Back": "‹ กลับ"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "รถแสดงได้สูงสุด 300 เพลงต่อครั้ง รายการที่ยาวกว่านั้นดูต่อได้ด้วย %s",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "รถแสดงได้สูงสุด 1000 เพลงต่อครั้ง รายการที่ยาวกว่านั้นดูต่อได้ด้วย %s",
   "OnlyFy settings": "การตั้งค่า OnlyFy",
   "Language": "ภาษา",
   "Same as Spotify": "เหมือนกับ Spotify",

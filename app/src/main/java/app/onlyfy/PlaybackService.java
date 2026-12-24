@@ -118,16 +118,16 @@ public final class PlaybackService extends Service {
             @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) { update(false); }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 String shuffled = CarMediaService.shuffledList(mediaId);
-                if (CarMediaService.retry(mediaId)) update(false);
+                if (CarMediaService.retry(mediaId) || CarMediaService.turnPage(mediaId)) update(false);
                 else if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
                 else if (shuffled != null) {
                     if (CarMediaService.connected() && app.carBrowse.knownItem(CarBrowseBridge.PLAY + shuffled) != null)
-                        app.carBrowse.requestFromList("playList", shuffled, shuffled, true, response -> update(false));
+                        startFromCar("playList", shuffled, shuffled, true);
                 }
                 else if(CarMediaService.connected() && mediaId!=null && app.carBrowse.knownItem(mediaId)!=null && app.carBrowse.knownItem(mediaId).isPlayable()){
                     String prefix=mediaId.startsWith(CarBrowseBridge.PLAY)?CarBrowseBridge.PLAY:CarBrowseBridge.PREFIX;
                     if(mediaId.startsWith(prefix)){
-                        app.carBrowse.request(CarBrowseBridge.PLAY.equals(prefix)?"playList":"play",mediaId.substring(prefix.length()),response->update(false));
+                        startFromCar(CarBrowseBridge.PLAY.equals(prefix)?"playList":"play",mediaId.substring(prefix.length()),null,false);
                     }
                 }
             }
@@ -136,7 +136,7 @@ public final class PlaybackService extends Service {
                 if (wanted.isEmpty() || (hasTrack() && wanted.equalsIgnoreCase(app.title))) requestResume();
                 else if(CarMediaService.connected())app.carBrowse.request("search",wanted.substring(0,Math.min(200,wanted.length())),response->update(false));
             }
-            @Override public void onPause() { cancelCarStart(); app.cancelFocusResume(); if (app.media != null) app.media.pause(); update(false); }
+            @Override public void onPause() { carStart++; cancelCarStart(); app.cancelFocusResume(); if (app.media != null) app.media.pause(); update(false); }
             @Override public void onStop() { stopPlayback(); }
             @Override public void onSeekTo(long milliseconds) {
                 if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
@@ -154,6 +154,24 @@ public final class PlaybackService extends Service {
         // Leave unoccupied transport slots available for the host to display shuffle and repeat.
         current = this;
         update(false);
+    }
+
+    private int carStart;
+    /** A song or list tapped in the car. A tap that started nothing is tried once more. */
+    private void startFromCar(String action, String target, String source, boolean shuffle) {
+        startFromCar(action, target, source, shuffle, ++carStart, true);
+    }
+    private void startFromCar(String action, String target, String source, boolean shuffle, int turn, boolean again) {
+        app.carBrowse.requestFromList(action, target, source, shuffle, response -> {
+            boolean ok = response != null && response.optBoolean("ok");
+            if (!ok && turn == carStart) {
+                android.util.Log.w("OnlyFy", "The car's tap started nothing: " + (response == null ? "no answer" : response.optString("reason")));
+                if (again) ui.postDelayed(() -> {
+                    if (turn == carStart && CarMediaService.connected()) startFromCar(action, target, source, shuffle, turn, false);
+                }, 500L);
+            }
+            update(false);
+        });
     }
 
     private boolean supports(long feature) {

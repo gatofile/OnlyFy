@@ -246,8 +246,10 @@ const {chromium}=require("playwright-core");
    document.querySelector("main").innerHTML='<section><h2>Songs</h2>'+Array.from({length:35},(_,i)=>'<div data-testid="tracklist-row"><a href="/track/song'+i+'">Song '+i+'</a></div>').join("")+'</section><section><h2>Artists</h2><article data-testid="card"><a href="/artist/juice">Juice WRLD</a></article></section>';
  });
  const search=await req("searchBrowse","Juice WRLD");
- assert.equal(search.items[0].path,"/artist/juice");
- const artistFromSearch=await req("browse",search.items[0].path);
+ // The order of the page: 35 songs, then the artist.
+ assert.deepEqual(search.items.map(x=>x.path),[...Array.from({length:35},(_,i)=>"/track/song"+i),"/artist/juice"]);
+ assert.deepEqual([search.items[0].group,search.items[35].group],["Songs","Artists"]);
+ const artistFromSearch=await req("browse",search.items[35].path);
  assert.ok(artistFromSearch.items.some(x=>x.title==="Lucid Dreams"));
  await page.evaluate(()=>{
    history.pushState({},"","/search/Delayed%20song");
@@ -262,7 +264,7 @@ const {chromium}=require("playwright-core");
    document.querySelector("main").innerHTML='<section><h2>Songs</h2><div data-testid="tracklist-row"><a href="/track/early">Early song</a></div></section>';
    setTimeout(()=>document.querySelector("main").insertAdjacentHTML("beforeend",'<section><h2>Albums</h2><article data-testid="card"><a href="/artist/yeat">Yeat</a><a href="/album/album2093">2093</a></article></section>'),1700);
  });
- const albumSearch=await req("searchBrowse","2093");assert.equal(albumSearch.items[0].path,"/album/album2093");
+ const albumSearch=await req("searchBrowse","2093");assert.deepEqual(albumSearch.items.map(x=>[x.path,x.title,x.group]),[["/track/early","Early song","Songs"],["/album/album2093","2093","Albums"]]);
  await page.evaluate(()=>{
    history.pushState({},"","/search/dont%20tap%20the%20glass");
    document.querySelector("main").innerHTML=`
@@ -294,7 +296,9 @@ const {chromium}=require("playwright-core");
    };
  });
  const filteredSearch=await req("searchBrowse","hidden album");
- assert.deepEqual(filteredSearch.items.map(x=>[x.path,x.title]),[["/album/hidden","Hidden Album"],["/track/related","Hidden Album"]]);
+ assert.deepEqual(filteredSearch.items.map(x=>x.title),["Hidden Album","Hidden Album"]);
+ assert.notEqual(filteredSearch.items[0].path,"/artist/tyler","The artist's link is not the result");
+ assert.equal(filteredSearch.items[1].path,"/track/related");
  assert.equal(new URL(page.url()).pathname,"/search/hidden%20album");
  await page.evaluate(()=>{
    const root=document.querySelector("main");
@@ -640,6 +644,54 @@ const {chromium}=require("playwright-core");
    },[playlist,artist,album,filter,clear]);
    const items=(await other.evaluate(()=>onlyfyCatalog({action:"browse",target:"library",allowScroll:true},{cancelled:false}))).items;
    assert.deepEqual(items.map(row=>[row.title,row.path.split("/").at(-2)]),[["My mix","playlist"],["ABBA","artist"],["Arrival","album"]],artist);
+   await other.close();
+ }
+ {
+   // Spotify's search page as it is now: the car shows the same sections in the same order.
+   const other=await browser.newPage({viewport:{width:430,height:900}});
+   await other.route("**/*",route=>route.request().url().startsWith("https://open.spotify.com/")?route.fulfill({contentType:"text/html; charset=utf-8",
+     body:'<main id="main-view"></main><button data-testid="control-button-playpause" aria-label="Play"></button>'}):route.abort());
+   await other.goto("https://open.spotify.com/search/one%20more");
+   for(const file of ["spotify-labels.js","car-catalog.js"])await other.addScriptTag({content:fs.readFileSync("app/src/main/assets/appearance/"+file,"utf8")});
+   await other.evaluate(()=>{
+     const section=(name,body)=>'<section aria-label="'+name+'"><div data-testid="rich-title-row-shelf-header"><h2>'+name+'</h2></div>'+body+'</section>';
+     const card=(path,title,sub)=>'<div data-encore-id="card"><div role="button" tabindex="0"></div><img data-testid="card-image" src="https://i.scdn.co/image/'+title.length+'"><button data-testid="play-button" aria-label="Play '+title+
+       '"></button><a href="'+path+'"><p data-encore-id="cardTitle" title="'+title+'">'+title+'</p></a><div data-encore-id="cardSubtitle">'+sub+'</div></div>';
+     const song=(id,title)=>'<div role="row"><div data-testid="tracklist-row"><button aria-label="Play '+title+' by Duo" data-song="'+id+'"></button><a data-testid="internal-track-link" href="/track/'+id+'"><div data-encore-id="text">'+title+
+       '</div></a><span data-encore-id="text"><a href="/artist/duo">Duo</a></span><div data-encore-id="text">5:20</div></div></div>';
+     document.querySelector("main").innerHTML='<div role="listbox"><a href="/search/one%20more/albums"><button role="option">Albums</button></a></div><div data-testid="grid-search-results">'+
+       section("Top result",'<div data-testid="top-result-card"><a title="Duo" href="/artist/duo"><div>Duo</div></a><span data-encore-id="text">Artist</span></div>')+
+       section("Songs",'<section data-testid="search-tracks-result">'+song("one","One More")+song("two","One Less")+'</section>')+
+       section("Featuring Duo",card("/playlist/duo","This Is Duo","By Spotify"))+
+       section("Artists",card("/artist/duo","Duo","Artist")+card("/artist/trio","Trio","Artist"))+
+       section("Albums",card("/album/disc","Discover",'2001 • <a href="/artist/duo">Duo</a>'))+
+       section("Podcasts",card("/show/talk","Talk","Someone"))+
+       section("Episodes",card("/episode/talk1","Talk 1",'<span data-encore-id="text">Jul 2025</span><span data-encore-id="text">5 min</span>'))+'</div><footer><a href="/playlist/footer">Popular</a></footer>';
+     // The player: while a song plays, "mode" decides which press a new song needs.
+     window.audio={paused:true};window.presses=[];window.mode="works";
+     const bar=document.querySelector('[data-testid="control-button-playpause"]');
+     const start=title=>{audio.paused=false;navigator.mediaSession.metadata=new MediaMetadata({title,artist:"Duo"});navigator.mediaSession.playbackState="playing";bar.setAttribute("aria-label","Pause");};
+     bar.onclick=()=>{if(audio.paused)start(navigator.mediaSession.metadata.title);else{audio.paused=true;navigator.mediaSession.playbackState="paused";bar.setAttribute("aria-label","Play");presses.push("pause");}};
+     for(const button of document.querySelectorAll("[data-song]"))button.onclick=()=>{presses.push(button.dataset.song);if(audio.paused&&mode!=="dead"||mode==="works")start(button.getAttribute("aria-label"));};
+   });
+   const ask=(action,target,extra={})=>other.evaluate(request=>onlyfyCatalog(request,{cancelled:false}),{action,target,...extra});
+   const found=await ask("searchBrowse","one more");
+   assert.deepEqual(found.items.map(x=>[x.group,x.title,x.subtitle]),[["Top result","Duo","Artist"],["Songs","One More","Duo"],["Songs","One Less","Duo"],
+     ["Featuring Duo","This Is Duo","By Spotify"],["Artists","Duo","Artist"],["Artists","Trio","Artist"],["Albums","Discover","2001 • Duo"]]);
+   assert.equal(new Set(found.items.map(x=>x.path)).size,found.items.length,"The same result in two sections needs two ids");
+   assert.equal(found.items[4].resolvedRoute,"/artist/duo");
+   // Another song while one plays: at once, or only after a pause as on some phones.
+   const plays=()=>other.evaluate(()=>[navigator.mediaSession.metadata?.title,!audio.paused,presses.splice(0)]);
+   assert.equal((await ask("play","/track/one",{entry:found.items[1]})).ok,true);
+   assert.deepEqual(await plays(),["Play One More by Duo",true,["one"]]);
+   assert.equal((await ask("play","/track/two",{entry:found.items[2]})).ok,true);
+   assert.deepEqual(await plays(),["Play One Less by Duo",true,["two"]]);
+   await other.evaluate(()=>{mode="pause";});
+   assert.equal((await ask("play","/track/one",{entry:found.items[1]})).ok,true);
+   assert.deepEqual(await plays(),["Play One More by Duo",true,["one","pause","one"]]);
+   await other.evaluate(()=>{mode="dead";});
+   assert.equal((await ask("play","/track/two",{entry:found.items[2]})).ok,false);
+   assert.deepEqual((await plays()).slice(0,2),["Play One More by Duo",true],"The song from before goes on when nothing works");
    await other.close();
  }
  console.log("PASS: real DOM shelf order, sibling artwork, mixed library categories, playlist and artist song-only lists, track tap playback");

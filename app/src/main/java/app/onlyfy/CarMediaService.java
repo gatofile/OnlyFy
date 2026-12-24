@@ -35,10 +35,13 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private static final long RESPONSE_BUDGET_MS=75_000L;
     private static final int MAX_TRIES=3;
     private static final String QUEUE=CarBrowseBridge.SECTION+"queue";
-    static final String LIST="onlyfy:list:", SHUFFLE="onlyfy:shuffle:";
-    // Some rows of the 320 that a list may have are left for its buttons.
-    private static final int MAX_ROWS=300, MAX_LISTS=6, READ_AT_ONCE=100;
+    static final String PAGE="onlyfy:list:", SHUFFLE="onlyfy:shuffle:";
+    // Android Auto's letters only know the open page, so a page holds nearly every list whole.
+    private static final int MAX_ROWS=1000, BUTTON_ROWS=4, MAX_LISTS=6, READ_AT_ONCE=100;
     private final java.util.Map<String,SongList> songLists=new java.util.LinkedHashMap<>();
+    /** The first song that the open list shows, after Next songs or Previous songs. */
+    private String turnedList="";
+    private int turnedTo;
     /** Rows whose list was just read again for them. */
     private final java.util.Set<String> reread=new java.util.HashSet<>();
     private String openList="", openPage="";
@@ -138,6 +141,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             result.sendResult(null); return;
         }
         if(CarBrowseBridge.isSongList(target))openList=actual;
+        // A list that is opened again after another page starts at its first song.
+        if(!actual.equals(openPage)&&!actual.equals(turnedList))turnedList="";
         openPage=actual;
         // Every visit gets all its tries again.
         if(!loading.contains(actual)){tries.remove(actual);coldRetried.remove(actual);}
@@ -159,7 +164,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     }
 
     private List<MediaBrowser.MediaItem> displayRows(String parent,List<MediaBrowser.MediaItem> items) {
-        if(!items.isEmpty())return items.subList(0,Math.min(items.size(),320));
+        if(!items.isEmpty())return items.subList(0,Math.min(items.size(),MAX_ROWS+BUTTON_ROWS));
         boolean retry=failed.contains(parent)||loading.contains(parent);
         // Playable, because Android Auto opens a new page for every other row.
         return Collections.singletonList(CarBrowseBridge.item(RETRY+parent,Texts.t(retry?"Tap to retry":"No music found — refresh"),
@@ -179,9 +184,25 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         return true;
     }
 
+    /** Next songs and Previous songs: shows other songs on the same page. */
+    static boolean turnPage(String mediaId) {
+        if(mediaId==null||!mediaId.matches(PAGE+"[0-9]{1,7}:/.+"))return false;
+        String rest=mediaId.substring(PAGE.length());
+        int colon=rest.indexOf(':'),from=Integer.parseInt(rest.substring(0,colon));
+        String parent=CarBrowseBridge.PREFIX+rest.substring(colon+1);
+        CarMediaService service=instance;
+        if(service!=null&&CarBrowseBridge.isSongList(browseTarget(parent)))service.handler.post(()->{
+            if(instance!=service)return;
+            service.turnedList=parent;
+            service.turnedTo=from;
+            service.lateReplies.remove(parent);
+            service.notifyChildrenChanged(parent);
+        });
+        return true;
+    }
+    private int firstSong(String parent) { return parent.equals(turnedList)?turnedTo:0; }
+
     static String browseTarget(String parent) {
-        if(parent.startsWith(LIST))
-            return parent.substring(parent.indexOf('/'));
         if(parent.startsWith(CarBrowseBridge.SECTION)){
             String section=parent.substring(CarBrowseBridge.SECTION.length());
             if(section.matches("(library|playlists|artists):[0-9]{1,8}:[0-9]{1,5}"))return section.substring(0,section.indexOf(':'));
@@ -207,7 +228,11 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if(reply.sent)return;
         String actual=actualParent(reply.parent);
         awaitingLateReply.add(reply.parent);
-        finishReply(reply,displayRows(actual,QUEUE.equals(actual)&&queueRefresh?queueRows:Collections.emptyList()));
+        // A very long list shows what it has, and all of it once that is read.
+        String target=browseTarget(actual);
+        SongList list=CarBrowseBridge.isSongList(target)?songLists.get(target):null;
+        finishReply(reply,displayRows(actual,list!=null?songRows(actual,target,list):
+            QUEUE.equals(actual)&&queueRefresh?queueRows:Collections.emptyList()));
     }
 
     private void finishReply(BrowseReply reply,List<MediaBrowser.MediaItem> items) {
@@ -323,7 +348,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     /** Children of a list: a page of songs, or all of them. */
     private void readSongs(String parent,String target,int failures) {
         SongList known=songLists.get(target);
-        boolean first=parent.startsWith(CarBrowseBridge.PREFIX);
+        boolean first=firstSong(parent)==0;
         // Opening a list reads it again after a while, so a changed playlist shows. Songs
         // the bridge no longer knows could be seen but not played.
         if(known==null||!reread.contains(parent)&&!usable(known,first)){
@@ -343,7 +368,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             });
             return;
         }
-        int wanted=parent.startsWith(LIST)?number(parent,LIST)+listSize():listSize();
+        int wanted=firstSong(parent)+listSize();
         if(known.cursor==null||known.songs.size()>=wanted){
             reread.remove(parent);
             deliver(parent,target,true,songRows(parent,target,known));
@@ -373,32 +398,28 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         });
     }
 
-    private static int number(String parent,String prefix) {
-        String rest=parent.substring(prefix.length());
-        return Integer.parseInt(rest.substring(0,rest.indexOf(':')));
-    }
-
     private List<MediaBrowser.MediaItem> songRows(String parent,String target,SongList list) {
         List<MediaBrowser.MediaItem> rows=new java.util.ArrayList<>();
         List<MediaBrowser.MediaItem> songs=new java.util.ArrayList<>(list.songs.values());
-        int start=parent.startsWith(LIST)?number(parent,LIST):0,size=listSize();
-        if(start>0&&start>=songs.size())return rows;
+        int start=firstSong(parent),size=listSize();
+        // The list became shorter meanwhile.
+        if(start>=songs.size())start=0;
         if(list.playable){
             rows.add(nav(CarBrowseBridge.PLAY+target,Texts.t("Play"),"",icon(R.drawable.ic_play),true));
             rows.add(nav(SHUFFLE+target,Texts.t("Shuffle"),"",icon(R.drawable.ic_car_shuffle),true));
         }
-        addPage(rows,songs,start,size,list.cursor!=null,from->LIST+from+":"+target);
-        // Without a heading: next to such a list Android Auto shows its own letters. They
-        // only know the songs of the open page, one more reason to show the whole list.
+        addPage(rows,songs,start,size,list.cursor!=null,from->PAGE+from+":"+target);
+        // Without a heading: next to such a list Android Auto shows its own letters.
         return rows;
     }
 
+    // Playable, because Android Auto puts a ">" on every other row and opens a new page for it.
     private void addPage(List<MediaBrowser.MediaItem> rows,List<MediaBrowser.MediaItem> songs,int start,int size,boolean more,
                          java.util.function.IntFunction<String> page) {
         int end=Math.min(songs.size(),start+size);
-        if(start>0)rows.add(nav(page.apply(Math.max(0,start-size)),Texts.t("Previous songs"),"",icon(R.drawable.ic_car_previous_page),false));
+        if(start>0)rows.add(nav(page.apply(Math.max(0,start-size)),Texts.t("Previous songs"),"",icon(R.drawable.ic_car_previous_page),true));
         rows.addAll(songs.subList(Math.min(start,end),end));
-        if(more||end<songs.size())rows.add(nav(page.apply(end),Texts.t("Next songs"),"",icon(R.drawable.ic_car_next_page),false));
+        if(more||end<songs.size())rows.add(nav(page.apply(end),Texts.t("Next songs"),"",icon(R.drawable.ic_car_next_page),true));
     }
 
     private static MediaBrowser.MediaItem nav(String id,String title,String subtitle,android.graphics.Bitmap icon,boolean playable) {
@@ -475,17 +496,26 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             answerSearch(found);
             return;
         }
-        if(wanted.equals(searchQuery))return;
-        // Android Auto searches again with every letter. Only the last text is looked up,
-        // after a short pause, and it answers the earlier ones too.
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(wanted.equals(searchQuery)){
+            // The same text once more, without a new letter: Enter.
+            if(!searchStarted&&now-searchTyped>=250L)search(wanted,++searchTurn,1);
+            return;
+        }
+        // Android Auto asks again with every letter and does not say whether Enter was pressed.
+        // Nothing is looked up while letters still come; the last text answers the earlier ones too.
         searchQuery=wanted;
+        searchTyped=now;
+        searchStarted=false;
         int turn=++searchTurn;
         app.carBrowse.cancelSearch();
         String text=wanted;
         handler.postDelayed(()->search(text,turn,1),SEARCH_PAUSE_MS);
     }
 
-    private static final long SEARCH_PAUSE_MS=700L;
+    private static final long SEARCH_PAUSE_MS=2000L;
+    private long searchTyped;
+    private boolean searchStarted;
     private final List<Result<List<MediaBrowserCompat.MediaItem>>> searchReplies=new java.util.ArrayList<>();
     private int searchTurn;
     private String searchQuery, foundQuery;
@@ -494,6 +524,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     private void search(String wanted,int turn,int attempt) {
         if(instance!=this||turn!=searchTurn)return;
+        searchStarted=true;
         app.carBrowse.request("searchBrowse",wanted,response->{
             if(response!=null&&response.optBoolean("partial")||instance!=this||turn!=searchTurn)return;
             if((response==null||!response.optBoolean("ok"))&&attempt<MAX_TRIES){

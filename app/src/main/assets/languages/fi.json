@@ -28,7 +28,7 @@
   "‹ Back": "‹ Takaisin"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "Auto näyttää enintään 300 kappaletta kerrallaan. Pidemmät listat jatkuvat kohdasta %s.",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "Auto näyttää enintään 1000 kappaletta kerrallaan. Pidemmät listat jatkuvat kohdasta %s.",
   "OnlyFy settings": "OnlyFyn asetukset",
   "Language": "Kieli",
   "Same as Spotify": "Sama kuin Spotifyssa",

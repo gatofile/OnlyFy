@@ -1,0 +1,7 @@
+Android Auto
+• Another song, playlist or album now starts while music is playing, with Play and with Shuffle
+• Opening a list or searching no longer loads the whole page again, which could stop the music
+• Search shows the songs, artists, albums and playlists of Spotify's search page on the phone, in the same order and under the same headings. Podcasts, audiobooks and profiles are left out
+• Search waits until you have stopped typing for two seconds
+• Up to 1000 songs are on one page, so Android Auto's letters cover the whole list and not only its first 300 songs
+• Next songs and Previous songs no longer have an arrow, and change the list on the same page

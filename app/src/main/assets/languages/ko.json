@@ -28,7 +28,7 @@
   "‹ Back": "‹ 뒤로"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "차량에는 한 번에 최대 300곡이 표시됩니다. 더 긴 목록은 %s(으)로 이어집니다.",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "차량에는 한 번에 최대 1000곡이 표시됩니다. 더 긴 목록은 %s(으)로 이어집니다.",
   "OnlyFy settings": "OnlyFy 설정",
   "Language": "언어",
   "Same as Spotify": "Spotify와 동일",

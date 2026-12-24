@@ -168,6 +168,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         String action=request.message.optString("action");
         return "shuffle".equals(action)||"repeat".equals(action);
     }
+    private boolean startsMusic(Pending request){
+        String action=request.message.optString("action");
+        return "play".equals(action)||"playList".equals(action)||"search".equals(action);
+    }
     private boolean isCatalogRead(Pending request){
         String action=request.message.optString("action");
         return isBrowse(request)||"browsePage".equals(action);
@@ -251,7 +255,14 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             }
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"playList".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){
-                if(pending!=null&&pending.interactiveBrowse)cancel();
+                if(startsMusic(request)){
+                    // The last tap wins, also over a song that is still being started.
+                    for(Pending old:new ArrayList<>(waiting))
+                        if(startsMusic(old)&&waiting.remove(old))old.callback.accept(null);
+                }
+                if(pending!=null&&(pending.interactiveBrowse||startsMusic(request)&&startsMusic(pending)))cancel();
+                // While music plays the queue or another page may be read for a long time.
+                else if(pending!=null&&startsMusic(request)&&isCatalogRead(pending))yieldRead();
                 waiting.addFirst(request);
             }else waiting.addLast(request);
             runNext();
@@ -406,10 +417,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         String redirect=data.optString("redirect");
         String action=request.message.optString("action");
         String target=request.message.optString("target");
-        boolean browsingWithoutPlayback="searchBrowse".equals(action)||
-            (("browse".equals(action)||"browsePage".equals(action))&&
-                ("home".equals(target)||target.startsWith("/artist/")||target.startsWith("/onlyfy-local/artist/")));
-        if(app.playing&&browsingWithoutPlayback)redirect="";
+        // Loading the page again to show a list would stop the music.
+        if(app.playing&&isCatalogRead(request))redirect="";
         if(!redirect.isEmpty() && allowedRoute(redirect)&&request.redirects++<2){
             request.expectedRoute=redirect;request.sentAt=0;ready=false;
             request.previousDocument=data.optString("documentId");

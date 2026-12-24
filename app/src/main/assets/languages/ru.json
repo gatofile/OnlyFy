@@ -28,7 +28,7 @@
   "‹ Back": "‹ Назад"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "Автомобиль показывает до 300 треков за раз. Более длинные списки продолжаются через %s.",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "Автомобиль показывает до 1000 треков за раз. Более длинные списки продолжаются через %s.",
   "OnlyFy settings": "Настройки OnlyFy",
   "Language": "Язык",
   "Same as Spotify": "Как в Spotify",

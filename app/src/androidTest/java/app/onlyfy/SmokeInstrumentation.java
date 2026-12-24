@@ -1176,19 +1176,51 @@ public final class SmokeInstrumentation extends Instrumentation {
         return rows.get();
     }
 
+    private static String titleOf(android.media.browse.MediaBrowser.MediaItem item) {
+        return item.getDescription().getTitle().toString();
+    }
+
     // Playlists in the car, on Android Auto's own screen.
     private void checkCarLists(FyApp app) {
         String list = CarBrowseBridge.PREFIX + "/playlist/letterfixture", top = "Play|Shuffle|";
         app.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE).edit().remove("car_list_size").commit();
         // The whole list by default, past the 50 songs that one request brings.
         var whole = openCarList(list, top + letterSongs(0, 130));
-        var many = openCarList(CarBrowseBridge.PREFIX + "/playlist/batchfixture", top + batchSongs(0, 300) + "|>Next songs");
-        openCarList(many.get(302).getMediaId(), top + ">Previous songs|" + batchSongs(300, 420));
+        var transport = carController.getTransportControls();
+        // A song starts while a long list is still read; that list is complete afterwards.
+        var reading = subscribeCar(CarBrowseBridge.PREFIX + "/playlist/batchfixture");
+        SystemClock.sleep(1_500L);
+        transport.playFromMediaId(whole.get(3).getMediaId(), null);
+        await(() -> app.playing && carHasTitle(titleOf(whole.get(3))), "A song did not start while a list was read", 40_000L);
+        // All 420 songs on one page, so Android Auto's letters know every one of them.
+        await(() -> (top + batchSongs(0, 420)).equals(carRows(reading.get())), "The long list is not complete", 120_000L);
+        var many = reading.get();
         app.saveCarListSize(20);
-        var first = openCarList(list, top + letterSongs(0, 20) + "|>Next songs");
-        var second = openCarList(first.get(22).getMediaId(), top + ">Previous songs|" + letterSongs(20, 40) + "|>Next songs");
-        openCarList(second.get(2).getMediaId(), top + letterSongs(0, 20) + "|>Next songs");
+        // Next songs and Previous songs change the open page; ">" would mark a row that opens a new one.
+        var pages = subscribeCar(list);
+        await(() -> (top + letterSongs(0, 20) + "|Next songs").equals(carRows(pages.get())), "Wrong first page");
+        transport.playFromMediaId(pages.get().get(22).getMediaId(), null);
+        await(() -> (top + "Previous songs|" + letterSongs(20, 40) + "|Next songs").equals(carRows(pages.get())), "Next songs did not show the next songs");
+        var second = pages.get();
+        check(app.playing && carHasTitle(titleOf(whole.get(3))), "Next songs changed the music");
+        transport.playFromMediaId(second.get(2).getMediaId(), null);
+        await(() -> (top + letterSongs(0, 20) + "|Next songs").equals(carRows(pages.get())), "Previous songs did not go back");
         app.saveCarListSize(CatalogPagination.DEFAULT_PAGE);
+        // Another song, a list and a shuffled list while music plays. The page with the letters
+        // ignores a press during playback, the other one does not.
+        String testlist = CarBrowseBridge.PREFIX + "/playlist/testplaylist";
+        transport.playFromMediaId(whole.get(7).getMediaId(), null);
+        await(() -> app.playing && carHasTitle(titleOf(whole.get(7))), "A song did not start over another one", 40_000L);
+        var small = openCarList(testlist, "Play|Shuffle|Car song|Shuffle song");
+        transport.playFromMediaId(small.get(0).getMediaId(), null);
+        await(() -> app.playing && carHasTitle("Car song"), "A list did not start over a song", 40_000L);
+        transport.playFromMediaId(small.get(3).getMediaId(), null);
+        await(() -> app.playing && carHasTitle("Shuffle song"), "A song did not start over a list", 40_000L);
+        transport.playFromMediaId(whole.get(0).getMediaId(), null);
+        await(() -> app.playing && !carHasTitle("Shuffle song"), "A list did not start over a song on a page that ignores the press", 40_000L);
+        transport.playFromMediaId(small.get(1).getMediaId(), null);
+        await(() -> app.playing && app.carBrowse.shuffleMode() == 1 && (carHasTitle("Car song") || carHasTitle("Shuffle song")),
+            "A shuffled list did not start over a song", 60_000L);
         // Android Auto shows its letters only next to a list without a heading.
         for (var rows : java.util.List.of(whole, many, second))
             check(rows.stream().noneMatch(SmokeInstrumentation::hasHeading), "A song list has a heading");
@@ -1231,7 +1263,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                     @Override public void onError(String query, Bundle extras) { answers.put(query, "error"); }
                 }));
                 // Slow enough that a search starts before the text is complete.
-                SystemClock.sleep(letters == 5 ? 1_500L : 150L);
+                SystemClock.sleep(letters == 5 ? 2_500L : 150L);
                 if (pass == 0) check(answers.isEmpty(), "The search answered before the text was complete: " + answers);
             }
             await(() -> answers.size() == text.length() - 1, "Not every search was answered");

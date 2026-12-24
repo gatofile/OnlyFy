@@ -72,7 +72,10 @@ final class CarFixtureServer implements AutoCloseable {
         ascii(36,'data');dv.setUint32(40,samples*2,true);
         for(let i=0;i<samples;i++)dv.setInt16(44+i*2,Math.round(1000*Math.sin(i*440*2*Math.PI/16000)),true);
         audio.src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
-        function play(title){navigator.mediaSession.metadata=new MediaMetadata({title,artist:'Car artist'});audio.play();}
+        function play(title){
+          // Like some phones: a press on this page does nothing while music plays.
+          if(!audio.paused&&location.pathname==='/playlist/letterfixture')return;
+          navigator.mediaSession.metadata=new MediaMetadata({title,artist:'Car artist'});audio.play();}
         audio.addEventListener('playing',()=>{navigator.mediaSession.playbackState='playing';navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
         // After Next the queue does not open until the song is sought.
         let queueBroken=false;
@@ -131,6 +134,7 @@ final class CarFixtureServer implements AutoCloseable {
         };
         let repeatMode=0;
         repeat.onclick=()=>{repeatMode=(repeatMode+1)%3;repeat.setAttribute('aria-label',['Enable repeat','Enable repeat one','Disable repeat'][repeatMode]);};
+        addEventListener('popstate',render);
         render();document.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();history.pushState({},'',a.getAttribute('href'));render();}});
         document.querySelector('[data-testid="home-button"]').onclick=()=>{history.pushState({},'','/');render();};
         document.querySelector('[data-testid="search-input"]').oninput=event=>{

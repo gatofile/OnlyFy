@@ -1,15 +1,15 @@
 const vm=require('vm'), fs=require('fs'), assert=require('assert/strict');
 let listener, sent, plays=0, handshake=false, shuffle=false, repeat=0;
-function link(href,text,row=null){return {textContent:text,getAttribute:n=>n==='href'?href:null,querySelector:()=>null,closest:()=>row,click(){location.pathname=href;main.textContent='Loaded '+href;}};}
+function link(href,text,row=null){return {textContent:text,getAttribute:n=>n==='href'?href:null,querySelector:()=>null,closest:s=>s.startsWith('footer')?null:row,contains:()=>false,compareDocumentPosition:()=>4,click(){location.pathname=href;main.textContent='Loaded '+href;}};}
 const play={disabled:false,getAttribute:()=> 'Play',click:()=>plays++};
 const artist=link('/artist/abc','Artist');
-const track=link('/track/xyz','Test song',{querySelectorAll:()=>[artist],querySelector:()=>play});
+const track=link('/track/xyz','Test song',{querySelectorAll:()=>[artist],querySelector:()=>play,contains:other=>other===track||other===artist});
 const list=[link('/playlist/p1','My playlist'),artist,link('/album/alb','Album'),link('https://elsewhere.test/track/evil','Bad')];
 let expanded=0, selected=0;
 const uriItem={textContent:'New saved album',getAttribute:n=>n==='data-uri'?'spotify:album:album2':null,querySelector:()=>null,closest:()=>null};
 const filter={textContent:'Albums',getAttribute:()=>null,click:()=>selected++};
 const library={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]'?[...list,uriItem]:s.includes('role=tab')?[filter]:[],clientHeight:0,scrollHeight:0};
-const localTrack={isConnected:true,textContent:'Rendered track',getAttribute:()=>null,
+const localTrack={isConnected:true,closest:()=>null,contains:()=>false,compareDocumentPosition:()=>2,textContent:'Rendered track',getAttribute:()=>null,
  matches:()=>true,querySelector:s=>s.includes('internal-track-link')?{textContent:'Rendered track',getAttribute:()=>null}:s.includes('play-button')?play:null,
  querySelectorAll:()=>[]};
 const main={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]'?[track,artist]:s.includes('queue-track')?[localTrack]:[],querySelector:s=>s.includes('action-bar')?play:null,textContent:'Home',clientHeight:0,scrollHeight:0};
@@ -22,7 +22,7 @@ let queueOpen=false,queueReady=false;
 const queueButton={click(){queueOpen=true;setTimeout(()=>queueReady=true,180);}};
 const queuePanel={querySelectorAll:s=>s==='a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]'?(queueReady?[track]:[]):[],querySelector:()=>null};
 const document={querySelector:s=>s.includes('control-button-queue')?queueButton:s.includes('queue-panel')?(queueOpen?queuePanel:null):s.includes('control-button-shuffle')?shuffleButton:s.includes('control-button-repeat')?repeatButton:s==='#onlyfy-library'?shortcut:s.includes('Desktop_LeftSidebar_Id')?library:s.includes('main-view')?main:null,querySelectorAll:s=>s.includes("Desktop_LeftSidebar_Id")?[library]:[...list,track]};
-const context={window,document,location,URL,history:{pushState(a,b,p){location.pathname=p;main.textContent=p;}},PopStateEvent:class{},getComputedStyle:()=>({overflowY:'visible'}),setTimeout,Date,Map,browser:{runtime:{connectNative:application=>{assert.match(application,/^\w+(\.\w+)*$/);return {onMessage:{addListener:fn=>listener=fn},postMessage:msg=>{if(msg.ready)handshake=true;else if(!msg.type)sent(msg)}}}}}};
+const context={window,document,location,URL,history:{pushState(){},replaceState(){}},PopStateEvent:class{},getComputedStyle:()=>({overflowY:'visible'}),setTimeout,Date,Map,browser:{runtime:{connectNative:application=>{assert.match(application,/^\w+(\.\w+)*$/);return {onMessage:{addListener:fn=>listener=fn},postMessage:msg=>{if(msg.ready)handshake=true;else if(!msg.type)sent(msg)}}}}}};
 context.globalThis=context;
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/appearance/car-catalog.js','utf8'),context);
 let id=0; const req=(action,target)=>context.onlyfyCatalog({id:++id,action,target},{cancelled:false});

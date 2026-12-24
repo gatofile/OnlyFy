@@ -28,7 +28,7 @@
   "‹ Back": "‹ 戻る"
  },
  "app": {
-  "The car shows up to 300 songs at a time. Longer lists continue with %s.": "車には一度に最大300曲が表示されます。それより長いリストは「%s」で続きを表示します。",
+  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "車には一度に最大1000曲が表示されます。それより長いリストは「%s」で続きを表示します。",
   "OnlyFy settings": "OnlyFyの設定",
   "Language": "言語",
   "Same as Spotify": "Spotifyと同じ",
