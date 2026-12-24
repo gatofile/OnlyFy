@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.003b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T10:15:40Z",
+  "body": "Accent color\n• Adding a song with + no longer flashes Spotify's green first: the whole animation has your color\n• The same for removing a song and for turning Spotify's sleep timer on and off\n• The bars beside the current song have your color with animations off too, and so does the graph of Spotify's equalizer"
+ },
+ {
   "tag_name": "v1.6.20261224.002b",
   "draft": false,
   "prerelease": true,

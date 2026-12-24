@@ -43,6 +43,16 @@
     return stack[0].kept;
   }
 
+  /** Turns Spotify's green into the color, the shades between green and white in step, and keeps white, grays and black. */
+  function shift(accent) {
+    const green = [30,215,96].map(part=>part/255), gray = (green[0]+green[1]+green[2])/3;
+    const strength = green.reduce((sum,part)=>sum+(part-gray)*part,0);
+    return green.map((part,row)=>{
+      const moved = parseInt(accent.slice(1+row*2,3+row*2),16)/255-part;
+      return [...green.map((other,column)=>((row === column ? 1 : 0)+moved*(other-gray)/strength).toFixed(4)),0,0].join(" ");
+    }).join(" ") + " 0 0 0 1 0";
+  }
+
   let shown = {black:false,accent:""}, sheets = {}, style = null, observer = null, saving = null;
   const reading = new Set();
   function save() {
@@ -64,7 +74,10 @@
     if (!style.isConnected || last && style.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING) root.append(style);
     // For Spotify's green pictures.
     if (document.body && !document.getElementById("onlyfy-tint"))
-      document.body.insertAdjacentHTML("beforeend",'<svg id="onlyfy-tint-holder" aria-hidden="true" width="0" height="0" style="position:absolute"><filter id="onlyfy-tint" color-interpolation-filters="sRGB"><feFlood style="flood-color:var(--of-accent)"/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>');
+      document.body.insertAdjacentHTML("beforeend",'<svg id="onlyfy-tint-holder" aria-hidden="true" width="0" height="0" style="position:absolute"><filter id="onlyfy-tint" color-interpolation-filters="sRGB"><feFlood style="flood-color:var(--of-accent)"/><feComposite in2="SourceAlpha" operator="in"/></filter><filter id="onlyfy-shift" x="-3" y="-3" width="7" height="7" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"/></filter></svg>');
+    // For the animations of the + and the sleep timer: they are drawn where no style of the page reaches.
+    const matrix = document.querySelector("#onlyfy-shift feColorMatrix"), values = shift(shown.accent);
+    if (matrix && matrix.getAttribute("values") !== values) matrix.setAttribute("values",values);
   }
   async function read(link) {
     const url = link.href, accent = shown.accent;

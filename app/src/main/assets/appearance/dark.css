@@ -2238,4 +2238,6 @@ html[data-onlyfy-accent] :is([stroke="#1ed760" i],[stroke="#1db954" i]) { stroke
 html[data-onlyfy-accent] [stop-color="#1ed760" i] { stop-color: var(--of-accent) !important; }
 html[data-onlyfy-accent] :is([style^="color: rgb(30, 215, 96)"],[style*="; color: rgb(30, 215, 96)"],[style^="color: rgb(29, 185, 84)"],[style*="; color: rgb(29, 185, 84)"],[style^="color:#1ed760" i],[style*=";color:#1ed760" i]) { color: var(--of-accent) !important; }
 html[data-onlyfy-accent] :is([style*="background-color: rgb(30, 215, 96)"],[style*="background: rgb(30, 215, 96)"],[style*="background-color: rgb(29, 185, 84)"],[style*="background: rgb(29, 185, 84)"]) { background-color: var(--of-accent) !important; }
-html[data-onlyfy-accent] :is(img[src*="equaliser-animated-green"],img[src*="equalizer-animated-green"]) { filter: url(#onlyfy-tint) !important; }
+html[data-onlyfy-accent] :is(img[src*="equaliser-animated-green"],img[src*="equalizer-animated-green"],img[src*="equaliser-green"],img[src*="equalizer-green"]) { filter: url(#onlyfy-tint) !important; }
+/* The animation after a tap on + or the sleep timer is in a shadow root, in this box; the other is Spotify's equalizer graph. */
+html[data-onlyfy-accent] :is(div[style^="position: relative; pointer-events: none; width:"],canvas[role="img"][aria-label]) { filter: url(#onlyfy-shift) !important; }

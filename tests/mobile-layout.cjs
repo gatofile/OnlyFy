@@ -2608,7 +2608,7 @@ async function testAccent(browser) {
     'two.css':'.h{color:#1ed760}.encore-dark-theme .new-set{--text-bright-accent:#1ed760}'};
   let asked = 0;
   await page.route('https://open.spotifycdn.com/**',route=>{ asked++; return route.fulfill({contentType:'text/css',headers:{'access-control-allow-origin':'*'},body:css[route.request().url().split('/').at(-1)]}); });
-  await page.route('https://open.spotify.com/**',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html class="encore-dark-theme"><head><link rel="stylesheet" href="${cdn}one.css"></head><body>${'abcdefgh'.split('').map(name=>`<p class="${name} x">${name}</p>`).join('')}<p class="white">w</p><svg><path id="drawn" fill="#1ED760" d="M0 0h9v9z"/></svg><p id="own" style="color:#1ed760">o</p><img id="bars" src="/equaliser-animated-green.f5eb96f2.gif"></body></html>`}));
+  await page.route('https://open.spotify.com/**',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html class="encore-dark-theme"><head><link rel="stylesheet" href="${cdn}one.css"></head><body>${'abcdefgh'.split('').map(name=>`<p class="${name} x">${name}</p>`).join('')}<p class="white">w</p><svg><path id="drawn" fill="#1ED760" d="M0 0h9v9z"/></svg><p id="own" style="color:#1ed760">o</p><img id="bars" src="/equaliser-animated-green.f5eb96f2.gif"><img id="still" src="/equaliser-green.0a1b2c3d.svg"></body></html>`}));
   await page.addInitScript({path:dir+'accent.js'});
   await page.goto('https://open.spotify.com/');
   await page.addStyleTag({path:dir+'dark.css'});
@@ -2632,6 +2632,28 @@ async function testAccent(browser) {
   assert.equal(await color('#drawn','fill'),PURPLE);
   assert.equal(await color('#own'),PURPLE);
   assert.match(await color('#bars','filter'),/onlyfy-tint/);
+  assert.match(await color('#still','filter'),/onlyfy-tint/);
+  // A tap on + draws its animation in a shadow root, larger than its box, from white to green.
+  await page.evaluate(()=>{
+    const box = document.createElement('div'), host = document.createElement('div');
+    box.id = 'plus'; Object.assign(box.style,{position:'relative',pointerEvents:'none',width:'16px',height:'16px'});
+    box.append(host); document.body.append(box);
+    host.attachShadow({mode:'open'}).innerHTML = '<div style="display:flex;position:absolute;transform:scale(2.5)"><svg width="16" height="16" shape-rendering="crispEdges">'+
+      ['30,215,96','255,255,255','18,18,18','143,235,176'].map((fill,at)=>`<rect x="${at*4}" width="4" height="16" fill="rgb(${fill})"/>`).join('')+'</svg></div>';
+    Object.assign(box.style,{margin:'40px'});
+  });
+  const drawn = async()=>{
+    const box = await page.locator('#plus').boundingBox();
+    const shot = (await page.screenshot({clip:{x:box.x-12,y:box.y-12,width:40,height:40}})).toString('base64');
+    return page.evaluate(async shot=>{
+      const image = new Image(); image.src = 'data:image/png;base64,'+shot; await image.decode();
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 40;
+      const draw = canvas.getContext('2d'); draw.drawImage(image,0,0);
+      return [5,15,25,35].map(x=>[...draw.getImageData(x,20,1,1).data].slice(0,3));
+    },shot);
+  };
+  const near = (seen,wanted,message)=>assert.ok(seen.every((color,at)=>color.every((part,index)=>Math.abs(part-wanted[at][index]) <= 3)),message+': '+JSON.stringify(seen));
+  near(await drawn(),[[169,112,255],[255,255,255],[18,18,18],[212,184,255]],'The + is not in the chosen color');
   // A sheet that comes later.
   await page.evaluate(url=>{ const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = url; document.head.append(link); },cdn+'two.css');
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.h')).color === 'rgb(169, 112, 255)');
@@ -2651,6 +2673,7 @@ async function testAccent(browser) {
   assert.equal(await color('.a'),BLUE);
   await page.evaluate(()=>window.onlyfyTheme({black:false,accent:''}));
   assert.equal(await color('.a'),GREEN);
+  assert.equal(await color('#still','filter'),'none','Spotify keeps its own pictures');
   await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('onlyfy-theme')).accent);
   await page.reload();
   assert.ok(![PURPLE,BLUE].includes(await page.evaluate(()=>window.first)),'The old color came back');
