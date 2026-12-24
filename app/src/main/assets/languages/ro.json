@@ -9,6 +9,7 @@
   "Current song options": "Opțiuni pentru melodia curentă",
   "More options for current song": "Mai multe opțiuni pentru melodia curentă",
   "More song options": "Mai multe opțiuni pentru melodie",
+  "More options": "Mai multe opțiuni",
   "OnlyFy settings": "Setări OnlyFy",
   "Sleep timer": "Temporizator de somn",
   "Sleep timer, on": "Temporizator de somn, activat",
@@ -259,6 +260,13 @@
   "Yellow": "Galben",
   "Turquoise": "Turcoaz",
   "White": "Alb",
-  "Custom": "Personalizat"
+  "Custom": "Personalizat",
+  "Restore defaults": "Restabilește valorile implicite",
+  "Put every setting back": "Readu toate setările la loc",
+  "Restore all defaults?": "Restabilești toate valorile implicite?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Toate setările OnlyFy revin la cum erau la instalare, precum aspectul, culorile, limba, egalizatorul și Android Auto. Rămâi conectat la Spotify, iar uBlock Origin își păstrează propriile setări.",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "Actualizările beta vor rămâne activate. Pentru a reveni la versiunea normală, dezinstalează OnlyFy și instalează o versiune stabilă.",
+  "Restore": "Restabilește",
+  "All settings are back to their defaults": "Toate setările au revenit la valorile implicite"
  }
 }

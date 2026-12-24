@@ -2631,6 +2631,9 @@ async function testAccent(browser) {
   assert.equal(await color('.white'),'rgb(255, 255, 255)');
   assert.equal(await color('#drawn','fill'),PURPLE);
   assert.equal(await color('#own'),PURPLE);
+  await page.evaluate(()=>{ document.documentElement.classList.add('onlyfy-mobile-layout'); document.body.insertAdjacentHTML('beforeend','<div id="twice" data-onlyfy-confirmation="duplicate"><button data-onlyfy-confirm-cancel>Don’t add</button></div>'); });
+  assert.equal(await color('#twice button','backgroundColor'),PURPLE,"Don't add kept its green");
+  await page.evaluate(()=>{ document.querySelector('#twice').remove(); document.documentElement.classList.remove('onlyfy-mobile-layout'); });
   assert.match(await color('#bars','filter'),/onlyfy-tint/);
   assert.match(await color('#still','filter'),/onlyfy-tint/);
   // A tap on + draws its animation in a shadow root, larger than its box, from white to green.
@@ -2681,8 +2684,75 @@ async function testAccent(browser) {
   await page.close();
 }
 
+// Your Library in Spotify's own structure: a layer over each row opens the list, and only a right click opens the menu.
+async function testLibraryMenus(browser) {
+  for (const mobile of [true,false]) {
+    const page = await browser.newPage({viewport:{width:360,height:640},hasTouch:true});
+    page.setDefaultTimeout(4000);
+    await page.route('https://open.spotify.com/**',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width"><style>
+      body{margin:0;background:#121212;color:white;font:16px system-ui}button{border:0;min-width:44px;height:44px}#Desktop_LeftSidebar_Id{width:350px}
+      [data-encore-id=listRow]{display:flex;gap:8px;height:64px;align-items:center;position:relative;padding:8px}[data-encore-id=listRow] img,[data-encore-id=card] img{width:48px;height:48px;flex:none;background:#357}
+      .layer{position:absolute;inset:0;z-index:0;cursor:pointer}[data-encore-id=text]{overflow:hidden;white-space:nowrap}#cards{display:flex;gap:8px}[data-encore-id=card]{width:104px;height:130px}
+      [role=menu]{position:fixed;top:200px;left:20px;width:200px;background:#282828}</style>
+      <div id="global-nav-bar"><div><button data-testid="home-button">H</button><button data-testid="search-icon">S</button></div></div>
+      <div id="Desktop_LeftSidebar_Id"><nav><div><header><button data-testid="collapse-library-button" aria-label="Collapse Your Library"><svg width="16" height="16"></svg>Your Library</button><button aria-label="Create">+</button></header>
+      <div role="grid" id="list"></div><div id="cards"><div data-encore-id="card" id="card"><img><div class="layer"></div></div></div></div></nav></div>
+      <div id="main-view"><main>Home</main></div>`}));
+    await page.goto('https://open.spotify.com/');
+    await page.evaluate(mobile=>{
+      window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:mobile}),set:async()=>{}}}}; window.prompt=()=>null;
+      const names=[['playlist:one','A playlist with a very long name that does not fit on the row'],['artist:two','An artist'],['folder:three','A folder']];
+      document.querySelector('#list').innerHTML=names.map(([uri,name])=>`<div role="row"><div role="gridcell"><div role="group" data-encore-id="listRow" aria-labelledby="listrow-title-spotify:${uri}"><div class="layer"></div><img><div style="min-width:0"><p data-encore-id="text" id="listrow-title-spotify:${uri}">${name}</p></div></div></div></div>`).join('');
+      window.menus=[]; window.opened=[];
+      // As React does: every event is handled at the top of the page.
+      const row=event=>event.target.closest('[data-encore-id=listRow],[data-encore-id=card]');
+      const name=el=>el.querySelector('[id^=listrow-title]')?.id.split(':').slice(1).join(':')||el.id;
+      for(const type of ['click','mousedown','dblclick','keydown','touchstart']) document.addEventListener(type,event=>{if(row(event)) window.opened.push(type);});
+      document.addEventListener('contextmenu',event=>{
+        if(!row(event)) return; event.preventDefault(); window.menus.push(name(row(event)));
+        document.querySelector('[role=menu]')?.remove();
+        document.body.insertAdjacentHTML('beforeend','<div role="menu"><button role="menuitem">Pin</button></div>');
+      });
+    },mobile);
+    await page.addStyleTag({path:dir+'dark.css'});
+    await page.addScriptTag({path:dir+'spotify-labels.js'});
+    await page.addScriptTag({path:dir+'mobile-layout.js'});
+    const dots=page.locator('[data-onlyfy-library-menu]');
+    if (mobile) { await page.locator('#onlyfy-library').tap(); await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-library-open')); }
+    await page.waitForFunction(()=>document.querySelectorAll('[data-onlyfy-library-menu]').length===4);
+    assert.equal(await dots.first().getAttribute('aria-label'),'More options');
+    const boxes=await dots.evaluateAll(all=>all.map(el=>{
+      const box=el.getBoundingClientRect(),text=el.parentElement.querySelector('[data-encore-id=text]')?.getBoundingClientRect();
+      return {inside:box.right<=innerWidth&&box.left>=0,size:Math.min(box.width,box.height),clear:!text||text.right<=box.left,hit:document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('button')===el};
+    }));
+    assert.ok(boxes.every(box=>box.inside&&box.clear&&box.hit&&box.size>=36)&&boxes.slice(0,3).every(box=>box.size>=44),JSON.stringify(boxes));
+    if (process.env.SHOTS && mobile) await page.screenshot({path:'phone-screens/library-menus390.jpg',quality:85});
+    const close=()=>page.evaluate(()=>document.querySelector('[role=menu]')?.remove());
+    for (const index of [0,1,3]) { await dots.nth(index).tap(); await page.locator('[role=menu]').waitFor(); await close(); await page.waitForTimeout(350); }
+    assert.deepEqual(await page.evaluate(()=>window.menus),['playlist:one','artist:two','card']);
+    assert.deepEqual(await page.evaluate(()=>window.opened),[],'The button also opened the list');
+    // A scrolled list puts another playlist in the same row.
+    await page.evaluate(()=>{document.querySelector('#list [id^=listrow-title]').id='listrow-title-spotify:playlist:later';});
+    await dots.first().focus(); await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>window.menus.at(-1)==='playlist:later');
+    assert.deepEqual(await page.evaluate(()=>window.opened),[],'A key on the button also opened the list');
+    await close();
+    // The rest of the row still opens the list, once.
+    await page.waitForTimeout(350);
+    await page.locator('#list .layer').nth(1).click({position:{x:120,y:20}});
+    assert.equal(await page.evaluate(()=>window.opened.filter(type=>type==='click').length),1);
+    assert.equal(await dots.count(),4,'A button was added twice');
+    // The narrow strip shows covers only.
+    if (!mobile) {
+      await page.evaluate(()=>{document.querySelector('#Desktop_LeftSidebar_Id').style.width='72px';document.querySelector('#cards').remove();});
+      await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-library-menu],[data-onlyfy-library-item]'));
+    }
+    await page.close();
+  }
+}
+
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
+  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
 })();

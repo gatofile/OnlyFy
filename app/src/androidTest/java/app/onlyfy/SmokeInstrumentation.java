@@ -323,7 +323,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(answers.size() == 1 && answers.get(0), "The page was answered more than once: " + answers);
         press(activity.onlyFySettingsDialog,"onlyfy-more");
         await(() -> showing(activity.moreSettingsDialog), "More settings did not open");
-        for (String tag : new String[]{"onlyfy-background", "onlyfy-audio", "onlyfy-conflict", "onlyfy-language", "onlyfy-reload", "onlyfy-about"}) {
+        for (String tag : new String[]{"onlyfy-background", "onlyfy-audio", "onlyfy-conflict", "onlyfy-language", "onlyfy-reload", "onlyfy-restore", "onlyfy-about"}) {
             check(showing(activity.moreSettingsDialog), "More settings is not open before " + tag);
             press(activity.moreSettingsDialog,tag);
             await(() -> activity.openedDialog != activity.moreSettingsDialog && showing(activity.openedDialog), tag + " opened nothing");
@@ -1256,6 +1256,59 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
     }
 
+    /** Every choice goes back after a confirmation, except beta updates. */
+    private void checkRestoreDefaults(MainActivity activity, FyApp app) {
+        var prefs = activity.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE);
+        java.util.Map<String, ?> before = new java.util.HashMap<>(prefs.getAll());
+        String stays = "Beta updates will stay on.";
+        android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
+        java.util.function.Supplier<String> message = () -> ((TextView)dialog[0].findViewById(android.R.id.message)).getText().toString();
+        try {
+            for (boolean beta : new boolean[]{false, true}) {
+                runOnMainSync(() -> {
+                    activity.updates.setBetaUpdates(beta);
+                    activity.updates.setAutomaticUpdates(false);
+                    app.saveAnimations(false); app.saveCloseAfterCar(true); app.saveSleepMinutes(45);
+                    app.equalizer.setBar(2, 7); app.equalizer.turn(true);
+                    Theme.saveBlack(activity, true); Theme.saveChoice(activity, 3); activity.themeChanged();
+                    Texts.choose(app, "de"); app.languageChanged();
+                    prefs.edit().putInt("car_list_size", 7).putString("spotify_language", "en").putBoolean(MainActivity.LINK_SETUP_SHOWN, true).commit();
+                    Texts.choose(app, "en");
+                    dialog[0] = activity.confirmRestore();
+                });
+                waitForIdleSync();
+                check(message.get().contains(stays) == beta, "Wrong words about beta updates: " + message.get());
+                runOnMainSync(() -> dialog[0].getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+                waitForIdleSync();
+                check(Theme.choice() == 3 && app.equalizer.on() && app.closeAfterCar(), "Cancel restored the defaults");
+                runOnMainSync(() -> dialog[0] = activity.confirmRestore());
+                waitForIdleSync();
+                runOnMainSync(() -> dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
+                waitForIdleSync();
+                check(activity.updates.betaUpdatesEnabled() == beta, "Restoring the defaults changed beta updates");
+                check(activity.updates.automaticUpdatesEnabled() && app.animations() && !app.closeAfterCar() && app.sleepMinutes() == 30 && app.savedMobileLayout(), "A setting was not restored");
+                check(app.carListSize() == CatalogPagination.pageSize(CatalogPagination.DEFAULT_PAGE), "The list size was not restored");
+                check(Theme.choice() == 0 && !Theme.black(), "The colors were not restored");
+                check(!app.equalizer.on() && !app.equalizer.active() && app.equalizer.preset() == 0, "The equalizer was not restored");
+                check(Texts.SAME_AS_SPOTIFY.equals(Texts.chosen(activity)) && "en".equals(prefs.getString("spotify_language", null)), "The language was not restored");
+                check(prefs.getBoolean(MainActivity.LINK_SETUP_SHOWN, false), "A notice that was already read would come back");
+            }
+        } finally {
+            runOnMainSync(() -> {
+                activity.updates.setBetaUpdates(Boolean.TRUE.equals(before.get("betaUpdates")));
+                var edit = prefs.edit().clear();
+                before.forEach((name, value) -> {
+                    if (value instanceof Boolean flag) edit.putBoolean(name, flag);
+                    else if (value instanceof Integer number) edit.putInt(name, number);
+                    else if (value instanceof Long number) edit.putLong(name, number);
+                    else if (value instanceof String text) edit.putString(name, text);
+                });
+                edit.commit();
+                Texts.load(app); app.languageChanged();
+            });
+        }
+    }
+
     private View widget(FyApp app, int layout) {
         View[] shown = new View[1];
         runOnMainSync(() -> shown[0] = PlayerWidget.views(app, layout).apply(getTargetContext(), new android.widget.FrameLayout(getTargetContext())));
@@ -1618,6 +1671,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             }
             if (phoneMediaTest) {
                 checkEqualizerAndColors(activity, app, controller);
+                checkRestoreDefaults(activity, app);
                 checkSleepTimerAndWidget(activity, app, controller);
                 checkBlockerSettings(activity, app);
             }

@@ -9,6 +9,7 @@
   "Current song options": "Opções da música atual",
   "More options for current song": "Mais opções para a música atual",
   "More song options": "Mais opções da música",
+  "More options": "Mais opções",
   "OnlyFy settings": "Definições do OnlyFy",
   "Sleep timer": "Temporizador",
   "Sleep timer, on": "Temporizador, ligado",
@@ -259,6 +260,13 @@
   "Yellow": "Amarelo",
   "Turquoise": "Turquesa",
   "White": "Branco",
-  "Custom": "Personalizado"
+  "Custom": "Personalizado",
+  "Restore defaults": "Repor predefinições",
+  "Put every setting back": "Repor todas as definições",
+  "Restore all defaults?": "Repor todas as predefinições?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Todas as definições da OnlyFy voltam a ser como eram na instalação, como o visual, as cores, o idioma, o equalizador e o Android Auto. Continuas com a sessão iniciada no Spotify, e o uBlock Origin mantém as suas próprias definições.",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "As atualizações beta vão continuar ativadas. Para voltares à versão normal, desinstala a OnlyFy e instala uma versão estável.",
+  "Restore": "Repor",
+  "All settings are back to their defaults": "Todas as definições voltaram às predefinições"
  }
 }

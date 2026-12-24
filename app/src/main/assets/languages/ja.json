@@ -9,6 +9,7 @@
   "Current song options": "再生中の曲のオプション",
   "More options for current song": "再生中の曲のその他のオプション",
   "More song options": "曲のその他のオプション",
+  "More options": "その他のオプション",
   "OnlyFy settings": "OnlyFyの設定",
   "Sleep timer": "スリープタイマー",
   "Sleep timer, on": "スリープタイマー：オン",
@@ -259,6 +260,13 @@
   "Yellow": "黄",
   "Turquoise": "ターコイズ",
   "White": "白",
-  "Custom": "カスタム"
+  "Custom": "カスタム",
+  "Restore defaults": "デフォルトに戻す",
+  "Put every setting back": "すべての設定を元に戻します",
+  "Restore all defaults?": "すべてデフォルトに戻しますか？",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "レイアウト、色、言語、イコライザー、Android Auto など、OnlyFy のすべての設定がインストール時の状態に戻ります。Spotify へのログインはそのままで、uBlock Origin の設定も変わりません。",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "ベータ版アップデートはオンのままです。通常版に戻すには、OnlyFy をアンインストールして安定版をインストールしてください。",
+  "Restore": "戻す",
+  "All settings are back to their defaults": "すべての設定をデフォルトに戻しました"
  }
 }

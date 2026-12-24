@@ -9,6 +9,7 @@
   "Current song options": "Tùy chọn cho bài hát hiện tại",
   "More options for current song": "Tùy chọn khác cho bài hát hiện tại",
   "More song options": "Tùy chọn khác cho bài hát",
+  "More options": "Tùy chọn khác",
   "OnlyFy settings": "Cài đặt OnlyFy",
   "Sleep timer": "Hẹn giờ ngủ",
   "Sleep timer, on": "Hẹn giờ ngủ, đang bật",
@@ -259,6 +260,13 @@
   "Yellow": "Vàng",
   "Turquoise": "Ngọc lam",
   "White": "Trắng",
-  "Custom": "Tùy chỉnh"
+  "Custom": "Tùy chỉnh",
+  "Restore defaults": "Khôi phục mặc định",
+  "Put every setting back": "Đưa mọi cài đặt về như cũ",
+  "Restore all defaults?": "Khôi phục tất cả mặc định?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Mọi cài đặt của OnlyFy sẽ trở lại như lúc mới cài, chẳng hạn bố cục, màu sắc, ngôn ngữ, bộ chỉnh âm và Android Auto. Bạn vẫn đăng nhập Spotify, và uBlock Origin giữ nguyên cài đặt riêng.",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "Cập nhật beta sẽ vẫn bật. Để quay lại phiên bản thường, hãy gỡ cài đặt OnlyFy rồi cài một bản ổn định.",
+  "Restore": "Khôi phục",
+  "All settings are back to their defaults": "Mọi cài đặt đã trở về mặc định"
  }
 }

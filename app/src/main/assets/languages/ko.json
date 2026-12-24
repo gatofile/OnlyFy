@@ -9,6 +9,7 @@
   "Current song options": "현재 곡 옵션",
   "More options for current song": "현재 곡 옵션 더 보기",
   "More song options": "곡 옵션 더 보기",
+  "More options": "옵션 더 보기",
   "OnlyFy settings": "OnlyFy 설정",
   "Sleep timer": "취침 타이머",
   "Sleep timer, on": "취침 타이머 켜짐",
@@ -259,6 +260,13 @@
   "Yellow": "노랑",
   "Turquoise": "청록",
   "White": "하양",
-  "Custom": "사용자 설정"
+  "Custom": "사용자 설정",
+  "Restore defaults": "기본값 복원",
+  "Put every setting back": "모든 설정을 되돌리기",
+  "Restore all defaults?": "모든 기본값을 복원할까요?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "레이아웃, 색상, 언어, 이퀄라이저, Android Auto 등 OnlyFy의 모든 설정이 설치했을 때의 상태로 돌아갑니다. Spotify 로그인은 유지되며 uBlock Origin의 자체 설정도 그대로입니다.",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "베타 업데이트는 켜진 상태로 유지됩니다. 일반 버전으로 돌아가려면 OnlyFy를 제거하고 안정 버전을 설치하세요.",
+  "Restore": "복원",
+  "All settings are back to their defaults": "모든 설정이 기본값으로 돌아갔습니다"
  }
 }

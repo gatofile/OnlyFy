@@ -9,6 +9,7 @@
   "Current song options": "A jelenlegi dal lehetőségei",
   "More options for current song": "A jelenlegi dal további lehetőségei",
   "More song options": "A dal további lehetőségei",
+  "More options": "További lehetőségek",
   "OnlyFy settings": "OnlyFy-beállítások",
   "Sleep timer": "Elalvási időzítő",
   "Sleep timer, on": "Elalvási időzítő, bekapcsolva",
@@ -259,6 +260,13 @@
   "Yellow": "Sárga",
   "Turquoise": "Türkiz",
   "White": "Fehér",
-  "Custom": "Egyéni"
+  "Custom": "Egyéni",
+  "Restore defaults": "Alapértelmezések visszaállítása",
+  "Put every setting back": "Minden beállítás visszaállítása",
+  "Restore all defaults?": "Visszaállítod az összes alapértelmezést?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Az OnlyFy minden beállítása olyan lesz, mint a telepítéskor, például az elrendezés, a színek, a nyelv, a hangszínszabályzó és az Android Auto. Bejelentkezve maradsz a Spotifyba, és az uBlock Origin megtartja a saját beállításait.",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "A bétafrissítések bekapcsolva maradnak. Ha vissza szeretnél térni a normál verzióhoz, távolítsd el az OnlyFyt, és telepíts egy stabil kiadást.",
+  "Restore": "Visszaállítás",
+  "All settings are back to their defaults": "Minden beállítás visszaállt az alapértelmezettre"
  }
 }

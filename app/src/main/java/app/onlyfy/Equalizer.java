@@ -27,6 +27,10 @@ final class Equalizer {
 
     Equalizer(FyApp app) {
         this.app = app;
+        load();
+    }
+
+    private void load() {
         SharedPreferences saved = saved();
         on = saved.getBoolean("equalizer", false);
         preset = Math.max(0, java.util.Arrays.asList(PRESETS).indexOf(saved.getString("equalizer_preset", PRESETS[0])));
@@ -51,6 +55,9 @@ final class Equalizer {
         update();
         return true;
     }
+
+    /** Takes the saved choices again, after they were put back to the defaults. */
+    void reload() { load(); shape(); update(); }
 
     void choose(int chosen) { preset = chosen; saved().edit().putString("equalizer_preset", PRESETS[chosen]).apply(); shape(); }
     /** Moving a bar of a preset makes it the user's own. */

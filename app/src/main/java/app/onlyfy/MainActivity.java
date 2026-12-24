@@ -1041,6 +1041,7 @@ public final class MainActivity extends Activity {
             .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
             .setPositiveButton("Reload", leaves(() -> { if (app.ready && app.session != null) app.session.reload(); }))
             .setNegativeButton("Cancel",null).show()));
+        list.entry(R.drawable.ic_settings_restore, "Restore defaults", "Put every setting back", "onlyfy-restore", open.apply(this::confirmRestore));
         list.entry(R.drawable.ic_settings_info, "About OnlyFy", "Version and licenses", "onlyfy-about", open.apply(() -> new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
             .setMessage("An independent Spotify web player for Android. Not affiliated with Spotify.\n\nGeckoView — Mozilla Public License 2.0\nuBlock Origin — GPLv3\n\nProtected Spotify playback uses the phone's Widevine DRM support. This app does not unlock Premium, offline downloads or bypass Spotify account restrictions.\n\nOnlyFy checks for updates on launch when enabled and asks before downloading. Manual checks are always available. Turn on Beta updates in More settings to also check prereleases. Installation is confirmed by Android. uBlock filter lists update through uBlock itself. Source and license notices are provided with this app.")
             .setPositiveButton("Close", null).show()));
@@ -1059,6 +1060,37 @@ public final class MainActivity extends Activity {
         return menu;
     }
 
+
+    AlertDialog confirmRestore() {
+        String message = Texts.t("All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.");
+        if (updates.betaUpdatesEnabled()) message += "\n\n" + Texts.t("Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.");
+        return new OnlyFyDialog.Builder(this).setTitle("Restore all defaults?").setMessage(message)
+            .setPositiveButton("Restore", leaves(this::restoreDefaults))
+            .setNegativeButton("Cancel",null).show();
+    }
+
+    // Not choices of the person, except beta updates: an installed beta has no normal version to go back to.
+    private static final java.util.Set<String> KEPT = java.util.Set.of("betaUpdates", "updateOfferWithBeta", "updateOfferStable",
+        "spotify_language", "spotify_conflict_notice_shown", LINK_SETUP_SHOWN);
+
+    void restoreDefaults() {
+        if (isYeatFy()) setYeatFy(false);
+        android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
+        boolean checked = updates.automaticUpdatesEnabled();
+        android.content.SharedPreferences.Editor edit = prefs.edit();
+        for (String name : prefs.getAll().keySet()) if (!KEPT.contains(name)) edit.remove(name);
+        edit.apply();
+        if (!checked) updates.setAutomaticUpdates(true);
+        app.equalizer.reload();
+        Theme.load(this);
+        themeChanged();
+        app.phoneUi.sendAnimations();
+        app.phoneUi.sendSleepTimer();
+        if (Texts.load(this)) app.languageChanged();
+        // Last, since the page loads again when its layout changes.
+        app.phoneUi.changeLayout(true);
+        Toast.makeText(this, Texts.t("All settings are back to their defaults"), Toast.LENGTH_LONG).show();
+    }
 
     /** Each color beside its name. */
     AlertDialog colorSettings() {

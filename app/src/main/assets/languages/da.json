@@ -9,6 +9,7 @@
   "Current song options": "Muligheder for den aktuelle sang",
   "More options for current song": "Flere muligheder for den aktuelle sang",
   "More song options": "Flere sangmuligheder",
+  "More options": "Flere muligheder",
   "OnlyFy settings": "OnlyFy-indstillinger",
   "Sleep timer": "Sleeptimer",
   "Sleep timer, on": "Sleeptimer, til",
@@ -259,6 +260,13 @@
   "Yellow": "Gul",
   "Turquoise": "Turkis",
   "White": "Hvid",
-  "Custom": "Tilpasset"
+  "Custom": "Tilpasset",
+  "Restore defaults": "Gendan standardindstillinger",
+  "Put every setting back": "Sæt alle indstillinger tilbage",
+  "Restore all defaults?": "Gendan alle standardindstillinger?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Alle indstillinger i OnlyFy bliver, som de var ved installationen, f.eks. layout, farver, sprog, equalizer og Android Auto. Du forbliver logget ind på Spotify, og uBlock Origin beholder sine egne indstillinger.",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "Betaopdateringer forbliver slået til. Hvis du vil tilbage til den normale version, skal du afinstallere OnlyFy og installere en stabil udgivelse.",
+  "Restore": "Gendan",
+  "All settings are back to their defaults": "Alle indstillinger er tilbage til standard"
  }
 }

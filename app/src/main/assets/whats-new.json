@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.004b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T10:48:28Z",
+  "body": "Your Library\n• Every playlist, artist, album and folder has a three-dot button that opens Spotify's own menu for it, without opening the list first\n\nSettings\n• New: Restore defaults, in More settings. It asks first, and you stay signed in to Spotify\n• If Beta updates is on, it stays on. To go back to the normal version, uninstall OnlyFy and install a stable release\n\nAccent color\n• The Don't add button, for a song that is already in the playlist, has your color"
+ },
+ {
   "tag_name": "v1.6.20261224.003b",
   "draft": false,
   "prerelease": true,

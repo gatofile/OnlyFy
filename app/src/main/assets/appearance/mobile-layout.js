@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261224.003b";
+  const APP_VERSION = "1.6.20261224.004b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -1045,6 +1045,43 @@
     button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
     button.addEventListener("pointerdown",event=>event.stopPropagation());
     return button;
+  }
+  // Your Library only has its menus on a right click, which a phone does not have.
+  const LIBRARY_ITEM = '[data-encore-id="listRow"],[data-encore-id="card"]';
+  const libraryItems = new Set();
+  function syncLibraryMenus() {
+    const plans = [];
+    for (const library of document.querySelectorAll(LIBRARY)) for (const item of library.querySelectorAll(LIBRARY_ITEM)) {
+      if (item.parentElement.closest(LIBRARY_ITEM) || item.closest('[role="menu"],[role="dialog"]')) continue;
+      // Not in the narrow strip of covers, where a button would hide them.
+      const card = item.matches('[data-encore-id="card"]');
+      if (item.clientWidth >= (card ? 88 : 180)) plans.push({item,card,
+        relative:item.hasAttribute("data-onlyfy-library-relative") || getComputedStyle(item).position === "static"});
+    }
+    const wanted = new Set(plans.map(plan => plan.item));
+    for (const item of libraryItems) if (!wanted.has(item)) {
+      for (const name of ["item","card","relative"]) item.removeAttribute("data-onlyfy-library-"+name);
+      item.querySelector(":scope > [data-onlyfy-library-menu]")?.remove();
+      libraryItems.delete(item);
+    }
+    for (const {item,card,relative} of plans) {
+      libraryItems.add(item);
+      mark(item,"data-onlyfy-library-item");
+      if (card) mark(item,"data-onlyfy-library-card");
+      if (relative) mark(item,"data-onlyfy-library-relative");
+      if (item.querySelector(":scope > [data-onlyfy-library-menu]")) continue;
+      const button = songMenuButton("data-onlyfy-library-menu","More options");
+      // The row opens its list on these, also when they are meant for the button.
+      for (const type of ["mousedown","touchstart","dblclick","keydown"]) button.addEventListener(type,event=>event.stopPropagation(),{passive:true});
+      button.addEventListener("click",event => {
+        event.preventDefault(); event.stopPropagation();
+        // The list reuses its rows, so the title is looked up on each tap.
+        const target = item.querySelector('[id^="listrow-title-"]') || item, box = button.getBoundingClientRect();
+        target.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,buttons:2,
+          clientX:box.left+box.width/2,clientY:box.top+box.height/2}));
+      });
+      item.append(button);
+    }
   }
   const PLAYER_TRACK = '[data-testid="now-playing-track-link"],[data-testid="context-item-link"],' + SONG_LINK;
   const PLAYER_TITLE = '[data-testid="context-item-info-title"],[data-testid="now-playing-track-title"]';
@@ -2505,6 +2542,7 @@
       const pane=syncPlayerPane();
       const nativeNowPlaying = hasNativeNowPlaying();
       syncSongMenus(nativeNowPlaying);
+      syncLibraryMenus();
       syncResumeAfterReload();
       redirectNativeNowPlaying(nativeNowPlaying);
       syncQueueHeader(pane);

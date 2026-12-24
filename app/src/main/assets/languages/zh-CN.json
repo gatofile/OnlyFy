@@ -9,6 +9,7 @@
   "Current song options": "当前歌曲选项",
   "More options for current song": "当前歌曲的更多选项",
   "More song options": "更多歌曲选项",
+  "More options": "更多选项",
   "OnlyFy settings": "OnlyFy 设置",
   "Sleep timer": "睡眠定时器",
   "Sleep timer, on": "睡眠定时器，已开启",
@@ -259,6 +260,13 @@
   "Yellow": "黄色",
   "Turquoise": "青绿色",
   "White": "白色",
-  "Custom": "自定义"
+  "Custom": "自定义",
+  "Restore defaults": "恢复默认设置",
+  "Put every setting back": "将所有设置还原",
+  "Restore all defaults?": "恢复所有默认设置？",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "OnlyFy 的所有设置都会恢复为安装时的状态，例如布局、颜色、语言、均衡器和 Android Auto。您仍会保持登录 Spotify，uBlock Origin 也会保留自己的设置。",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "测试版更新将保持开启。要回到正常版本，请卸载 OnlyFy 并安装稳定版。",
+  "Restore": "恢复",
+  "All settings are back to their defaults": "所有设置已恢复为默认值"
  }
 }

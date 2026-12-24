@@ -9,6 +9,7 @@
   "Current song options": "मौजूदा गाने के विकल्प",
   "More options for current song": "मौजूदा गाने के और विकल्प",
   "More song options": "गाने के और विकल्प",
+  "More options": "और विकल्प",
   "OnlyFy settings": "OnlyFy सेटिंग",
   "Sleep timer": "स्लीप टाइमर",
   "Sleep timer, on": "स्लीप टाइमर, चालू",
@@ -259,6 +260,13 @@
   "Yellow": "पीला",
   "Turquoise": "फ़िरोज़ी",
   "White": "सफ़ेद",
-  "Custom": "कस्टम"
+  "Custom": "कस्टम",
+  "Restore defaults": "डिफ़ॉल्ट बहाल करें",
+  "Put every setting back": "हर सेटिंग वापस पहले जैसी करें",
+  "Restore all defaults?": "सभी डिफ़ॉल्ट बहाल करें?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "OnlyFy की सभी सेटिंग वैसी हो जाएँगी जैसी इंस्टॉल करते समय थीं, जैसे लेआउट, रंग, भाषा, इक्वलाइज़र और Android Auto। आप Spotify में साइन इन रहेंगे, और uBlock Origin अपनी सेटिंग बनाए रखेगा।",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "बीटा अपडेट चालू रहेंगे। सामान्य वर्शन पर लौटने के लिए OnlyFy को अनइंस्टॉल करें और स्टेबल रिलीज़ इंस्टॉल करें।",
+  "Restore": "बहाल करें",
+  "All settings are back to their defaults": "सभी सेटिंग डिफ़ॉल्ट पर वापस आ गई हैं"
  }
 }

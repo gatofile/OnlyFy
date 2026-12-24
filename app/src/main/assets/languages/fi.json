@@ -9,6 +9,7 @@
   "Current song options": "Nykyisen kappaleen asetukset",
   "More options for current song": "Lisää asetuksia nykyiselle kappaleelle",
   "More song options": "Lisää kappaleen asetuksia",
+  "More options": "Lisää vaihtoehtoja",
   "OnlyFy settings": "OnlyFyn asetukset",
   "Sleep timer": "Uniajastin",
   "Sleep timer, on": "Uniajastin, päällä",
@@ -259,6 +260,13 @@
   "Yellow": "Keltainen",
   "Turquoise": "Turkoosi",
   "White": "Valkoinen",
-  "Custom": "Oma"
+  "Custom": "Oma",
+  "Restore defaults": "Palauta oletukset",
+  "Put every setting back": "Palauta kaikki asetukset",
+  "Restore all defaults?": "Palautetaanko kaikki oletukset?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Kaikki OnlyFyn asetukset palaavat asennuksen aikaisiksi, kuten asettelu, värit, kieli, taajuuskorjain ja Android Auto. Pysyt kirjautuneena Spotifyhin, ja uBlock Origin säilyttää omat asetuksensa.",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "Beetapäivitykset pysyvät päällä. Jos haluat palata tavalliseen versioon, poista OnlyFy ja asenna vakaa versio.",
+  "Restore": "Palauta",
+  "All settings are back to their defaults": "Kaikki asetukset on palautettu oletuksiin"
  }
 }

@@ -1755,7 +1755,7 @@ html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-ac
 html.onlyfy-mobile-layout [data-onlyfy-confirmation="queue"] [data-onlyfy-confirm-action] { background:#db1636 !important; }
 html.onlyfy-mobile-layout [data-onlyfy-confirmation="duplicate"] [data-onlyfy-confirm-cancel] {
   color:#121212 !important;
-  background:#65d46e !important;
+  background:var(--of-accent,#65d46e) !important;
 }
 html.onlyfy-mobile-layout [data-onlyfy-confirmation] :is([data-onlyfy-confirm-action],[data-onlyfy-confirm-cancel]) :is(span,div) {
   display:inline !important; width:auto !important; min-width:0 !important; max-width:100% !important;
@@ -1845,6 +1845,22 @@ html [data-onlyfy-song-fallback] {
 }
 html [data-onlyfy-song-fallback] svg { width:22px !important;height:22px !important; }
 html [data-onlyfy-song-card] > [data-onlyfy-song-fallback] { top:4px !important;right:4px !important;transform:none !important;background:#181818d9 !important; }
+
+/* The same button on every playlist, artist and album of Your Library. */
+html [data-onlyfy-library-relative] { position:relative !important; }
+html [data-onlyfy-library-item]:not([data-onlyfy-library-card]) { padding-inline-end:48px !important; box-sizing:border-box !important; }
+html [data-onlyfy-library-menu] {
+  position:absolute !important; inset-inline-end:2px !important; top:50% !important; transform:translateY(-50%) !important;
+  display:flex !important; align-items:center !important; justify-content:center !important;
+  width:44px !important; min-width:44px !important; height:44px !important; min-height:44px !important;
+  padding:0 !important; background:transparent !important; color:var(--text-subdued,#b3b3b3) !important;
+  border:0 !important; border-radius:50% !important; z-index:2; pointer-events:auto !important; touch-action:manipulation;
+}
+html [data-onlyfy-library-menu] svg { width:22px !important; height:22px !important; }
+html [data-onlyfy-library-card] > [data-onlyfy-library-menu] {
+  top:4px !important; inset-inline-end:4px !important; transform:none !important; background:#181818d9 !important;
+  width:36px !important; min-width:36px !important; height:36px !important; min-height:36px !important;
+}
 
 /* A hover-mounted native button is invoked by its persistent proxy, never displayed twice. */
 html [data-onlyfy-song-proxied] { display:none !important; }

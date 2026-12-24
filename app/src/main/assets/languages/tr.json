@@ -9,6 +9,7 @@
   "Current song options": "Geçerli şarkının seçenekleri",
   "More options for current song": "Geçerli şarkının diğer seçenekleri",
   "More song options": "Diğer şarkı seçenekleri",
+  "More options": "Diğer seçenekler",
   "OnlyFy settings": "OnlyFy ayarları",
   "Sleep timer": "Uyku zamanlayıcısı",
   "Sleep timer, on": "Uyku zamanlayıcısı açık",
@@ -259,6 +260,13 @@
   "Yellow": "Sarı",
   "Turquoise": "Turkuaz",
   "White": "Beyaz",
-  "Custom": "Özel"
+  "Custom": "Özel",
+  "Restore defaults": "Varsayılanları geri yükle",
+  "Put every setting back": "Tüm ayarları eski hâline getir",
+  "Restore all defaults?": "Tüm varsayılanlar geri yüklensin mi?",
+  "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Düzen, renkler, dil, ekolayzer ve Android Auto gibi tüm OnlyFy ayarları kurulduğu zamanki hâline döner. Spotify oturumun açık kalır ve uBlock Origin kendi ayarlarını korur.",
+  "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "Beta güncellemeleri açık kalacak. Normal sürüme dönmek için OnlyFy’ı kaldırıp kararlı bir sürüm yükle.",
+  "Restore": "Geri yükle",
+  "All settings are back to their defaults": "Tüm ayarlar varsayılana döndü"
  }
 }
