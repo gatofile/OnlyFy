@@ -1,0 +1,3 @@
+Equalizer
+• While the equalizer is off, OnlyFy no longer touches how the player opens its sound
+• If you turn it on after music has played, close OnlyFy and open it again so that it changes only OnlyFy’s sound. Until then it works, but makes way for other sounds

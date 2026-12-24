@@ -24,6 +24,9 @@ final class AudioSessions {
         }
     }
 
+    /** Whether the web player's next sounds are followed. */
+    static boolean watching() { return watching; }
+
     static int[] open() {
         int[] open = loaded ? sessions() : new int[0];
         if (open.length > 0) seen = true;

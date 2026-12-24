@@ -1216,7 +1216,11 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     /** While music plays: the sound changes only then, and both menus work. */
     private void checkEqualizerAndColors(MainActivity activity, FyApp app, android.media.session.MediaController controller) {
-        check(!app.equalizer.on() && !app.equalizer.active(), "The equalizer should start off");
+        // The closing test starts with it on, as after an earlier start.
+        boolean saved = carEndTest;
+        check(app.equalizer.on() == saved && app.equalizer.active() == saved, "The equalizer did not start as it was saved");
+        check(AudioSessions.watching() == saved, "The equalizer looks at the sound while it is off");
+        if (saved) check(AudioSessions.known() && !app.equalizer.everywhere(), "The saved equalizer changes other apps too");
         for (int preset=0; preset<EqualizerCurve.presets(); preset++) {
             int[] bars = EqualizerCurve.preset(preset);
             check(bars.length == 10 && java.util.Arrays.stream(bars).allMatch(bar -> Math.abs(bar) <= 10), "A preset is too strong");
@@ -1234,7 +1238,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             window.findViewWithTag("onlyfy-equalizer-preset-" + rock).performClick();
         });
         check(app.equalizer.on() && app.equalizer.active() && app.equalizer.preset() == rock, "The preset did not change the sound");
-        check(AudioSessions.known() && !app.equalizer.everywhere(), "The equalizer changes other apps too");
+        check(app.equalizer.everywhere() != saved, "The equalizer changes the wrong sound");
+        check((menu[0].getWindow().getDecorView().findViewWithTag("onlyfy-equalizer-late").getVisibility() == View.VISIBLE) != saved, "The menu is wrong about opening OnlyFy again");
         SystemClock.sleep(500L);
         runOnMainSync(() -> {
             View window = menu[0].getWindow().getDecorView();
@@ -1260,7 +1265,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         SystemClock.sleep(4_000L);
         check(!app.equalizer.everywhere(), "The equalizer changes other apps while OnlyFy is quiet");
         controller.getTransportControls().play();
-        await(() -> app.playing && app.equalizer.active() && !app.equalizer.everywhere(), "The equalizer did not come back with the music");
+        await(() -> app.playing && app.equalizer.active() && app.equalizer.everywhere() != saved, "The equalizer did not come back with the music");
         runOnMainSync(() -> {
             app.equalizer.choose(0); app.equalizer.turn(false);
             menu[0].dismiss();
@@ -1594,6 +1599,12 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkWidgetStart();
                 result.putString("stream","PASS: a widget starts, pauses and resumes the music without opening OnlyFy.\n");
                 finish(Activity.RESULT_OK,result);return;
+            }
+            if (carEndTest) {
+                // Its own sound can only be told apart when the equalizer was on before the first sound.
+                FyApp early = (FyApp)getTargetContext().getApplicationContext();
+                early.getSharedPreferences("onlyfy",android.content.Context.MODE_PRIVATE).edit().putBoolean("equalizer",true).commit();
+                runOnMainSync(early.equalizer::reload);
             }
             if (carMediaTest) connectCarBeforeActivity();
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

@@ -21,7 +21,7 @@ final class Equalizer {
     private final Runnable release = () -> release(PHONE);
     // Android 9 and later: exactly the ten bars. Before that, the few bands that the phone has.
     private final java.util.Map<Integer, android.media.audiofx.AudioEffect> effects = new java.util.HashMap<>();
-    private boolean on, failed, releasing, simple, listening;
+    private boolean on, failed, releasing, simple, listening, late;
     private int preset;
     private int[] own;
 
@@ -44,6 +44,8 @@ final class Equalizer {
     int preset() { return preset; }
     int[] bars() { return preset == CUSTOM ? own.clone() : EqualizerCurve.preset(preset); }
     boolean active() { return !effects.isEmpty(); }
+    /** Turned on after music played without it: its own sound is found from the next start on. */
+    boolean late() { return on && late && !AudioSessions.known(); }
     /** Whether it changes the sound of other apps. */
     boolean everywhere() { return effects.containsKey(PHONE); }
 
@@ -84,7 +86,9 @@ final class Equalizer {
 
     /** Called on every playback change, and when the web player opens or closes its sound. */
     void update() {
-        AudioSessions.start(this::update);
+        // While it is off, nothing touches how the web player opens its sound.
+        if (on) AudioSessions.start(this::update);
+        if (app.playing && !AudioSessions.watching()) late = true;
         java.util.Set<Integer> wanted = new java.util.HashSet<>();
         if (on && !app.closing) {
             for (int session : AudioSessions.open()) wanted.add(session);

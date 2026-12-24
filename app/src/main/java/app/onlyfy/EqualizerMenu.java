@@ -21,12 +21,18 @@ final class EqualizerMenu {
         TextView refused = text(activity, Texts.t("This phone does not let OnlyFy change its sound."), 14);
         refused.setTextColor(0xffff9d9d);
         refused.setVisibility(View.GONE);
+        TextView late = text(activity, Texts.t("To finish turning it on, close OnlyFy and open it again."), 14);
+        late.setTag("onlyfy-equalizer-late");
+        late.setVisibility(equalizer.late() ? View.VISIBLE : View.GONE);
         power.setOnCheckedChangeListener((button, checked) -> {
-            if (equalizer.turn(checked)) return;
+            boolean allowed = equalizer.turn(checked);
+            late.setVisibility(equalizer.late() ? View.VISIBLE : View.GONE);
+            if (allowed) return;
             refused.setVisibility(View.VISIBLE);
             button.setChecked(false);
         });
         list.add(refused);
+        list.add(late);
 
         Button[] presets = new Button[Equalizer.PRESETS.length];
         // For any music, and below it the kinds of music.
