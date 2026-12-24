@@ -800,7 +800,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         int row = 0;
         for (String way : new String[]{"pointerdown", "mousedown", "click"}) {
             float height = (row++ * 16 + 8) / 100f;
-            await(() -> title.get().equals("OnlyFy tap open " + way), "The menu that closes with " + way + " did not open");
+            try { await(() -> title.get().equals("OnlyFy tap open " + way), "The menu that closes with " + way + " did not open"); }
+            catch (AssertionError error) { throw new AssertionError(error.getMessage() + ", the page says: " + title.get()); }
             tapPage(activity, height);
             try { await(() -> title.get().startsWith("OnlyFy tap closed"), "A tap beside the menu did not close it"); }
             catch (AssertionError error) { throw new AssertionError(error.getMessage() + " with " + way + ": " + title.get()); }

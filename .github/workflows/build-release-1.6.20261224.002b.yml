@@ -285,6 +285,7 @@ jobs:
             if grep -F 'FAIL:' dialog-layout.txt; then echo "::error::$(grep -F -m1 'FAIL:' dialog-layout.txt | head -c 600)"; exit 1; fi
             grep -F 'PASS: GeckoView dialog layout and actions.' dialog-layout.txt
             adb shell am force-stop app.onlyfi
+            # Again with animations, which the first round runs without.
             adb shell settings put global animator_duration_scale 1
             adb shell am instrument -w -e dialogLayout true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee dialog-motion.txt
             if grep -F 'FAIL:' dialog-motion.txt; then echo "::error::$(grep -F -m1 'FAIL:' dialog-motion.txt | head -c 600)"; exit 1; fi
