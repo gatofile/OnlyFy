@@ -2,6 +2,12 @@
     <string name="widget_player">Utwór z przyciskami odtwarzania i następnego</string>
     <string name="widget_large">Większa okładka z poprzednim, odtwarzaniem i następnym</string>
     <string name="widget_cover">Okładka utworu z przyciskiem odtwarzania</string>
-    <string name="widget_buttons">Poprzedni, odtwórz i następny</string>
+    <string name="widget_buttons">Utwór z poprzednim, odtwarzaniem i następnym</string>
     <string name="widget_button">Jeden okrągły przycisk odtwarzania</string>
+    <string name="shortcut_play">Kontynuuj odtwarzanie</string>
+    <string name="shortcut_search">Szukaj</string>
+    <string name="shortcut_liked">Polubione utwory</string>
+    <string name="shortcut_library">Biblioteka</string>
+    <string name="shortcut_home">Strona główna Spotify</string>
+    <string name="shortcut_settings">Ustawienia</string>
 </resources>

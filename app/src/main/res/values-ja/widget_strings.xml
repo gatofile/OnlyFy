@@ -2,6 +2,12 @@
     <string name="widget_player">曲と、再生・次へのボタン</string>
     <string name="widget_large">大きなカバーと、前へ・再生・次へのボタン</string>
     <string name="widget_cover">曲のカバーと再生ボタン</string>
-    <string name="widget_buttons">前へ、再生、次へ</string>
+    <string name="widget_buttons">曲名と、前へ・再生・次へのボタン</string>
     <string name="widget_button">丸い再生ボタン1つ</string>
+    <string name="shortcut_play">続きを再生</string>
+    <string name="shortcut_search">検索</string>
+    <string name="shortcut_liked">お気に入りの曲</string>
+    <string name="shortcut_library">ライブラリ</string>
+    <string name="shortcut_home">Spotify ホーム</string>
+    <string name="shortcut_settings">設定</string>
 </resources>

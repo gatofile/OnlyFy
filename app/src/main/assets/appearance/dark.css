@@ -1,6 +1,6 @@
 html {
   color-scheme: dark;
-  background-color: #0f0f0f;
+  background-color: var(--of-page,#0f0f0f);
 }
 
 #main-view :is(
@@ -44,7 +44,7 @@ html.onlyfy-mobile-layout :is([data-testid="root"] > div:has(> :is(#main-view,#l
   height: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
-  background: #121212 !important;
+  background: var(--of-back,#121212) !important;
   transition: none !important;
 }
 html.onlyfy-mobile-layout :is(#main-view, .Root__main-view, .main-view-container,
@@ -71,7 +71,7 @@ html.onlyfy-mobile-layout.onlyfy-library-open :is(#Desktop_LeftSidebar_Id, .Root
   max-width: none !important;
   overflow: hidden !important;
   z-index: 5 !important;
-  background: #121212;
+  background: var(--of-back,#121212);
 }
 html.onlyfy-mobile-layout.onlyfy-library-open :is(#main-view,.Root__main-view) {
   visibility: hidden !important;
@@ -99,8 +99,8 @@ html.onlyfy-mobile-layout #main-view :is(
 /* The strip behind All, Music, Podcasts takes the colour of a cover while scrolling. It keeps the page's own. */
 html.onlyfy-mobile-layout #main-view:has([data-testid="home-page"]) :is(
     [data-testid="background-color"],div:empty[style*="--background-base"]:has(+ .contentSpacing)) {
-  --background-base: #121212 !important;
-  background: #121212 !important;
+  --background-base: var(--of-back,#121212) !important;
+  background: var(--of-back,#121212) !important;
   transition: none !important;
 }
 html.onlyfy-mobile-layout #main-view:has([data-testid="home-page"]) :is(
@@ -657,7 +657,7 @@ html.onlyfy-mobile-layout :is([data-onlyfy-player-song-menu],[data-onlyfy-sleep-
 }
 /* Next to the three dots, also while those are not there yet. */
 html.onlyfy-mobile-layout [data-onlyfy-sleep-timer] { margin-inline-start: auto; }
-html.onlyfy-mobile-layout [data-onlyfy-sleep-timer][data-onlyfy-active] { color: #00aff0; }
+html.onlyfy-mobile-layout [data-onlyfy-sleep-timer][data-onlyfy-active] { color: var(--of-accent,#00aff0); }
 /* The sleep timer: a heading, the time, Start, then the song and Turn off. */
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] {
   display: grid;
@@ -666,7 +666,7 @@ html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] {
   padding: 20px 16px 16px !important;
   border: 1px solid #323943 !important;
   border-radius: 24px !important;
-  background: #181b21 !important;
+  background: var(--of-card,#181b21) !important;
   font: 400 15px/1.3 system-ui,sans-serif;
 }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > * { grid-column: 1/-1; }
@@ -682,14 +682,14 @@ html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-only
   flex: 0 0 44px;
   height: 44px;
   border-radius: 14px;
-  background: #17303c;
-  color: #6fd0f7;
+  background: var(--of-accent-back,#17303c);
+  color: var(--of-accent-soft,#6fd0f7);
 }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] svg { width: 22px; height: 22px; }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="words"] { display: grid; gap: 2px; min-width: 0; }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="title"] { font-size: 19px; font-weight: 700; }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="status"] { color: #aeb9c4; font-size: 14px; }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-active] [data-onlyfy-sleep="status"] { color: #6fd0f7; }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-active] [data-onlyfy-sleep="status"] { color: var(--of-accent-soft,#6fd0f7); }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > button {
   display: flex;
   align-items: center;
@@ -701,14 +701,14 @@ html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > button {
   border: 1px solid transparent;
   border-radius: 16px;
   outline: 0;
-  background: #252a32;
+  background: var(--of-raised,#252a32);
   color: #fff;
   font: inherit;
   font-weight: 500;
   text-align: center;
   touch-action: manipulation;
 }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > button:focus-visible { border-color: #6fd0f7; }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > button:focus-visible { border-color: var(--of-accent-soft,#6fd0f7); }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > button:active { background: #323943; }
 /* Two wheels: hours and minutes. The chosen numbers stand in the band across the middle. */
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="time"] {
@@ -725,7 +725,7 @@ html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-only
   inset: auto 0 48px;
   height: 48px;
   border-radius: 14px;
-  background: #252a32;
+  background: var(--of-raised,#252a32);
 }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] :is([data-onlyfy-sleep="hours"],[data-onlyfy-sleep="minutes"]) {
   min-width: 0;
@@ -751,7 +751,7 @@ html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-only
   user-select: none;
   direction: ltr;
 }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="wheel"]:focus-visible { box-shadow: inset 0 0 0 1px #6fd0f7; }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="wheel"]:focus-visible { box-shadow: inset 0 0 0 1px var(--of-accent-soft,#6fd0f7); }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="wheel"]::-webkit-scrollbar { display: none; }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="wheel"][data-onlyfy-locked] { overflow: hidden; opacity: .4; }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="wheel"] > div {
@@ -763,11 +763,11 @@ html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-only
   scroll-snap-align: center;
 }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] [data-onlyfy-sleep="wheel"] > [data-onlyfy-chosen] { color: #fff; font-size: 28px; font-weight: 700; }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="start"] { background: #007eae; font-weight: 700; }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="start"]:active { background: #00699a; }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="start"]:disabled { background: #252a32; color: #77818c; }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="song"] svg { color: #6fd0f7; }
-html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="song"][data-onlyfy-active] { border-color: #00aff0; background: #17303c; }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="start"] { background: var(--of-accent-button,#007eae); font-weight: 700; }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="start"]:active { background: var(--of-accent-press,#00699a); }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="start"]:disabled { background: var(--of-raised,#252a32); color: #77818c; }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="song"] svg { color: var(--of-accent-soft,#6fd0f7); }
+html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="song"][data-onlyfy-active] { border-color: var(--of-accent,#00aff0); background: var(--of-accent-back,#17303c); }
 html.onlyfy-mobile-layout #onlyfy-player-menu[data-onlyfy-sleep-menu] > [data-onlyfy-sleep="off"] { background: transparent; border-color: #4a525e; color: #ff9d9d; }
 /* Sideways swipes on the big cover change the song instead of moving the page. */
 html.onlyfy-mobile-layout [data-onlyfy-now-playing-art] {
@@ -2178,15 +2178,57 @@ html[data-onlyfy-update] #onlyfy-settings-button::after {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #00aff0;
+  background: var(--of-accent,#00aff0);
 }
 html[data-onlyfy-update] [data-testid="user-widget-link"]::after {
   position: absolute;
   top: 2px;
   right: 2px;
-  box-shadow: 0 0 0 2px #121212;
+  box-shadow: 0 0 0 2px var(--of-back,#121212);
   pointer-events: none;
 }
 html[data-onlyfy-update] #onlyfy-settings-button::after {
   margin-inline-start: 10px;
 }
+
+/* The black theme of OnlyFy settings. Spotify names its colours; these are its dark ones. */
+html[data-onlyfy-black] {
+  --of-page: #000;
+  --of-back: #000;
+  --of-card: #060708;
+  --of-raised: #15181d;
+}
+:is(html[data-onlyfy-black].encore-dark-theme,html[data-onlyfy-black] .encore-dark-theme,html[data-onlyfy-black] .encore-base-set) {
+  --background-base: #000 !important;
+  --background-highlight: #161616 !important;
+  --background-elevated-base: #121212 !important;
+  --background-elevated-highlight: #202020 !important;
+  --background-elevated-press: #0b0b0b !important;
+}
+
+/* The accent color of OnlyFy settings, in place of Spotify's green and OnlyFy's blue. */
+html[data-onlyfy-accent] {
+  --of-accent-soft: color-mix(in srgb,var(--of-accent),#fff 30%);
+  --of-accent-back: color-mix(in srgb,var(--of-accent) 18%,#181b21);
+  --of-accent-button: color-mix(in srgb,var(--of-accent) 50%,#000);
+  --of-accent-press: color-mix(in srgb,var(--of-accent) 40%,#000);
+}
+:is(html[data-onlyfy-accent].encore-dark-theme,html[data-onlyfy-accent] :is(.encore-dark-theme,.encore-base-set,.encore-inverted-dark-set,.encore-muted-accent-set,.encore-app-frame-set)) {
+  --text-bright-accent: var(--of-accent) !important;
+  --text-positive: var(--of-accent) !important;
+  --essential-bright-accent: var(--of-accent) !important;
+  --essential-positive: var(--of-accent) !important;
+}
+html[data-onlyfy-accent] :is(.encore-bright-accent-set,.encore-positive-set) {
+  --background-base: var(--of-accent) !important;
+  --background-highlight: color-mix(in srgb,var(--of-accent),#fff 14%) !important;
+  --background-press: color-mix(in srgb,var(--of-accent),#000 14%) !important;
+  --background-elevated-base: color-mix(in srgb,var(--of-accent),#fff 14%) !important;
+  --background-elevated-highlight: color-mix(in srgb,var(--of-accent),#fff 14%) !important;
+  --background-elevated-press: color-mix(in srgb,var(--of-accent),#000 14%) !important;
+  --background-tinted-base: var(--of-accent) !important;
+  --background-tinted-highlight: var(--of-accent) !important;
+  --background-tinted-press: var(--of-accent) !important;
+  --decorative-subdued: color-mix(in srgb,var(--of-accent),#000 14%) !important;
+}
+html[data-onlyfy-accent] [role="menuitemradio"][aria-checked="true"] { color: var(--of-accent) !important; }

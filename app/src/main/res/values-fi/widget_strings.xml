@@ -2,6 +2,12 @@
     <string name="widget_player">Kappale sekä toista ja seuraava</string>
     <string name="widget_large">Suurempi kansikuva sekä edellinen, toista ja seuraava</string>
     <string name="widget_cover">Kappaleen kansikuva ja toista</string>
-    <string name="widget_buttons">Edellinen, toista ja seuraava</string>
+    <string name="widget_buttons">Kappale sekä edellinen, toista ja seuraava</string>
     <string name="widget_button">Yksi pyöreä toistopainike</string>
+    <string name="shortcut_play">Jatka toistoa</string>
+    <string name="shortcut_search">Haku</string>
+    <string name="shortcut_liked">Tykätyt kappaleet</string>
+    <string name="shortcut_library">Kirjasto</string>
+    <string name="shortcut_home">Spotifyn etusivu</string>
+    <string name="shortcut_settings">Asetukset</string>
 </resources>

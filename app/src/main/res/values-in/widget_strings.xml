@@ -2,6 +2,12 @@
     <string name="widget_player">Lagu, dengan putar dan berikutnya</string>
     <string name="widget_large">Sampul lebih besar, dengan sebelumnya, putar, dan berikutnya</string>
     <string name="widget_cover">Sampul lagu, dengan putar</string>
-    <string name="widget_buttons">Sebelumnya, putar, dan berikutnya</string>
+    <string name="widget_buttons">Lagu, dengan sebelumnya, putar, dan berikutnya</string>
     <string name="widget_button">Satu tombol putar bulat</string>
+    <string name="shortcut_play">Lanjutkan memutar</string>
+    <string name="shortcut_search">Cari</string>
+    <string name="shortcut_liked">Lagu yang Disukai</string>
+    <string name="shortcut_library">Koleksiyon</string>
+    <string name="shortcut_home">Beranda Spotify</string>
+    <string name="shortcut_settings">Pengaturan</string>
 </resources>

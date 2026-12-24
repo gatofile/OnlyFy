@@ -10,7 +10,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
     private final FyApp app;
     private WebExtension.Port port;
     private boolean menuOpen;
-    private boolean homeRequested;
+    private boolean homeRequested, libraryRequested;
     private Boolean pendingLayout;
     private JSONObject pendingResume;
     private long resumeDeadline;
@@ -35,6 +35,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         sendTexts();
         sendLayout();
         sendAnimations();
+        sendTheme();
         sendSleepTimer();
         sendUpdate();
         if (app.sleepTimer.volume() < 1) sendVolume();
@@ -166,6 +167,16 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         }
     }
 
+    /** Sent to every page that connects, and again when a color changes. */
+    void sendTheme() {
+        if (port == null) return;
+        try {
+            port.postMessage(new JSONObject().put("type", "theme").put("black", Theme.black()).put("accent", Theme.pageAccent()));
+        } catch (JSONException | RuntimeException ignored) {
+            // The next page that connects gets the saved choice.
+        }
+    }
+
     private void setSleepTimer(JSONObject wanted) {
         int minutes = wanted.optInt("minutes");
         String message;
@@ -219,10 +230,31 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         updateSurface();
     }
 
+    /** Another place in Spotify without loading the page again, which would stop the music. */
+    boolean openPage(String path) {
+        if (port == null) return false;
+        homeRequested = false;
+        try {
+            port.postMessage(new JSONObject().put("openPage", path));
+            return true;
+        } catch (JSONException | RuntimeException error) {
+            return false;
+        }
+    }
+
+    /** The library is a layer of the page, without an address of its own. */
+    void openLibrary() {
+        libraryRequested = true;
+        updateSurface();
+    }
+
     void updateSurface() {
         if (port == null) return;
         try {
-            port.postMessage(new JSONObject().put("phoneSurface", hasPhoneSurface()).put("openHome", homeRequested));
+            port.postMessage(new JSONObject().put("phoneSurface", hasPhoneSurface()).put("openHome", homeRequested)
+                .put("openLibrary", libraryRequested));
+            // The page opens it as soon as it has one.
+            libraryRequested = false;
         } catch (JSONException | RuntimeException error) {
             menuOpen = false;
         }

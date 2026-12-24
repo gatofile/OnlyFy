@@ -2,6 +2,12 @@
     <string name="widget_player">곡과 재생, 다음 버튼</string>
     <string name="widget_large">더 큰 커버와 이전, 재생, 다음 버튼</string>
     <string name="widget_cover">곡 커버와 재생 버튼</string>
-    <string name="widget_buttons">이전, 재생, 다음</string>
+    <string name="widget_buttons">노래와 이전, 재생, 다음 버튼</string>
     <string name="widget_button">둥근 재생 버튼 하나</string>
+    <string name="shortcut_play">이어서 재생</string>
+    <string name="shortcut_search">검색</string>
+    <string name="shortcut_liked">좋아요 표시한 곡</string>
+    <string name="shortcut_library">라이브러리</string>
+    <string name="shortcut_home">Spotify 홈</string>
+    <string name="shortcut_settings">설정</string>
 </resources>

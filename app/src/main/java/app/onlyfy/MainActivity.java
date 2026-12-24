@@ -14,7 +14,6 @@ import java.util.List;
 import org.mozilla.geckoview.*;
 
 public final class MainActivity extends Activity {
-    private static final int STARTUP_COLOR = 0xff0f0f0f;
     private static final String YEAT_FY = "yeat_fy";
     private FyApp app;
     private GeckoView view;
@@ -67,9 +66,10 @@ public final class MainActivity extends Activity {
         app = (FyApp)getApplication();
         app.activity = new WeakReference<>(this);
         mobileLayout = false;
-        root = new FrameLayout(this); root.setBackgroundColor(STARTUP_COLOR);
+        useThemeInWindow();
+        root = new FrameLayout(this); root.setBackgroundColor(Theme.page);
         view = new GeckoView(this);
-        view.setBackgroundColor(STARTUP_COLOR);
+        view.setBackgroundColor(Theme.page);
         FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(-1,-1);
         
         root.addView(view, webParams);
@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
         startup.setOrientation(LinearLayout.VERTICAL);
         startup.setGravity(Gravity.CENTER);
         startup.setPadding(dp(24), dp(24), dp(24), dp(24));
-        startup.setBackgroundColor(STARTUP_COLOR);
+        startup.setBackgroundColor(Theme.page);
         startupLogo = new ImageView(this);
         startupLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams logoSize = new LinearLayout.LayoutParams(dp(96), dp(96));
@@ -100,8 +100,8 @@ public final class MainActivity extends Activity {
         startupProgress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         startupProgress.setTag("onlyfy-startup-progress");
         startupProgress.setContentDescription(Texts.t("Spotify page loading progress"));
-        startupProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.brand_blue)));
-        startupProgress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.brand_blue)));
+        startupProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(Theme.accent));
+        startupProgress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Theme.accent));
         startupProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff303840));
         startupProgress.setIndeterminate(true);
         LinearLayout.LayoutParams progressSize = new LinearLayout.LayoutParams(dp(220),dp(8));
@@ -296,7 +296,7 @@ public final class MainActivity extends Activity {
         if (state == null && isPhoneDisplay() && app.navigationStarted &&
                 (action == null || Intent.ACTION_MAIN.equals(action))) {
             if (!app.session.isOpen()) lastWebDocument = "https://open.spotify.com/";
-            else if (app.carRequested) app.phoneUi.requestHome();
+            else if (app.carRequested || app.playing) app.phoneUi.requestHome();
             else if (app.canKeepPage()) {
                 keptPage = waitingForHome = true;
                 app.phoneUi.requestHome();
@@ -428,7 +428,7 @@ public final class MainActivity extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 28) {
             setTaskDescription(new android.app.ActivityManager.TaskDescription(
-                name, yeat ? R.drawable.yeat_photo : R.mipmap.ic_launcher, STARTUP_COLOR));
+                name, yeat ? R.drawable.yeat_photo : R.mipmap.ic_launcher, Theme.page));
         }
     }
 
@@ -648,8 +648,37 @@ public final class MainActivity extends Activity {
             intent.setData(null);
         }
         if ("app.onlyfy.SETTINGS".equals(intent.getAction())) root.post(this::settings);
-        if ("app.onlyfy.HOME".equals(intent.getAction()) && app.ready) { closeOptions(); app.session.loadUri("https://open.spotify.com/"); }
+        if ("app.onlyfy.HOME".equals(intent.getAction())) openPage("/");
+        if ("app.onlyfy.SEARCH".equals(intent.getAction())) openPage("/search");
+        if ("app.onlyfy.LIKED".equals(intent.getAction())) openPage("/collection/tracks");
+        if ("app.onlyfy.LIBRARY".equals(intent.getAction())) { closeOptions(); app.phoneUi.openLibrary(); }
+        if ("app.onlyfy.PLAY".equals(intent.getAction()) && !app.playing) {
+            // The same way as from a widget: it also starts a player that has no song yet.
+            try { startForegroundService(new Intent(this, PlaybackService.class).setAction("play")); }
+            catch (RuntimeException error) { android.util.Log.w("OnlyFy", "Playback service start restricted", error); }
+        }
         intent.setAction(Intent.ACTION_MAIN);
+    }
+
+    private void openPage(String path) {
+        closeOptions();
+        if (fullscreen) app.session.exitFullScreen();
+        if (!app.phonePageReady || !app.phoneUi.openPage(path)) app.openSpotifyLink("https://open.spotify.com" + path);
+    }
+
+    /** The parts that stay; menus take the colors when they open. */
+    void themeChanged() {
+        for (View part : new View[]{root, view, startup}) part.setBackgroundColor(Theme.page);
+        startupProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(Theme.accent));
+        startupProgress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Theme.accent));
+        useThemeInWindow();
+        app.phoneUi.sendTheme();
+    }
+
+    private void useThemeInWindow() {
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Theme.page));
+        getWindow().setStatusBarColor(Theme.page);
+        getWindow().setNavigationBarColor(Theme.page);
     }
 
     private void styleSettingsButton(Button button, boolean primary) {
@@ -659,10 +688,10 @@ public final class MainActivity extends Activity {
         toggle.setTextColor(Color.WHITE);
         toggle.setTextSize(16);
         toggle.setPadding(dp(12), dp(6), dp(12), dp(6));
-        toggle.setBackground(OnlyFyDialog.shape(this,OnlyFyDialog.SECONDARY,OnlyFyDialog.SECONDARY_BORDER,14));
+        toggle.setBackground(OnlyFyDialog.shape(this,Theme.secondary,Theme.secondaryBorder,14));
         toggle.setThumbTintList(new android.content.res.ColorStateList(
             new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-            new int[]{0xff00aff0, 0xffb0b7c0}));
+            new int[]{Theme.accent, 0xffb0b7c0}));
     }
     private void addSettingsRow(LinearLayout content, View row) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
@@ -777,8 +806,8 @@ public final class MainActivity extends Activity {
         size.setMax(CatalogPagination.LAST_POSITION);
         size.setProgress(CatalogPagination.positionOf(app.carListSize()));
         size.setMinimumHeight(dp(48));
-        size.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff00aff0));
-        size.setThumbTintList(android.content.res.ColorStateList.valueOf(0xff00aff0));
+        size.setProgressTintList(android.content.res.ColorStateList.valueOf(Theme.accent));
+        size.setThumbTintList(android.content.res.ColorStateList.valueOf(Theme.accent));
         if (Build.VERSION.SDK_INT >= 30) size.setStateDescription(listSizeText(app.carListSize()));
         size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int position, boolean fromUser) {
@@ -831,7 +860,7 @@ public final class MainActivity extends Activity {
         description.setMinLines(3);
         description.setMaxLines(6);
         description.setPadding(dp(12),dp(10),dp(12),dp(10));
-        description.setBackground(OnlyFyDialog.shape(this,OnlyFyDialog.SECONDARY,OnlyFyDialog.SECONDARY_BORDER,14));
+        description.setBackground(OnlyFyDialog.shape(this,Theme.secondary,Theme.secondaryBorder,14));
         addSettingsRow(content,description);
         addSettingsRow(content,settingsText("Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:"));
         TextView added = settingsText(details);
@@ -853,7 +882,7 @@ public final class MainActivity extends Activity {
     private TextView settingsText(String text) {
         TextView view = new TextView(this);
         view.setText(Texts.t(text));
-        view.setTextColor(OnlyFyDialog.BODY);
+        view.setTextColor(Theme.BODY);
         view.setTextSize(15);
         view.setLineSpacing(dp(3),1f);
         view.setPadding(dp(4),dp(2),dp(4),dp(2));
@@ -974,6 +1003,7 @@ public final class MainActivity extends Activity {
             .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")
             .setPositiveButton("App settings", leaves(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))))
             .setNegativeButton("Close", null).show()));
+        list.entry(R.drawable.ic_settings_equalizer, "Equalizer", "Bass, treble and presets", "onlyfy-equalizer", open.apply(() -> EqualizerMenu.show(this, app.equalizer)));
         list.entry(R.drawable.ic_settings_audio, "Audio quality", "What the web player allows", "onlyfy-audio", open.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Spotify audio quality")
             .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
             .setPositiveButton("Close", null).show()));
@@ -981,6 +1011,16 @@ public final class MainActivity extends Activity {
         list.group("Look");
         int language = Texts.CODES.indexOf(Texts.chosen(this));
         list.entry(R.drawable.ic_settings_language, "Language", language < 0 ? "Same as Spotify" : Texts.NAMES.get(language), "onlyfy-language", open.apply(this::languageSettings));
+        // These menus have the colors too, so they open again with the new ones.
+        java.util.function.Consumer<Runnable> recolor = change -> leave.apply(() -> {
+            int place = rows[0].getScrollY();
+            change.run();
+            themeChanged();
+            settings(back,place);
+        }).run();
+        Switch black = list.toggle(R.drawable.ic_settings_black, "Black theme", "Full black, for OLED screens", "onlyfy-black", Theme.black());
+        black.setOnCheckedChangeListener((button, checked) -> recolor.accept(() -> Theme.saveBlack(this,checked)));
+        list.entry(R.drawable.ic_settings_color, "Accent color", Theme.NAMES[Theme.choice()], "onlyfy-accent", open.apply(this::colorSettings));
         Switch animation = list.toggle(R.drawable.ic_settings_animation, "Animations", "Movement in menus and the player", "onlyfy-animations", app.animations());
         animation.setOnCheckedChangeListener((button, checked) -> {
             app.saveAnimations(checked);
@@ -1019,6 +1059,31 @@ public final class MainActivity extends Activity {
         return menu;
     }
 
+
+    /** Each color beside its name. */
+    AlertDialog colorSettings() {
+        String[] names = new String[Theme.NAMES.length];
+        for (int i = 0; i < names.length; i++) names[i] = Texts.t(Theme.NAMES[i]);
+        android.widget.ArrayAdapter<String> colors = new android.widget.ArrayAdapter<>(this, android.R.layout.simple_list_item_single_choice, names) {
+            @Override public View getView(int position, View old, android.view.ViewGroup parent) {
+                TextView row = (TextView)super.getView(position, old, parent);
+                row.setTextColor(Color.WHITE);
+                android.graphics.drawable.GradientDrawable dot = OnlyFyDialog.shape(MainActivity.this, Theme.swatch(position), 0x40ffffff, 14);
+                dot.setSize(dp(28), dp(28));
+                row.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, row.getCompoundDrawablesRelative()[2], null);
+                row.setCompoundDrawablePadding(dp(16));
+                return row;
+            }
+        };
+        AlertDialog dialog = new OnlyFyDialog.Builder(this).setTitle("Accent color")
+            .setSingleChoiceItems(colors, Theme.choice(), (choice,which) -> {
+                Theme.saveChoice(this,which);
+                themeChanged();
+                choice.dismiss();
+            }).setNegativeButton("Cancel",null).create();
+        dialog.show();
+        return dialog;
+    }
 
     AlertDialog languageSettings() {
         java.util.ArrayList<String> names = new java.util.ArrayList<>(Texts.NAMES);
@@ -1162,7 +1227,7 @@ public final class MainActivity extends Activity {
         GeckoView shown = new GeckoView(this);
         // Drawn in the window itself, so that the player's own surface stays below it.
         shown.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW);
-        shown.setBackgroundColor(STARTUP_COLOR);
+        shown.setBackgroundColor(Theme.page);
         shown.setTag("onlyfy-options");
         shown.setClickable(true);
         shown.setSession(options);
@@ -1244,7 +1309,9 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         phoneVisible=true;
+        app.startFailed=false;
         if (!viewAttached) {
+            app.releaseBackground();
             app.releaseCarDisplay();
             viewComposited=false;
             viewAttached=true;

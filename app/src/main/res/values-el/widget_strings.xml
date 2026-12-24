@@ -2,6 +2,12 @@
     <string name="widget_player">Το τραγούδι, με αναπαραγωγή και επόμενο</string>
     <string name="widget_large">Μεγαλύτερο εξώφυλλο, με προηγούμενο, αναπαραγωγή και επόμενο</string>
     <string name="widget_cover">Το εξώφυλλο του τραγουδιού, με αναπαραγωγή</string>
-    <string name="widget_buttons">Προηγούμενο, αναπαραγωγή και επόμενο</string>
+    <string name="widget_buttons">Το τραγούδι, με προηγούμενο, αναπαραγωγή και επόμενο</string>
     <string name="widget_button">Ένα στρογγυλό κουμπί αναπαραγωγής</string>
+    <string name="shortcut_play">Συνέχεια αναπαραγωγής</string>
+    <string name="shortcut_search">Αναζήτηση</string>
+    <string name="shortcut_liked">Αγαπημένα τραγούδια</string>
+    <string name="shortcut_library">Βιβλιοθήκη</string>
+    <string name="shortcut_home">Αρχική Spotify</string>
+    <string name="shortcut_settings">Ρυθμίσεις</string>
 </resources>

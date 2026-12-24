@@ -24,7 +24,7 @@ public class PlayerWidget extends AppWidgetProvider {
     public static final class Cover extends PlayerWidget {
         @Override int layout() { return R.layout.player_widget_cover; }
     }
-    /** Previous, play and next only. */
+    /** The song above previous, play and next, on its blurred cover. */
     public static final class Buttons extends PlayerWidget {
         @Override int layout() { return R.layout.player_widget_buttons; }
     }
@@ -44,7 +44,7 @@ public class PlayerWidget extends AppWidgetProvider {
 
     /** Cheap to call on every playback report: only a visible change reaches the home screen. */
     static void refresh(FyApp app) {
-        java.util.List<Object> state = java.util.Arrays.asList(Texts.code(), hasSong(app), app.playing, app.title, app.artist, app.artwork);
+        java.util.List<Object> state = java.util.Arrays.asList(Texts.code(), hasSong(app), app.playing, PlaybackService.starting(), app.startFailed, app.title, app.artist, app.artwork);
         if (state.equals(shown)) return;
         shown = state;
         try {
@@ -67,32 +67,56 @@ public class PlayerWidget extends AppWidgetProvider {
     static RemoteViews views(FyApp app, int layout) {
         RemoteViews views = new RemoteViews(app.getPackageName(), layout);
         boolean song = hasSong(app);
+        boolean starting = PlaybackService.starting() && !app.playing;
         PendingIntent open = PlaybackService.openApp(app);
-        views.setOnClickPendingIntent(R.id.widget_card, open);
-        views.setTextViewText(R.id.widget_title, song ? app.title : "OnlyFy");
-        views.setTextViewText(R.id.widget_artist, song ? app.artist : Texts.t("Tap to play music"));
+        // Without a song, a tap anywhere starts the music and leaves the app closed. Where that did not
+        // work, for example without a sign-in, the app itself has to open.
+        PendingIntent begin = app.startFailed ? open : PlaybackService.action(app, "play");
+        views.setOnClickPendingIntent(R.id.widget_card, song || starting ? open : begin);
+        String hint = starting ? Texts.t("Starting music…") : app.startFailed ? Texts.t("Tap to open OnlyFy") : Texts.t("Tap to play music");
+        boolean buttons = layout == R.layout.player_widget_buttons;
+        views.setTextViewText(R.id.widget_title, starting && buttons ? hint :
+            !song ? buttons ? hint : "OnlyFy" : buttons && !app.artist.isEmpty() ? app.title + " · " + app.artist : app.title);
+        views.setTextViewText(R.id.widget_artist, song && !starting ? app.artist : hint);
         boolean fills = layout == R.layout.player_widget_cover, round = layout == R.layout.player_widget_button;
         Bitmap art = song ? app.artwork : null;
-        if (layout == R.layout.player_widget_buttons) { /* no cover */ }
-        else if (art != null) views.setImageViewBitmap(R.id.widget_cover,
+        if (art != null) views.setImageViewBitmap(R.id.widget_cover,
             // Android 12 and later cut the whole widget to its rounded shape.
             fills ? rounded(art, 480, android.os.Build.VERSION.SDK_INT < 31 ? 64 : 0, 0) :
+            buttons ? blurred(art) :
             // Darker, so that the white symbol on it stays readable.
             round ? rounded(art, 240, 120, 0x73000000) :
             layout == R.layout.player_widget_large ? rounded(art, 360, 48, 0) : rounded(art, 200, 40, 0));
-        else views.setImageViewResource(R.id.widget_cover, fills && android.os.Build.VERSION.SDK_INT >= 31 ? R.drawable.widget_art_full : round ? R.drawable.widget_round : R.drawable.widget_art);
-        if (!fills && !round) views.setInt(R.id.widget_back, "setColorFilter", art == null ? 0xff17303c : cardColor(art));
-        views.setImageViewResource(R.id.widget_play, app.playing && song ? R.drawable.ic_pause : R.drawable.ic_play);
-        views.setContentDescription(R.id.widget_play, Texts.t(app.playing && song ? "Pause" : "Play"));
+        else views.setImageViewResource(R.id.widget_cover, fills && android.os.Build.VERSION.SDK_INT >= 31 ? R.drawable.widget_art_full : buttons ? R.drawable.widget_glow : round ? R.drawable.widget_round : R.drawable.widget_art);
+        if (!fills && !round && !buttons) views.setInt(R.id.widget_back, "setColorFilter", art == null ? 0xff17303c : cardColor(art));
+        views.setViewVisibility(R.id.widget_wait, starting ? android.view.View.VISIBLE : android.view.View.GONE);
+        views.setImageViewResource(R.id.widget_play, starting ? android.R.color.transparent : app.playing && song ? R.drawable.ic_pause : R.drawable.ic_play);
+        views.setContentDescription(R.id.widget_play, Texts.t(starting ? "Stop" : app.playing && song ? "Pause" : "Play"));
         views.setContentDescription(R.id.widget_next, Texts.t("Next song"));
         views.setContentDescription(R.id.widget_previous, Texts.t("Previous song"));
-        // Only the web player can start music, so without one the button opens the app.
-        views.setOnClickPendingIntent(R.id.widget_play,
-            song ? PlaybackService.action(app, app.playing ? "pause" : "play") : open);
-        // Without a song every button opens the app, so the widget keeps its shape.
-        views.setOnClickPendingIntent(R.id.widget_next, song ? PlaybackService.action(app, "next") : open);
-        views.setOnClickPendingIntent(R.id.widget_previous, song ? PlaybackService.action(app, "previous") : open);
+        views.setOnClickPendingIntent(R.id.widget_play, starting ? PlaybackService.action(app, "stop") :
+            song && app.playing ? PlaybackService.action(app, "pause") : begin);
+        views.setOnClickPendingIntent(R.id.widget_next, song || !app.startFailed ? PlaybackService.action(app, "next") : open);
+        views.setOnClickPendingIntent(R.id.widget_previous, song || !app.startFailed ? PlaybackService.action(app, "previous") : open);
         return views;
+    }
+
+    /** The middle of the cover, out of focus and dark enough for white text. */
+    private static Bitmap blurred(Bitmap cover) {
+        int side = Math.min(cover.getWidth(), cover.getHeight());
+        Bitmap band = Bitmap.createBitmap(cover, (cover.getWidth() - side) / 2, (cover.getHeight() - side / 3) / 2, side, Math.max(1, side / 3));
+        for (int width : new int[]{96, 24, 9, 24, 96, 480}) band = Bitmap.createScaledBitmap(band, width, width / 3, true);
+        Bitmap result = Bitmap.createBitmap(480, 160, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(result);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setShader(new BitmapShader(band, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        // Android 12 and later cut the whole widget to its rounded shape.
+        int corner = android.os.Build.VERSION.SDK_INT < 31 ? 48 : 0;
+        canvas.drawRoundRect(0, 0, 480, 160, corner, corner, paint);
+        Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
+        shade.setColor(0x80000000);
+        canvas.drawRoundRect(0, 0, 480, 160, corner, corner, shade);
+        return result;
     }
 
     private static Bitmap rounded(Bitmap cover, int size, int corner, int shade) {

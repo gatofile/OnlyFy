@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261223.000";
+  const APP_VERSION = "1.6.20261224.000b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -66,6 +66,7 @@
   const CONNECT_BAR = '[data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar,.EgAo7_ZXuNWqXBv5I4ag';
   const CONNECT_BUTTON = '[data-testid=connect-device-button],[data-testid=device-picker-button],button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]';
   let libraryOpen = false;
+  let libraryWanted = false;
   let libraryResizeButton = null;
   let shortcutGroups = [];
   let previousLocation = "";
@@ -654,6 +655,11 @@
       return;
     }
     const shortcut = button || document.createElement("button");
+    if (libraryWanted) {
+      libraryWanted = false;
+      closeExpandedPlayer(false);
+      showLibrary(true);
+    }
     if (!button) {
       shortcut.type = "button";
       shortcut.id = LIBRARY_BUTTON;
@@ -2792,6 +2798,16 @@
     const settings = document.getElementById(ITEM_ID);
     if (settings) settings.textContent = tr("OnlyFy settings");
   }
+  /** Full black, and another color than Spotify's green; dark.css does the rest. */
+  function showTheme({black,accent}) {
+    const root = document.documentElement;
+    if (!root) return;
+    root.toggleAttribute("data-onlyfy-black",black === true);
+    const color = /^#[0-9a-f]{6}$/i.test(accent || "") ? accent : "";
+    root.toggleAttribute("data-onlyfy-accent",!!color);
+    if (color) root.style.setProperty("--of-accent",color);
+    else root.style.removeProperty("--of-accent");
+  }
   function reportLanguage(again) {
     const language = document.documentElement?.lang;
     if (!phonePort || !language || !again && language === reportedLanguage) return;
@@ -2815,6 +2831,19 @@
           dismissPlayerPanesForSearch();
           scheduleScan();
         }
+        if (typeof message?.openPage === "string") {
+          requestedHome = false;
+          expandRequest = null;
+          closeExpandedPlayer(false);
+          dismissPlayerPanesForSearch();
+          // Spotify follows the address, as with the browser's back button.
+          window.history.pushState(null,"",message.openPage);
+          window.dispatchEvent(new PopStateEvent("popstate",{state:null}));
+        }
+        if (message?.openLibrary) {
+          libraryWanted = true;
+          scheduleScan();
+        }
         if (typeof message?.phoneSurface === "boolean") {
           phoneSurface = message.phoneSurface;
           if (!phoneSurface) {
@@ -2825,6 +2854,7 @@
         }
         if (message?.type === "texts") showTexts(message.texts || {});
         if (message?.type === "playerAnimation") animations = message.enabled !== false;
+        if (message?.type === "theme") showTheme(message);
         if (message?.type === "volume") {
           fadeLevel = Math.max(0,Math.min(1,Number(message.level)));
           if (!Number.isFinite(fadeLevel)) fadeLevel = 1;

@@ -2,6 +2,12 @@
     <string name="widget_player">A dal, lejátszás és következő gombbal</string>
     <string name="widget_large">Nagyobb borító, előző, lejátszás és következő gombbal</string>
     <string name="widget_cover">A dal borítója, lejátszás gombbal</string>
-    <string name="widget_buttons">Előző, lejátszás és következő</string>
+    <string name="widget_buttons">A dal, előző, lejátszás és következő gombbal</string>
     <string name="widget_button">Egy kerek lejátszás gomb</string>
+    <string name="shortcut_play">Lejátszás folytatása</string>
+    <string name="shortcut_search">Keresés</string>
+    <string name="shortcut_liked">Kedvelt dalok</string>
+    <string name="shortcut_library">Könyvtár</string>
+    <string name="shortcut_home">Spotify kezdőlap</string>
+    <string name="shortcut_settings">Beállítások</string>
 </resources>

@@ -2,6 +2,12 @@
     <string name="widget_player">Пісня з кнопками «Слухати» й «Далі»</string>
     <string name="widget_large">Більша обкладинка з кнопками «Назад», «Слухати» й «Далі»</string>
     <string name="widget_cover">Обкладинка пісні з кнопкою «Слухати»</string>
-    <string name="widget_buttons">Назад, слухати й далі</string>
+    <string name="widget_buttons">Пісня з кнопками «Назад», «Слухати» й «Далі»</string>
     <string name="widget_button">Одна кругла кнопка відтворення</string>
+    <string name="shortcut_play">Продовжити слухати</string>
+    <string name="shortcut_search">Пошук</string>
+    <string name="shortcut_liked">Вподобані пісні</string>
+    <string name="shortcut_library">Медіатека</string>
+    <string name="shortcut_home">Головна Spotify</string>
+    <string name="shortcut_settings">Налаштування</string>
 </resources>

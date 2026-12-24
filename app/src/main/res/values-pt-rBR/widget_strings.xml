@@ -2,6 +2,12 @@
     <string name="widget_player">A música, com tocar e próxima</string>
     <string name="widget_large">Capa maior, com anterior, tocar e próxima</string>
     <string name="widget_cover">A capa da música, com tocar</string>
-    <string name="widget_buttons">Anterior, tocar e próxima</string>
+    <string name="widget_buttons">A música, com anterior, tocar e próxima</string>
     <string name="widget_button">Um botão redondo para tocar</string>
+    <string name="shortcut_play">Continuar ouvindo</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_liked">Músicas Curtidas</string>
+    <string name="shortcut_library">Biblioteca</string>
+    <string name="shortcut_home">Início do Spotify</string>
+    <string name="shortcut_settings">Configurações</string>
 </resources>

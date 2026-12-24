@@ -2,6 +2,12 @@
     <string name="widget_player">Melodia, cu redare și următoarea</string>
     <string name="widget_large">O copertă mai mare, cu anterioara, redare și următoarea</string>
     <string name="widget_cover">Coperta melodiei, cu redare</string>
-    <string name="widget_buttons">Anterioara, redare și următoarea</string>
+    <string name="widget_buttons">Melodia, cu anterioara, redare și următoarea</string>
     <string name="widget_button">Un buton rotund de redare</string>
+    <string name="shortcut_play">Continuă redarea</string>
+    <string name="shortcut_search">Caută</string>
+    <string name="shortcut_liked">Melodii apreciate</string>
+    <string name="shortcut_library">Bibliotecă</string>
+    <string name="shortcut_home">Pagina principală Spotify</string>
+    <string name="shortcut_settings">Setări</string>
 </resources>

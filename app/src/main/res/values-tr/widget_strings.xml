@@ -2,6 +2,12 @@
     <string name="widget_player">Şarkı, çal ve sonraki ile</string>
     <string name="widget_large">Daha büyük kapak; önceki, çal ve sonraki ile</string>
     <string name="widget_cover">Şarkının kapağı, çal ile</string>
-    <string name="widget_buttons">Önceki, çal ve sonraki</string>
+    <string name="widget_buttons">Şarkı; önceki, çal ve sonraki ile</string>
     <string name="widget_button">Tek yuvarlak çal düğmesi</string>
+    <string name="shortcut_play">Çalmaya devam et</string>
+    <string name="shortcut_search">Ara</string>
+    <string name="shortcut_liked">Beğenilen Şarkılar</string>
+    <string name="shortcut_library">Kitaplık</string>
+    <string name="shortcut_home">Spotify ana sayfa</string>
+    <string name="shortcut_settings">Ayarlar</string>
 </resources>

@@ -36,7 +36,7 @@ final class UpdatePrompt extends Dialog {
         window.setLayout(Math.min(available, dp(400)), WindowManager.LayoutParams.WRAP_CONTENT);
 
         View card = findViewById(R.id.update_card);
-        card.setBackground(OnlyFyDialog.shape(activity,OnlyFyDialog.CARD,OnlyFyDialog.BORDER,24));
+        card.setBackground(OnlyFyDialog.shape(activity,Theme.card,Theme.border,24));
         TextView versionLabel = findViewById(R.id.update_version);
         versionLabel.setText(activity.getString(R.string.update_version_label, version));
         versionLabel.setBackground(shape(0xff243443, Color.TRANSPARENT, 12));

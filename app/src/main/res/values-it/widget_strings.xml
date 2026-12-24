@@ -2,6 +2,12 @@
     <string name="widget_player">Il brano, con riproduci e successivo</string>
     <string name="widget_large">Copertina più grande, con precedente, riproduci e successivo</string>
     <string name="widget_cover">La copertina del brano, con riproduci</string>
-    <string name="widget_buttons">Precedente, riproduci e successivo</string>
+    <string name="widget_buttons">Il brano, con precedente, riproduci e successivo</string>
     <string name="widget_button">Un pulsante rotondo per riprodurre</string>
+    <string name="shortcut_play">Continua l\'ascolto</string>
+    <string name="shortcut_search">Cerca</string>
+    <string name="shortcut_liked">Brani che ti piacciono</string>
+    <string name="shortcut_library">Libreria</string>
+    <string name="shortcut_home">Home di Spotify</string>
+    <string name="shortcut_settings">Impostazioni</string>
 </resources>

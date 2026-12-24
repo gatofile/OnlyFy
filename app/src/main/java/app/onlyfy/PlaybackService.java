@@ -24,17 +24,24 @@ public final class PlaybackService extends Service {
     private java.util.List<Object> publishedState;
     private long publishedPosition, publishedAt;
     private android.graphics.Bitmap lastArtwork;
-    private boolean waitingForNext, starting;
-    private final Runnable resumeFallback = () -> { if (!app.playing && CarMediaService.connected()) startFromCar(); };
-    private final Runnable startTimeout = () -> { if (starting && !app.playing) { starting=false; update(false); } };
+    private boolean waitingForNext, starting, resuming, skipAfterStart;
+    private final Runnable resumeFallback = () -> { resuming = false; if (!app.playing && (CarMediaService.connected() || !app.phoneVisible())) startMusic(); else update(false); };
+    private final Runnable startTimeout = () -> { if (starting && !app.playing) startFailed(); };
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final Runnable endSession = () -> { if (!app.playing) finishPlayback(); waitingForNext = false; };
+    private final Runnable endSession = () -> { if (!app.playing && !starting) finishPlayback(); waitingForNext = false; };
 
     static void playing(FyApp app) {
+        app.equalizer.update();
         if (current != null) {
-            current.starting = false; current.ui.removeCallbacks(current.resumeFallback); current.ui.removeCallbacks(current.startTimeout);
+            current.starting = current.resuming = false; current.ui.removeCallbacks(current.resumeFallback); current.ui.removeCallbacks(current.startTimeout);
             current.waitingForNext = false; current.ui.removeCallbacks(current.endSession);
             current.stopped = false;
+            if (current.skipAfterStart) {
+                current.skipAfterStart = false;
+                // The player takes a moment to know its list.
+                PlaybackService service = current;
+                service.ui.postDelayed(() -> { if (service.supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }, 800L);
+            }
             if (current.started) { current.update(true); return; }
         }
         try { app.startForegroundService(new Intent(app, PlaybackService.class)); }
@@ -54,6 +61,8 @@ public final class PlaybackService extends Service {
         current.ui.postDelayed(current.endSession, 15_000L);
     }
     static MediaSession.Token sessionToken() { return current == null ? null : (MediaSession.Token) current.session.getSessionToken().getToken(); }
+    /** Music was asked for, and the web player is still loading. */
+    static boolean starting() { return current != null && current.starting; }
     static boolean canResume() {
         return current != null && !current.stopped && !current.app.closing && current.app.media != null;
     }
@@ -63,7 +72,12 @@ public final class PlaybackService extends Service {
     }
     /** Remove the player before the process ends; a paused notification would outlive it. */
     static void close() { if (current != null) current.finishPlayback(); }
-    static void carDisconnected() { if (current != null) { current.cancelCarStart(); current.update(false); } }
+    static void carDisconnected() {
+        if (current == null) return;
+        // Android itself connects for a moment when a player starts; a widget's start goes on.
+        if (!current.app.backgroundRequested) current.cancelCarStart();
+        current.update(false);
+    }
     final class LocalBinder extends Binder {
         MediaSessionCompat.Token token() { return session.getSessionToken(); }
     }
@@ -132,23 +146,31 @@ public final class PlaybackService extends Service {
     }
 
     private void cancelCarStart() {
-        starting=false; ui.removeCallbacks(resumeFallback); ui.removeCallbacks(startTimeout);
+        starting=false; resuming=false; skipAfterStart=false; ui.removeCallbacks(resumeFallback); ui.removeCallbacks(startTimeout);
         app.carBrowse.cancelResume();
     }
-    private void startFromCar() {
+    /** For the car and the widgets: loads the web player without a phone screen, and presses Play in it. */
+    private void startMusic() {
         if (starting || app.closing || app.playing) return;
-        starting=true; update(false);
+        if (!app.carRequested) app.backgroundRequested=true;
+        starting=true; update(false); PlayerWidget.refresh(app);
         app.carBrowse.resume(response -> {
-            if (!starting) return;
-            if (response == null || !response.optBoolean("ok")) { starting=false; update(false); }
-            else ui.postDelayed(startTimeout, 8_000L);
+            if (!starting || app.playing) return;
+            if (response == null || !response.optBoolean("ok")) startFailed();
+            else ui.postDelayed(startTimeout, 15_000L);
         });
+    }
+    private void startFailed() {
+        starting=false; skipAfterStart=false;
+        if (CarMediaService.connected()) update(false);
+        else { app.startFailed=true; finishPlayback(); }
+        PlayerWidget.refresh(app);
     }
     private void requestResume() {
         if (starting || app.playing) return;
         if (CarMediaService.connected()) {
             app.ensureCarDisplay();
-            if (!hasTrack()) { startFromCar(); return; }
+            if (!hasTrack()) { startMusic(); return; }
             app.media.play();
             ui.removeCallbacks(resumeFallback);
             ui.postDelayed(resumeFallback, 2500L);
@@ -166,16 +188,16 @@ public final class PlaybackService extends Service {
     private void unavailable() {
         publishedState=null;
         boolean car=CarMediaService.connected();
-        if(car) session.setMetadata(new MediaMetadataCompat.Builder()
+        if(car || starting) session.setMetadata(new MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID,CarMediaService.CURRENT)
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE,"OnlyFy")
-            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST,Texts.t("Press Play to start music")).build());
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST,Texts.t(car ? "Press Play to start music" : "Starting music…")).build());
         else session.setMetadata(null);
         session.setPlaybackState(new PlaybackStateCompat.Builder()
             .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE |
                 PlaybackStateCompat.ACTION_STOP | PlaybackStateCompat.ACTION_PREPARE | PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID |
                 PlaybackStateCompat.ACTION_PREPARE_FROM_MEDIA_ID | PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH)
-            .setState(car ? (starting ? PlaybackStateCompat.STATE_BUFFERING : PlaybackStateCompat.STATE_PAUSED) : PlaybackStateCompat.STATE_NONE, 0, 0f).build());
+            .setState(starting ? PlaybackStateCompat.STATE_BUFFERING : car ? PlaybackStateCompat.STATE_PAUSED : PlaybackStateCompat.STATE_NONE, 0, 0f).build());
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
@@ -183,13 +205,26 @@ public final class PlaybackService extends Service {
         startForeground(NOTIFICATION_ID, notification());
         foreground = true;
         started = true;
-        // A widget can outlive the process; without a player it goes back to opening the app.
-        if (app.closing || app.media == null) { PlayerWidget.refresh(app); finishPlayback(); return START_NOT_STICKY; }
-        stopped = false;
         String action = intent == null ? null : intent.getAction();
+        boolean wanted = "play".equals(action) || "next".equals(action) || "previous".equals(action);
+        if (app.closing || app.media == null && !wanted) { finishPlayback(); PlayerWidget.refresh(app); return START_NOT_STICKY; }
+        stopped = false;
+        if (wanted && !hasTrack()) {
+            // A widget can outlive the process: start the web player again, without opening the app.
+            if ("next".equals(action)) skipAfterStart = true;
+            startMusic();
+            if (starting) startForeground(NOTIFICATION_ID, notification());
+            return START_NOT_STICKY;
+        }
         if ("stop".equals(action)) { stopPlayback(); return START_NOT_STICKY; }
-        if ("play".equals(action)) app.media.play();
-        else if ("pause".equals(action)) { app.cancelFocusResume(); app.media.pause(); }
+        if ("play".equals(action) && !app.playing) {
+            resuming = true;
+            app.media.play();
+            // The page may have been put aside by Android since it was last used.
+            ui.removeCallbacks(resumeFallback);
+            ui.postDelayed(resumeFallback, 4_000L);
+        }
+        else if ("pause".equals(action)) { cancelCarStart(); app.cancelFocusResume(); app.media.pause(); }
         else if ("next".equals(action)) app.media.nextTrack();
         else if ("previous".equals(action)) app.media.previousTrack();
         update(app.playing && !"pause".equals(action));
@@ -199,12 +234,13 @@ public final class PlaybackService extends Service {
     // Media-session notifications are exempt from POST_NOTIFICATIONS on Android 13+.
     @android.annotation.SuppressLint({"MissingPermission", "NotificationPermission"})
     private void update(boolean acquireFocus) {
+        app.equalizer.update();
         if (app.closing) return;
         final boolean available = canResume() && (!CarMediaService.connected() || hasTrack());
         if (!available) {
             // Keep the media session addressable by a connected car even
             // before the web player has started its first song.
-            session.setActive(CarMediaService.connected());
+            session.setActive(CarMediaService.connected() || starting);
             unavailable();
             if(lastAvailable) CarMediaService.invalidate();
             lastAvailable = false;
@@ -259,7 +295,7 @@ public final class PlaybackService extends Service {
         // A browser connection without playback must not post a notification
         // or promote the bound-only private service to foreground.
         if (!started) return;
-        if (app.playing || waitingForNext) {
+        if (app.playing || waitingForNext || (starting || resuming) && foreground) {
             if (!foreground || changed) startForeground(NOTIFICATION_ID, notification());
             foreground = true;
             if (acquireFocus && app.playing) app.holdPlaybackFocus();
@@ -291,11 +327,12 @@ public final class PlaybackService extends Service {
             .setAction(action), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
     private Notification notification() {
+        boolean loading = starting && !hasTrack();
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_play).setContentTitle(app.title).setContentText(app.artist)
+            .setSmallIcon(R.drawable.ic_play).setContentTitle(loading ? "OnlyFy" : app.title).setContentText(loading ? Texts.t("Starting music…") : app.artist)
             .setCategory(Notification.CATEGORY_TRANSPORT).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openApp()).setOnlyAlertOnce(true).setShowWhen(false)
-            .setOngoing(app.playing || waitingForNext).setColor(0xff00aff0);
+            .setOngoing(app.playing || waitingForNext || starting).setColor(Theme.ONLYFY_BLUE);
         // Android 13 and later draws its own buttons for the media session.
         boolean skip = android.os.Build.VERSION.SDK_INT < 33;
         if (skip) builder.addAction(new Notification.Action.Builder(R.drawable.ic_previous, Texts.t("Previous song"), action("previous")).build());
@@ -325,6 +362,7 @@ public final class PlaybackService extends Service {
         foreground = false;
         getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);
         update(false);
+        app.releaseBackground();
         stopSelf(); // A car browser can keep the session bound, but not foreground.
     }
 
@@ -332,9 +370,10 @@ public final class PlaybackService extends Service {
     @Override public void onDestroy() {
         boolean ownsNotification = current == this;
         if (ownsNotification) current = null;
-        if (ownsNotification) cancelCarStart();
+        if (ownsNotification) { cancelCarStart(); app.releaseBackground(); }
         ui.removeCallbacksAndMessages(null);
         session.setActive(false); session.release();
+        app.equalizer.update();
         if (ownsNotification) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);

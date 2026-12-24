@@ -2,6 +2,12 @@
     <string name="widget_player">The song, with play and next</string>
     <string name="widget_large">A bigger cover, with previous, play and next</string>
     <string name="widget_cover">The cover of the song, with play</string>
-    <string name="widget_buttons">Previous, play and next</string>
+    <string name="widget_buttons">The song, with previous, play and next</string>
     <string name="widget_button">One round play button</string>
+    <string name="shortcut_play">Continue playing</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_liked">Liked Songs</string>
+    <string name="shortcut_library">Library</string>
+    <string name="shortcut_home">Spotify home</string>
+    <string name="shortcut_settings">Settings</string>
 </resources>

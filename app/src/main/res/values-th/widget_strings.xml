@@ -2,6 +2,12 @@
     <string name="widget_player">เพลง พร้อมปุ่มเล่นและถัดไป</string>
     <string name="widget_large">ปกใหญ่ขึ้น พร้อมปุ่มก่อนหน้า เล่น และถัดไป</string>
     <string name="widget_cover">ปกเพลง พร้อมปุ่มเล่น</string>
-    <string name="widget_buttons">ก่อนหน้า เล่น และถัดไป</string>
+    <string name="widget_buttons">เพลง พร้อมปุ่มก่อนหน้า เล่น และถัดไป</string>
     <string name="widget_button">ปุ่มเล่นทรงกลมหนึ่งปุ่ม</string>
+    <string name="shortcut_play">เล่นต่อ</string>
+    <string name="shortcut_search">ค้นหา</string>
+    <string name="shortcut_liked">เพลงที่ถูกใจ</string>
+    <string name="shortcut_library">คลังเพลง</string>
+    <string name="shortcut_home">หน้าแรก Spotify</string>
+    <string name="shortcut_settings">การตั้งค่า</string>
 </resources>

@@ -2,6 +2,12 @@
     <string name="widget_player">الأغنية، مع زري التشغيل والتالي</string>
     <string name="widget_large">غلاف أكبر، مع أزرار السابق والتشغيل والتالي</string>
     <string name="widget_cover">غلاف الأغنية، مع زر التشغيل</string>
-    <string name="widget_buttons">السابق والتشغيل والتالي</string>
+    <string name="widget_buttons">الأغنية، مع أزرار السابق والتشغيل والتالي</string>
     <string name="widget_button">زر تشغيل دائري واحد</string>
+    <string name="shortcut_play">متابعة التشغيل</string>
+    <string name="shortcut_search">البحث</string>
+    <string name="shortcut_liked">الأغاني المفضّلة</string>
+    <string name="shortcut_library">المكتبة</string>
+    <string name="shortcut_home">صفحة Spotify الرئيسية</string>
+    <string name="shortcut_settings">الإعدادات</string>
 </resources>

@@ -2,6 +2,12 @@
     <string name="widget_player">Sangen med afspil og næste</string>
     <string name="widget_large">Et større cover med forrige, afspil og næste</string>
     <string name="widget_cover">Sangens cover med afspil</string>
-    <string name="widget_buttons">Forrige, afspil og næste</string>
+    <string name="widget_buttons">Sangen med forrige, afspil og næste</string>
     <string name="widget_button">Én rund afspilningsknap</string>
+    <string name="shortcut_play">Fortsæt afspilning</string>
+    <string name="shortcut_search">Søg</string>
+    <string name="shortcut_liked">Sange, du har liket</string>
+    <string name="shortcut_library">Bibliotek</string>
+    <string name="shortcut_home">Spotify-forside</string>
+    <string name="shortcut_settings">Indstillinger</string>
 </resources>

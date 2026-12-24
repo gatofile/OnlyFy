@@ -2,6 +2,12 @@
     <string name="widget_player">Sangen, med spill av og neste</string>
     <string name="widget_large">Et større omslag, med forrige, spill av og neste</string>
     <string name="widget_cover">Omslaget til sangen, med spill av</string>
-    <string name="widget_buttons">Forrige, spill av og neste</string>
+    <string name="widget_buttons">Sangen, med forrige, spill av og neste</string>
     <string name="widget_button">Én rund avspillingsknapp</string>
+    <string name="shortcut_play">Fortsett avspilling</string>
+    <string name="shortcut_search">Søk</string>
+    <string name="shortcut_liked">Likte sanger</string>
+    <string name="shortcut_library">Bibliotek</string>
+    <string name="shortcut_home">Spotify-forsiden</string>
+    <string name="shortcut_settings">Innstillinger</string>
 </resources>

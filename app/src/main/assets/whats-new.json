@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.000b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T08:06:19Z",
+  "body": "Widgets\n• They start the music in the background when OnlyFy is closed, the way Android Auto does. OnlyFy itself does not open\n• The 3x1 widget has a new look, with the song, a round play button and the colors of the cover\n\nSound\n• Equalizer in More settings: bass, treble and the presets Rock, Pop, Vocal, Dance and Classical. While OnlyFy plays, it changes all sound on the phone\n\nLook\n• Black theme in More settings, full black for OLED screens\n• Accent color in More settings: pick one of eight colors instead of Spotify's green\n\nApp icon\n• Hold the OnlyFy icon for Continue playing, Search, Liked Songs and Library. Phones that show more also have Home and Settings"
+ },
+ {
   "tag_name": "v1.6.20261223.000",
   "draft": false,
   "prerelease": false,

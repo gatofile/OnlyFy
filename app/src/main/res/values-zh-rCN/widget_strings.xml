@@ -2,6 +2,12 @@
     <string name="widget_player">歌曲，带播放和下一首按钮</string>
     <string name="widget_large">更大的封面，带上一首、播放和下一首按钮</string>
     <string name="widget_cover">歌曲封面，带播放按钮</string>
-    <string name="widget_buttons">上一首、播放和下一首</string>
+    <string name="widget_buttons">歌曲，带上一首、播放和下一首按钮</string>
     <string name="widget_button">一个圆形播放按钮</string>
+    <string name="shortcut_play">继续播放</string>
+    <string name="shortcut_search">搜索</string>
+    <string name="shortcut_liked">已点赞的歌曲</string>
+    <string name="shortcut_library">音乐库</string>
+    <string name="shortcut_home">Spotify 主页</string>
+    <string name="shortcut_settings">设置</string>
 </resources>

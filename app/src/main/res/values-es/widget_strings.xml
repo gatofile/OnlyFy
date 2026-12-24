@@ -2,6 +2,12 @@
     <string name="widget_player">La canción, con reproducir y siguiente</string>
     <string name="widget_large">Portada más grande, con anterior, reproducir y siguiente</string>
     <string name="widget_cover">La portada de la canción, con reproducir</string>
-    <string name="widget_buttons">Anterior, reproducir y siguiente</string>
+    <string name="widget_buttons">La canción, con anterior, reproducir y siguiente</string>
     <string name="widget_button">Un botón redondo para reproducir</string>
+    <string name="shortcut_play">Seguir escuchando</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_liked">Canciones que te gustan</string>
+    <string name="shortcut_library">Biblioteca</string>
+    <string name="shortcut_home">Inicio de Spotify</string>
+    <string name="shortcut_settings">Ajustes</string>
 </resources>

@@ -7,7 +7,10 @@ import java.nio.charset.StandardCharsets;
 /** Offline Spotify-shaped test page. Never shipped in the release APK. */
 final class CarFixtureServer implements AutoCloseable {
     private final ServerSocket server;
-    CarFixtureServer() throws IOException {
+    CarFixtureServer() throws IOException { this(false); }
+    /** Spotify's page takes a moment before it has anything to play. */
+    CarFixtureServer(boolean slow) throws IOException {
+        String html=slow?HTML.replace("render();document.addEventListener","setTimeout(render,1500);document.addEventListener"):HTML;
         server=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"));
         Thread worker=new Thread(()->{
             int searchLoads=0;
@@ -22,7 +25,7 @@ final class CarFixtureServer implements AutoCloseable {
                     while((line=in.readLine())!=null&&!line.isEmpty()) {}
                     boolean retrySearch=request.startsWith("GET /search/Retry%20album ");
                     boolean searchReady=retrySearch&&++searchLoads>1;
-                    byte[] content=HTML.replace("SEARCH_READY",Boolean.toString(searchReady)).getBytes(StandardCharsets.UTF_8);
+                    byte[] content=html.replace("SEARCH_READY",Boolean.toString(searchReady)).getBytes(StandardCharsets.UTF_8);
                     OutputStream out=socket.getOutputStream();
                     out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: "+content.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     out.write(content); out.flush();

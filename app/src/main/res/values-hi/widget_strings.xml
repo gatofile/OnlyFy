@@ -2,6 +2,12 @@
     <string name="widget_player">गाना, चलाएँ और अगला के साथ</string>
     <string name="widget_large">बड़ा कवर, पिछला, चलाएँ और अगला के साथ</string>
     <string name="widget_cover">गाने का कवर, चलाएँ के साथ</string>
-    <string name="widget_buttons">पिछला, चलाएँ और अगला</string>
+    <string name="widget_buttons">गाना, पिछला, चलाएँ और अगला के साथ</string>
     <string name="widget_button">एक गोल चलाएँ बटन</string>
+    <string name="shortcut_play">चलाना जारी रखें</string>
+    <string name="shortcut_search">खोजें</string>
+    <string name="shortcut_liked">पसंद किए गए गाने</string>
+    <string name="shortcut_library">लाइब्रेरी</string>
+    <string name="shortcut_home">Spotify होम</string>
+    <string name="shortcut_settings">सेटिंग</string>
 </resources>

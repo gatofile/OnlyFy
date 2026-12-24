@@ -1859,6 +1859,24 @@ async function testFadeAndLanguage(browser) {
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.getByRole('button',{name:'Open Now Playing'}).waitFor();
 
+  // The app icon's shortcuts open a page or the library without loading Spotify again.
+  await page.evaluate(()=>{ window.stays = true; window.phoneMessage({openLibrary:true}); });
+  await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-library-open'));
+  await page.evaluate(()=>{ window.addEventListener('popstate',()=>{ window.moved = location.pathname; }); window.phoneMessage({openPage:'/search'}); });
+  await page.waitForFunction(()=>window.stays && window.moved === '/search' && !document.documentElement.classList.contains('onlyfy-library-open'));
+
+  // The black theme and the accent color.
+  const colors = theme=>page.evaluate(theme=>{
+    document.documentElement.classList.add('encore-dark-theme');
+    window.phoneMessage({type:'theme',...theme});
+    const style = getComputedStyle(document.documentElement);
+    return ['--background-base','--text-bright-accent','--of-accent'].map(name=>style.getPropertyValue(name).trim());
+  },theme);
+  assert.deepEqual(await colors({black:false,accent:''}),['','',''],'Spotify should keep its own colors');
+  assert.deepEqual(await colors({black:true,accent:'#a970ff'}),['#000','#a970ff','#a970ff']);
+  assert.deepEqual(await colors({black:false,accent:'red;}'}),['','',''],'The colors did not go back to normal');
+  await page.evaluate(()=>document.documentElement.classList.remove('encore-dark-theme'));
+
   // Spotify's own player is not part of the page, so one of these is not either.
   const levels = await page.evaluate(async ()=>{
     const loud = document.createElement('audio'), own = new Audio(), late = new Audio(), result = [];

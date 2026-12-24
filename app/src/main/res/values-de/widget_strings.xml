@@ -2,6 +2,12 @@
     <string name="widget_player">Der Song, mit Abspielen und Weiter</string>
     <string name="widget_large">Größeres Cover, mit Zurück, Abspielen und Weiter</string>
     <string name="widget_cover">Das Cover des Songs, mit Abspielen</string>
-    <string name="widget_buttons">Zurück, Abspielen und Weiter</string>
+    <string name="widget_buttons">Der Song, mit Zurück, Abspielen und Weiter</string>
     <string name="widget_button">Eine runde Abspieltaste</string>
+    <string name="shortcut_play">Weiterhören</string>
+    <string name="shortcut_search">Suche</string>
+    <string name="shortcut_liked">Lieblingssongs</string>
+    <string name="shortcut_library">Bibliothek</string>
+    <string name="shortcut_home">Spotify-Startseite</string>
+    <string name="shortcut_settings">Einstellungen</string>
 </resources>

@@ -2,6 +2,12 @@
     <string name="widget_player">Het nummer, met afspelen en volgende</string>
     <string name="widget_large">Een grotere hoes, met vorige, afspelen en volgende</string>
     <string name="widget_cover">De hoes van het nummer, met afspelen</string>
-    <string name="widget_buttons">Vorige, afspelen en volgende</string>
+    <string name="widget_buttons">Het nummer, met vorige, afspelen en volgende</string>
     <string name="widget_button">Eén ronde afspeelknop</string>
+    <string name="shortcut_play">Verder luisteren</string>
+    <string name="shortcut_search">Zoeken</string>
+    <string name="shortcut_liked">Gelikete nummers</string>
+    <string name="shortcut_library">Bibliotheek</string>
+    <string name="shortcut_home">Spotify-startpagina</string>
+    <string name="shortcut_settings">Instellingen</string>
 </resources>

@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest, widgetStartTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
@@ -26,6 +26,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         carEndTest = arguments != null && "true".equals(arguments.getString("carEnd"));
         phoneMediaTest = carEndTest || arguments != null && "true".equals(arguments.getString("phoneMedia"));
         carBrowseTest = arguments != null && "true".equals(arguments.getString("carBrowse"));
+        widgetStartTest = arguments != null && "true".equals(arguments.getString("widgetStart"));
         start();
     }
 
@@ -1190,6 +1191,98 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(() -> app.playing && "OnlyFy Test".equals(app.title), "Music did not go on after the sleep timer");
     }
 
+    /** While music plays: the sound changes only then, and both menus work. */
+    private void checkEqualizerAndColors(MainActivity activity, FyApp app, android.media.session.MediaController controller) {
+        check(!app.equalizer.on() && !app.equalizer.active(), "The equalizer should start off");
+        for (int preset=0; preset<EqualizerCurve.presets(); preset++) for (int tone=20; tone<20_000; tone+=20)
+            check(Math.abs(EqualizerCurve.level(preset, 0, 0, tone)) <= 6, "A preset is too strong");
+        check(EqualizerCurve.presets() == Equalizer.PRESETS.length && EqualizerCurve.level(0, 5, -4, 60) == 5 &&
+            EqualizerCurve.level(0, 5, -4, 1_000) == 0 && EqualizerCurve.level(0, 5, -4, 14_000) == -4, "Bass or treble changes the wrong tones");
+        android.app.AlertDialog[] menu = new android.app.AlertDialog[1];
+        runOnMainSync(() -> {
+            menu[0] = EqualizerMenu.show(activity, app.equalizer);
+            View window = menu[0].getWindow().getDecorView();
+            window.findViewWithTag("onlyfy-equalizer-preset-1").performClick();
+            ((android.widget.SeekBar)window.findViewWithTag("onlyfy-equalizer-bass")).setProgress(Equalizer.MOST + 4);
+        });
+        check(app.equalizer.on() && app.equalizer.active() && app.equalizer.preset() == 1 && app.equalizer.bass() == 4, "The equalizer menu did not change the sound");
+        controller.getTransportControls().pause();
+        await(() -> !app.equalizer.active(), "The equalizer stayed on without music");
+        controller.getTransportControls().play();
+        await(() -> app.playing && app.equalizer.active(), "The equalizer did not come back with the music");
+        runOnMainSync(() -> {
+            app.equalizer.setBass(0); app.equalizer.choose(0); app.equalizer.turn(false);
+            menu[0].dismiss();
+            check(!app.equalizer.active(), "The equalizer did not turn off");
+            check(Theme.choice() == 0 && !Theme.black() && Theme.pageAccent().isEmpty(), "The colors should start as Spotify's");
+            Theme.saveBlack(activity, true); Theme.saveChoice(activity, 2); activity.themeChanged();
+            check(((android.graphics.drawable.ColorDrawable)((android.view.ViewGroup)activity.findViewById(android.R.id.content)).getChildAt(0).getBackground()).getColor() == android.graphics.Color.BLACK && "#a970ff".equals(Theme.pageAccent()), "The colors did not change");
+            Theme.load(activity);
+            check(Theme.black() && Theme.choice() == 2, "The colors were not saved");
+            for (int choice=0; choice<Theme.NAMES.length; choice++) {
+                Theme.saveChoice(activity, choice);
+                check(androidx.core.graphics.ColorUtils.calculateContrast(android.graphics.Color.WHITE, Theme.button) >= 4.4, Theme.NAMES[choice] + " makes buttons hard to read");
+            }
+            Theme.saveBlack(activity, false); Theme.saveChoice(activity, 0); activity.themeChanged();
+        });
+    }
+
+    private View widget(FyApp app, int layout) {
+        View[] shown = new View[1];
+        runOnMainSync(() -> shown[0] = PlayerWidget.views(app, layout).apply(getTargetContext(), new android.widget.FrameLayout(getTargetContext())));
+        return shown[0];
+    }
+
+    private void pressWidget(FyApp app, int button) {
+        View shown = widget(app, R.layout.player_widget_buttons);
+        runOnMainSync(() -> shown.findViewById(button).performClick());
+    }
+
+    /** OnlyFy is closed: its widgets start it in the background, like Android Auto does. */
+    private void checkWidgetStart() throws Exception {
+        FyApp app = (FyApp)getTargetContext().getApplicationContext();
+        try (CarFixtureServer server = new CarFixtureServer(true)) {
+            runOnMainSync(() -> app.carFixtureOrigin = server.origin());
+            check(app.runtime == null && !app.playing, "OnlyFy was not closed");
+            for (PlayerWidget kind : PlayerWidget.KINDS) {
+                View shown = widget(app, kind.layout());
+                check("Play".contentEquals(shown.findViewById(R.id.widget_play).getContentDescription()), "A widget cannot start the music");
+                check(shown.findViewById(R.id.widget_wait).getVisibility() == View.GONE, "A widget waits for nothing");
+            }
+            pressWidget(app, R.id.widget_play);
+            await(() -> PlaybackService.starting(), "The widget did not start OnlyFy");
+            for (PlayerWidget kind : PlayerWidget.KINDS) {
+                View shown = widget(app, kind.layout());
+                check(shown.findViewById(R.id.widget_wait).getVisibility() == View.VISIBLE, "A widget does not show that the music is starting");
+                check("Stop".contentEquals(shown.findViewById(R.id.widget_play).getContentDescription()), "A start cannot be stopped");
+            }
+            await(() -> app.playing && "Car song".equals(app.title), "The widget did not start the music");
+            check(!PlaybackService.starting() && app.activity.get() == null && !app.carRequested, "The widget opened OnlyFy or acted as a car");
+            await(() -> !app.hasCarDisplay(), "The private screen stayed after the start");
+            SystemClock.sleep(1_500L);
+            check(app.playing, "The music stopped without the private screen");
+            pressWidget(app, R.id.widget_play);
+            await(() -> !app.playing, "The widget did not pause");
+            SystemClock.sleep(1_000L);
+            pressWidget(app, R.id.widget_play);
+            await(() -> app.playing, "The widget did not go on with the song");
+            pressWidget(app, R.id.widget_next);
+            await(() -> "Car next".equals(app.title), "The widget did not go to the next song");
+            check(app.activity.get() == null, "A widget button opened OnlyFy");
+            Activity phone = startActivitySync(new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            SystemClock.sleep(2_000L);
+            check(app.playing && !app.hasCarDisplay(), "Opening OnlyFy after a widget stopped the music");
+            // Icon shortcuts move within the page, so the music goes on.
+            await(() -> app.phonePageReady, "The page did not take the phone's screen");
+            for (String action : new String[]{"SEARCH", "LIKED"}) {
+                runOnMainSync(() -> phone.startActivity(new Intent("app.onlyfy." + action).setClass(phone, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)));
+                SystemClock.sleep(1_500L);
+                check(app.playing, "The shortcut " + action + " stopped the music");
+            }
+            runOnMainSync(() -> phone.finish());
+        }
+    }
+
     private static void songAt(FyApp app, double position) {
         app.duration = 30; app.position = position; app.playbackRate = 1;
         app.positionUpdatedAt = SystemClock.elapsedRealtime();
@@ -1206,7 +1299,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                 check(offered.isEmpty() || offered.contains(kind.getClass().getName() + kind.layout()), name + " is not in the phone's widget list");
                 View widget = PlayerWidget.views(app, kind.layout()).apply(activity, new android.widget.FrameLayout(activity));
                 TextView song = widget.findViewById(R.id.widget_title), artist = widget.findViewById(R.id.widget_artist);
-                check(song == null || title.contentEquals(song.getText()) && "Test artist".contentEquals(artist.getText()), name + " shows another song");
+                check(song == null || (artist == null ? (title + " · Test artist").contentEquals(song.getText()) :
+                    title.contentEquals(song.getText()) && "Test artist".contentEquals(artist.getText())), name + " shows another song");
                 View play = widget.findViewById(R.id.widget_play);
                 check(button.contentEquals(play.getContentDescription()) && play.hasOnClickListeners() && widget.hasOnClickListeners(), name + " cannot play or pause");
                 for (int id : new int[]{R.id.widget_previous, R.id.widget_next}) {
@@ -1285,6 +1379,11 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkCarTemplateModels();
                 checkCarBrowse();
                 result.putString("stream","PASS: Android Auto template models and playback action validated.\nPASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
+                finish(Activity.RESULT_OK,result);return;
+            }
+            if (widgetStartTest) {
+                checkWidgetStart();
+                result.putString("stream","PASS: a widget starts, pauses and resumes the music without opening OnlyFy.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (carMediaTest) connectCarBeforeActivity();
@@ -1471,6 +1570,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 await(() -> carHasTitle("OnlyFy Test"), "Car previous did not reach Gecko media session");
             }
             if (phoneMediaTest) {
+                checkEqualizerAndColors(activity, app, controller);
                 checkSleepTimerAndWidget(activity, app, controller);
                 checkBlockerSettings(activity, app);
             }

@@ -19,8 +19,6 @@ import android.widget.TextView;
 
 /** Shared OnlyFy card treatment; preserves Android dialog focus, scrolling and actions. */
 final class OnlyFyDialog {
-    static final int CARD = 0xff181b21, BORDER = 0xff323943, SECONDARY = 0xff20242b,
-        SECONDARY_BORDER = 0xff363e49, BLUE = 0xff007eae, BODY = 0xffc7d0d9;
     static int dp(Context context, int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
@@ -33,7 +31,7 @@ final class OnlyFyDialog {
     }
     static RippleDrawable action(Context c, boolean primary) {
         return new RippleDrawable(ColorStateList.valueOf(0x33ffffff),
-            shape(c,primary ? BLUE : SECONDARY, primary ? Color.TRANSPARENT : SECONDARY_BORDER,14),null);
+            shape(c,primary ? Theme.button : Theme.secondary, primary ? Color.TRANSPARENT : Theme.secondaryBorder,14),null);
     }
     static void button(Button button, boolean primary) {
         if (button == null) return;
@@ -54,13 +52,13 @@ final class OnlyFyDialog {
         Window window = dialog.getWindow();
         if (window == null) return;
         Context c = dialog.getContext();
-        window.setBackgroundDrawable(shape(c,CARD,BORDER,24));
+        window.setBackgroundDrawable(shape(c,Theme.card,Theme.border,24));
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         window.setDimAmount(.64f);
         int width = Math.min(c.getResources().getDisplayMetrics().widthPixels-dp(c,32),dp(c,400));
         window.setLayout(Math.max(width,dp(c,240)),WindowManager.LayoutParams.WRAP_CONTENT);
         TextView message = dialog.findViewById(android.R.id.message);
-        if (message != null) { message.setTextColor(BODY); message.setTextSize(15); message.setLineSpacing(dp(c,3),1f); }
+        if (message != null) { message.setTextColor(Theme.BODY); message.setTextSize(15); message.setLineSpacing(dp(c,3),1f); }
         button(dialog.getButton(AlertDialog.BUTTON_POSITIVE),true);
         button(dialog.getButton(AlertDialog.BUTTON_NEGATIVE),false);
         button(dialog.getButton(AlertDialog.BUTTON_NEUTRAL),false);
@@ -107,7 +105,7 @@ final class OnlyFyDialog {
                     words.setOrientation(LinearLayout.VERTICAL);
                     TextView second = new TextView(c);
                     second.setTag("onlyfy-subtitle");
-                    second.setText(subheading); second.setTextColor(BODY); second.setTextSize(14);
+                    second.setText(subheading); second.setTextColor(Theme.BODY); second.setTextSize(14);
                     words.addView(text); words.addView(second);
                     header.addView(words,new LinearLayout.LayoutParams(0,-2,1));
                 } else header.addView(text,new LinearLayout.LayoutParams(-1,-2));

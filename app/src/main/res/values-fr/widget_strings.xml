@@ -2,6 +2,12 @@
     <string name="widget_player">Le titre, avec lecture et suivant</string>
     <string name="widget_large">Une pochette plus grande, avec précédent, lecture et suivant</string>
     <string name="widget_cover">La pochette du titre, avec lecture</string>
-    <string name="widget_buttons">Précédent, lecture et suivant</string>
+    <string name="widget_buttons">Le titre, avec précédent, lecture et suivant</string>
     <string name="widget_button">Un bouton de lecture rond</string>
+    <string name="shortcut_play">Reprendre la lecture</string>
+    <string name="shortcut_search">Recherche</string>
+    <string name="shortcut_liked">Titres likés</string>
+    <string name="shortcut_library">Bibliothèque</string>
+    <string name="shortcut_home">Accueil Spotify</string>
+    <string name="shortcut_settings">Paramètres</string>
 </resources>

@@ -2,48 +2,84 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_card"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card"
+    android:clipToOutline="true">
 
     <ImageView
-        android:id="@+id/widget_back"
+        android:id="@+id/widget_cover"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_card" />
+        android:src="@drawable/widget_glow" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp">
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp">
 
-        <ImageButton
-            android:id="@+id/widget_previous"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:contentDescription="Previous song"
-            android:src="@drawable/ic_previous" />
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="OnlyFy"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp" />
 
-        <ImageButton
-            android:id="@+id/widget_play"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:background="@drawable/widget_play"
-            android:contentDescription="Play"
-            android:tint="#101318"
-            android:src="@drawable/ic_play" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="2dp"
+            android:gravity="center"
+            android:orientation="horizontal">
 
-        <ImageButton
-            android:id="@+id/widget_next"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:contentDescription="Next song"
-            android:src="@drawable/ic_next" />
+            <ImageButton
+                android:id="@+id/widget_previous"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:contentDescription="Previous song"
+                android:src="@drawable/ic_previous" />
+
+            <FrameLayout
+                android:layout_width="40dp"
+                android:layout_height="40dp">
+
+                <ImageButton
+                    android:id="@+id/widget_play"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/widget_play"
+                    android:contentDescription="Play"
+                    android:tint="#101318"
+                    android:src="@drawable/ic_play" />
+
+                <ProgressBar
+                    android:id="@+id/widget_wait"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:indeterminateTint="#101318"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/widget_next"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:contentDescription="Next song"
+                android:src="@drawable/ic_next" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

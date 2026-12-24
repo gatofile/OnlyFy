@@ -2,6 +2,12 @@
     <string name="widget_player">Skladba s tlačítky přehrát a další</string>
     <string name="widget_large">Větší obal s předchozí, přehrát a další</string>
     <string name="widget_cover">Obal skladby s tlačítkem přehrát</string>
-    <string name="widget_buttons">Předchozí, přehrát a další</string>
+    <string name="widget_buttons">Skladba s předchozí, přehrát a další</string>
     <string name="widget_button">Jedno kulaté tlačítko přehrávání</string>
+    <string name="shortcut_play">Pokračovat v přehrávání</string>
+    <string name="shortcut_search">Hledat</string>
+    <string name="shortcut_liked">Oblíbené skladby</string>
+    <string name="shortcut_library">Knihovna</string>
+    <string name="shortcut_home">Domů na Spotify</string>
+    <string name="shortcut_settings">Nastavení</string>
 </resources>

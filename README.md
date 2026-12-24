@@ -19,9 +19,12 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 - **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer**.
 - **Sleep timer** has a wheel for hours and one for minutes, up to 24 hours, and can also stop at the end of the song. It fades the music out over the last 30 seconds and remembers the last time you used. Closing OnlyFy from Recents turns it off.
 - **Swipes**: left or right on the big cover in the expanded player changes the song. Down closes the expanded player, Lyrics or Queue.
-- **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**. They take their color from the song’s cover.
+- **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**. They take their color from the song’s cover. If OnlyFy is closed, play starts the music in the background without opening the app.
 - **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
 - **Language** follows Spotify, or the one you choose in **More settings**. It applies to the phone, the car and the widgets. The notes in What’s new are in English.
+- **Equalizer** in **More settings** has bass, treble and presets. Android applies it to all sound on the phone while OnlyFy plays.
+- **Black theme** and **Accent color** in **More settings** change the look of Spotify’s page and OnlyFy’s menus.
+- **App icon shortcuts**: hold the OnlyFy icon for Continue playing, Search, Liked Songs, Library, Home and Settings. Many phones show only the first four.
 - **Animations** move the expanded player, Lyrics, Queue, menus and pop-ups. Turn them off in **More settings**.
 - **What’s new** in OnlyFy settings lists the changes in each version, also offline and for versions whose release was deleted. A **Betas** tab appears next to **Stable** when **Beta updates** is on.
 - **More settings** includes the update options, background playback and audio quality information, Spotify app conflict help, uBlock Origin settings, freeing up space, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.

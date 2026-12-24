@@ -16,7 +16,7 @@ import android.widget.TextView;
 
 /** The rows of a settings menu, in cards with an optional name above each. */
 final class SettingsList {
-    private static final int ACCENT = 0xff00aff0, ICON = 0xff6fd0f7, ICON_BACK = 0xff17303c, LINE = 0xff2c323b, MUTED = 0xffaeb9c4;
+    private static final int LINE = 0xff2c323b, MUTED = 0xffaeb9c4;
     private final Activity activity;
     private final LinearLayout content;
     private LinearLayout card;
@@ -40,7 +40,7 @@ final class SettingsList {
         if (name != null) {
             TextView label = new TextView(activity);
             label.setText(Texts.t(name));
-            label.setTextColor(ICON);
+            label.setTextColor(Theme.icon);
             label.setTextSize(13);
             label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             label.setPadding(dp(6), dp(4), dp(6), dp(6));
@@ -49,7 +49,7 @@ final class SettingsList {
         }
         card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(OnlyFyDialog.shape(activity, OnlyFyDialog.SECONDARY, Color.TRANSPARENT, 18));
+        card.setBackground(OnlyFyDialog.shape(activity, Theme.secondary, Color.TRANSPARENT, 18));
         card.setClipToOutline(true);
         LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(-1, -2);
         place.bottomMargin = dp(14);
@@ -81,7 +81,7 @@ final class SettingsList {
         toggle.setContentDescription(Texts.t(title));
         toggle.setMinHeight(dp(48));
         ColorStateList thumb = new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-            new int[]{ACCENT, 0xffb0b7c0});
+            new int[]{Theme.accent, 0xffb0b7c0});
         toggle.setThumbTintList(thumb);
         toggle.setTrackTintList(thumb.withAlpha(110));
         LinearLayout row = row(icon, title, summary, toggle, new LinearLayout.LayoutParams(-2, -2));
@@ -113,10 +113,10 @@ final class SettingsList {
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x24ffffff), null, new android.graphics.drawable.ColorDrawable(Color.WHITE)));
 
         FrameLayout badge = new FrameLayout(activity);
-        badge.setBackground(OnlyFyDialog.shape(activity, ICON_BACK, Color.TRANSPARENT, 11));
+        badge.setBackground(OnlyFyDialog.shape(activity, Theme.iconBack, Color.TRANSPARENT, 11));
         ImageView picture = new ImageView(activity);
         picture.setImageResource(icon);
-        picture.setImageTintList(ColorStateList.valueOf(ICON));
+        picture.setImageTintList(ColorStateList.valueOf(Theme.icon));
         badge.addView(picture, new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
         row.addView(badge, new LinearLayout.LayoutParams(dp(38), dp(38)));
 

@@ -20,6 +20,10 @@ public final class FyApp extends Application {
     private PlaybackController playback;
     private CarBrowserDisplay carDisplay;
     boolean carRequested, restorePhoneLayout;
+    // A widget started the music while no screen shows the app. This is not a car session.
+    boolean backgroundRequested, startFailed;
+    Equalizer equalizer;
+    private final Runnable backgroundDone = () -> { if (this.playing) releaseBackground(); };
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
     final PhoneUiBridge phoneUi = new PhoneUiBridge(this);
     final SleepTimer sleepTimer = new SleepTimer(this);
@@ -76,6 +80,8 @@ public final class FyApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
         Texts.load(this);
+        Theme.load(this);
+        equalizer = new Equalizer(this);
         // A widget left over from a process that ended must not look like it still plays.
         if (getPackageName().equals(getProcessNameOrNull())) PlayerWidget.refresh(this);
     }
@@ -126,6 +132,8 @@ public final class FyApp extends Application {
                 if (closing) return;
                 ui.removeCallbacks(transitionEnd);
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
+                startFailed = false;
+                if (backgroundRequested) { ui.removeCallbacks(backgroundDone); ui.postDelayed(backgroundDone, 10_000L); }
                 PlaybackService.playing(FyApp.this);
                 sleepTimer.playbackChanged();
                 PlayerWidget.refresh(FyApp.this);
@@ -199,6 +207,31 @@ public final class FyApp extends Application {
         carRequested = true;
         carSession.used();
         watchCarConnection();
+        showHeadless();
+    }
+
+    /** For a request to the page: the car keeps its own rules, and a widget is no car. */
+    void ensureBrowser(boolean start) {
+        if (carRequested || !(start && backgroundRequested)) ensureCarDisplay(); else showHeadless();
+    }
+
+    boolean phoneVisible() {
+        MainActivity phone = activity.get();
+        return phone != null && phone.isPhoneVisible();
+    }
+
+    /** Music goes on without a display, as it does with the phone's screen off. */
+    void releaseBackground() {
+        ui.removeCallbacks(backgroundDone);
+        if (!backgroundRequested) return;
+        backgroundRequested = false;
+        if (carRequested || carDisplay == null) return;
+        releaseCarDisplay();
+        if (session != null && session.isOpen()) session.setActive(true);
+    }
+
+    private void showHeadless() {
+        dismissedAt = 0;
         initialize();
         if(!session.isOpen())recoverCarBrowser(null);
         MainActivity phone = activity.get();
@@ -219,7 +252,7 @@ public final class FyApp extends Application {
         activateCarBrowser();
         CarBrowserDisplay attached = carDisplay;
         if (attached != null) ui.post(() -> {
-            if (carDisplay == attached && carRequested && !closing) activateCarBrowser();
+            if (carDisplay == attached && (carRequested || backgroundRequested) && !closing) activateCarBrowser();
         });
         if (phone!=null) return;
         session.setContentDelegate(new GeckoSession.ContentDelegate() {
@@ -243,17 +276,17 @@ public final class FyApp extends Application {
         carBrowse.browserClosed();
         ui.post(()->{
             long now=SystemClock.elapsedRealtime();
-            if(!closing&&carRequested&&activity.get()==null&&!session.isOpen()&&
+            if(!closing&&(carRequested||backgroundRequested)&&activity.get()==null&&!session.isOpen()&&
                 (lastHeadlessRecovery==0||now-lastHeadlessRecovery>=15_000L)){
                 lastHeadlessRecovery=now;
                 releaseCarDisplay();
-                ensureCarDisplay();
+                if (carRequested) ensureCarDisplay(); else showHeadless();
             }
         });
     }
 
     boolean recoverCarBrowser(String route) {
-        if(closing||!carRequested||playing)return false;
+        if(closing||playing||!carRequested&&(!backgroundRequested||phoneVisible()&&session.isOpen()))return false;
         if(!session.isOpen())session.open(runtime);
         if(!navigationStarted){
             if(!loading)installExtensions();
@@ -342,7 +375,7 @@ public final class FyApp extends Application {
     void carDisconnected() {
         if(carRequested)restorePhoneLayout=true;
         carRequested=false;
-        releaseCarDisplay();
+        if(!backgroundRequested)releaseCarDisplay();
         MainActivity phone=activity.get();
         if(phone!=null)phone.restorePhoneViewport();
         if (!playing && session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);

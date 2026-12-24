@@ -76,14 +76,27 @@
                     android:contentDescription="Previous song"
                     android:src="@drawable/ic_previous" />
 
-                <ImageButton
-                    android:id="@+id/widget_play"
+                <FrameLayout
                     android:layout_width="46dp"
-                    android:layout_height="46dp"
-                    android:background="@drawable/widget_play"
-                    android:contentDescription="Play"
-                    android:tint="#101318"
-                    android:src="@drawable/ic_play" />
+                    android:layout_height="46dp">
+
+                    <ImageButton
+                        android:id="@+id/widget_play"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/widget_play"
+                        android:contentDescription="Play"
+                        android:tint="#101318"
+                        android:src="@drawable/ic_play" />
+
+                    <ProgressBar
+                        android:id="@+id/widget_wait"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:indeterminateTint="#101318"
+                        android:visibility="gone" />
+                </FrameLayout>
 
                 <ImageButton
                     android:id="@+id/widget_next"
