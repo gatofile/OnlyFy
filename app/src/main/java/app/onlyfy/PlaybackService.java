@@ -294,8 +294,12 @@ public final class PlaybackService extends Service {
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, app.title)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, app.artist)
                 .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs());
-            if (app.artwork != null) metadata.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, app.artwork)
-                .putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, app.artwork);
+            if (app.artwork != null) {
+                String cover = CarArtworkProvider.playing(app.artwork).toString();
+                metadata.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, app.artwork)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, cover)
+                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, cover);
+            }
             session.setMetadata(metadata.build());
             lastTitle = app.title; lastArtist = app.artist; lastDuration = durationMs(); lastArtwork = app.artwork;
             CarMediaService.invalidate();

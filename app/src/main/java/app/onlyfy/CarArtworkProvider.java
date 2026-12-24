@@ -19,6 +19,9 @@ import java.util.concurrent.*;
 public final class CarArtworkProvider extends ContentProvider {
     private static final String AUTHORITY="app.onlyfi.carart";
     private static final int MAX_BYTES=2*1024*1024;
+    private static final long CACHE_BYTES=64L*1024*1024;
+    private static volatile android.graphics.Bitmap playing;
+    private static int playingNumber;
     private static final Map<String,String> sources=Collections.synchronizedMap(new LinkedHashMap<>());
     /** What the page itself showed, for when the large cover does not exist. */
     private static final Map<String,String> smaller=new ConcurrentHashMap<>();
@@ -43,18 +46,23 @@ public final class CarArtworkProvider extends ContentProvider {
              host.matches("(image-cdn-ak|image-cdn-fa|wrapped-images|seed-mix-image|daylist|thisis-images|blend-playlist-covers|mixed-media-images|pickasso)\\.spotifycdn\\.com")||
              host.equals("misc.scdn.co")&&uri.getPath()!=null&&uri.getPath().matches("/liked-songs/liked-songs-[0-9]+\\.png"));
     }
-    // The size is part of a cover's address: 64 pixels in a library row, 300 on a tile.
+    // The size is part of a cover's address: 64 pixels in a library row, 640 on a tile.
     private static final String[][] SIZES={
-        {"ab67616d0000","1e02","b273"},{"ab6761610000","5174","e5eb"},
-        {"ab67706c0000","da84","bebb"},{"ab67706f0000","0002","0003","0004"}};
+        {"ab67616d0000","b273"},{"ab6761610000","e5eb"},
+        {"ab67706c0000","bebb"},{"ab67706f0000","0003","0004"}};
     /** The same cover, large enough for a tile. */
     static String large(String url) {
         for(String[] size:SIZES){
             java.util.regex.Matcher cover=java.util.regex.Pattern.compile("(https://[^/]+/image/"+size[0]+")([0-9a-f]{4})([0-9a-f]+)").matcher(url);
             if(cover.matches())return Arrays.asList(size).subList(1,size.length).contains(cover.group(2))?url:cover.group(1)+size[1]+cover.group(3);
         }
-        return url.replaceFirst("^(https://mosaic\\.scdn\\.co/)60/","$1300/")
-            .replaceFirst("^(https://misc\\.scdn\\.co/liked-songs/liked-songs-)64\\.png$","$1300.png");
+        return url.replaceFirst("^(https://mosaic\\.scdn\\.co/)(60|300)/","$1640/")
+            .replaceFirst("^(https://misc\\.scdn\\.co/liked-songs/liked-songs-)(64|300)\\.png$","$1640.png");
+    }
+    /** The cover of the song that plays, for car screens that want an address and not a picture. */
+    static synchronized Uri playing(android.graphics.Bitmap cover) {
+        if(cover!=playing){playing=cover;playingNumber++;}
+        return Uri.parse("content://"+AUTHORITY+"/playing-"+playingNumber);
     }
     static Uri register(String url) { return register(url,false); }
     static Uri register(String url,boolean tile) {
@@ -105,12 +113,14 @@ public final class CarArtworkProvider extends ContentProvider {
         Context context=getContext();
         if(context==null || !"r".equals(mode) || !AUTHORITY.equals(uri.getAuthority()) ||
             uri.getPathSegments().size()!=1 || uri.getLastPathSegment()==null ||
-            !uri.getLastPathSegment().matches("[a-f0-9]{64}"))throw new FileNotFoundException();
+            !uri.getLastPathSegment().matches("[a-f0-9]{64}|playing-[0-9]{1,9}"))throw new FileNotFoundException();
         int uid=Binder.getCallingUid();
         String caller=getCallingPackage();
         if(uid!=Process.myUid() && uid!=Process.SYSTEM_UID && !trusted(context,caller,uid))
             throw new FileNotFoundException();
-        String key=uri.getLastPathSegment(),url=sources.get(key);
+        String key=uri.getLastPathSegment();
+        if(key.startsWith("playing-"))return playingCover();
+        String url=sources.get(key);
         if(url==null)throw new FileNotFoundException();
         File file=cached(context,key);
         try {
@@ -127,6 +137,19 @@ public final class CarArtworkProvider extends ContentProvider {
                     } catch(Exception ignored){}
                 },PIPES);
             } catch(RejectedExecutionException error){pipe[0].close();pipe[1].close();throw new FileNotFoundException("Artwork busy");}
+            return pipe[0];
+        } catch(IOException error){throw new FileNotFoundException("Artwork unavailable");}
+    }
+    private static ParcelFileDescriptor playingCover() throws FileNotFoundException {
+        android.graphics.Bitmap cover=playing;
+        if(cover==null)throw new FileNotFoundException();
+        try {
+            ParcelFileDescriptor[] pipe=ParcelFileDescriptor.createPipe();
+            PIPES.execute(()->{
+                try(ParcelFileDescriptor.AutoCloseOutputStream output=new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) {
+                    cover.compress(android.graphics.Bitmap.CompressFormat.JPEG,92,output);
+                } catch(Exception ignored){}
+            });
             return pipe[0];
         } catch(IOException error){throw new FileNotFoundException("Artwork unavailable");}
     }
@@ -253,8 +276,8 @@ public final class CarArtworkProvider extends ContentProvider {
         List<CachedFile> entries=new ArrayList<>(files.length);
         long bytes=0;
         for(File f:files){CachedFile entry=new CachedFile(f,f.lastModified(),f.length());entries.add(entry);bytes+=entry.length();}
-        if(bytes<=24L*1024*1024)return;
+        if(bytes<=CACHE_BYTES)return;
         entries.sort(Comparator.comparingLong(CachedFile::modified));
-        for(CachedFile entry:entries){if(bytes<=24L*1024*1024)break;if(entry.file().delete())bytes-=entry.length();}
+        for(CachedFile entry:entries){if(bytes<=CACHE_BYTES)break;if(entry.file().delete())bytes-=entry.length();}
     }
 }

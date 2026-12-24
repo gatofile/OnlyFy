@@ -14,7 +14,6 @@ import java.util.function.Function;
 /** Songs of a list by the first letter of their title, for Jump to letter. */
 final class SongLetters {
     static final String DIGITS = "123", OTHER = "#";
-    private static final String TO = "–";
     /** A shorter list is on the screen almost whole. */
     static final int FROM = 10;
 
@@ -40,16 +39,15 @@ final class SongLetters {
             .thenComparing(order::compare).thenComparing(Comparator.naturalOrder());
     }
 
-    /** The songs of one place of {@link #groups}: "A", or "A–C" with everything in between. */
-    static <T> List<T> within(List<T> songs, Function<T, String> title, String place) {
-        Comparator<String> letters = letters(Collator.getInstance());
-        String[] ends = place.split(TO, 2);
-        List<T> found = new ArrayList<>();
-        for (T song : songs) {
-            String letter = of(title.apply(song));
-            if (letters.compare(letter, ends[0]) >= 0 && letters.compare(letter, ends[ends.length - 1]) <= 0) found.add(song);
+    /** How many rows each letter may have, so that all of them fit in a list of this length. */
+    static int rowsPerLetter(Map<String, ? extends List<?>> letters, int rows) {
+        int limit = rows;
+        while (limit > 1) {
+            int most = limit;
+            if (letters.values().stream().mapToInt(songs -> Math.min(songs.size(), most)).sum() <= rows) break;
+            limit--;
         }
-        return found;
+        return limit;
     }
 
     /** Every song exactly once, in alphabetical order. With more letters than the car
@@ -68,7 +66,7 @@ final class SongLetters {
             List<String> part = names.subList(place * names.size() / room, (place + 1) * names.size() / room);
             List<T> together = new ArrayList<>();
             for (String name : part) together.addAll(single.get(name));
-            shared.put(part.size() == 1 ? part.get(0) : part.get(0) + TO + part.get(part.size() - 1), together);
+            shared.put(part.size() == 1 ? part.get(0) : part.get(0) + "–" + part.get(part.size() - 1), together);
         }
         return shared;
     }

@@ -34,9 +34,6 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     static final String LIST="onlyfy:list:", LETTERS="onlyfy:letters:", LETTER="onlyfy:letter:", SHUFFLE="onlyfy:shuffle:";
     // Some rows of the 320 that a list may have are left for its buttons.
     private static final int MAX_ROWS=300, MAX_LISTS=6, READ_AT_ONCE=100;
-    // Two rows of tiles, so that no letter has to be scrolled to. A place with more
-    // songs than this asks for the letter first.
-    private static final int LETTER_TILES=6, LETTER_SONGS=20;
     private final java.util.Map<String,SongList> songLists=new java.util.LinkedHashMap<>();
     /** Rows whose list was just read again for them. */
     private final java.util.Set<String> reread=new java.util.HashSet<>();
@@ -217,6 +214,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
                 String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
                 entries.add(CarBrowseBridge.item(id,Texts.t("More library items"),"",false));
             }
+            if("queue".equals(target))entries=grouped(entries,Texts.t("Queue"));
             deliver(parent,target,ok,entries);
         };
         if(cursor==null)app.carBrowse.request("browse",target,receive);
@@ -337,36 +335,38 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         List<MediaBrowser.MediaItem> rows=new java.util.ArrayList<>();
         List<MediaBrowser.MediaItem> songs=new java.util.ArrayList<>(list.songs.values());
         if(parent.startsWith(LETTERS)||parent.startsWith(LETTER)){
-            java.util.function.Function<MediaBrowser.MediaItem,String> title=song->String.valueOf(song.getDescription().getTitle());
-            boolean all=parent.startsWith(LETTERS);
-            int start=all?0:number(parent,LETTER);
-            String name=all?"":parent.substring((LETTER+start+":").length(),parent.indexOf(":/")),place=android.net.Uri.decode(name);
-            if(!all)songs=SongLetters.within(songs,title,place);
-            var letters=SongLetters.groups(songs,title,LETTER_TILES);
-            if(all||letters.size()>1&&songs.size()>LETTER_SONGS){
-                letters.forEach((letter,found)->rows.add(nav(LETTER+"0:"+android.net.Uri.encode(letter)+":"+target,letter,
-                    String.valueOf(found.size()),letterIcon(letter,96),false,true)));
-                return grouped(rows,all?Texts.t("Jump to letter"):place);
+            var letters=SongLetters.groups(songs,song->String.valueOf(song.getDescription().getTitle()),MAX_ROWS);
+            if(parent.startsWith(LETTERS)){
+                // Every song from A to Z, without a heading: next to such a list Android Auto
+                // has its strip, which opens all letters on one screen. No app can draw that.
+                // Letters with too many songs for one list start with a row that has them all.
+                int limit=SongLetters.rowsPerLetter(letters,MAX_ROWS);
+                letters.forEach((letter,found)->{
+                    if(found.size()>limit)rows.add(nav(LETTER+"0:"+android.net.Uri.encode(letter)+":"+target,letter,
+                        String.valueOf(found.size()),letterIcon(letter,96),false));
+                    rows.addAll(found.size()>limit?found.subList(0,limit-1):found);
+                });
+                return rows;
             }
-            List<MediaBrowser.MediaItem> sorted=new java.util.ArrayList<>();
-            letters.values().forEach(sorted::addAll);
-            addPage(rows,sorted,start,MAX_ROWS,false,from->LETTER+from+":"+name+":"+target);
-            return grouped(rows,place);
+            int start=number(parent,LETTER);
+            String name=parent.substring((LETTER+start+":").length(),parent.indexOf(":/")),letter=android.net.Uri.decode(name);
+            addPage(rows,letters.getOrDefault(letter,Collections.emptyList()),start,MAX_ROWS,false,from->LETTER+from+":"+name+":"+target);
+            return grouped(rows,letter);
         }
         int start=parent.startsWith(LIST)?number(parent,LIST):0,size=listSize();
         if(start>0&&start>=songs.size())return rows;
         if(list.playable){
-            rows.add(nav(CarBrowseBridge.PLAY+target,Texts.t("Play"),"",icon(R.drawable.ic_play),true,false));
-            rows.add(nav(SHUFFLE+target,Texts.t("Shuffle"),"",icon(R.drawable.ic_car_shuffle),true,false));
+            rows.add(nav(CarBrowseBridge.PLAY+target,Texts.t("Play"),"",icon(R.drawable.ic_play),true));
+            rows.add(nav(SHUFFLE+target,Texts.t("Shuffle"),"",icon(R.drawable.ic_car_shuffle),true));
         }
         if(list.cursor!=null||songs.size()>=SongLetters.FROM)
-            rows.add(nav(LETTERS+target,Texts.t("Jump to letter"),"",icon(R.drawable.ic_car_letters),false,false));
+            rows.add(nav(LETTERS+target,Texts.t("Jump to letter"),"",icon(R.drawable.ic_car_letters),false));
         addPage(rows,songs,start,size,list.cursor!=null,from->LIST+from+":"+target);
         return grouped(rows,Texts.t("Songs"));
     }
 
     /** Rows under a heading, like Home, where Android Auto shows no A to Z strip of its
-     * own. That strip only knows the songs of the open page. Not documented, so a try. */
+     * own. That strip only knows the songs of the open page. */
     private static List<MediaBrowser.MediaItem> grouped(List<MediaBrowser.MediaItem> rows,String heading) {
         List<MediaBrowser.MediaItem> out=new java.util.ArrayList<>();
         for(MediaBrowser.MediaItem row:rows){
@@ -384,15 +384,15 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private void addPage(List<MediaBrowser.MediaItem> rows,List<MediaBrowser.MediaItem> songs,int start,int size,boolean more,
                          java.util.function.IntFunction<String> page) {
         int end=Math.min(songs.size(),start+size);
-        if(start>0)rows.add(nav(page.apply(Math.max(0,start-size)),Texts.t("Previous songs"),"",icon(R.drawable.ic_car_previous_page),false,false));
+        if(start>0)rows.add(nav(page.apply(Math.max(0,start-size)),Texts.t("Previous songs"),"",icon(R.drawable.ic_car_previous_page),false));
         rows.addAll(songs.subList(Math.min(start,end),end));
-        if(more||end<songs.size())rows.add(nav(page.apply(end),Texts.t("Next songs"),"",icon(R.drawable.ic_car_next_page),false,false));
+        if(more||end<songs.size())rows.add(nav(page.apply(end),Texts.t("Next songs"),"",icon(R.drawable.ic_car_next_page),false));
     }
 
-    private static MediaBrowser.MediaItem nav(String id,String title,String subtitle,android.graphics.Bitmap icon,boolean playable,boolean tile) {
+    private static MediaBrowser.MediaItem nav(String id,String title,String subtitle,android.graphics.Bitmap icon,boolean playable) {
         Bundle extras=new Bundle();
-        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,tile?
-            MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM:MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
+            MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
         return new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle)
             .setIconBitmap(icon).setExtras(extras).build(),playable?MediaBrowser.MediaItem.FLAG_PLAYABLE:MediaBrowser.MediaItem.FLAG_BROWSABLE);
     }

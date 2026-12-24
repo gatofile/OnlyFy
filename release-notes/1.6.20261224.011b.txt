@@ -1,0 +1,4 @@
+Android Auto
+• Jump to letter shows every song of the playlist or album from A to Z. There the car's own letter button opens all letters on one screen, and it now knows the whole list
+• The Queue tab no longer has the A to Z strip
+• Covers of playlists, albums and artists are sharper

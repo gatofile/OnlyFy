@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.011b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T17:54:08Z",
+  "body": "Android Auto\n• Jump to letter shows every song of the playlist or album from A to Z. There the car's own letter button opens all letters on one screen, and it now knows the whole list\n• The Queue tab no longer has the A to Z strip\n• Covers of playlists, albums and artists are sharper"
+ },
+ {
   "tag_name": "v1.6.20261224.010b",
   "draft": false,
   "prerelease": true,

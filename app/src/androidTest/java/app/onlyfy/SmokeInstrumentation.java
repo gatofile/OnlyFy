@@ -972,6 +972,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                     .filter(item -> item.isPlayable() && "Queued song".contentEquals(item.getDescription().getTitle()))
                     .map(android.media.browse.MediaBrowser.MediaItem::getMediaId).distinct().count() == 2;
             }, "Expected two playable occurrences of the asynchronously rendered queue track");
+            check(queue.get().stream().allMatch(item -> item.getDescription().getExtras().getString(
+                androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, "").length() > 0), "The queue has no heading");
             var artist=subscribeCar(CarBrowseBridge.PREFIX+"/artist/testartist");
             try {
                 await(()->hasCarItem(artist.get(),CarBrowseBridge.PREFIX+"/track/artisttrack","Artist song",true),"Missing artist popular track");
@@ -1142,6 +1144,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             checkCarLists(app);
             checkCarScreens(app);
             checkCoverSizes();
+            checkPlayingCover(app);
             checkCoverPrefetch(app);
             runOnMainSync(() -> carBrowser.disconnect());
         }
@@ -1176,20 +1179,19 @@ public final class SmokeInstrumentation extends Instrumentation {
         openCarList(second.get(3).getMediaId(), top + letterSongs(0, 20) + "|>Next songs");
         // Past the 50 songs that one request brings.
         openCarList(CarMediaService.LIST + "120:" + list, top + ">Previous songs|" + letterSongs(120, 130));
-        // All letters fit on one screen. A few songs come at once, more ask for the letter.
-        var letters = openCarList(first.get(2).getMediaId(), ">A–D|>E–H|>I–M|>N–Q|>R–U|>V–Z");
-        check(letters.stream().allMatch(letter -> letter.getDescription().getIconBitmap() != null) &&
-            "20,20,25,20,20,25".equals(letters.stream().map(letter -> String.valueOf(letter.getDescription().getSubtitle()))
-                .collect(java.util.stream.Collectors.joining(","))), "A letter has no picture or a wrong number of songs");
-        openCarList(letters.get(0).getMediaId(), java.util.stream.IntStream.range(0, 130).filter(i -> i * 7 % 26 < 4)
+        // Every song from A to Z, without a heading, so that Android Auto offers all letters.
+        String heading = androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE;
+        var songs = openCarList(first.get(2).getMediaId(), java.util.stream.IntStream.range(0, 130)
             .mapToObj(i -> (char)('A' + i * 7 % 26) + " song " + (i + 1)).sorted(java.text.Collator.getInstance())
             .collect(java.util.stream.Collectors.joining("|")));
-        var single = openCarList(letters.get(2).getMediaId(), ">I|>J|>K|>L|>M");
-        var songs = openCarList(single.get(2).getMediaId(), java.util.stream.IntStream.range(0, 130).filter(i -> i * 7 % 26 == 10)
-            .mapToObj(i -> "K song " + (i + 1)).sorted(java.text.Collator.getInstance()).collect(java.util.stream.Collectors.joining("|")));
-        for (var rows : java.util.List.of(first, second, letters, single, songs))
-            check(rows.stream().allMatch(row -> row.getDescription().getExtras().getString(
-                androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, "").length() > 0), "A row has no heading");
+        check(songs.stream().noneMatch(row -> row.getDescription().getExtras().containsKey(heading)), "The A to Z list has a heading");
+        // More songs than a list may have: the letter's own row leads to all of them.
+        var batch = java.util.stream.IntStream.rangeClosed(1, 420).mapToObj(i -> "Batch song " + i).sorted(java.text.Collator.getInstance()).toList();
+        var many = openCarList(CarMediaService.LETTERS + "/playlist/batchfixture", ">B|" + String.join("|", batch.subList(0, 299)));
+        var letter = openCarList(many.get(0).getMediaId(), String.join("|", batch.subList(0, 300)) + "|>Next songs");
+        openCarList(letter.get(300).getMediaId(), ">Previous songs|" + String.join("|", batch.subList(300, 420)));
+        for (var rows : java.util.List.of(first, second, letter))
+            check(rows.stream().allMatch(row -> row.getDescription().getExtras().getString(heading, "").length() > 0), "A row has no heading");
         String chosen = songs.get(4).getDescription().getTitle().toString();
         carController.getTransportControls().playFromMediaId(songs.get(4).getMediaId(), null);
         await(() -> app.playing && carHasTitle(chosen), "A song found by its letter did not start");
@@ -1267,12 +1269,23 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
 
     // Missing covers or no network must not leave the car on its loading screen.
+    private void checkPlayingCover(FyApp app) {
+        var cover = android.graphics.Bitmap.createBitmap(384, 384, android.graphics.Bitmap.Config.ARGB_8888);
+        var uri = CarArtworkProvider.playing(cover);
+        check(uri.equals(CarArtworkProvider.playing(cover)), "The same cover got another address");
+        try (var in = app.getContentResolver().openInputStream(uri)) {
+            var read = android.graphics.BitmapFactory.decodeStream(in);
+            check(read != null && read.getWidth() == 384, "The playing cover cannot be read from its address");
+        } catch (java.io.IOException error) { throw new AssertionError(error); }
+        check(!uri.equals(CarArtworkProvider.playing(cover.copy(android.graphics.Bitmap.Config.ARGB_8888, false))), "A new cover kept the old address");
+    }
+
     private void checkCoverSizes() {
         String i = "https://i.scdn.co/image/", hash = "2c5b24ecfa39523a75c993c4", mosaic = "https://mosaic.scdn.co/",
             liked = "https://misc.scdn.co/liked-songs/liked-songs-";
-        String[][] covers = {{i + "ab67616d00004851" + hash, i + "ab67616d00001e02" + hash}, {i + "ab6761610000f178" + hash, i + "ab67616100005174" + hash},
-            {i + "ab67706c0000d72c" + hash, i + "ab67706c0000da84" + hash}, {i + "ab67706f00000001" + hash, i + "ab67706f00000002" + hash},
-            {mosaic + "60/" + hash, mosaic + "300/" + hash}, {liked + "64.png", liked + "300.png"},
+        String[][] covers = {{i + "ab67616d00004851" + hash, i + "ab67616d0000b273" + hash}, {i + "ab6761610000f178" + hash, i + "ab6761610000e5eb" + hash},
+            {i + "ab67706c0000d72c" + hash, i + "ab67706c0000bebb" + hash}, {i + "ab67706f00000001" + hash, i + "ab67706f00000003" + hash},
+            {mosaic + "60/" + hash, mosaic + "640/" + hash}, {liked + "64.png", liked + "640.png"},
             {i + "ab67616d0000b273" + hash, i + "ab67616d0000b273" + hash}, {i + "other", i + "other"}};
         for (String[] cover : covers)
             check(cover[1].equals(CarArtworkProvider.large(cover[0])), "Wrong large cover for " + cover[0] + ": " + CarArtworkProvider.large(cover[0]));
