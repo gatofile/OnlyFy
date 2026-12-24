@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest, widgetStartTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest, widgetStartTest, failedPageTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
@@ -26,6 +26,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         carEndTest = arguments != null && "true".equals(arguments.getString("carEnd"));
         phoneMediaTest = carEndTest || arguments != null && "true".equals(arguments.getString("phoneMedia"));
         carBrowseTest = arguments != null && "true".equals(arguments.getString("carBrowse"));
+        failedPageTest = arguments != null && "true".equals(arguments.getString("failedPage"));
         widgetStartTest = arguments != null && "true".equals(arguments.getString("widgetStart"));
         start();
     }
@@ -102,6 +103,12 @@ public final class SmokeInstrumentation extends Instrumentation {
         checkSettled("OnlyFy settings", () -> activity.showOnlyFySettings(true, mobile -> {}));
         checkSettled("Spotify app conflict", () -> { activity.showSpotifyConflict(); return activity.conflictDialog; });
         checkSettled("Configure links", () -> { activity.openLinkSettings(); return activity.linkSetupDialog; });
+        checkSettled("Links taken", () -> {
+            activity.showLinksTaken();
+            check("Open Spotify app settings".contentEquals(activity.linkSetupDialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText()),
+                "The links warning should lead to the Spotify app's settings");
+            return activity.linkSetupDialog;
+        });
         for (UpdatePrompt.Stage stage : UpdatePrompt.Stage.values())
             checkSettled("Update " + stage, () -> {
                 UpdatePrompt prompt = new UpdatePrompt(activity, stage, "1.3.2", "New things", null, null);
@@ -663,7 +670,21 @@ public final class SmokeInstrumentation extends Instrumentation {
             app.phonePageReady=true;
             app.session.getContentDelegate().onFirstComposite(app.session);
             check(!bar.isShown(),"The progress bar must disappear when the player opens");
+            // Spotify's error stays hidden, also over a page that was open.
+            app.playing=true;
+            app.pageFailed(true);
+            check(!bar.isShown()&&!app.pageFailed,"An error must not cover a player with music");
+            app.playing=false;
+            app.pageFailed(false);
+            check(bar.isShown()&&app.pageFailed,"Spotify's error page was left on the screen");
+            activity.checkStartup();
+            check(bar.isShown(),"The startup timer showed Spotify's error page");
+            progress.onPageStart(app.session,"https://open.spotify.com/");
+            check(!app.pageFailed,"A new page must start without the old error");
+            // The reload comes by itself.
+            app.pageFailed(false);
         });
+        await(()->!app.pageFailed,"The error page was not loaded again");
     }
 
     private void checkUpdatePrompts(Activity activity) {
@@ -1320,6 +1341,37 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> shown.findViewById(button).performClick());
     }
 
+    /** Spotify fails a few times while OnlyFy opens. Nobody has to see that or tap anything. */
+    private void checkFailedPage() throws Exception {
+        FyApp app = (FyApp)getTargetContext().getApplicationContext();
+        try (CarFixtureServer server = new CarFixtureServer()) {
+            java.util.Collections.addAll(server.failures, "text", "dialog", "text");
+            runOnMainSync(() -> {
+                app.carFixtureOrigin = server.origin();
+                app.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE).edit().putBoolean(MainActivity.LINK_SETUP_SHOWN, true).commit();
+            });
+            Activity phone = startActivitySync(new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            View bar = phone.getWindow().getDecorView().findViewWithTag("onlyfy-startup-progress");
+            boolean[] told = new boolean[1];
+            await(() -> {
+                boolean works = server.failures.isEmpty() && !app.pageFailed;
+                told[0] |= app.pageFailed;
+                if (!works) check(bar.isShown(), "Spotify's error page was shown, still to fail: " + server.failures);
+                return works && !bar.isShown();
+            }, "OnlyFy did not get past Spotify's errors: " + server.failures);
+            check(told[0], "The page did not report its errors");
+            SystemClock.sleep(3_000L);
+            check(!app.pageFailed && app.phonePageReady && !bar.isShown(), "The page that works was taken for an error");
+            // Spotify stops while it is open.
+            server.failures.add("dialog");
+            runOnMainSync(() -> app.session.reload());
+            await(server.failures::isEmpty, "The page was not loaded again");
+            await(() -> app.pageFailed && bar.isShown(), "An error after the start was not noticed");
+            await(() -> !app.pageFailed && !bar.isShown(), "OnlyFy did not recover from a later error");
+            runOnMainSync(phone::finish);
+        }
+    }
+
     /** OnlyFy is closed: its widgets start it in the background, like Android Auto does. */
     private void checkWidgetStart() throws Exception {
         FyApp app = (FyApp)getTargetContext().getApplicationContext();
@@ -1479,6 +1531,11 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkCarTemplateModels();
                 checkCarBrowse();
                 result.putString("stream","PASS: Android Auto template models and playback action validated.\nPASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
+                finish(Activity.RESULT_OK,result);return;
+            }
+            if (failedPageTest) {
+                checkFailedPage();
+                result.putString("stream","PASS: error pages of Spotify stay hidden and are loaded again.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (widgetStartTest) {

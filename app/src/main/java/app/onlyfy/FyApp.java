@@ -258,6 +258,7 @@ public final class FyApp extends Application {
         watchPageWithoutPhone();
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession session,String url) {
+                pageStarted();
                 Log.i("OnlyFyCar","Car page start host="+android.net.Uri.parse(url).getHost());
             }
             @Override public void onPageStop(GeckoSession session,boolean success) {
@@ -274,6 +275,44 @@ public final class FyApp extends Application {
             @Override public void onCrash(GeckoSession session) { recoverHeadlessBrowser(); }
             @Override public void onKill(GeckoSession session) { recoverHeadlessBrowser(); }
         });
+    }
+
+    /** Spotify answered with an error instead of its page. It stays hidden and is loaded again, less often each time. */
+    boolean pageFailed;
+    private int failedLoads;
+    private long lastFailedLoad;
+    private final Runnable failedPageRetry = this::retryFailedPage;
+    private static final long[] FAILED_PAGE_WAITS = {1_500L, 4_000L, 8_000L, 15_000L, 30_000L};
+
+    void pageFailed(boolean dialog) {
+        // Music that still plays is worth more than the page. Spotify's own message has a reload button.
+        if (closing || playing) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastFailedLoad > 5 * 60_000L) failedLoads = 0;
+        lastFailedLoad = now;
+        // Spotify may have something to say that a reload cannot solve.
+        if (dialog && failedLoads >= FAILED_PAGE_WAITS.length) return;
+        pageFailed = true;
+        phonePageReady = false;
+        Log.w("OnlyFy", "Spotify answered with an error, attempt " + (failedLoads + 1));
+        long wait = FAILED_PAGE_WAITS[Math.min(failedLoads++, FAILED_PAGE_WAITS.length - 1)];
+        ui.removeCallbacks(failedPageRetry);
+        ui.postDelayed(failedPageRetry, wait);
+        MainActivity phone = activity.get();
+        if (phone != null) phone.showStartupState();
+    }
+
+    void pageStarted() {
+        pageFailed = false;
+        ui.removeCallbacks(failedPageRetry);
+    }
+
+    private void retryFailedPage() {
+        if (closing || !pageFailed || playing || !session.isOpen()) return;
+        MainActivity phone = activity.get();
+        // A phone screen that is not in front loads the page again when it comes back.
+        if (phone != null && phone.retryFailedPage()) return;
+        if (carRequested || backgroundRequested) session.reload();
     }
 
     private void recoverHeadlessBrowser() {
@@ -299,6 +338,7 @@ public final class FyApp extends Application {
         }
         pagePainted=false;
         phonePageReady=false;
+        pageStarted();
         activateCarBrowser();
         String url=route==null||route.isEmpty()?lastSpotifyNavigation:"https://open.spotify.com"+route;
         openSpotifyLink(url==null?"https://open.spotify.com/":url);

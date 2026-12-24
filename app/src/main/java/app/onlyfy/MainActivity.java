@@ -139,7 +139,7 @@ public final class MainActivity extends Activity {
                     ui.post(() -> app.openSpotifyLink(spotifyTarget));
                     return GeckoResult.fromValue(AllowOrDeny.DENY);
                 }
-                if (allowed(request.uri)) return GeckoResult.fromValue(AllowOrDeny.ALLOW);
+                if (allowed(request.uri) || app.isCarFixture(Uri.parse(request.uri))) return GeckoResult.fromValue(AllowOrDeny.ALLOW);
                 if (request.hasUserGesture) openExternal(request.uri);
                 return GeckoResult.fromValue(AllowOrDeny.DENY);
             }
@@ -201,6 +201,7 @@ public final class MainActivity extends Activity {
                 // The browser's own empty first page says nothing about Spotify.
                 blankDocument = "about:blank".equals(url);
                 if (blankDocument) return;
+                app.pageStarted();
                 documentLoaded=false;
                 loadFailed=false;
                 app.pagePainted=false;
@@ -468,7 +469,8 @@ public final class MainActivity extends Activity {
     }
 
     void checkStartup() {
-        if (!foreground || isFinishing() || webPageVisible()) return;
+        // An error page is already waiting for its next try.
+        if (!foreground || isFinishing() || webPageVisible() || app.pageFailed) return;
         // The content script can miss a web layout variant or be late. A page
         // that can be seen, or that already plays, must not stay hidden.
         if (app.navigationStarted && viewComposited && app.error==null && !loadFailed && (app.pagePainted || app.playing)) {
@@ -515,7 +517,15 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** False while OnlyFy is not in front. */
+    boolean retryFailedPage() {
+        if (!foreground || isFinishing()) return false;
+        reloadBrowser();
+        return true;
+    }
+
     private void reloadBrowser() {
+        app.pageStarted();
         startupSlow = false;
         startupPageProgress=-1;
         documentLoaded=false;
@@ -607,7 +617,7 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        boolean retry=app.error!=null&&!app.loading || startupSlow&&app.navigationStarted&&!app.playing;
+        boolean retry=app.error!=null&&!app.loading || (startupSlow||app.pageFailed)&&app.navigationStarted&&!app.playing;
         startup.setClickable(retry);
         startup.setFocusable(retry);
         boolean finishingPage=documentLoaded||startupPageProgress>=100;
@@ -615,7 +625,7 @@ public final class MainActivity extends Activity {
         startupProgress.setIndeterminate(waiting&&(startupPageProgress<0||finishingPage));
         if(!startupProgress.isIndeterminate())
             startupProgress.setProgress(Math.max(0,startupPageProgress));
-        String status=Texts.t(app.error!=null?app.error:startupSlow?"Spotify is taking longer to load.":
+        String status=Texts.t(app.error!=null?app.error:app.pageFailed?"Spotify isn’t responding. Trying again…":startupSlow?"Spotify is taking longer to load.":
             !app.navigationStarted?"Starting OnlyFy…":finishingPage?"Getting the player ready…":"Loading Spotify…");
         if(retry)status += "\n" + Texts.t("Tap to retry");
         if(!android.text.TextUtils.equals(startupStatus.getText(),status))startupStatus.setText(status);
@@ -629,7 +639,7 @@ public final class MainActivity extends Activity {
             app.installExtensions();
             showStartupState();
             watchStartup(LOAD_WAIT_MS);
-        } else if(startupSlow&&app.navigationStarted&&!app.playing) {
+        } else if((startupSlow||app.pageFailed)&&app.navigationStarted&&!app.playing) {
             reloadBrowser();
         }
     }
@@ -1199,8 +1209,35 @@ public final class MainActivity extends Activity {
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
 
+    /** Android gives the links to the Spotify app and then does not let another app be chosen for them. */
+    private boolean spotifyAppTakesLinks() {
+        if (!spotifyInstalled() || spotifyLinksEnabled()) return false;
+        Intent link = new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/track/0")).addCategory(Intent.CATEGORY_BROWSABLE);
+        PackageManager manager = getPackageManager();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            var opens = manager.resolveActivity(link, PackageManager.MATCH_DEFAULT_ONLY);
+            return opens != null && "com.spotify.music".equals(opens.activityInfo.packageName);
+        }
+        // Only apps that Android lets open the link are in this list.
+        for (var opens : manager.queryIntentActivities(link, PackageManager.MATCH_DEFAULT_ONLY))
+            if ("com.spotify.music".equals(opens.activityInfo.packageName)) return true;
+        return false;
+    }
+
+    void showLinksTaken() {
+        linkSetupDialog = new OnlyFyDialog.Builder(this).setTitle("Links open in the Spotify app")
+            .setMessage("The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.")
+            .setPositiveButton("Open Spotify app settings", leaves(this::openSpotifyAppSettings))
+            .setNegativeButton("Close", null).create();
+        linkSetupDialog.show();
+    }
+
     void openLinkSettings() {
         if (linkSetupDialog != null && linkSetupDialog.isShowing()) return;
+        if (spotifyAppTakesLinks()) {
+            showLinksTaken();
+            return;
+        }
         linkSetupDialog = new OnlyFyDialog.Builder(this).setTitle("Open Spotify links in OnlyFy")
             .setMessage("Open shared songs, albums and playlists directly in OnlyFy instead of your browser.\n\nIn the next screen, turn on Open supported links and select the Spotify links. If the official Spotify app still opens them, disable its supported links first.")
             .setPositiveButton("Activate links", leaves(this::launchLinkSettings))
@@ -1370,7 +1407,7 @@ public final class MainActivity extends Activity {
         startupRetried=false;
         missedWebProbes=0;
         app.session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
-        if (!app.session.isOpen() && app.navigationStarted) reloadBrowser();
+        if ((!app.session.isOpen() || app.pageFailed && !app.playing) && app.navigationStarted) reloadBrowser();
         activatePhoneBrowser();
         view.post(() -> {
             activatePhoneBrowser();

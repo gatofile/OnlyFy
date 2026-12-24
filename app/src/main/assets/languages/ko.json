@@ -267,6 +267,9 @@
   "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "레이아웃, 색상, 언어, 이퀄라이저, Android Auto 등 OnlyFy의 모든 설정이 설치했을 때의 상태로 돌아갑니다. Spotify 로그인은 유지되며 uBlock Origin의 자체 설정도 그대로입니다.",
   "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "베타 업데이트는 켜진 상태로 유지됩니다. 일반 버전으로 돌아가려면 OnlyFy를 제거하고 안정 버전을 설치하세요.",
   "Restore": "복원",
-  "All settings are back to their defaults": "모든 설정이 기본값으로 돌아갔습니다"
+  "All settings are back to their defaults": "모든 설정이 기본값으로 돌아갔습니다",
+  "Spotify isn’t responding. Trying again…": "Spotify가 응답하지 않습니다. 다시 시도하는 중…",
+  "Links open in the Spotify app": "링크가 Spotify 앱에서 열립니다",
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "공식 Spotify 앱이 설치되어 있고 Android가 모든 Spotify 링크를 그 앱에 넘기기 때문에 OnlyFy를 선택할 수 없습니다.\n\nSpotify 앱을 제거하거나 그 앱의 설정을 열어 지원되는 링크 열기를 끄세요. 그런 다음 링크 설정을 다시 누르세요."
  }
 }

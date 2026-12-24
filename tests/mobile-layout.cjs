@@ -2751,8 +2751,52 @@ async function testLibraryMenus(browser) {
   }
 }
 
+// Spotify's servers can answer with a bare text, and Spotify can stop with only an error dialog. The app loads both again.
+async function testFailedPages(browser) {
+  const error='<div role="dialog" aria-modal="true"><div><h1>Algo correu mal</h1><p>Tenta recarregar a página.</p><div><button type="button">Recarregar</button></div></div></div>';
+  const app='<div id="global-nav-bar"><button data-testid="home-button">H</button></div><div id="main-view"><main><h1>Home</h1><a href="/playlist/a">Mix</a></main></div>';
+  const script='<script>window.spotify=1</script>';
+  const cases=[
+    ['the server\'s text',{status:504,contentType:'text/plain',body:'upstream request timeout'},'answer'],
+    ['a server error page',{status:502,contentType:'text/html',body:'<html><body><h1>502 Bad Gateway</h1></body></html>'},'answer'],
+    ['Spotify\'s error dialog',{contentType:'text/html',body:script+'<div id="main"></div>'+error},'dialog'],
+    ['the player',{contentType:'text/html',body:script+app},null],
+    ['a dialog over the player',{contentType:'text/html',body:script+app+error},null],
+    ['a page that still loads',{contentType:'text/html',body:script+'<div id="main"></div>'},null],
+    ['a cookie choice',{contentType:'text/html',body:script+'<div role="dialog"><h1>Cookies</h1><p>Choose</p><button>Yes</button><button>No</button></div>'},null]
+  ];
+  for (const port of [true,false]) for (const [name,answer,expected] of cases) {
+    const page=await browser.newPage({viewport:{width:360,height:640}});
+    await page.route('https://open.spotify.com/**',route=>route.fulfill(answer));
+    await page.goto('https://open.spotify.com/');
+    await page.evaluate(port=>{
+      window.told=[];
+      const none={addListener(){}};
+      window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async()=>{}}},runtime:{
+        connectNative:()=>{ if(!port) throw Error('none'); return {onMessage:none,onDisconnect:none,postMessage:m=>window.told.push(m)}; },
+        sendMessage:async m=>{window.told.push(m);}}};
+      window.prompt=()=>null;
+    },port);
+    await page.evaluate(require('node:fs').readFileSync(dir+'spotify-labels.js','utf8'));
+    await page.evaluate(require('node:fs').readFileSync(dir+'mobile-layout.js','utf8'));
+    await page.waitForTimeout(700);
+    const told=await page.evaluate(()=>window.told);
+    const failed=told.map(m=>m.pageFailed||m.onlyfyPhoneFailed).filter(Boolean);
+    assert.deepEqual(failed,expected?[expected]:[],`${name}, port ${port}: ${JSON.stringify(told)}`);
+    if (expected) assert.ok(!told.some(m=>m.pageReady||m.onlyfyPhoneReady),name+' counted as ready');
+    if (name==='the player') {
+      assert.ok(told.some(m=>m.pageReady||m.onlyfyPhoneReady),'The player did not report that it is ready');
+      // It can also stop later.
+      await page.evaluate(html=>{document.body.innerHTML=html;},error);
+      await page.waitForFunction(()=>(window.told.at(-1).pageFailed||window.told.at(-1).onlyfyPhoneFailed)==='dialog');
+    }
+    await page.close();
+  }
+  console.log('PASS: error pages of Spotify are told to the app once; the player, its dialogs and a loading page are not.');
+}
+
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
+  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testFailedPages(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
 })();

@@ -267,6 +267,9 @@
   "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Az OnlyFy minden beállítása olyan lesz, mint a telepítéskor, például az elrendezés, a színek, a nyelv, a hangszínszabályzó és az Android Auto. Bejelentkezve maradsz a Spotifyba, és az uBlock Origin megtartja a saját beállításait.",
   "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "A bétafrissítések bekapcsolva maradnak. Ha vissza szeretnél térni a normál verzióhoz, távolítsd el az OnlyFyt, és telepíts egy stabil kiadást.",
   "Restore": "Visszaállítás",
-  "All settings are back to their defaults": "Minden beállítás visszaállt az alapértelmezettre"
+  "All settings are back to their defaults": "Minden beállítás visszaállt az alapértelmezettre",
+  "Spotify isn’t responding. Trying again…": "A Spotify nem válaszol. Újrapróbálás…",
+  "Links open in the Spotify app": "A linkek a Spotify appban nyílnak meg",
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "A hivatalos Spotify app telepítve van, és az Android minden Spotify-linket neki ad, ezért nem választhatod hozzájuk az OnlyFy appot.\n\nTávolítsd el a Spotify appot, vagy nyisd meg a beállításait, és kapcsold ki a Támogatott linkek megnyitása lehetőséget. Ezután koppints újra a Linkek beállítása gombra."
  }
 }

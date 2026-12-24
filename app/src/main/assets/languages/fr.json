@@ -267,6 +267,9 @@
   "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Tous les réglages d’OnlyFy redeviennent comme à l’installation, par exemple la mise en page, les couleurs, la langue, l’égaliseur et Android Auto. Vous restez connecté à Spotify, et uBlock Origin garde ses propres réglages.",
   "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "Les mises à jour bêta resteront activées. Pour revenir à la version normale, désinstallez OnlyFy et installez une version stable.",
   "Restore": "Restaurer",
-  "All settings are back to their defaults": "Tous les réglages sont revenus à leurs valeurs par défaut"
+  "All settings are back to their defaults": "Tous les réglages sont revenus à leurs valeurs par défaut",
+  "Spotify isn’t responding. Trying again…": "Spotify ne répond pas. Nouvel essai…",
+  "Links open in the Spotify app": "Les liens s’ouvrent dans l’appli Spotify",
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "L’appli officielle Spotify est installée et Android lui confie tous les liens Spotify : vous ne pouvez donc pas choisir OnlyFy pour les ouvrir.\n\nDésinstallez l’appli Spotify, ou ouvrez ses réglages et désactivez Ouvrir les liens compatibles. Touchez ensuite à nouveau Configurer les liens."
  }
 }

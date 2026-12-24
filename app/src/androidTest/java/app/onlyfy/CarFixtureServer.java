@@ -7,6 +7,8 @@ import java.nio.charset.StandardCharsets;
 /** Offline Spotify-shaped test page. Never shipped in the release APK. */
 final class CarFixtureServer implements AutoCloseable {
     private final ServerSocket server;
+    /** Pages that fail before the server works: "text" as from Spotify's servers, "dialog" as from Spotify itself. */
+    final java.util.Queue<String> failures=new java.util.concurrent.ConcurrentLinkedQueue<>();
     CarFixtureServer() throws IOException { this(false); }
     /** Like Spotify after a cold start: the page comes first, then its Play button works, and only later its player. */
     CarFixtureServer(boolean slow) throws IOException {
@@ -31,7 +33,11 @@ final class CarFixtureServer implements AutoCloseable {
                     boolean searchReady=retrySearch&&++searchLoads>1;
                     byte[] content=html.replace("SEARCH_READY",Boolean.toString(searchReady)).getBytes(StandardCharsets.UTF_8);
                     OutputStream out=socket.getOutputStream();
-                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: "+content.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    String failure=request.startsWith("GET /favicon")?null:failures.poll();
+                    if("text".equals(failure)) content="upstream request timeout".getBytes(StandardCharsets.UTF_8);
+                    if("dialog".equals(failure)) content=("<!doctype html><script>window.spotify=1</script><div id=\"main\"></div><div role=\"dialog\" aria-modal=\"true\"><h1>Something went wrong</h1>"+
+                        "<p>Try reloading the page.</p><button onclick=\"location.reload()\">Reload page</button></div>").getBytes(StandardCharsets.UTF_8);
+                    out.write(("HTTP/1.1 "+("text".equals(failure)?"504 Gateway Timeout\r\nContent-Type: text/plain":"200 OK\r\nContent-Type: text/html; charset=utf-8")+"\r\nCache-Control: no-store\r\nContent-Length: "+content.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     out.write(content); out.flush();
                 } catch(IOException ignored) {}
             }

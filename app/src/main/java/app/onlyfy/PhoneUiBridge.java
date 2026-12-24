@@ -89,6 +89,10 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
                 }
                 return;
             }
+            if (state.has("pageFailed")) {
+                app.pageFailed("dialog".equals(state.optString("pageFailed")));
+                return;
+            }
             menuOpen = state.optBoolean("menuOpen");
             if (state.optBoolean("pageReady")) markPageReady();
         }
@@ -99,7 +103,9 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
             Uri origin=Uri.parse(((JSONObject)message).optString("source"));
             if (("https".equals(origin.getScheme()) && "open.spotify.com".equals(origin.getHost()))
                 || app.isCarFixture(origin)) {
-                if (((JSONObject)message).optBoolean("playbackStalled")) offerPlaybackRecovery();
+                JSONObject state = (JSONObject)message;
+                if (state.has("pageFailed")) app.pageFailed("dialog".equals(state.optString("pageFailed")));
+                else if (state.optBoolean("playbackStalled")) offerPlaybackRecovery();
                 else markPageReady();
             }
         }

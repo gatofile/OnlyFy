@@ -267,6 +267,9 @@
   "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "כל ההגדרות של OnlyFy יחזרו למצב שבו היו בהתקנה, כמו הפריסה, הצבעים, השפה, האקולייזר ו-Android Auto. החיבור ל-Spotify יישמר, ו-uBlock Origin שומר על ההגדרות שלו.",
   "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "עדכוני הבטא יישארו פעילים. כדי לחזור לגרסה הרגילה, יש להסיר את OnlyFy ולהתקין גרסה יציבה.",
   "Restore": "שחזור",
-  "All settings are back to their defaults": "כל ההגדרות חזרו לברירת המחדל"
+  "All settings are back to their defaults": "כל ההגדרות חזרו לברירת המחדל",
+  "Spotify isn’t responding. Trying again…": "Spotify לא מגיב. מתבצע ניסיון נוסף…",
+  "Links open in the Spotify app": "הקישורים נפתחים באפליקציית Spotify",
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "אפליקציית Spotify הרשמית מותקנת ו-Android מעביר אליה את כל קישורי Spotify, ולכן אי אפשר לבחור עבורם ב-OnlyFy.\n\nמסירים את אפליקציית Spotify, או פותחים את ההגדרות שלה ומכבים את ״פתיחת קישורים נתמכים״. אחר כך מקישים שוב על ״הגדרת קישורים״."
  }
 }

@@ -1,0 +1,5 @@
+Starting OnlyFy
+• When Spotify's servers don't answer, you no longer get a black page with "upstream request timeout" or "Something went wrong". OnlyFy says that Spotify isn't responding and loads it again by itself
+
+Links
+• Configure links now tells you when the official Spotify app is taking the links, and how to change that, instead of opening a page where OnlyFy can't be chosen

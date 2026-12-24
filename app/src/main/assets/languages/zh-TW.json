@@ -267,6 +267,9 @@
   "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "OnlyFy 的所有設定都會恢復為安裝時的狀態，例如版面配置、顏色、語言、等化器和 Android Auto。你仍會保持登入 Spotify，uBlock Origin 也會保留自己的設定。",
   "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "測試版更新會保持開啟。若要回到一般版本，請解除安裝 OnlyFy 並安裝穩定版。",
   "Restore": "還原",
-  "All settings are back to their defaults": "所有設定已還原為預設值"
+  "All settings are back to their defaults": "所有設定已還原為預設值",
+  "Spotify isn’t responding. Trying again…": "Spotify 沒有回應。正在重試…",
+  "Links open in the Spotify app": "連結會在 Spotify 應用程式中開啟",
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "已安裝官方 Spotify 應用程式，Android 會把所有 Spotify 連結交給它，因此無法選擇用 OnlyFy 開啟。\n\n請解除安裝 Spotify 應用程式，或開啟它的設定並關閉「開啟支援的連結」。然後再次點選「設定連結」。"
  }
 }

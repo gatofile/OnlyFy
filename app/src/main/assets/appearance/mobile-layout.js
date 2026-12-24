@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261224.004b";
+  const APP_VERSION = "1.6.20261224.005b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2761,6 +2761,19 @@
     }
   }
 
+  /** Spotify's servers sometimes answer with a bare error text, and Spotify itself can stop with nothing but
+      "Something went wrong". Both need a reload, which the app does. */
+  function failedPage() {
+    if (document.readyState !== "complete" || !document.body) return null;
+    const status = performance.getEntriesByType?.("navigation")[0]?.responseStatus || 0;
+    if (!document.querySelector("script") && (document.contentType === "text/plain" || status >= 500)) return "answer";
+    if (document.querySelector('#main-view,#global-nav-bar,main,[data-testid="login-button"],input,' + PLAYER)) return null;
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(visible);
+    const dialog = dialogs.length === 1 && dialogs[0];
+    return dialog && dialog.querySelectorAll("h1").length === 1 && dialog.querySelectorAll("p").length === 1 &&
+      dialog.querySelectorAll("button,a").length === 1 && dialog.querySelector("button") ? "dialog" : null;
+  }
+
   function startupPageReady() {
     if (startupSettled) return true;
     const main = document.querySelector('#main-view main,#main-view [role="main"],#main-view,[data-testid="main-view"],main');
@@ -2795,6 +2808,19 @@
   }
 
   function syncPhoneMenuState() {
+    const failed = failedPage();
+    if (failed) {
+      if (reportedPhoneState === "failed") return;
+      reportedPhoneState = "failed";
+      try {
+        if (phonePort) phonePort.postMessage({pageFailed:failed});
+        else browser.runtime.sendMessage({onlyfyPhoneFailed:failed}).catch(()=>{
+          if (reportedPhoneState === "failed") reportedPhoneState = null;
+          if (!document.hidden) setTimeout(scheduleScan,1000);
+        });
+      } catch (_) { reportedPhoneState = null; }
+      return;
+    }
     const pageReady = startupPageReady();
     if (!phonePort) {
       if (pageReady && reportedPhoneState !== "ready-via-background" && browser.runtime?.sendMessage) {

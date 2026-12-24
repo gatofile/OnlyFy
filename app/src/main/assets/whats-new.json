@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.005b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T11:47:56Z",
+  "body": "Starting OnlyFy\n• When Spotify's servers don't answer, you no longer get a black page with \"upstream request timeout\" or \"Something went wrong\". OnlyFy says that Spotify isn't responding and loads it again by itself\n\nLinks\n• Configure links now tells you when the official Spotify app is taking the links, and how to change that, instead of opening a page where OnlyFy can't be chosen"
+ },
+ {
   "tag_name": "v1.6.20261224.004b",
   "draft": false,
   "prerelease": true,

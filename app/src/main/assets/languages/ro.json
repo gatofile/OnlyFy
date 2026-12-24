@@ -267,6 +267,9 @@
   "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Toate setările OnlyFy revin la cum erau la instalare, precum aspectul, culorile, limba, egalizatorul și Android Auto. Rămâi conectat la Spotify, iar uBlock Origin își păstrează propriile setări.",
   "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "Actualizările beta vor rămâne activate. Pentru a reveni la versiunea normală, dezinstalează OnlyFy și instalează o versiune stabilă.",
   "Restore": "Restabilește",
-  "All settings are back to their defaults": "Toate setările au revenit la valorile implicite"
+  "All settings are back to their defaults": "Toate setările au revenit la valorile implicite",
+  "Spotify isn’t responding. Trying again…": "Spotify nu răspunde. Se încearcă din nou…",
+  "Links open in the Spotify app": "Linkurile se deschid în aplicația Spotify",
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplicația oficială Spotify este instalată și Android îi dă toate linkurile Spotify, așa că nu poți alege OnlyFy pentru ele.\n\nDezinstalează aplicația Spotify sau deschide-i setările și dezactivează Deschide linkurile acceptate. Apoi atinge din nou Configurează linkurile."
  }
 }

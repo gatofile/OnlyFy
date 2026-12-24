@@ -267,6 +267,9 @@
   "All settings of OnlyFy go back to how they were when it was installed, such as the layout, colors, language, equalizer and Android Auto. You stay signed in to Spotify, and uBlock Origin keeps its own settings.": "Babalik ang lahat ng setting ng OnlyFy sa dati noong ini-install ito, gaya ng layout, mga kulay, wika, equalizer at Android Auto. Mananatili kang naka-sign in sa Spotify, at pananatilihin ng uBlock Origin ang sarili nitong mga setting.",
   "Beta updates will stay on. To go back to the normal version, uninstall OnlyFy and install a stable release.": "Mananatiling naka-on ang mga beta update. Para bumalik sa normal na bersyon, i-uninstall ang OnlyFy at mag-install ng stable na release.",
   "Restore": "Ibalik",
-  "All settings are back to their defaults": "Nasa default na ulit ang lahat ng setting"
+  "All settings are back to their defaults": "Nasa default na ulit ang lahat ng setting",
+  "Spotify isn’t responding. Trying again…": "Hindi sumasagot ang Spotify. Sinusubukan ulit…",
+  "Links open in the Spotify app": "Sa Spotify app nagbubukas ang mga link",
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Naka-install ang opisyal na Spotify app at ibinibigay rito ng Android ang lahat ng link ng Spotify, kaya hindi mo mapipili ang OnlyFy para sa mga ito.\n\nI-uninstall ang Spotify app, o buksan ang mga setting nito at i-off ang Buksan ang mga sinusuportahang link. Pagkatapos, i-tap ulit ang I-set up ang mga link."
  }
 }
