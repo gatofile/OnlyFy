@@ -12,8 +12,8 @@ android {
         applicationId 'app.onlyfi'
         minSdk 26
         targetSdk 35
-        versionCode 181
-        versionName '1.6.20261224.013b'
+        versionCode 182
+        versionName '1.6.20261224.014b'
         if (project.findProperty('onlyfyAbi') == 'arm64-v8a') { ndk { abiFilters 'arm64-v8a' } }
         // The same as GeckoView has.
         externalNativeBuild { ndkBuild { abiFilters(*(project.findProperty('onlyfyAbi') == 'arm64-v8a' ? ['arm64-v8a'] : ['arm64-v8a', 'armeabi-v7a', 'x86_64'])) } }

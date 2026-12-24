@@ -212,6 +212,17 @@ const {chromium}=require("playwright-core");
  },250));
  const reopenedQueue=await req("browse","queue");
  assert.deepEqual(reopenedQueue.items.map(x=>x.title),["Fresh queue after opening"]);
+ // The button says that the queue is open, but it is not.
+ await page.evaluate(()=>{
+   const button=document.querySelector('[data-testid="control-button-queue"]'),panel=document.querySelector("#actual-queue"),before=button.onclick;
+   panel.remove();button.setAttribute("aria-pressed","true");
+   button.onclick=()=>{
+     const open=button.getAttribute("aria-pressed")!=="true";
+     button.setAttribute("aria-pressed",String(open));
+     if(open){document.body.append(panel);button.onclick=before;button.removeAttribute("aria-pressed");}
+   };
+ });
+ assert.deepEqual((await req("browse","queue")).items.map(x=>x.title),["Fresh queue after opening"]);
  await page.evaluate(()=>document.querySelector('[data-testid="queue-track-title"]').textContent="Next song");
  const changed=await req("browse","queue");
  assert.deepEqual(changed.items.map(x=>x.title),["Next song"]);

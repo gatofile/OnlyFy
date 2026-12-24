@@ -30,14 +30,25 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private FyApp app;
     private boolean bound;
     private static final String RETRY="onlyfy:retry:";
-    private static final long RESPONSE_BUDGET_MS=7_000L, LIST_AGE_MS=120_000L;
+    private static final long LIST_AGE_MS=120_000L;
+    /** Android Auto shows its loading circle until a page is answered. Without internet that must end. */
+    private static final long RESPONSE_BUDGET_MS=75_000L;
+    private static final int MAX_TRIES=3;
+    private static final String QUEUE=CarBrowseBridge.SECTION+"queue";
     static final String LIST="onlyfy:list:", SHUFFLE="onlyfy:shuffle:";
     // Some rows of the 320 that a list may have are left for its buttons.
     private static final int MAX_ROWS=300, MAX_LISTS=6, READ_AT_ONCE=100;
     private final java.util.Map<String,SongList> songLists=new java.util.LinkedHashMap<>();
     /** Rows whose list was just read again for them. */
     private final java.util.Set<String> reread=new java.util.HashSet<>();
-    private String openList="";
+    private String openList="", openPage="";
+    /** Lists left before all their songs were read. */
+    private final java.util.Set<String> paused=new java.util.LinkedHashSet<>();
+    /** The queue as it was shown last, and the song that played then. */
+    private List<MediaBrowser.MediaItem> queueRows=Collections.emptyList();
+    private String queueTitle="";
+    private boolean queueRefresh;
+    private final Runnable queueChanged=this::refreshQueue;
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final java.util.Map<String,java.util.List<BrowseReply>> waitingReplies=new java.util.HashMap<>();
     private final class BrowseReply {
@@ -53,6 +64,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private final java.util.Set<String> requested=new java.util.HashSet<>();
     private final java.util.Set<String> failed=new java.util.HashSet<>();
     private final java.util.Set<String> coldRetried=new java.util.HashSet<>();
+    private final java.util.Map<String,Integer> tries=new java.util.HashMap<>();
     private final java.util.Set<String> awaitingLateReply=new java.util.HashSet<>();
     private final java.util.Map<String,java.util.List<MediaBrowser.MediaItem>> lateReplies=new java.util.HashMap<>();
     private final ServiceConnection connection = new ServiceConnection() {
@@ -126,6 +138,9 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             result.sendResult(null); return;
         }
         if(CarBrowseBridge.isSongList(target))openList=actual;
+        openPage=actual;
+        // Every visit gets all its tries again.
+        if(!loading.contains(actual)){tries.remove(actual);coldRetried.remove(actual);}
         requested.add(actual);
         if(parentId.startsWith(RETRY))requested.add(parentId);
         List<MediaBrowser.MediaItem> late=lateReplies.remove(parentId);
@@ -133,19 +148,35 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             result.sendResult(compat(late));
             return;
         }
+        awaitingLateReply.remove(parentId);
         result.detach();
         BrowseReply reply=new BrowseReply(parentId,result);
         waitingReplies.computeIfAbsent(actual,key->new java.util.ArrayList<>()).add(reply);
         handler.postDelayed(reply.timeout,RESPONSE_BUDGET_MS);
         fetch(actual,target);
+        // The page on the screen goes before the ones that were left.
+        app.carBrowse.prefer(target);
     }
 
     private List<MediaBrowser.MediaItem> displayRows(String parent,List<MediaBrowser.MediaItem> items) {
         if(!items.isEmpty())return items.subList(0,Math.min(items.size(),320));
-        String title=Texts.t(loading.contains(parent)?"Still loading — refresh":
-            failed.contains(parent)?"Tap to retry":"No music found — refresh");
-        return Collections.singletonList(CarBrowseBridge.item(RETRY+parent,title,
-            failed.contains(parent)?Texts.t("Check connection or sign in on phone"):"",false));
+        boolean retry=failed.contains(parent)||loading.contains(parent);
+        // Playable, because Android Auto opens a new page for every other row.
+        return Collections.singletonList(CarBrowseBridge.item(RETRY+parent,Texts.t(retry?"Tap to retry":"No music found — refresh"),
+            retry?Texts.t("Check connection or sign in on phone"):"",true));
+    }
+
+    /** The row of a page that could not be read: reads that same page again. */
+    static boolean retry(String mediaId) {
+        if(mediaId==null||!mediaId.startsWith(RETRY))return false;
+        CarMediaService service=instance;
+        if(service!=null)service.handler.post(()->{
+            if(instance!=service)return;
+            String parent=actualParent(mediaId);
+            service.lateReplies.remove(parent);
+            service.notifyChildrenChanged(parent);
+        });
+        return true;
     }
 
     static String browseTarget(String parent) {
@@ -176,7 +207,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if(reply.sent)return;
         String actual=actualParent(reply.parent);
         awaitingLateReply.add(reply.parent);
-        finishReply(reply,displayRows(actual,Collections.emptyList()));
+        finishReply(reply,displayRows(actual,QUEUE.equals(actual)&&queueRefresh?queueRows:Collections.emptyList()));
     }
 
     private void finishReply(BrowseReply reply,List<MediaBrowser.MediaItem> items) {
@@ -214,6 +245,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
                 String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
                 entries.add(CarBrowseBridge.item(id,Texts.t("More library items"),"",false));
             }
+            if(QUEUE.equals(parent)&&ok){queueRows=entries;queueTitle=app.title;}
             deliver(parent,target,ok,entries);
         };
         if(cursor==null)app.carBrowse.request("browse",target,receive);
@@ -225,14 +257,20 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if(ok) {
             failed.remove(parent);
             coldRetried.remove(parent);
+            tries.remove(parent);
         } else {
             failed.add(parent);
-            if(coldRetried.add(parent)){
-                handler.postDelayed(()->{if(instance==this && failed.contains(parent))fetch(parent,target);},1200L);
+            // The loading circle stays until the last try.
+            if(tries.merge(parent,1,Integer::sum)<MAX_TRIES){
+                handler.postDelayed(()->{if(instance==this && failed.contains(parent))fetch(parent,target);},1000L);
+                return;
             }
         }
-        List<MediaBrowser.MediaItem> items=displayRows(parent,entries);
+        boolean keepQueue=!ok&&QUEUE.equals(parent)&&queueRefresh&&!queueRows.isEmpty();
+        if(QUEUE.equals(parent))queueRefresh=false;
+        List<MediaBrowser.MediaItem> items=displayRows(parent,keepQueue?queueRows:entries);
         finishReplies(parent,items);
+        if(parent.equals(openList))resumePaused();
         if(!ok){
             awaitingLateReply.add(parent);
             return;
@@ -243,6 +281,17 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             lateReplies.put(listener,items);
             handler.postDelayed(()->lateReplies.remove(listener,items),2500L);
             notifyChildrenChanged(listener);
+        }
+    }
+
+    /** Goes on with a list that was left while it was read, if Android Auto still waits for it. */
+    private void resumePaused() {
+        for(String parent:new java.util.ArrayList<>(paused)){
+            paused.remove(parent);
+            if(!waitingReplies.containsKey(parent))continue;
+            openList=parent;
+            fetch(parent,browseTarget(parent));
+            return;
         }
     }
 
@@ -301,11 +350,10 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             return;
         }
         if(!parent.equals(openList)){
-            // Another list was opened meanwhile. Coming back goes on from here.
+            // Another list was opened meanwhile. Goes on from here once that one is read.
             reread.remove(parent);
             loading.remove(parent);
-            awaitingLateReply.add(parent);
-            finishReplies(parent,displayRows(parent,Collections.emptyList()));
+            paused.add(parent);
             return;
         }
         JSONObject from=known.cursor;
@@ -371,7 +419,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if(instance==null) return;
         CarMediaService service=instance;
         for(String parent:new java.util.ArrayList<>(service.requested)) {
-            if(parent.startsWith(RETRY) || !service.failed.contains(parent)) continue;
+            if(parent.startsWith(RETRY) || !service.failed.contains(parent) || service.loading.contains(parent)) continue;
             if(!service.coldRetried.add(parent))continue;
             String target=browseTarget(parent);
             service.fetch(parent,target);
@@ -419,12 +467,69 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if(wanted.isEmpty()){result.sendResult(Collections.emptyList());return;}
         wanted=wanted.substring(0,Math.min(160,wanted.length()));
         result.detach();
-        app.carBrowse.request("searchBrowse",wanted,response->{
-            if(response!=null && response.optBoolean("partial"))return;
-            result.sendResult(compat(CarBrowseBridge.items(response)));
-        });
+        searchReplies.add(result);
+        if(wanted.equals(foundQuery)&&android.os.SystemClock.elapsedRealtime()-foundAt<LIST_AGE_MS&&
+            !found.isEmpty()&&app.carBrowse.knownItem(found.get(0).getMediaId())!=null){
+            searchTurn++;searchQuery=null;
+            app.carBrowse.cancelSearch();
+            answerSearch(found);
+            return;
+        }
+        if(wanted.equals(searchQuery))return;
+        // Android Auto searches again with every letter. Only the last text is looked up,
+        // after a short pause, and it answers the earlier ones too.
+        searchQuery=wanted;
+        int turn=++searchTurn;
+        app.carBrowse.cancelSearch();
+        String text=wanted;
+        handler.postDelayed(()->search(text,turn,1),SEARCH_PAUSE_MS);
     }
-    static void invalidate() { /* Keep browse tabs stable across playback changes. */ }
+
+    private static final long SEARCH_PAUSE_MS=700L;
+    private final List<Result<List<MediaBrowserCompat.MediaItem>>> searchReplies=new java.util.ArrayList<>();
+    private int searchTurn;
+    private String searchQuery, foundQuery;
+    private long foundAt;
+    private List<MediaBrowser.MediaItem> found=Collections.emptyList();
+
+    private void search(String wanted,int turn,int attempt) {
+        if(instance!=this||turn!=searchTurn)return;
+        app.carBrowse.request("searchBrowse",wanted,response->{
+            if(response!=null&&response.optBoolean("partial")||instance!=this||turn!=searchTurn)return;
+            if((response==null||!response.optBoolean("ok"))&&attempt<MAX_TRIES){
+                handler.postDelayed(()->search(wanted,turn,attempt+1),1000L);
+                return;
+            }
+            searchQuery=null;
+            found=CarBrowseBridge.items(response);
+            foundQuery=wanted;
+            foundAt=android.os.SystemClock.elapsedRealtime();
+            answerSearch(found);
+        });
+        app.carBrowse.prefer(wanted);
+    }
+
+    private void answerSearch(List<MediaBrowser.MediaItem> items) {
+        List<Result<List<MediaBrowserCompat.MediaItem>>> replies=new java.util.ArrayList<>(searchReplies);
+        searchReplies.clear();
+        for(Result<List<MediaBrowserCompat.MediaItem>> reply:replies)reply.sendResult(compat(items));
+    }
+
+    /** The song changed: an open queue is read again. Other pages stay as they are. */
+    static void invalidate() {
+        CarMediaService service=instance;
+        if(service==null||!QUEUE.equals(service.openPage)||java.util.Objects.equals(service.queueTitle,service.app.title))return;
+        service.handler.removeCallbacks(service.queueChanged);
+        service.handler.postDelayed(service.queueChanged,1500L);
+    }
+    private void refreshQueue() {
+        if(instance!=this||!QUEUE.equals(openPage)||loading.contains(QUEUE)||java.util.Objects.equals(queueTitle,app.title))return;
+        queueTitle=app.title;
+        queueRefresh=true;
+        notifyChildrenChanged(QUEUE);
+        // Nobody asked: the next failure is one of a normal visit.
+        handler.postDelayed(()->{if(!loading.contains(QUEUE))queueRefresh=false;},3000L);
+    }
     static boolean connected() { return instance != null; }
     static void refreshSections() {
         if (instance != null) {
@@ -439,6 +544,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     @Override public void onDestroy() {
         if (instance == this) { instance = null; app.carBrowse.clearCatalog(); PlaybackService.carDisconnected(); app.carDisconnected(); PlaybackService.refresh(); }
         for(String parent:new java.util.ArrayList<>(waitingReplies.keySet()))finishReplies(parent,Collections.emptyList());
+        answerSearch(Collections.emptyList());
         handler.removeCallbacksAndMessages(null);
         if (bound) unbindService(connection);
         super.onDestroy();

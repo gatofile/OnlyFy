@@ -862,20 +862,30 @@
   const queueEmpty=panel=>!!panel?.querySelector?.('[data-testid="empty-state"],[data-testid="empty-queue"],[data-testid="queue-empty"]')||/^(?:your queue is empty|queue is empty|a tua fila está vazia|a fila está vazia)[.!]?$/im.test(panel?.innerText||"")||
     (panel?.innerText||"").split("\n").some(line=>says("queueEmpty",line));
   async function queueBrowse(allowScroll=true){
-    if(!queuePanel()){
-      const button=queueButton();
-      if(button && !currentToken?.cancelled && button.getAttribute?.("aria-pressed")!=="true" && button.getAttribute?.("aria-expanded")!=="true")button.click();
-    }
+    // The button can appear later than the page, miss a click while the player still
+    // starts, or say that the queue is open when it is not.
+    let clicked=0;
+    const open=()=>{
+      const button=queueButton(),now=Date.now();
+      if(!button||currentToken?.cancelled)return;
+      const pressed=button.getAttribute?.("aria-pressed")==="true"||button.getAttribute?.("aria-expanded")==="true";
+      if(pressed&&!clicked){clicked=now;return;}
+      if(clicked&&now-clicked<3500)return;
+      button.click();
+      // Closed now, so the next look opens it again.
+      clicked=pressed?now-3200:now;
+    };
     let signature,since=0;
     const root=await waitFor(()=>{
       const panel=queuePanel();
+      if(!panel)open();
       if(!panel||panel.getAttribute?.("aria-busy")==="true"||panel.querySelector?.('[data-testid="queue-skeleton"],[data-testid="tracklist-skeleton"]'))return null;
       const rows=entries(panel,"track","queue"),empty=queueEmpty(panel);
       if(!rows.length&&!empty)return null;
       const next=empty?"empty":rows.map(row=>row.path).join("|");
       if(next!==signature){signature=next;since=Date.now();return null;}
       return Date.now()-since>=650?panel:null;
-    },6500);
+    },9000);
     return root?collect(root,"track","queue",false,null,allowScroll):[];
   }
   async function getLocal(id) {

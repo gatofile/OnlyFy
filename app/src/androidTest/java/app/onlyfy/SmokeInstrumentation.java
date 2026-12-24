@@ -36,8 +36,10 @@ public final class SmokeInstrumentation extends Instrumentation {
         if (!value) throw new AssertionError(message);
     }
 
-    private void await(java.util.function.BooleanSupplier condition, String message) {
-        long deadline = SystemClock.elapsedRealtime() + 60_000L;
+    private void await(java.util.function.BooleanSupplier condition, String message) { await(condition, message, 60_000L); }
+
+    private void await(java.util.function.BooleanSupplier condition, String message, long patience) {
+        long deadline = SystemClock.elapsedRealtime() + patience;
         while (SystemClock.elapsedRealtime() < deadline) {
             AtomicBoolean value = new AtomicBoolean();
             runOnMainSync(() -> value.set(condition.getAsBoolean()));
@@ -1137,6 +1139,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                 check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX+"/track/batch419") != null,"Last song is unavailable");
             });
             checkCarLists(app);
+            checkCarSearch();
+            checkCarRetry(app);
             checkCoverSizes();
             runOnMainSync(() -> carBrowser.disconnect());
         }
@@ -1198,6 +1202,75 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(() -> app.playing && app.carBrowse.shuffleMode() == 1, "Shuffle in a list did not start it shuffled");
         carController.getTransportControls().pause();
         await(() -> !app.playing, "The shuffled list did not pause");
+    }
+
+    /** Android Auto searches with every letter; only the whole text counts. */
+    private void checkCarSearch() {
+        var browser = new java.util.concurrent.atomic.AtomicReference<android.support.v4.media.MediaBrowserCompat>();
+        var answers = new java.util.concurrent.ConcurrentHashMap<String, String>();
+        AtomicBoolean connected = new AtomicBoolean();
+        runOnMainSync(() -> {
+            browser.set(new android.support.v4.media.MediaBrowserCompat(getTargetContext(),
+                new android.content.ComponentName(getTargetContext(), CarMediaService.class),
+                new android.support.v4.media.MediaBrowserCompat.ConnectionCallback() {
+                    @Override public void onConnected() { connected.set(true); }
+                }, null));
+            browser.get().connect();
+        });
+        await(connected::get, "The car search did not connect");
+        String text = "While playing";
+        for (int pass = 0; pass < 2; pass++) {
+            answers.clear();
+            for (int letters = 1; letters <= text.length(); letters++) {
+                String typed = text.substring(0, letters);
+                if (typed.endsWith(" ")) continue;
+                runOnMainSync(() -> browser.get().search(typed, null, new android.support.v4.media.MediaBrowserCompat.SearchCallback() {
+                    @Override public void onSearchResult(String query, Bundle extras, java.util.List<android.support.v4.media.MediaBrowserCompat.MediaItem> items) {
+                        answers.put(query, items.stream().map(item -> String.valueOf(item.getDescription().getTitle())).toList().toString());
+                    }
+                    @Override public void onError(String query, Bundle extras) { answers.put(query, "error"); }
+                }));
+                // Slow enough that a search starts before the text is complete.
+                SystemClock.sleep(letters == 5 ? 1_500L : 150L);
+                if (pass == 0) check(answers.isEmpty(), "The search answered before the text was complete: " + answers);
+            }
+            await(() -> answers.size() == text.length() - 1, "Not every search was answered");
+            check(answers.values().stream().allMatch("[While playing]"::equals), "Wrong search results: " + answers);
+        }
+        runOnMainSync(() -> browser.get().disconnect());
+    }
+
+    /** No row while a page loads, and a failed page is read again without another page. */
+    private void checkCarRetry(FyApp app) {
+        String id = CarBrowseBridge.SECTION + "queue", songs = "Queued song|Queued song";
+        carController.getTransportControls().playFromMediaId(CarBrowseBridge.PREFIX + "/track/testtrack", null);
+        openCarList(CarBrowseBridge.PREFIX + "/playlist/testplaylist", "Play|Shuffle|Car song|Shuffle song");
+        carController.getTransportControls().play();
+        await(() -> app.playing, "No music for the queue");
+        var before = openCarList(id, songs);
+        // The next song reads the open queue again. It fails here, so the old one stays.
+        var queue = subscribeCar(id);
+        await(() -> queue.get() != null && queue.get() != before, "The queue did not open");
+        var shown = queue.get();
+        carController.getTransportControls().skipToNext();
+        await(() -> carHasTitle("Car next"), "The next song did not start");
+        await(() -> queue.get() != shown, "The queue was not read again for the next song", 120_000L);
+        check(carRows(queue.get()).equals(songs), "A failed refresh changed the queue: " + carRows(queue.get()));
+        // A normal visit: nothing at all until the last try, then a row that opens no page.
+        subscribeCar(CarBrowseBridge.SECTION + "library");
+        var broken = subscribeCar(id);
+        SystemClock.sleep(12_000L);
+        check(broken.get() == null, "A loading page already shows " + broken.get());
+        await(() -> broken.get() != null, "The queue never gave up", 120_000L);
+        check(carRows(broken.get()).equals("Tap to retry") && broken.get().get(0).isPlayable() && !broken.get().get(0).isBrowsable(),
+            "Wrong row for a page that failed: " + broken.get());
+        carController.getTransportControls().seekTo(3_000L);
+        SystemClock.sleep(1_000L);
+        carController.getTransportControls().playFromMediaId(broken.get().get(0).getMediaId(), null);
+        await(() -> carRows(broken.get()).equals(songs), "Tap to retry did not refresh the page");
+        check(app.playing && carHasTitle("Car next"), "Tap to retry changed the music");
+        carController.getTransportControls().pause();
+        await(() -> !app.playing, "The music did not pause after the queue");
     }
 
     private void checkCoverSizes() {

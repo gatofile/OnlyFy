@@ -74,6 +74,8 @@ final class CarFixtureServer implements AutoCloseable {
         audio.src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
         function play(title){navigator.mediaSession.metadata=new MediaMetadata({title,artist:'Car artist'});audio.play();}
         audio.addEventListener('playing',()=>{navigator.mediaSession.playbackState='playing';navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
+        // After Next the queue does not open until the song is sought.
+        let queueBroken=false;
         let quiet=false;
         audio.addEventListener('volumechange',()=>{
           if(quiet===audio.volume<.5)return;
@@ -89,9 +91,9 @@ final class CarFixtureServer implements AutoCloseable {
         });
         navigator.mediaSession.setActionHandler('play',()=>audio.play());
         navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
-        navigator.mediaSession.setActionHandler('nexttrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'Car next',artist:'Car artist'});});
-        navigator.mediaSession.setActionHandler('previoustrack',()=>{navigator.mediaSession.metadata=new MediaMetadata({title:'Car song',artist:'Car artist'});});
-        navigator.mediaSession.setActionHandler('seekto',e=>{audio.currentTime=e.seekTime;navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
+        navigator.mediaSession.setActionHandler('nexttrack',()=>{queueBroken=true;document.querySelector('#queue-panel')?.remove();navigator.mediaSession.metadata=new MediaMetadata({title:'Car next',artist:'Car artist'});});
+        navigator.mediaSession.setActionHandler('previoustrack',()=>{queueBroken=false;navigator.mediaSession.metadata=new MediaMetadata({title:'Car song',artist:'Car artist'});});
+        navigator.mediaSession.setActionHandler('seekto',e=>{queueBroken=false;audio.currentTime=e.seekTime;navigator.mediaSession.setPositionState({duration:audio.duration,position:audio.currentTime,playbackRate:1});});
         function render(){
           if(location.pathname==='/')main.innerHTML='<section><h2>Recommended</h2><a href="/section/recommended">Show all</a><a href="/playlist/testplaylist"><img loading="lazy" style="display:none" src="https://pickasso.spotifycdn.com/image/ab67c0de0000bada/dt/v1/img/dw/cover">Car playlist</a></section>';
           else if(location.pathname==='/artist/testartist')main.innerHTML='<h2>Popular</h2><div data-testid="tracklist-row"><a href="/track/artisttrack">Artist song</a><a href="/artist/testartist">Car artist</a><a href="/album/testalbum">Car album</a><button data-testid="play-track-button">Play</button></div><section><a href="/album/otheralbum">Other album</a></section>';
@@ -113,7 +115,7 @@ final class CarFixtureServer implements AutoCloseable {
           });
         }
         document.querySelector('[data-testid=control-button-queue]').onclick=()=>{
-          if(document.querySelector('#queue-panel'))return;
+          if(queueBroken||document.querySelector('#queue-panel'))return;
           const panel=document.createElement('div');panel.id='queue-panel';document.body.appendChild(panel);
           setTimeout(()=>{
             const row='<div data-testid="queue-track"><a href="/track/queuedtrack">Queued song</a></div>';

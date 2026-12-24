@@ -118,7 +118,8 @@ public final class PlaybackService extends Service {
             @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) { update(false); }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 String shuffled = CarMediaService.shuffledList(mediaId);
-                if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
+                if (CarMediaService.retry(mediaId)) update(false);
+                else if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
                 else if (shuffled != null) {
                     if (CarMediaService.connected() && app.carBrowse.knownItem(CarBrowseBridge.PLAY + shuffled) != null)
                         app.carBrowse.requestFromList("playList", shuffled, shuffled, true, response -> update(false));

@@ -1,0 +1,5 @@
+Android Auto
+• A page that loads shows only the loading circle, without a Still loading row
+• Search waits until you stop typing instead of searching with every letter, and tries again before it says that there is nothing
+• Tap to retry reads the same page again instead of opening another one
+• The tab you tap is read first, and a page that fails is tried again by itself. The open queue also follows the song that plays

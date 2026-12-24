@@ -124,11 +124,12 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             if(CarMediaService.connected())PlaybackService.refresh();
         }
     }
+    private static final int MAX_WAITING=10;
     private Pending pending;
     private static final class Pending {
         final JSONObject message;
         final Consumer<JSONObject> callback;
-        long sentAt, firstSentAt;
+        long startedAt, sentAt, firstSentAt;
         int redirects;
         boolean interactiveBrowse, recovered;
         String document="";
@@ -144,6 +145,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             !CarMediaService.connected()&&!"resume".equals(waiting.peekFirst().message.optString("action")))return;
         Pending request=waiting.removeFirst();
         pending=request;
+        request.startedAt=SystemClock.elapsedRealtime();
         try{request.message.put("id",++sequence);}catch(Exception impossible){}
         // Allow the cold browser and extension handshake its own budget. The
         // actual catalog execution deadline starts only when a request is sent.
@@ -217,7 +219,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         requestInternal(action,target,callback,interactiveBrowse,preferredSource,cursor,shuffle,CatalogPagination.DEFAULT_BATCH);
     }
     private void requestInternal(String action,String target,Consumer<JSONObject> callback,boolean interactiveBrowse,String preferredSource,JSONObject cursor,boolean shuffle,int tracks){
-        if(app.closing||waiting.size()>=4||target==null||
+        if(app.closing||waiting.size()>=MAX_WAITING||target==null||
             !((("browse".equals(action)||"browsePage".equals(action))&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
               (("play".equals(action)||"playList".equals(action))&&path(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
@@ -266,7 +268,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     /** Patient: the app was closed, and nobody waits for lists. Restart: the page says it plays, but nothing is heard. */
     void resume(boolean patient,boolean restart,Consumer<JSONObject> callback) {
-        if(app.closing || waiting.size()>=4 || (pending!=null&&"resume".equals(pending.message.optString("action"))) ||
+        if(app.closing || waiting.size()>=MAX_WAITING || (pending!=null&&"resume".equals(pending.message.optString("action"))) ||
             waiting.stream().anyMatch(request->"resume".equals(request.message.optString("action")))){
             callback.accept(null);return;
         }
@@ -278,20 +280,14 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         } catch(org.json.JSONException error){callback.accept(null);}
     }
     void toggleMode(String mode,Consumer<JSONObject> callback) {
-        if(app.closing||!CarMediaService.connected()||waiting.size()>=6||
+        if(app.closing||!CarMediaService.connected()||waiting.size()>=MAX_WAITING+2||
             (!"shuffle".equals(mode)&&!"repeat".equals(mode))){callback.accept(null);return;}
         try{
             Pending toggle=new Pending(new JSONObject().put("action",mode).put("target",""),callback);
             if(pending!=null&&isCatalogRead(pending)&&pending.expectedRoute.isEmpty()){
                 // A background catalog read may be waiting for rows. Yield to
                 // the transport control, then restart that read with a fresh ID.
-                Pending read=pending;
-                Pending restarted=new Pending(new JSONObject(read.message.toString()),read.callback);
-                restarted.interactiveBrowse=read.interactiveBrowse;
-                pending=null;
-                cancelled=read.message.optInt("id");
-                if(port!=null)try{port.postMessage(wireMessage(cancellation()));}catch(RuntimeException ignored){}
-                waiting.addFirst(restarted);
+                yieldRead();
             }
             ArrayDeque<Pending> modes=new ArrayDeque<>();
             while(!waiting.isEmpty()&&isMode(waiting.peekFirst()))modes.addLast(waiting.removeFirst());
@@ -299,6 +295,39 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             while(!modes.isEmpty())waiting.addFirst(modes.removeLast());
             runNext();
         }catch(org.json.JSONException error){callback.accept(null);}
+    }
+    private void yieldRead() throws org.json.JSONException {
+        Pending read=pending;
+        Pending restarted=new Pending(new JSONObject(read.message.toString()),read.callback);
+        restarted.interactiveBrowse=read.interactiveBrowse;
+        pending=null;
+        cancelled=read.message.optInt("id");
+        if(port!=null)try{port.postMessage(wireMessage(cancellation()));}catch(RuntimeException ignored){}
+        waiting.addFirst(restarted);
+    }
+    /** The page the car shows now is read before the ones that were left. Playing a song still comes first. */
+    void prefer(String target) {
+        if(pending!=null&&isCatalogRead(pending)&&target.equals(pending.message.optString("target")))return;
+        Pending wanted=null;
+        for(Pending request:waiting)if(isCatalogRead(request)&&target.equals(request.message.optString("target"))){wanted=request;break;}
+        if(wanted==null)return;
+        try{
+            // A car that asks for all tabs at once gets them in its own order.
+            if(pending!=null&&isCatalogRead(pending)&&pending.expectedRoute.isEmpty()&&
+                SystemClock.elapsedRealtime()-pending.startedAt>=1000L)yieldRead();
+        }catch(org.json.JSONException error){return;}
+        waiting.remove(wanted);
+        ArrayDeque<Pending> controls=new ArrayDeque<>();
+        while(!waiting.isEmpty()&&!isCatalogRead(waiting.peekFirst()))controls.addLast(waiting.removeFirst());
+        waiting.addFirst(wanted);
+        while(!controls.isEmpty())waiting.addFirst(controls.removeLast());
+        runNext();
+    }
+    /** Drops a car search whose text has changed since. */
+    void cancelSearch() {
+        for(Pending request:new ArrayList<>(waiting))
+            if("searchBrowse".equals(request.message.optString("action"))&&waiting.remove(request))request.callback.accept(null);
+        if(pending!=null&&"searchBrowse".equals(pending.message.optString("action")))cancel();
     }
     // Gecko native callbacks accept a flat JSON object reliably. Nested context
     // and pagination objects must cross the callback as a serialized payload.
