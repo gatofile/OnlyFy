@@ -1,0 +1,4 @@
+Android Auto
+• Jump to letter now fits on one screen: pick a group of letters such as A–D, then the song or the letter
+• Playlists, albums and artists in Library have sharp pictures
+• Lists of songs have a heading, as a first try at hiding the car's own A to Z strip, which only knows the songs already loaded

@@ -20,6 +20,8 @@ public final class CarArtworkProvider extends ContentProvider {
     private static final String AUTHORITY="app.onlyfi.carart";
     private static final int MAX_BYTES=2*1024*1024;
     private static final Map<String,String> sources=Collections.synchronizedMap(new LinkedHashMap<>());
+    /** What the page itself showed, for when the large cover does not exist. */
+    private static final Map<String,String> smaller=new ConcurrentHashMap<>();
     private static final long PRUNE_INTERVAL_MS=10*60_000L;
     // Every cover of a playlist is fetched before its rows are shown, so allow a
     // long list plus the host's own requests to wait here.
@@ -41,15 +43,31 @@ public final class CarArtworkProvider extends ContentProvider {
              host.matches("(image-cdn-ak|image-cdn-fa|wrapped-images|seed-mix-image|daylist|thisis-images|blend-playlist-covers|mixed-media-images|pickasso)\\.spotifycdn\\.com")||
              host.equals("misc.scdn.co")&&uri.getPath()!=null&&uri.getPath().matches("/liked-songs/liked-songs-[0-9]+\\.png"));
     }
-    static Uri register(String url) {
+    // The size is part of a cover's address: 64 pixels in a library row, 300 on a tile.
+    private static final String[][] SIZES={
+        {"ab67616d0000","1e02","b273"},{"ab6761610000","5174","e5eb"},
+        {"ab67706c0000","da84","bebb"},{"ab67706f0000","0002","0003","0004"}};
+    /** The same cover, large enough for a tile. */
+    static String large(String url) {
+        for(String[] size:SIZES){
+            java.util.regex.Matcher cover=java.util.regex.Pattern.compile("(https://[^/]+/image/"+size[0]+")([0-9a-f]{4})([0-9a-f]+)").matcher(url);
+            if(cover.matches())return Arrays.asList(size).subList(1,size.length).contains(cover.group(2))?url:cover.group(1)+size[1]+cover.group(3);
+        }
+        return url.replaceFirst("^(https://mosaic\\.scdn\\.co/)60/","$1300/")
+            .replaceFirst("^(https://misc\\.scdn\\.co/liked-songs/liked-songs-)64\\.png$","$1300.png");
+    }
+    static Uri register(String url) { return register(url,false); }
+    static Uri register(String url,boolean tile) {
         if(!allowedArtwork(url))return null;
+        String wanted=tile?large(url):url;
         try {
-            byte[] digest=MessageDigest.getInstance("SHA-256").digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            byte[] digest=MessageDigest.getInstance("SHA-256").digest(wanted.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             StringBuilder id=new StringBuilder();for(byte b:digest)id.append(String.format(Locale.ROOT,"%02x",b&255));
             String key=id.toString();
             synchronized(sources) {
-                sources.put(key,url);
-                if(sources.size()>12_000)sources.remove(sources.keySet().iterator().next());
+                sources.put(key,wanted);
+                if(wanted.equals(url))smaller.remove(key);else smaller.put(key,url);
+                if(sources.size()>12_000){String oldest=sources.keySet().iterator().next();sources.remove(oldest);smaller.remove(oldest);}
             }
             return Uri.parse("content://"+AUTHORITY+"/"+key);
         } catch(Exception ignored) {return null;}
@@ -143,7 +161,9 @@ public final class CarArtworkProvider extends ContentProvider {
             workers.execute(()->{
                 byte[] bytes=null;
                 try {
-                    bytes=download(url);
+                    try{bytes=download(url);}catch(IOException ignored){}
+                    String shown=smaller.get(key);
+                    if(bytes==null&&shown!=null)bytes=download(shown);
                     if(bytes!=null)store(cached(context,key),bytes);
                 } catch(Exception ignored) {
                 } finally {

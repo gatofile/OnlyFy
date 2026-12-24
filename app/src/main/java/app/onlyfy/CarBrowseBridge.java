@@ -70,7 +70,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     private static MediaBrowser.MediaItem styledItem(String id,String title,String subtitle,boolean playable,String artwork,String group,JSONObject row){
         group=Texts.t(group);
         MediaDescription.Builder b=new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle);
-        Uri image=CarArtworkProvider.register(artwork);
+        Uri image=CarArtworkProvider.register(artwork,!playable);
         if(image!=null)b.setIconUri(image);
         Bundle extras=new Bundle();
         if(group!=null && !group.isEmpty())extras.putString(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,group.substring(0,Math.min(120,group.length())));

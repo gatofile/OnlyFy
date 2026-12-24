@@ -14,6 +14,7 @@ public final class SongLettersTest {
         same("{123=[7 rings], A=[Apple, apple pie, Ática], B=[banana], M=[Mango, Moonlight], Z=[Zebra], #=[?]}",
             SongLetters.groups(songs, song -> song, 100).toString(), "order");
         same("[123–B, M–#]", SongLetters.groups(songs, song -> song, 2).keySet().toString(), "shared places");
+        same("[7 rings, Apple, ?]", SongLetters.within(List.of("7 rings", "Apple", "?"), song -> song, "123–#").toString(), "everything");
         List<String> many = new ArrayList<>();
         for (int i = 0; i < 1000; i++) many.add((char) ('A' + i * 7 % 26) + " song " + i);
         for (int places : new int[]{1, 2, 3, 6, 25, 26, 100}) {
@@ -22,6 +23,10 @@ public final class SongLettersTest {
             groups.values().forEach(all::addAll);
             if (groups.size() > places || all.size() != 1000 || !new java.util.HashSet<>(all).equals(new java.util.HashSet<>(many)))
                 throw new AssertionError("Lost songs or used too many places: " + places);
+            groups.forEach((place, found) -> {
+                if (!new java.util.HashSet<>(SongLetters.within(many, song -> song, place)).equals(new java.util.HashSet<>(found)))
+                    throw new AssertionError("Other songs behind " + place);
+            });
         }
         System.out.println("PASS: every song is under exactly one letter, in as many places as the car allows");
     }
