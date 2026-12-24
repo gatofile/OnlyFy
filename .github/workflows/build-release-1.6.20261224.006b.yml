@@ -236,18 +236,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       NEW_VERSION: "1.6.20261224.006b"
-      1.6.20261224.005bIOUS_VERSION: ${{ matrix.previous }}
-      1.6.20261224.005bIOUS_SHA256: ${{ matrix.sha256 }}
+      PREVIOUS_VERSION: ${{ matrix.previous }}
+      PREVIOUS_SHA256: ${{ matrix.sha256 }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: signed-release
       - name: Fetch and verify the previous signed APK
         run: |
-          curl --retry 3 -fLsS "https://github.com/gatofile/OnlyFy/releases/download/v$1.6.20261224.005bIOUS_VERSION/OnlyFy-$PREVIOUS_VERSION.apk" -o previous.apk
-          digest="$1.6.20261224.005bIOUS_SHA256"
+          curl --retry 3 -fLsS "https://github.com/gatofile/OnlyFy/releases/download/v$PREVIOUS_VERSION/OnlyFy-$PREVIOUS_VERSION.apk" -o previous.apk
+          digest="$PREVIOUS_SHA256"
           if [ -z "$digest" ]; then
-            digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$1.6.20261224.005bIOUS_VERSION" | jq -r --arg name "OnlyFy-$PREVIOUS_VERSION.apk" '.assets[] | select(.name==$name) | .digest | sub("^sha256:";"")')
+            digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$PREVIOUS_VERSION" | jq -r --arg name "OnlyFy-$PREVIOUS_VERSION.apk" '.assets[] | select(.name==$name) | .digest | sub("^sha256:";"")')
           fi
           [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
           echo "$digest  previous.apk" | sha256sum -c -
@@ -267,7 +267,7 @@ jobs:
           script: |
             adb shell settings put global hide_error_dialogs 1 && sleep 1
             adb install previous.apk
-            adb shell dumpsys package app.onlyfi | grep -F "versionName=$1.6.20261224.005bIOUS_VERSION"
+            adb shell dumpsys package app.onlyfi | grep -F "versionName=$PREVIOUS_VERSION"
             adb logcat -c
             adb shell am start -W -n app.onlyfi/app.onlyfy.MainActivity
             for attempt in $(seq 15); do adb logcat -d -s OnlyFy:I | grep -F 'Started extension: appearance' && break; sleep 2; done
