@@ -202,8 +202,12 @@ jobs:
           set -o pipefail
           for attempt in 1 2 3; do
             if ./gradlew --no-daemon :app:assembleRelease :app:assembleReleaseAndroidTest 2>&1 | tee "$RUNNER_TEMP/onlyfy-gradle.log"; then break; fi
-            if [ "$attempt" -eq 3 ] || ! grep -Eq "status code 429|Too Many Requests" "$RUNNER_TEMP/onlyfy-gradle.log"; then exit 1; fi
-            sleep "$((attempt * 45))"
+            # A failed download is tried again. Anything else fails at once, with its reason on the build page.
+            if [ "$attempt" -eq 3 ] || ! grep -Eq "status code (429|5[0-9][0-9])|Too Many Requests|Could not (GET|HEAD|resolve|download)|timed out|Connection reset" "$RUNNER_TEMP/onlyfy-gradle.log"; then
+              echo "::error::$(grep -A8 -m1 'What went wrong' "$RUNNER_TEMP/onlyfy-gradle.log" | tr '\n' ' ' | head -c 900)"
+              exit 1
+            fi
+            sleep "$((attempt * 20))"
           done
       - name: Validate, align and sign APKs
         shell: bash
