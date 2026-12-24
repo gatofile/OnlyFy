@@ -1,0 +1,2 @@
+Settings
+• Two new buttons under Ko-fi: one opens OnlyFy on GitHub, the other shows the developer’s other projects

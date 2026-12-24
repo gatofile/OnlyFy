@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
     private android.window.OnBackInvokedCallback backCallback;
     AlertDialog linkSetupDialog, conflictDialog, problemDialog;
     static final String KOFI = "https://ko-fi.com/gatofile";
+    static final String GITHUB = "https://github.com/gatofile/OnlyFy", PROJECTS = "https://github.com/gatofile";
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
 
     @Override public void onCreate(Bundle state) {
@@ -759,6 +760,11 @@ public final class MainActivity extends Activity {
         support.setContentDescription(Texts.t("Support OnlyFy on Ko-fi"));
         support.setOnClickListener(v -> { menu[0].dismiss(); openExternal(KOFI); });
         list.add(support);
+        Button github = settingsButton("OnlyFy GitHub","onlyfy-github",false);
+        github.setOnClickListener(v -> { menu[0].dismiss(); openExternal(GITHUB); });
+        Button projects = settingsButton("Other projects","onlyfy-projects",false);
+        projects.setOnClickListener(v -> { menu[0].dismiss(); openExternal(PROJECTS); });
+        list.add(sideBySide(github,projects));
         AlertDialog dialog = menu[0] = new OnlyFyDialog.Builder(this).setTitle("OnlyFy settings")
             .setSubtitle(Texts.t("Version %s", installedVersion())).setView(list.view()).setPositiveButton("Done",null).create();
         dialog.setOnDismissListener(d -> {
@@ -790,6 +796,20 @@ public final class MainActivity extends Activity {
         button.setMinHeight(dp(48));
         styleSettingsButton(button,primary);
         return button;
+    }
+
+    /** Two buttons of the same width in one row; a long text gets smaller instead of taking a second line. */
+    private LinearLayout sideBySide(Button first, Button second) {
+        LinearLayout row = new LinearLayout(this);
+        for (Button button : new Button[]{first, second}) {
+            button.setMaxLines(1);
+            button.setPadding(dp(8),0,dp(8),0);
+            button.setAutoSizeTextTypeUniformWithConfiguration(9,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0,dp(48),1);
+            if (button == second) place.setMarginStart(dp(8));
+            row.addView(button,place);
+        }
+        return row;
     }
 
     private static String listSizeText(int size) {

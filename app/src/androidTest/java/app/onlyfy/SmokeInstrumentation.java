@@ -221,6 +221,16 @@ public final class SmokeInstrumentation extends Instrumentation {
         checkProblemReport(activity, installedVersion);
         check(support != null && support.hasOnClickListeners() && "https://ko-fi.com/gatofile".equals(MainActivity.KOFI),
             "Settings should offer the Ko-fi link");
+        TextView github = content.findViewWithTag("onlyfy-github"), projects = content.findViewWithTag("onlyfy-projects");
+        check(github != null && projects != null, "Settings should offer both GitHub pages");
+        int[] above = new int[2], left = new int[2], right = new int[2];
+        support.getLocationInWindow(above); github.getLocationInWindow(left); projects.getLocationInWindow(right);
+        check(left[1] == right[1] && left[1] >= above[1] + support.getHeight() && left[0] + github.getWidth() <= right[0] &&
+            Math.abs(github.getWidth() - projects.getWidth()) <= 1, "The GitHub buttons should share one row under Ko-fi");
+        for (TextView button : new TextView[]{github, projects})
+            check(button.getLineCount() == 1 && button.getLayout().getEllipsisCount(0) == 0 &&
+                button.getLayout().getLineWidth(0) <= button.getWidth() - button.getPaddingLeft() - button.getPaddingRight(),
+                "The text of a GitHub button does not fit: " + button.getText());
         android.widget.Switch mobile = content.findViewWithTag("onlyfy-layout");
         check(mobile != null && mobile.isChecked(), "Mobile layout switch does not reflect the current layout");
         check(content.findViewWithTag("onlyfy-android-auto") != null && content.findViewWithTag("onlyfy-links") != null,
@@ -256,6 +266,26 @@ public final class SmokeInstrumentation extends Instrumentation {
         checkOnlyFyCarServices(activity);
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
         waitForIdleSync();
+        for (String[] page : new String[][]{{"onlyfy-github", "https://github.com/gatofile/OnlyFy"}, {"onlyfy-projects", "https://github.com/gatofile"}}) {
+            java.util.concurrent.atomic.AtomicReference<String> opened = new java.util.concurrent.atomic.AtomicReference<>();
+            // Catches the browser before it opens.
+            ActivityMonitor browser = new ActivityMonitor() {
+                @Override public ActivityResult onStartActivity(android.content.Intent intent) {
+                    if (!android.content.Intent.ACTION_VIEW.equals(intent.getAction())) return null;
+                    opened.set(intent.getDataString());
+                    return new ActivityResult(0, null);
+                }
+            };
+            addMonitor(browser);
+            try {
+                runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag(page[0]).performClick());
+                waitForIdleSync();
+            } finally { removeMonitor(browser); }
+            check(page[1].equals(opened.get()), page[0] + " opened " + opened.get());
+            check(!dialog[0].isShowing(), page[0] + " left the settings open");
+            runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
+            waitForIdleSync();
+        }
         runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-links").performClick());
         waitForIdleSync();
         check(activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing(), "Configure links did not open setup");

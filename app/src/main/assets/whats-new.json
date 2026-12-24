@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.008b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T13:21:15Z",
+  "body": "Settings\n• Two new buttons under Ko-fi: one opens OnlyFy on GitHub, the other shows the developer’s other projects"
+ },
+ {
   "tag_name": "v1.6.20261224.007b",
   "draft": false,
   "prerelease": true,
