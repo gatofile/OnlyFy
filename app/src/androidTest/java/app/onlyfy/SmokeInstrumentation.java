@@ -1262,6 +1262,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> check(menu[0].getWindow().getDecorView().findViewWithTag("onlyfy-equalizer-preset-" + Equalizer.CUSTOM).getGlobalVisibleRect(new android.graphics.Rect()), "Custom is out of sight"));
         check(new Equalizer(app).preset() == Equalizer.CUSTOM && new Equalizer(app).bars()[5] == 11, "The bars were not saved");
         controller.getTransportControls().pause();
+        // A slow phone takes a moment to pause; the equalizer lets go three seconds after that.
+        await(() -> !app.playing, "The music did not pause for the equalizer");
         SystemClock.sleep(4_000L);
         check(!app.equalizer.everywhere(), "The equalizer changes other apps while OnlyFy is quiet");
         controller.getTransportControls().play();
@@ -1604,7 +1606,9 @@ public final class SmokeInstrumentation extends Instrumentation {
                 // Its own sound can only be told apart when the equalizer was on before the first sound.
                 FyApp early = (FyApp)getTargetContext().getApplicationContext();
                 early.getSharedPreferences("onlyfy",android.content.Context.MODE_PRIVATE).edit().putBoolean("equalizer",true).commit();
-                runOnMainSync(early.equalizer::reload);
+                // This thread can be faster than the start of the app itself.
+                waitForIdleSync();
+                runOnMainSync(() -> early.equalizer.reload());
             }
             if (carMediaTest) connectCarBeforeActivity();
             Intent intent = new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

@@ -279,6 +279,7 @@ jobs:
             update.json
             arm64.sha256
             update-ui-test.apk
+  # Each update on two emulators: the menus and links on one, the music on the other.
   upgrade:
     needs: release
     runs-on: ubuntu-latest
