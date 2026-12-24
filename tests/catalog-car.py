@@ -25,7 +25,12 @@ for action, expected in {
 template = Path('app/src/main/java/app/onlyfy/CarPlaybackTemplateService.java').read_text()
 assert 'registerMediaPlaybackToken' in template and 'SectionedItemTemplate' in template and 'TabTemplate' in template
 assert 'HostValidator.ALLOW_ALL_HOSTS_VALIDATOR' not in template
-assert all(f'tab("{tab}"' in template for tab in ['home', 'search', 'library', 'queue'])
+tabs = ['home', 'library', 'search', 'queue']
+# The same four tabs in the same order on both kinds of car screen. A fifth one becomes "More".
+assert re.findall(r'\.addTab\(tab\("(\w+)"', template) == tabs
+root = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text().split('if (ROOT.equals(parentId)) {')[1].split('result.sendResult(')[0]
+assert re.findall(r'items\.add\(tab\("(\w+)"', root) == tabs and root.count('items.add(') == 4
+assert template.index('section.addItem(button("Shuffle"') < template.index('section.addItem(button("Jump to letter"') < template.index('section.addItem(button("Previous songs"')
 assert 'androidx.car.app:app:1.8.0' in Path('app/build.gradle').read_text()
 assert 'androidx.car.app:app-projected:1.8.0' in Path('app/build.gradle').read_text()
 # Fail in the fast catalog checks rather than after the emulator completes.
@@ -99,7 +104,7 @@ assert '||playPending||preparingList){' in template and 'CarArtworkProvider.pref
 prepare = template.split('private void prepareList(', 1)[1].split('private void showList(', 1)[0]
 assert prepare.index('if(nextCursor!=null&&catalogRows().size()<preparedPage+pageSize)') < prepare.index('loadMoreSongs();') < prepare.index('showList(true);')
 assert 'if(!tabs&&!playPending)b.setScrollStatePersistenceStrategy' in template
-assert template.count('showList(true);') == 1 and template.count('showList(false);') == 1 and template.count('preparingList=false;') == 3
+assert template.count('showList(true);') == 1 and template.count('showList(false);') == 1 and template.count('preparingList=false;') == 4
 # The finished page must not ask the host to reset its scroll position.
 show = template.split('private void showList(', 1)[1].split('private void preparePage(', 1)[0]
 assert show.index('goToPage(preparedPage);') < show.index('resetScroll=false;') < show.index('invalidate();')

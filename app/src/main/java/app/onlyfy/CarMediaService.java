@@ -30,7 +30,14 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private FyApp app;
     private boolean bound;
     private static final String RETRY="onlyfy:retry:";
-    private static final long RESPONSE_BUDGET_MS=7_000L;
+    private static final long RESPONSE_BUDGET_MS=7_000L, LIST_AGE_MS=120_000L;
+    static final String LIST="onlyfy:list:", LETTERS="onlyfy:letters:", LETTER="onlyfy:letter:", SHUFFLE="onlyfy:shuffle:";
+    // Some rows of the 320 that a list may have are left for its buttons.
+    private static final int MAX_ROWS=300, MAX_LETTERS=40, MAX_LISTS=6, READ_AT_ONCE=100;
+    private final java.util.Map<String,SongList> songLists=new java.util.LinkedHashMap<>();
+    /** Rows whose list was just read again for them. */
+    private final java.util.Set<String> reread=new java.util.HashSet<>();
+    private String openList="";
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final java.util.Map<String,java.util.List<BrowseReply>> waitingReplies=new java.util.HashMap<>();
     private final class BrowseReply {
@@ -104,14 +111,13 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     @Override public void onLoadChildren(String parentId, Result<List<MediaBrowserCompat.MediaItem>> result) {
         if (ROOT.equals(parentId)) {
-            // The host provides its own Now Playing screen and search affordance.
-            // Keep the browse tabs stable (playable root items are dropped by Auto).
+            // Android Auto shows four tabs. A fifth item, whatever it is, turns the
+            // last tab into "More" and hides the queue in there.
             List<MediaBrowser.MediaItem> items = new java.util.ArrayList<>();
             items.add(tab("home", "Home", R.drawable.ic_car_home));
             items.add(tab("library", "Library", R.drawable.ic_car_library));
             items.add(tab("search", "Search", R.drawable.ic_car_search));
-            items.add(CarBrowseBridge.item(CarBrowseBridge.SECTION+"queue",Texts.t("Queue"),"",false));
-            if(!PlaybackService.hasTrack())items.add(new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(CURRENT).setTitle(Texts.t("Play music")).build(),MediaBrowser.MediaItem.FLAG_PLAYABLE));
+            items.add(tab("queue", "Queue", R.drawable.ic_car_queue));
             result.sendResult(compat(items)); return;
         }
         String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
@@ -119,6 +125,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if (!CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
             result.sendResult(null); return;
         }
+        if(CarBrowseBridge.isSongList(target))openList=actual;
         requested.add(actual);
         if(parentId.startsWith(RETRY))requested.add(parentId);
         List<MediaBrowser.MediaItem> late=lateReplies.remove(parentId);
@@ -141,7 +148,9 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             failed.contains(parent)?Texts.t("Check connection or sign in on phone"):"",false));
     }
 
-    private static String browseTarget(String parent) {
+    static String browseTarget(String parent) {
+        if(parent.startsWith(LIST)||parent.startsWith(LETTERS)||parent.startsWith(LETTER))
+            return parent.substring(parent.indexOf('/'));
         if(parent.startsWith(CarBrowseBridge.SECTION)){
             String section=parent.substring(CarBrowseBridge.SECTION.length());
             if(section.matches("(library|playlists|artists):[0-9]{1,8}:[0-9]{1,5}"))return section.substring(0,section.indexOf(':'));
@@ -190,43 +199,198 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     private void fetch(String parent,String target) {
         if (!loading.add(parent)) return;
+        if(CarBrowseBridge.isSongList(target)){
+            readSongs(parent,target,0);
+            return;
+        }
         JSONObject cursor=libraryCursor(parent,target);
         java.util.function.Consumer<JSONObject> receive=response -> {
             boolean partial=response!=null && response.optBoolean("partial");
             if(partial || instance!=this)return;
-            loading.remove(parent);
             boolean ok=response!=null && response.optBoolean("ok");
-            if(ok) {
-                failed.remove(parent);
-                coldRetried.remove(parent);
-            } else {
-                failed.add(parent);
-                if(coldRetried.add(parent)){
-                    handler.postDelayed(()->{if(instance==this && failed.contains(parent))fetch(parent,target);},1200L);
-                }
-            }
             List<MediaBrowser.MediaItem> entries=ok?CarBrowseBridge.items(response):Collections.emptyList();
             JSONObject next=ok?response.optJSONObject("nextCursor"):null;
             if(next!=null&&CarBrowseBridge.isLibraryList(target)&&!next.toString().equals(String.valueOf(cursor))){
                 String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
                 entries.add(CarBrowseBridge.item(id,Texts.t("More library items"),"",false));
             }
-            List<MediaBrowser.MediaItem> items=displayRows(parent,entries);
-            finishReplies(parent,items);
-            if(!ok){
-                awaitingLateReply.add(parent);
-                return;
-            }
-            for(String listener:new String[]{parent,RETRY+parent}){
-                if(!awaitingLateReply.remove(listener))continue;
-                // Deliver a delayed response to the host once. Normal visits always fetch again.
-                lateReplies.put(listener,items);
-                handler.postDelayed(()->lateReplies.remove(listener,items),2500L);
-                notifyChildrenChanged(listener);
-            }
+            deliver(parent,target,ok,entries);
         };
         if(cursor==null)app.carBrowse.request("browse",target,receive);
         else app.carBrowse.requestLibraryPage(target,cursor,receive);
+    }
+
+    private void deliver(String parent,String target,boolean ok,List<MediaBrowser.MediaItem> entries) {
+        loading.remove(parent);
+        if(ok) {
+            failed.remove(parent);
+            coldRetried.remove(parent);
+        } else {
+            failed.add(parent);
+            if(coldRetried.add(parent)){
+                handler.postDelayed(()->{if(instance==this && failed.contains(parent))fetch(parent,target);},1200L);
+            }
+        }
+        List<MediaBrowser.MediaItem> items=displayRows(parent,entries);
+        finishReplies(parent,items);
+        if(!ok){
+            awaitingLateReply.add(parent);
+            return;
+        }
+        for(String listener:new String[]{parent,RETRY+parent}){
+            if(!awaitingLateReply.remove(listener))continue;
+            // Deliver a delayed response to the host once. Normal visits always fetch again.
+            lateReplies.put(listener,items);
+            handler.postDelayed(()->lateReplies.remove(listener,items),2500L);
+            notifyChildrenChanged(listener);
+        }
+    }
+
+    /** What was read so far of a playlist, an album or an artist's songs. */
+    private static final class SongList {
+        final java.util.LinkedHashMap<String,MediaBrowser.MediaItem> songs=new java.util.LinkedHashMap<>();
+        final long read=android.os.SystemClock.elapsedRealtime();
+        boolean playable;
+        JSONObject cursor;
+        void add(JSONObject response) {
+            for(MediaBrowser.MediaItem item:CarBrowseBridge.items(response)){
+                if(item.getMediaId().startsWith(CarBrowseBridge.PLAY))playable=true;
+                else songs.putIfAbsent(item.getMediaId(),item);
+            }
+            JSONObject next=response.optBoolean("complete")?null:response.optJSONObject("nextCursor");
+            // The same place again means that nothing more is coming.
+            cursor=next!=null&&!next.toString().equals(String.valueOf(cursor))?next:null;
+        }
+    }
+
+    private boolean usable(SongList list,boolean first) {
+        if(list.songs.isEmpty()||first&&android.os.SystemClock.elapsedRealtime()-list.read>LIST_AGE_MS)return false;
+        java.util.List<String> ids=new java.util.ArrayList<>(list.songs.keySet());
+        return app.carBrowse.knownItem(ids.get(0))!=null&&app.carBrowse.knownItem(ids.get(ids.size()-1))!=null;
+    }
+
+    private int listSize() { return Math.min(app.carListSize(),MAX_ROWS); }
+
+    /** Children of a list: a page of songs, its letters, or the songs of one letter. */
+    private void readSongs(String parent,String target,int failures) {
+        SongList known=songLists.get(target);
+        boolean first=parent.startsWith(CarBrowseBridge.PREFIX);
+        // Opening a list reads it again after a while, so a changed playlist shows. Songs
+        // the bridge no longer knows could be seen but not played.
+        if(known==null||!reread.contains(parent)&&!usable(known,first)){
+            app.carBrowse.request("browse",target,response->{
+                if(response!=null&&response.optBoolean("partial")||instance!=this)return;
+                if(response==null||!response.optBoolean("ok")){
+                    deliver(parent,target,false,Collections.emptyList());
+                    return;
+                }
+                SongList fresh=new SongList();
+                fresh.add(response);
+                songLists.remove(target);
+                songLists.put(target,fresh);
+                while(songLists.size()>MAX_LISTS)songLists.remove(songLists.keySet().iterator().next());
+                reread.add(parent);
+                readSongs(parent,target,0);
+            });
+            return;
+        }
+        int wanted=parent.startsWith(LIST)?number(parent,LIST)+listSize():first?listSize():Integer.MAX_VALUE;
+        if(known.cursor==null||known.songs.size()>=wanted){
+            reread.remove(parent);
+            deliver(parent,target,true,songRows(parent,target,known));
+            return;
+        }
+        if(!parent.equals(openList)){
+            // Another list was opened meanwhile. Coming back goes on from here.
+            reread.remove(parent);
+            loading.remove(parent);
+            awaitingLateReply.add(parent);
+            finishReplies(parent,displayRows(parent,Collections.emptyList()));
+            return;
+        }
+        JSONObject from=known.cursor;
+        int before=known.songs.size();
+        app.carBrowse.requestNextPage(target,from,Math.min(READ_AT_ONCE,wanted-before),response->{
+            if(instance!=this)return;
+            boolean ok=response!=null&&response.optBoolean("ok");
+            if(ok&&known.cursor==from)known.add(response);
+            if(ok&&(known.cursor==null||known.songs.size()>before))readSongs(parent,target,0);
+            else if(failures<2)handler.postDelayed(()->{if(instance==this)readSongs(parent,target,failures+1);},1000L);
+            else {
+                reread.remove(parent);
+                // A page can show the songs it has. Letters would hide the missing ones.
+                List<MediaBrowser.MediaItem> rows=wanted==Integer.MAX_VALUE?Collections.emptyList():songRows(parent,target,known);
+                deliver(parent,target,!rows.isEmpty(),rows);
+            }
+        });
+    }
+
+    private static int number(String parent,String prefix) {
+        String rest=parent.substring(prefix.length());
+        return Integer.parseInt(rest.substring(0,rest.indexOf(':')));
+    }
+
+    private List<MediaBrowser.MediaItem> songRows(String parent,String target,SongList list) {
+        List<MediaBrowser.MediaItem> rows=new java.util.ArrayList<>();
+        List<MediaBrowser.MediaItem> songs=new java.util.ArrayList<>(list.songs.values());
+        if(parent.startsWith(LETTERS)||parent.startsWith(LETTER)){
+            var letters=SongLetters.groups(songs,song->String.valueOf(song.getDescription().getTitle()),MAX_LETTERS);
+            if(parent.startsWith(LETTERS)){
+                letters.forEach((letter,found)->rows.add(nav(LETTER+"0:"+android.net.Uri.encode(letter)+":"+target,letter,
+                    String.valueOf(found.size()),letterIcon(letter,96),false,true)));
+                return rows;
+            }
+            int start=number(parent,LETTER);
+            String name=parent.substring((LETTER+start+":").length(),parent.indexOf(":/"));
+            List<MediaBrowser.MediaItem> found=letters.getOrDefault(android.net.Uri.decode(name),Collections.emptyList());
+            addPage(rows,found,start,MAX_ROWS,false,from->LETTER+from+":"+name+":"+target);
+            return rows;
+        }
+        int start=parent.startsWith(LIST)?number(parent,LIST):0,size=listSize();
+        if(start>0&&start>=songs.size())return rows;
+        if(list.playable){
+            rows.add(nav(CarBrowseBridge.PLAY+target,Texts.t("Play"),"",icon(R.drawable.ic_play),true,false));
+            rows.add(nav(SHUFFLE+target,Texts.t("Shuffle"),"",icon(R.drawable.ic_car_shuffle),true,false));
+        }
+        if(list.cursor!=null||songs.size()>=SongLetters.FROM)
+            rows.add(nav(LETTERS+target,Texts.t("Jump to letter"),"",icon(R.drawable.ic_car_letters),false,false));
+        addPage(rows,songs,start,size,list.cursor!=null,from->LIST+from+":"+target);
+        return rows;
+    }
+
+    private void addPage(List<MediaBrowser.MediaItem> rows,List<MediaBrowser.MediaItem> songs,int start,int size,boolean more,
+                         java.util.function.IntFunction<String> page) {
+        int end=Math.min(songs.size(),start+size);
+        if(start>0)rows.add(nav(page.apply(Math.max(0,start-size)),Texts.t("Previous songs"),"",icon(R.drawable.ic_car_previous_page),false,false));
+        rows.addAll(songs.subList(Math.min(start,end),end));
+        if(more||end<songs.size())rows.add(nav(page.apply(end),Texts.t("Next songs"),"",icon(R.drawable.ic_car_next_page),false,false));
+    }
+
+    private static MediaBrowser.MediaItem nav(String id,String title,String subtitle,android.graphics.Bitmap icon,boolean playable,boolean tile) {
+        Bundle extras=new Bundle();
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,tile?
+            MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM:MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        return new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle)
+            .setIconBitmap(icon).setExtras(extras).build(),playable?MediaBrowser.MediaItem.FLAG_PLAYABLE:MediaBrowser.MediaItem.FLAG_BROWSABLE);
+    }
+
+    static android.graphics.Bitmap letterIcon(String letter,int size) {
+        android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(size,size,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(android.graphics.Color.WHITE);
+        paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+        paint.setTextSize(size*.7f);
+        float width=paint.measureText(letter);
+        if(width>size*.9f)paint.setTextSize(size*.7f*size*.9f/width);
+        new android.graphics.Canvas(bitmap).drawText(letter,size/2f,(size-paint.ascent()-paint.descent())/2f,paint);
+        return bitmap;
+    }
+
+    /** Shuffle in a list: its Play button with shuffle on. */
+    static String shuffledList(String mediaId) {
+        String path=mediaId!=null&&mediaId.startsWith(SHUFFLE)?mediaId.substring(SHUFFLE.length()):"";
+        return CarBrowseBridge.isSongList(path)?path:null;
     }
 
     static void bridgeReady() {
@@ -250,16 +414,20 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         result.sendResult(compat(new MediaBrowser.MediaItem(item.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE)));
     }
 
-    private MediaBrowser.MediaItem tab(String id,String title,int icon) {
-        title=Texts.t(title);
+    private android.graphics.Bitmap icon(int icon) {
         android.graphics.drawable.Drawable drawable=getDrawable(icon);
         android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(96,96,android.graphics.Bitmap.Config.ARGB_8888);
         if(drawable!=null) {
             drawable.setBounds(0,0,96,96);
             drawable.draw(new android.graphics.Canvas(bitmap));
         }
+        return bitmap;
+    }
+
+    private MediaBrowser.MediaItem tab(String id,String title,int icon) {
+        title=Texts.t(title);
         MediaDescription description=new MediaDescription.Builder()
-            .setMediaId(CarBrowseBridge.SECTION+id).setTitle(title).setIconBitmap(bitmap)
+            .setMediaId(CarBrowseBridge.SECTION+id).setTitle(title).setIconBitmap(icon(icon))
             .setIconUri(android.net.Uri.parse("android.resource://"+getPackageName()+"/"+icon)).build();
         return new MediaBrowser.MediaItem(description,MediaBrowser.MediaItem.FLAG_BROWSABLE);
     }

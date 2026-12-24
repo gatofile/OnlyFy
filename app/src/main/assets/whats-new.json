@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.009b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T16:01:54Z",
+  "body": "Android Auto\n• Every car now shows the same tabs in the same order: Home, Library, Search and Queue. The queue is no longer hidden under \"More\"\n• Playlists and albums have Shuffle, Previous songs and Next songs in every car, and cars that stopped at 50 songs now show the whole list\n• New: Jump to letter in playlists and albums takes you to the songs that start with a letter"
+ },
+ {
   "tag_name": "v1.6.20261224.008b",
   "draft": false,
   "prerelease": true,

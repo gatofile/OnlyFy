@@ -903,9 +903,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             carBrowser.connect();
         });
         await(connected::get, "Android Auto media browser failed to connect at cold start");
-        await(() -> hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true) &&
-            hasCarItem(carItems.get(),CarBrowseBridge.SECTION+"home","Home",false),
-            "Expected idle Play and native Home tab");
+        await(() -> carItems.get() != null, "Android Auto got no tabs");
+        // A fifth item, playable or not, turns the last tab into "More".
+        check(carItems.get().stream().map(android.media.browse.MediaBrowser.MediaItem::getMediaId).toList().equals(
+            java.util.stream.Stream.of("home","library","search","queue").map(tab -> CarBrowseBridge.SECTION + tab).toList()),
+            "Expected the tabs Home, Library, Search and Queue, got " + carItems.get());
         await(() -> carController.getPlaybackState() != null &&
             carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED &&
             (carController.getPlaybackState().getActions() & android.media.session.PlaybackState.ACTION_PLAY)!=0,
@@ -943,7 +945,6 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkCarServiceUpgrade(app);
             });
             connectCarBeforeActivity();
-            await(()->hasCarItem(carItems.get(),CarMediaService.CURRENT,"Play music",true),"Missing fallback Play item");
             check(app.runtime==null && !app.playing,"Browsing woke the player");
             var home=subscribeCar(CarBrowseBridge.SECTION+"home");
             try {
@@ -1138,8 +1139,121 @@ public final class SmokeInstrumentation extends Instrumentation {
                 check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX+"/track/batch0") != null,"First song is unavailable");
                 check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX+"/track/batch419") != null,"Last song is unavailable");
             });
+            checkCarLists(app);
+            checkCarScreens(app);
             checkCoverPrefetch(app);
             runOnMainSync(() -> carBrowser.disconnect());
+        }
+    }
+
+    /** Titles in one string, with > for a row that opens another list. */
+    private static String carRows(java.util.List<android.media.browse.MediaBrowser.MediaItem> items) {
+        return items == null ? "" : items.stream().map(item -> (item.isBrowsable() ? ">" : "") + item.getDescription().getTitle())
+            .collect(java.util.stream.Collectors.joining("|"));
+    }
+
+    private static String letterSongs(int from, int to) {
+        return java.util.stream.IntStream.range(from, to).mapToObj(i -> (char)('A' + i * 7 % 26) + " song " + (i + 1))
+            .collect(java.util.stream.Collectors.joining("|"));
+    }
+
+    private java.util.List<android.media.browse.MediaBrowser.MediaItem> openCarList(String id, String expected) {
+        var rows = subscribeCar(id);
+        try {
+            await(() -> expected.equals(carRows(rows.get())), "Wrong rows in " + id);
+        } catch (AssertionError failure) {
+            throw new AssertionError(failure.getMessage() + ": expected " + expected + ", got " + carRows(rows.get()), failure);
+        }
+        return rows.get();
+    }
+
+    // Lists in cars that show Android Auto's own media browser.
+    private void checkCarLists(FyApp app) {
+        String list = "/playlist/letterfixture", top = "Play|Shuffle|>Jump to letter|";
+        var first = openCarList(CarBrowseBridge.PREFIX + list, top + letterSongs(0, 20) + "|>Next songs");
+        var second = openCarList(first.get(first.size() - 1).getMediaId(), top + ">Previous songs|" + letterSongs(20, 40) + "|>Next songs");
+        openCarList(second.get(3).getMediaId(), top + letterSongs(0, 20) + "|>Next songs");
+        // Past the 50 songs that one request brings.
+        openCarList(CarMediaService.LIST + "120:" + list, top + ">Previous songs|" + letterSongs(120, 130));
+        var letters = openCarList(first.get(2).getMediaId(), java.util.stream.IntStream.range(0, 26).mapToObj(i -> ">" + (char)('A' + i))
+            .collect(java.util.stream.Collectors.joining("|")));
+        check(letters.stream().allMatch(letter -> letter.getDescription().getIconBitmap() != null &&
+            "5".contentEquals(letter.getDescription().getSubtitle())), "A letter has no picture or a wrong number of songs");
+        var songs = openCarList(letters.get(2).getMediaId(), java.util.stream.IntStream.range(0, 130).filter(i -> i * 7 % 26 == 2)
+            .mapToObj(i -> "C song " + (i + 1)).sorted(java.text.Collator.getInstance()).collect(java.util.stream.Collectors.joining("|")));
+        String chosen = songs.get(4).getDescription().getTitle().toString();
+        carController.getTransportControls().playFromMediaId(songs.get(4).getMediaId(), null);
+        await(() -> app.playing && carHasTitle(chosen), "A song found by its letter did not start");
+        carController.getTransportControls().pause();
+        await(() -> !app.playing, "The song found by its letter did not pause");
+        openCarList(CarBrowseBridge.PREFIX + "/playlist/testplaylist", "Play|Shuffle|Car song|Shuffle song");
+        carController.getTransportControls().playFromMediaId(CarMediaService.SHUFFLE + "/playlist/testplaylist", null);
+        await(() -> app.playing && app.carBrowse.shuffleMode() == 1, "Shuffle in a list did not start it shuffled");
+        carController.getTransportControls().pause();
+        await(() -> !app.playing, "The shuffled list did not pause");
+    }
+
+    // The same in cars that show OnlyFy's own screens.
+    private void checkCarScreens(FyApp app) {
+        CarScreen[] car = new CarScreen[1];
+        runOnMainSync(() -> {
+            try { car[0] = new CarScreen(app); } catch (Exception error) { throw new IllegalStateException(error); }
+        });
+        waitForRows(car[0], rows -> rows.stream().anyMatch("tile Car playlist"::equals), "Home");
+        runOnMainSync(() -> {
+            check(car[0].tabs().equals(java.util.List.of("Home", "Library", "Search", "Queue")), "Wrong tab order " + car[0].tabs());
+            car[0].open("/playlist/letterfixture", "Letters");
+        });
+        String top = "Play|Shuffle|Jump to letter|", first = top + letterSongs(0, 20) + "|Next songs",
+            second = top + "Previous songs|" + letterSongs(20, 40) + "|Next songs";
+        waitForRows(car[0], first::equals);
+        tapCar(car[0], 23);
+        waitForRows(car[0], second::equals);
+        tapCar(car[0], 2);
+        String tiles = String.join("|", java.util.Collections.nCopies(26, "tile 5"));
+        waitForRows(car[0], tiles::equals);
+        tapCar(car[0], 2);
+        waitForRows(car[0], rows -> rows.startsWith("C song ") && rows.split("[|]").length == 5 && !rows.contains("|A"));
+        runOnMainSync(car[0]::back);
+        waitForRows(car[0], tiles::equals);
+        // Back from the letters: the page that was open, and its own way back.
+        runOnMainSync(car[0]::back);
+        waitForRows(car[0], second::equals);
+        runOnMainSync(car[0]::back);
+        waitForRows(car[0], first::equals);
+        // A car with few tiles gets rows; one with few rows as well shares them.
+        runOnMainSync(() -> car[0].gridLimit = 6);
+        tapCar(car[0], 2);
+        waitForRows(car[0], rows -> rows.startsWith("A|B|C|") && rows.endsWith("|Z"));
+        runOnMainSync(() -> car[0].listLimit = 6);
+        waitForRows(car[0], "tile 25|tile 25|tile 25|tile 25|tile 25|tile 5"::equals);
+        runOnMainSync(() -> car[0].listLimit = 500);
+        tapCar(car[0], 25);
+        waitForRows(car[0], rows -> rows.startsWith("Z song "));
+        tapCar(car[0], 0);
+        await(() -> app.playing && app.title != null && app.title.startsWith("Z song "), "A song under Z did not start");
+        carController.getTransportControls().pause();
+        await(() -> !app.playing, "The song under Z did not pause");
+        runOnMainSync(() -> {
+            try { car[0].close(); } catch (Exception error) { throw new IllegalStateException(error); }
+        });
+    }
+
+    private void tapCar(CarScreen car, int row) { runOnMainSync(() -> car.tap(row)); }
+
+    private void waitForRows(CarScreen car, java.util.function.Predicate<String> expected) {
+        waitForRows(car, rows -> expected.test(String.join("|", rows)), "a list");
+    }
+
+    private void waitForRows(CarScreen car, java.util.function.Predicate<java.util.List<String>> expected, String name) {
+        java.util.concurrent.atomic.AtomicReference<java.util.List<String>> rows = new java.util.concurrent.atomic.AtomicReference<>();
+        try {
+            await(() -> {
+                rows.set(car.titles());
+                return expected.test(rows.get());
+            }, "The car screen did not show " + name);
+        } catch (AssertionError failure) {
+            throw new AssertionError(failure.getMessage() + "; it shows " + rows.get(), failure);
         }
     }
 
@@ -1910,7 +2024,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> app.playing, "Returning interrupted playback");
             (carMediaTest ? carController : controller).getTransportControls().stop();
             if (carMediaTest) {
-                await(() -> carItems.get() != null && carItems.get().size() == 1 && carItems.get().stream().allMatch(item -> item.isPlayable()), "Stopped car media browser still exposes stale song");
+                await(() -> carItems.get() != null && carItems.get().size() == 4 && carItems.get().stream().allMatch(item -> item.isBrowsable()), "The stopped car player still shows a song among the tabs");
                 await(() -> carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED,
                     "Car stop failed to clear current playback");
                 runOnMainSync(() -> carBrowser.disconnect());

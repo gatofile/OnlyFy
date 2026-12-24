@@ -65,7 +65,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         if (session != null && !session.closed && session.app != null) session.changed();
     }
 
-    private static final class CarSession extends Session {
+    static final class CarSession extends Session {
         final Handler ui = new Handler(Looper.getMainLooper());
         MediaBrowserCompat browser;
         MediaControllerCompat controller;
@@ -270,7 +270,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         return g.isEmpty()?fallback:g;
     }
 
-    private static final class CatalogScreen extends Screen {
+    static final class CatalogScreen extends Screen {
         final CarSession session;
         final boolean tabs;
         final int depth;
@@ -297,12 +297,19 @@ public final class CarPlaybackTemplateService extends CarAppService {
         final java.util.ArrayDeque<Integer> earlierPages=new java.util.ArrayDeque<>();
         final OnBackPressedCallback pageBack=new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed(){
+                if(leaveLetter())return;
                 // While a page is loading, Back returns to the page that was open.
                 if(preparingList)showList(false);
                 else previousPage();
             }
         };
         String listSignature="";
+        // Jump to letter: first the letters of the whole list, then the songs of the chosen one.
+        boolean choosingLetter, lettersFailed;
+        String letter;
+        List<MediaBrowser.MediaItem> letterSongs=Collections.emptyList();
+        int listStartBeforeLetters;
+        List<Integer> pagesBeforeLetters=Collections.emptyList();
         final Runnable refreshQueue=new Runnable(){@Override public void run(){
             if(!visible||destroyed||!tabs||"search".equals(target))return;
             refreshQueueSnapshot();
@@ -434,7 +441,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             JSONObject cursor=nextCursor;
             int token=generation;
             // A page can arrive in parts; ask only for the songs it still misses.
-            int tracks=tabs?CatalogPagination.DEFAULT_BATCH:
+            int tracks=tabs?CatalogPagination.DEFAULT_BATCH:choosingLetter?LETTERS_BATCH:
                 Math.max(1,preparedPage+pageSize-catalogRows().size());
             loadingMore=true;
             session.app.carBrowse.requestNextPage(target,cursor,tracks,response->session.ui.post(()->{
@@ -459,6 +466,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     prepareList(token,progress);
                     return;
                 }
+                if(choosingLetter){
+                    readLetters(token,ok&&(nextCursor==null||items.size()>before));
+                    return;
+                }
                 if(visible&&!playPending&&ok&&requestedPage>=0){
                     int buffered=catalogRows().size()-requestedPage;
                     if(buffered>0){
@@ -474,6 +485,78 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 requestedPage=-1;
                 refreshCatalog();
             }));
+        }
+        static final int LETTERS_BATCH=100, LETTERS_SHOWN=40;
+        private void openLetters(){
+            if(tabs||choosingLetter||letter!=null||loading||loadingMore||preparingList||playPending)return;
+            listStartBeforeLetters=listStart;
+            pagesBeforeLetters=new ArrayList<>(earlierPages);
+            showLetters();
+        }
+        private void showLetters(){
+            pageRevision++;
+            preparingList=false;
+            preparedPage=0;choosingLetter=true;letter=null;letterSongs=Collections.emptyList();catalogSource=null;
+            lettersFailed=false;failedLoads=0;
+            pageBack.setEnabled(true);
+            readLetters(generation,true);
+        }
+        /** A letter can stand anywhere in the list, so the whole list is read first. */
+        private void readLetters(int token,boolean progress){
+            if(!choosingLetter)return;
+            if(progress)failedLoads=0;
+            if(nextCursor!=null){
+                if(progress){
+                    if(!loadingMore)loadMoreSongs();
+                }else if(++failedLoads<LOAD_ATTEMPTS){
+                    session.ui.postDelayed(()->{
+                        if(token==generation&&!destroyed&&!session.closed&&choosingLetter&&!loadingMore)loadMoreSongs();
+                    },LOAD_RETRY_MS);
+                }else lettersFailed=true;
+            }
+            invalidate();
+        }
+        private void chooseLetter(String name,List<MediaBrowser.MediaItem> songs){
+            if(!visible||destroyed||!choosingLetter||playPending)return;
+            choosingLetter=false;letter=name;letterSongs=songs;catalogSource=null;
+            earlierPages.clear();listStart=0;
+            preparePage(0);
+        }
+        /** Back: from the songs of a letter to the letters, and from there to the list as it was. */
+        private boolean leaveLetter(){
+            if(choosingLetter){
+                choosingLetter=false;
+                earlierPages.clear();earlierPages.addAll(pagesBeforeLetters);
+                listStart=listStartBeforeLetters;
+                preparePage(listStart);
+                return true;
+            }
+            if(letter==null||hasPreviousPage()||preparingList&&preparedPage>listStart)return false;
+            showLetters();
+            return true;
+        }
+        private SectionedItemTemplate letters(SectionedItemTemplate.Builder b){
+            if(lettersFailed)return b.addSection(new RowSection.Builder().setTitle(title)
+                .addItem(new Row.Builder().setTitle(Texts.t("Could not load more songs")).build())
+                .addItem(button("Retry loading",R.drawable.ic_car_library,this::showLetters)).build()).build();
+            if(nextCursor!=null)return b.setLoading(true).build();
+            b.setScrollStatePersistenceStrategy(SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP);
+            int tiles=limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID,LETTERS_SHOWN),rows=limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST,LETTERS_SHOWN);
+            Map<String,List<MediaBrowser.MediaItem>> letters=SongLetters.groups(catalogRows(),
+                item->text(item.getDescription().getTitle()),Math.max(tiles,rows));
+            // A car that allows only a few tiles gets rows, so letters need not share a place.
+            if(letters.size()>tiles){
+                RowSection.Builder section=new RowSection.Builder().setTitle(Texts.t("Jump to letter"));
+                letters.forEach((name,songs)->section.addItem(new Row.Builder().setTitle(name).addText(String.valueOf(songs.size()))
+                    .setOnClickListener(()->chooseLetter(name,songs)).build()));
+                return b.addSection(section.build()).build();
+            }
+            GridSection.Builder section=new GridSection.Builder().setTitle(Texts.t("Jump to letter"));
+            letters.forEach((name,songs)->section.addItem(new GridItem.Builder().setTitle(String.valueOf(songs.size()))
+                .setImage(new CarIcon.Builder(IconCompat.createWithBitmap(CarMediaService.letterIcon(name,128)))
+                    .setTint(CarColor.DEFAULT).build(),GridItem.IMAGE_TYPE_ICON)
+                .setOnClickListener(()->chooseLetter(name,songs)).build()));
+            return b.addSection(section.build()).build();
         }
         /** Read one page of songs, then its covers, before replacing the loading screen.
          * Nothing else is read until Next songs is tapped, so the car is left alone while scrolling. */
@@ -507,7 +590,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 }else if(loadMoreFailed)
                     androidx.car.app.CarToast.makeText(getCarContext(),Texts.t("Could not load more songs"),androidx.car.app.CarToast.LENGTH_SHORT).show();
             }
-            pageBack.setEnabled(hasPreviousPage());
+            pageBack.setEnabled(letter!=null||hasPreviousPage());
             // The loading screen already returned the list to its top.
             resetScroll=false;
             invalidate();
@@ -516,7 +599,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         private void preparePage(int start){
             pageRevision++;
             preparedPage=start;
-            pageBack.setEnabled(start>listStart||hasPreviousPage());
+            pageBack.setEnabled(letter!=null||start>listStart||hasPreviousPage());
             loadMoreFailed=false;
             failedLoads=0;
             preparingList=true;
@@ -587,6 +670,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
             if(search&&wanted.isEmpty()){session.app.carBrowse.cancelInteractiveBrowse();loaded=true;items=Collections.emptyList();invalidate();return;}
             int token=++generation;queueRefreshing=false;
             nextCursor=null;loadingMore=false;preparingList=false;failedLoads=0;preparedPage=0;resetPages();
+            choosingLetter=false;letter=null;letterSongs=Collections.emptyList();catalogSource=null;
             items=Collections.emptyList();
             loading=true;failed=false;loaded=true;artistReady=false;
             pageSize=session.app.carListSize();
@@ -697,7 +781,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
         private List<MediaBrowser.MediaItem> catalogRows(){
             if(catalogSource==items)return catalogTracks;
             List<MediaBrowser.MediaItem> rows=new ArrayList<>();
-            for(MediaBrowser.MediaItem item:items)
+            for(MediaBrowser.MediaItem item:letter==null?items:letterSongs)
                 if(!item.getMediaId().startsWith(CarBrowseBridge.PLAY))rows.add(item);
             catalogSource=items;
             catalogTracks=rows;
@@ -717,6 +801,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 if(!tabs&&!playPending)b.setScrollStatePersistenceStrategy(SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP);
                 return b.setLoading(true).build();
             }
+            if(choosingLetter)return letters(b);
             // The library, queue and entity detail screens are plain lists.
             // Home alone uses the original shelf order with image tiles.
             final boolean home="home".equals(target);
@@ -735,8 +820,10 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 // Playlists and albums show a short page of songs. A car whose own
                 // row limit is lower still gets shorter pages, so no song is lost.
                 boolean previousSongs=!tabs&&!artistPending&&hasPreviousPage()&&budget>=2;
-                listControls=!tabs && !artistPending && playableList!=null && budget>=(previousSongs?4:3);
-                int controls=(listControls?2:0)+(previousSongs?1:0);
+                listControls=!tabs && !artistPending && playableList!=null && letter==null && budget>=(previousSongs?4:3);
+                boolean jump=!tabs&&!artistPending&&letter==null&&(nextCursor!=null||display.size()>=SongLetters.FROM)&&
+                    budget>=(listControls?2:0)+(previousSongs?1:0)+2;
+                int controls=(listControls?2:0)+(jump?1:0)+(previousSongs?1:0);
                 budget-=controls;
                 if(artistPending)budget=Math.max(0,budget-1);
                 b.setScrollStatePersistenceStrategy(resetScroll?SectionedItemTemplate.SCROLL_STATE_RESET_TO_TOP:
@@ -761,7 +848,7 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     b.addSection(builtSection);
                     return b.build();
                 }
-                if(!tabs)section.setTitle(title);
+                if(!tabs)section.setTitle(letter==null?title:title+" · "+letter);
                 if(artistPending){
                     if (loading) section.addItem(new Row.Builder().setTitle(Texts.t("Opening artist…")).build());
                     else section.addItem(button("Retry artist",R.drawable.ic_car_library,()->{lateRefreshes=0;load();invalidate();}));
@@ -770,6 +857,9 @@ public final class CarPlaybackTemplateService extends CarAppService {
                     section.addItem(button("Play",R.drawable.ic_play,()->playList(playableList,false)));
                     section.addItem(button("Shuffle",R.drawable.ic_car_shuffle,()->playList(playableList,true)));
                 }
+                if(jump)section.addItem(button("Jump to letter",R.drawable.ic_car_letters,()->{
+                    if(visible&&!destroyed&&token==generation&&revision==pageRevision)openLetters();
+                }));
                 if(previousSongs)section.addItem(button("Previous songs",R.drawable.ic_car_previous_page,()->{
                     if(visible&&!destroyed&&token==generation&&revision==pageRevision&&start==listStart&&!playPending)previousPage();
                 }));
@@ -892,8 +982,8 @@ public final class CarPlaybackTemplateService extends CarAppService {
                 }
             }).setHeaderAction(Action.APP_ICON)
                 .addTab(tab("home","Home",R.drawable.ic_car_home))
-                .addTab(tab("search","Search",R.drawable.ic_car_search))
                 .addTab(tab("library","Library",R.drawable.ic_car_library))
+                .addTab(tab("search","Search",R.drawable.ic_car_search))
                 .addTab(tab("queue","Queue",R.drawable.ic_car_queue))
                 .setActiveTabContentId(tabs?target:session.root.target).setTabContents(new TabContents.Builder(content).build()).build();
         }

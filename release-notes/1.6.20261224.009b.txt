@@ -1,0 +1,4 @@
+Android Auto
+• Every car now shows the same tabs in the same order: Home, Library, Search and Queue. The queue is no longer hidden under "More"
+• Playlists and albums have Shuffle, Previous songs and Next songs in every car, and cars that stopped at 50 songs now show the whole list
+• New: Jump to letter in playlists and albums takes you to the songs that start with a letter

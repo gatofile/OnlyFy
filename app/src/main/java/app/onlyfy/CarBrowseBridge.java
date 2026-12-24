@@ -48,6 +48,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     static boolean path(String value) {
         return value != null && value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/onlyfy-local/(?:track|artist|album|playlist)/[a-z0-9]{1,32}");
     }
+    /** A page with songs: a playlist, an album, an artist or Liked Songs. */
+    static boolean isSongList(String value) {
+        return path(value) && (value.equals("/collection/tracks") || value.matches("(?:/onlyfy-local)?/(?:artist|album|playlist)/.+"));
+    }
     static boolean isTrack(String value) { return value.startsWith("/track/") || value.startsWith("/onlyfy-local/track/"); }
     static boolean realPath(String value) {
         return value != null && (value.equals("/") || value.equals("/search") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/search/[^/?#]{1,1800}"));
