@@ -68,6 +68,11 @@ public final class UpdateInfoTest {
     }
 
     public static void main(String[] args) throws Exception {
+        // Versions with a date, offered to the last stable and the last beta with the old numbering.
+        for (long installed : new long[]{159,166}) for (String dated : new String[]{"1.6.20261223.000","1.6.20261224.001b"}) {
+            UpdateInfo offer=validate(installed,167,dated,"https://github.com/gatofile/OnlyFy/releases/download/v"+dated+"/OnlyFy-"+dated+".apk",PKG);
+            if (offer==null || !dated.equals(offer.versionName)) throw new AssertionError("A dated version was not offered: "+dated);
+        }
         if(validate(1,2,VERSION,URL,PKG)==null)throw new AssertionError("New release was ignored");
         if(validate(2,2,VERSION,URL,PKG)!=null)throw new AssertionError("Equal version prompted");
         if(validate(3,2,VERSION,URL,PKG)!=null)throw new AssertionError("Downgrade prompted");

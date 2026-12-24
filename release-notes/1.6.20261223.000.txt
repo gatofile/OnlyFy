@@ -1,0 +1,26 @@
+Everything new since 1.5.49.45:
+
+Version numbers
+• They now show the date: 1.6.20261223.000 is version 1.6 from 23 December 2026, first of that day. A b at the end means beta
+
+Languages
+• OnlyFy speaks all 32 languages of Spotify, on the phone, in the car and in the widgets. Choose yours in More settings > Language. These notes stay in English
+• The player, library, search and Android Auto work with Spotify in any of them
+
+Player
+• OnlyFy opens faster
+• The sleep timer has wheels for hours and minutes, up to 24 hours. It remembers your last time, fades the music out and turns off when you close OnlyFy
+• Tapping beside an open menu only closes the menu
+• Previous and Next in the notification on Android 12 and older
+
+Updates and settings
+• A blue dot on your profile picture shows that an update is waiting
+• A download that loses its connection continues where it stopped
+• Back in OnlyFy settings returns to the previous menu
+
+Fixes
+• Google sign-in stays inside OnlyFy in every country
+• Opening the uBlock Origin settings no longer stops the music
+• Songs that are twice in a playlist show twice in the car
+• Two songs in a row with the same name no longer show the same cover
+• The search filters are one row again, and the strip on the home page keeps its colour

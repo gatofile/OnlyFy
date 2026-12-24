@@ -1,6 +1,6 @@
 # OnlyFy
 
-OnlyFy is an independent Android app that runs Spotify’s desktop web player in GeckoView. It adds a phone-friendly layout, background playback with Android media controls, home screen widgets, a sleep timer, and a native Android Auto interface. Sign in with your existing Spotify account.
+OnlyFy is an independent Android app that runs Spotify’s desktop web player in GeckoView. It adds a phone-friendly layout, background playback with Android media controls, home screen widgets, a sleep timer, and a native Android Auto interface. It speaks all 32 languages of Spotify. Sign in with your existing Spotify account.
 
 [Download the latest stable APK](https://github.com/gatofile/OnlyFy/releases/latest) · [Browse all releases](https://github.com/gatofile/OnlyFy/releases) · [Report an issue](https://github.com/gatofile/OnlyFy/issues) · [Support on Ko-fi](https://ko-fi.com/gatofile)
 
@@ -16,10 +16,12 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 
 - **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. A page that is already visible opens even if it is slow to finish. If loading stalls, the screen offers **Tap to retry**, and OnlyFy tries again by itself when a lost connection returns.
 - **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. Turn it off in **OnlyFy settings** to use the desktop layout.
-- **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer** that stops the music after 15, 30, 45 or 60 minutes or at the end of the song.
+- **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer**.
+- **Sleep timer** has a wheel for hours and one for minutes, up to 24 hours, and can also stop at the end of the song. It fades the music out over the last 30 seconds and remembers the last time you used. Closing OnlyFy from Recents turns it off.
 - **Swipes**: left or right on the big cover in the expanded player changes the song. Down closes the expanded player, Lyrics or Queue.
 - **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**. They take their color from the song’s cover.
 - **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
+- **Language** follows Spotify, or the one you choose in **More settings**. It applies to the phone, the car and the widgets. The notes in What’s new are in English.
 - **Animations** move the expanded player, Lyrics, Queue, menus and pop-ups. Turn them off in **More settings**.
 - **What’s new** in OnlyFy settings lists the changes in each version, also offline and for versions whose release was deleted. A **Betas** tab appears next to **Stable** when **Beta updates** is on.
 - **More settings** includes the update options, background playback and audio quality information, Spotify app conflict help, uBlock Origin settings, freeing up space, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
@@ -51,7 +53,21 @@ Open **OnlyFy settings** from Spotify’s profile menu, then **More settings**. 
 | **Beta updates** | Off | Includes GitHub pre-releases when enabled. Stable releases remain available with this setting off. |
 | **Check for updates** | Manual | Checks the selected channel even when automatic checks are off. |
 
+A blue dot on your profile picture shows that an update is waiting. You find it at the top of OnlyFy settings. A download that loses its connection continues where it stopped.
+
 Updates use the standard APK; the smaller ARM64 file stays on the release page for anyone who wants it. OnlyFy asks before downloading, shows what’s new, verifies the APK’s checksum, package, version, and signing certificate, then hands installation to Android for confirmation.
+
+### Version numbers
+
+A version such as `1.6.20261223.000` has three parts:
+
+| Part | Meaning |
+| --- | --- |
+| `1.6` | The version of OnlyFy |
+| `20261223` | The date: year, month, day |
+| `000` | The number of the release on that day, starting at `000` |
+
+A `b` at the end, as in `1.6.20261223.000b`, means a beta version. Versions up to 1.5.49.52b used the old numbering.
 
 ## Report a problem
 

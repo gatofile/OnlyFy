@@ -5,6 +5,11 @@ on the first push of its workflow file to main. It targets the triggering
 commit, checks the package and version, and verifies the signing certificate.
 It tests an in-place upgrade from the previous signed APK on an Android 15 emulator before publishing and verifies the latest feed afterward. It will not overwrite a published release.
 
+Versions are named <version>.<yyyymmdd>.<number of the day>, such as
+1.6.20261223.000, with a b at the end for a beta. The extension version in both
+manifest.json files leaves out the b and leading zeros (1.6.20261223.0), so give
+a stable release a new number instead of reusing the one of its beta.
+
 For a new version, increment versionCode, set versionName in app/build.gradle
 and update the About title. When changing the appearance extension, also bump
 its version in manifest.json and FyApp.java so installed copies are refreshed.
