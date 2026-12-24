@@ -30,7 +30,7 @@ tabs = ['home', 'library', 'search', 'queue']
 assert re.findall(r'\.addTab\(tab\("(\w+)"', template) == tabs
 root = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text().split('if (ROOT.equals(parentId)) {')[1].split('result.sendResult(')[0]
 assert re.findall(r'items\.add\(tab\("(\w+)"', root) == tabs and root.count('items.add(') == 4
-assert template.index('section.addItem(button("Shuffle"') < template.index('section.addItem(button("Jump to letter"') < template.index('section.addItem(button("Previous songs"')
+assert template.index('section.addItem(button("Shuffle"') < template.index('section.addItem(button("Previous songs"')
 assert 'androidx.car.app:app:1.8.0' in Path('app/build.gradle').read_text()
 assert 'androidx.car.app:app-projected:1.8.0' in Path('app/build.gradle').read_text()
 # Fail in the fast catalog checks rather than after the emulator completes.
@@ -96,15 +96,15 @@ assert template.count('section.setOnItemVisibilityChangedListener') == 1 and 'if
 refresh = template.split('void refreshCatalog() {', 1)[1].split('private boolean isArtistPage()', 1)[0]
 assert refresh.count('invalidate();') == 1 and 'if (tabs && visible && !destroyed && !session.closed) invalidate();' in refresh
 assert 'Bitmap cover=tabs?session.currentArtwork():null;' in template
-# A playlist shows pages of the chosen size, 20 songs by default. A page is shown only once its songs and
+# A playlist shows pages of the chosen size, the whole list by default. A page is shown only once its songs and
 # covers are ready, and the next one is read only when it is asked for.
-assert 'DEFAULT_PAGE = 20, MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;' in Path('app/src/main/java/app/onlyfy/CatalogPagination.java').read_text()
+assert all(sizes in Path('app/src/main/java/app/onlyfy/CatalogPagination.java').read_text() for sizes in ('MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;', 'DEFAULT_PAGE = WHOLE_LIST;'))
 assert 'home?24:Integer.MAX_VALUE' in template and 'pageSize=session.app.carListSize();' in template
 assert '||playPending||preparingList){' in template and 'CarArtworkProvider.prefetch(' in template
 prepare = template.split('private void prepareList(', 1)[1].split('private void showList(', 1)[0]
 assert prepare.index('if(nextCursor!=null&&catalogRows().size()<preparedPage+pageSize)') < prepare.index('loadMoreSongs();') < prepare.index('showList(true);')
 assert 'if(!tabs&&!playPending)b.setScrollStatePersistenceStrategy' in template
-assert template.count('showList(true);') == 1 and template.count('showList(false);') == 1 and template.count('preparingList=false;') == 4
+assert template.count('showList(true);') == 1 and template.count('showList(false);') == 1 and template.count('preparingList=false;') == 3
 # The finished page must not ask the host to reset its scroll position.
 show = template.split('private void showList(', 1)[1].split('private void preparePage(', 1)[0]
 assert show.index('goToPage(preparedPage);') < show.index('resetScroll=false;') < show.index('invalidate();')

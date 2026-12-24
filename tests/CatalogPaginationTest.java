@@ -44,7 +44,7 @@ public final class CatalogPaginationTest {
             throw new AssertionError("The last position is not the whole list");
         if (CatalogPagination.pageSize(-3) != 10 || CatalogPagination.pageSize(150) != 100 || CatalogPagination.pageSize(23) != 25)
             throw new AssertionError("An unknown saved size was not corrected");
-        if (CatalogPagination.DEFAULT_PAGE != 20) throw new AssertionError("Lists should start at 20 songs");
+        if (CatalogPagination.DEFAULT_PAGE != CatalogPagination.WHOLE_LIST) throw new AssertionError("Lists should start whole");
     }
 
     private static void verifyPlaylist(int total, int hostLimit, int size) {

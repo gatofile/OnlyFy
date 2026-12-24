@@ -5,11 +5,13 @@ final class CatalogPagination {
     static final int DEFAULT_BATCH = 50;
     /** The most songs the page reads for one request. */
     static final int MAX_BATCH = 200;
-    // A playlist or album shows this many songs at a time, between Previous songs
-    // and Next songs. The person can choose another size, or the whole list.
-    static final int DEFAULT_PAGE = 20, MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;
+    // A playlist or album can show this many songs at a time, between Previous songs
+    // and Next songs. The person chooses the size.
+    static final int MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;
     /** Stands for the whole list; far above any list, but safe to add to an index. */
     static final int WHOLE_LIST = 1_000_000;
+    /** The car's letters only know the songs of the open page, so lists start whole. */
+    static final int DEFAULT_PAGE = WHOLE_LIST;
 
     private CatalogPagination() {}
 

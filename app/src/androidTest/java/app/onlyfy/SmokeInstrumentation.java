@@ -192,8 +192,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!settingsApp.closeAfterCar(),"Closing after Android Auto could not be turned off");
         android.widget.SeekBar listSize = auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-list-size");
         TextView listSizeText = auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-list-size-text");
-        check(listSize != null && settingsApp.carListSize() == 20 && listSizeText.getText().toString().contains("20 songs"),
-            "Android Auto lists should start at 20 songs");
+        check(listSize != null && settingsApp.carListSize() == CatalogPagination.WHOLE_LIST && listSizeText.getText().toString().contains("Infinite"),
+            "Android Auto lists should start whole");
         runOnMainSync(() -> listSize.setProgress(0));
         check(settingsApp.carListSize() == 10, "The smallest list size should be 10");
         runOnMainSync(() -> listSize.setProgress(listSize.getMax() - 1));
@@ -972,8 +972,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                     .filter(item -> item.isPlayable() && "Queued song".contentEquals(item.getDescription().getTitle()))
                     .map(android.media.browse.MediaBrowser.MediaItem::getMediaId).distinct().count() == 2;
             }, "Expected two playable occurrences of the asynchronously rendered queue track");
-            check(queue.get().stream().allMatch(item -> item.getDescription().getExtras().getString(
-                androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, "").length() > 0), "The queue has no heading");
+            check(queue.get().stream().noneMatch(SmokeInstrumentation::hasHeading), "The queue has a heading");
             var artist=subscribeCar(CarBrowseBridge.PREFIX+"/artist/testartist");
             try {
                 await(()->hasCarItem(artist.get(),CarBrowseBridge.PREFIX+"/track/artisttrack","Artist song",true),"Missing artist popular track");
@@ -1117,10 +1116,10 @@ public final class SmokeInstrumentation extends Instrumentation {
                     await(() -> searchResult.get() != null,"Next playlist batch did not return");
                 }
             }
-            // The car reads a playlist in pages of the chosen size, 20 songs by default.
+            // The car reads a playlist in pages of the chosen size.
             searchResult.set(null);
             runOnMainSync(() -> app.carBrowse.requestLatestBrowse("browse","/playlist/batchfixture",null,
-                CatalogPagination.DEFAULT_PAGE,searchResult::set));
+                20,searchResult::set));
             var whole = new java.util.ArrayList<String>();
             for (int request = 0; request < 25; request++) {
                 await(() -> searchResult.get() != null,"Whole playlist batch did not return");
@@ -1132,7 +1131,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 if (cursor == null) break;
                 searchResult.set(null);
                 runOnMainSync(() -> app.carBrowse.requestNextPage("/playlist/batchfixture",cursor,
-                    CatalogPagination.DEFAULT_PAGE,searchResult::set));
+                    20,searchResult::set));
             }
             check(whole.size() == 420,"Expected all 420 tracks, got " + whole.size());
             for (int i = 0; i < 420; i++)
@@ -1144,7 +1143,6 @@ public final class SmokeInstrumentation extends Instrumentation {
             checkCarLists(app);
             checkCarScreens(app);
             checkCoverSizes();
-            checkPlayingCover(app);
             checkCoverPrefetch(app);
             runOnMainSync(() -> carBrowser.disconnect());
         }
@@ -1154,6 +1152,15 @@ public final class SmokeInstrumentation extends Instrumentation {
     private static String carRows(java.util.List<android.media.browse.MediaBrowser.MediaItem> items) {
         return items == null ? "" : items.stream().map(item -> (item.isBrowsable() ? ">" : "") + item.getDescription().getTitle())
             .collect(java.util.stream.Collectors.joining("|"));
+    }
+
+    private static boolean hasHeading(android.media.browse.MediaBrowser.MediaItem row) {
+        var extras = row.getDescription().getExtras();
+        return extras != null && extras.containsKey(androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE);
+    }
+
+    private static String batchSongs(int from, int to) {
+        return java.util.stream.IntStream.range(from, to).mapToObj(i -> "Batch song " + (i + 1)).collect(java.util.stream.Collectors.joining("|"));
     }
 
     private static String letterSongs(int from, int to) {
@@ -1173,30 +1180,25 @@ public final class SmokeInstrumentation extends Instrumentation {
 
     // Lists in cars that show Android Auto's own media browser.
     private void checkCarLists(FyApp app) {
-        String list = "/playlist/letterfixture", top = "Play|Shuffle|>Jump to letter|";
-        var first = openCarList(CarBrowseBridge.PREFIX + list, top + letterSongs(0, 20) + "|>Next songs");
-        var second = openCarList(first.get(first.size() - 1).getMediaId(), top + ">Previous songs|" + letterSongs(20, 40) + "|>Next songs");
-        openCarList(second.get(3).getMediaId(), top + letterSongs(0, 20) + "|>Next songs");
-        // Past the 50 songs that one request brings.
-        openCarList(CarMediaService.LIST + "120:" + list, top + ">Previous songs|" + letterSongs(120, 130));
-        // Every song from A to Z, without a heading, so that Android Auto offers all letters.
-        String heading = androidx.media.utils.MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE;
-        var songs = openCarList(first.get(2).getMediaId(), java.util.stream.IntStream.range(0, 130)
-            .mapToObj(i -> (char)('A' + i * 7 % 26) + " song " + (i + 1)).sorted(java.text.Collator.getInstance())
-            .collect(java.util.stream.Collectors.joining("|")));
-        check(songs.stream().noneMatch(row -> row.getDescription().getExtras().containsKey(heading)), "The A to Z list has a heading");
-        // More songs than a list may have: the letter's own row leads to all of them.
-        var batch = java.util.stream.IntStream.rangeClosed(1, 420).mapToObj(i -> "Batch song " + i).sorted(java.text.Collator.getInstance()).toList();
-        var many = openCarList(CarMediaService.LETTERS + "/playlist/batchfixture", ">B|" + String.join("|", batch.subList(0, 299)));
-        var letter = openCarList(many.get(0).getMediaId(), String.join("|", batch.subList(0, 300)) + "|>Next songs");
-        openCarList(letter.get(300).getMediaId(), ">Previous songs|" + String.join("|", batch.subList(300, 420)));
-        for (var rows : java.util.List.of(first, second, letter))
-            check(rows.stream().allMatch(row -> row.getDescription().getExtras().getString(heading, "").length() > 0), "A row has no heading");
-        String chosen = songs.get(4).getDescription().getTitle().toString();
-        carController.getTransportControls().playFromMediaId(songs.get(4).getMediaId(), null);
-        await(() -> app.playing && carHasTitle(chosen), "A song found by its letter did not start");
+        String list = CarBrowseBridge.PREFIX + "/playlist/letterfixture", top = "Play|Shuffle|";
+        app.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE).edit().remove("car_list_size").commit();
+        // The whole list by default, past the 50 songs that one request brings.
+        var whole = openCarList(list, top + letterSongs(0, 130));
+        var many = openCarList(CarBrowseBridge.PREFIX + "/playlist/batchfixture", top + batchSongs(0, 300) + "|>Next songs");
+        openCarList(many.get(302).getMediaId(), top + ">Previous songs|" + batchSongs(300, 420));
+        app.saveCarListSize(20);
+        var first = openCarList(list, top + letterSongs(0, 20) + "|>Next songs");
+        var second = openCarList(first.get(22).getMediaId(), top + ">Previous songs|" + letterSongs(20, 40) + "|>Next songs");
+        openCarList(second.get(2).getMediaId(), top + letterSongs(0, 20) + "|>Next songs");
+        app.saveCarListSize(CatalogPagination.DEFAULT_PAGE);
+        // Android Auto shows its letters only next to a list without a heading.
+        for (var rows : java.util.List.of(whole, many, second))
+            check(rows.stream().noneMatch(SmokeInstrumentation::hasHeading), "A song list has a heading");
+        String chosen = whole.get(100).getDescription().getTitle().toString();
+        carController.getTransportControls().playFromMediaId(whole.get(100).getMediaId(), null);
+        await(() -> app.playing && carHasTitle(chosen), "A song far down the list did not start");
         carController.getTransportControls().pause();
-        await(() -> !app.playing, "The song found by its letter did not pause");
+        await(() -> !app.playing, "The song far down the list did not pause");
         openCarList(CarBrowseBridge.PREFIX + "/playlist/testplaylist", "Play|Shuffle|Car song|Shuffle song");
         carController.getTransportControls().playFromMediaId(CarMediaService.SHUFFLE + "/playlist/testplaylist", null);
         await(() -> app.playing && app.carBrowse.shuffleMode() == 1, "Shuffle in a list did not start it shuffled");
@@ -1212,39 +1214,31 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
         waitForRows(car[0], rows -> rows.stream().anyMatch("tile Car playlist"::equals), "Home");
         runOnMainSync(() -> {
+            check(car[0].letters() == 0, "Home has letters");
             check(car[0].tabs().equals(java.util.List.of("Home", "Library", "Search", "Queue")), "Wrong tab order " + car[0].tabs());
             car[0].open("/playlist/letterfixture", "Letters");
         });
-        String top = "Play|Shuffle|Jump to letter|", first = top + letterSongs(0, 20) + "|Next songs",
+        String top = "Play|Shuffle|", whole = top + letterSongs(0, 130), first = top + letterSongs(0, 20) + "|Next songs",
             second = top + "Previous songs|" + letterSongs(20, 40) + "|Next songs";
+        waitForRows(car[0], whole::equals);
+        runOnMainSync(() -> check(car[0].letters() == 130, "The car's letters should know the 130 songs and no buttons, not " + car[0].letters()));
+        app.saveCarListSize(20);
+        runOnMainSync(() -> { car[0].back(); car[0].open("/playlist/letterfixture", "Letters"); });
         waitForRows(car[0], first::equals);
-        tapCar(car[0], 23);
-        waitForRows(car[0], second::equals);
-        tapCar(car[0], 2);
-        String tiles = String.join("|", java.util.Collections.nCopies(26, "tile 5"));
-        waitForRows(car[0], tiles::equals);
-        tapCar(car[0], 2);
-        waitForRows(car[0], rows -> rows.startsWith("C song ") && rows.split("[|]").length == 5 && !rows.contains("|A"));
-        runOnMainSync(car[0]::back);
-        waitForRows(car[0], tiles::equals);
-        // Back from the letters: the page that was open, and its own way back.
-        runOnMainSync(car[0]::back);
+        tapCar(car[0], 22);
         waitForRows(car[0], second::equals);
         runOnMainSync(car[0]::back);
         waitForRows(car[0], first::equals);
-        // A car with few tiles gets rows; one with few rows as well shares them.
-        runOnMainSync(() -> car[0].gridLimit = 6);
-        tapCar(car[0], 2);
-        waitForRows(car[0], rows -> rows.startsWith("A|B|C|") && rows.endsWith("|Z"));
-        runOnMainSync(() -> car[0].listLimit = 6);
-        waitForRows(car[0], "tile 20|tile 20|tile 25|tile 20|tile 20|tile 25"::equals);
-        runOnMainSync(() -> car[0].listLimit = 500);
-        tapCar(car[0], 25);
-        waitForRows(car[0], rows -> rows.startsWith("Z song "));
-        tapCar(car[0], 0);
-        await(() -> app.playing && app.title != null && app.title.startsWith("Z song "), "A song under Z did not start");
+        app.saveCarListSize(CatalogPagination.DEFAULT_PAGE);
+        runOnMainSync(() -> { car[0].back(); car[0].session.root.select("queue"); });
+        waitForRows(car[0], rows -> rows.contains("Queued song"));
+        runOnMainSync(() -> { check(car[0].letters() > 0, "The queue has no letters"); car[0].open("/playlist/letterfixture", "Letters"); });
+        waitForRows(car[0], whole::equals);
+        String chosen = letterSongs(100, 101);
+        tapCar(car[0], 102);
+        await(() -> app.playing && chosen.equals(app.title), "A song far down the list did not start");
         carController.getTransportControls().pause();
-        await(() -> !app.playing, "The song under Z did not pause");
+        await(() -> !app.playing, "The song far down the list did not pause");
         runOnMainSync(() -> {
             try { car[0].close(); } catch (Exception error) { throw new IllegalStateException(error); }
         });
@@ -1269,17 +1263,6 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
 
     // Missing covers or no network must not leave the car on its loading screen.
-    private void checkPlayingCover(FyApp app) {
-        var cover = android.graphics.Bitmap.createBitmap(384, 384, android.graphics.Bitmap.Config.ARGB_8888);
-        var uri = CarArtworkProvider.playing(cover);
-        check(uri.equals(CarArtworkProvider.playing(cover)), "The same cover got another address");
-        try (var in = app.getContentResolver().openInputStream(uri)) {
-            var read = android.graphics.BitmapFactory.decodeStream(in);
-            check(read != null && read.getWidth() == 384, "The playing cover cannot be read from its address");
-        } catch (java.io.IOException error) { throw new AssertionError(error); }
-        check(!uri.equals(CarArtworkProvider.playing(cover.copy(android.graphics.Bitmap.Config.ARGB_8888, false))), "A new cover kept the old address");
-    }
-
     private void checkCoverSizes() {
         String i = "https://i.scdn.co/image/", hash = "2c5b24ecfa39523a75c993c4", mosaic = "https://mosaic.scdn.co/",
             liked = "https://misc.scdn.co/liked-songs/liked-songs-";

@@ -1,0 +1,3 @@
+Android Auto
+• Playlists, albums and the queue now have Android Auto's own letters, in every car that supports them. OnlyFy's Jump to letter button is gone
+• Lists now show all their songs by default instead of 20 at a time. If you chose a list size yourself, it stays as it is. You can change it in the Android Auto settings

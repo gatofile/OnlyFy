@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.012b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T18:16:56Z",
+  "body": "Android Auto\n• Playlists, albums and the queue now have Android Auto's own letters, in every car that supports them. OnlyFy's Jump to letter button is gone\n• Lists now show all their songs by default instead of 20 at a time. If you chose a list size yourself, it stays as it is. You can change it in the Android Auto settings"
+ },
+ {
   "tag_name": "v1.6.20261224.011b",
   "draft": false,
   "prerelease": true,

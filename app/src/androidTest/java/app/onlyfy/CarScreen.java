@@ -108,6 +108,14 @@ final class CarScreen {
         return titles;
     }
 
+    /** How many rows Android Auto's letters may list; 0 when it shows none. */
+    int letters() {
+        TabTemplate tabs = shown();
+        if (tabs == null || !(tabs.getTabContents().getTemplate() instanceof SectionedItemTemplate list) ||
+            list.getAlphabeticalIndexingStrategy() == SectionedItemTemplate.ALPHABETICAL_INDEXING_DISABLED) return 0;
+        return (int) items().stream().filter(item -> item instanceof Row row && row.isIndexable()).count();
+    }
+
     void tap(int index) {
         Object item = items().get(index);
         OnClickDelegate click = item instanceof GridItem tile ? tile.getOnClickDelegate() : ((Row) item).getOnClickDelegate();

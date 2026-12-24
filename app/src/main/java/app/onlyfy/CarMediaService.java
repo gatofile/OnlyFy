@@ -31,7 +31,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private boolean bound;
     private static final String RETRY="onlyfy:retry:";
     private static final long RESPONSE_BUDGET_MS=7_000L, LIST_AGE_MS=120_000L;
-    static final String LIST="onlyfy:list:", LETTERS="onlyfy:letters:", LETTER="onlyfy:letter:", SHUFFLE="onlyfy:shuffle:";
+    static final String LIST="onlyfy:list:", SHUFFLE="onlyfy:shuffle:";
     // Some rows of the 320 that a list may have are left for its buttons.
     private static final int MAX_ROWS=300, MAX_LISTS=6, READ_AT_ONCE=100;
     private final java.util.Map<String,SongList> songLists=new java.util.LinkedHashMap<>();
@@ -149,7 +149,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     }
 
     static String browseTarget(String parent) {
-        if(parent.startsWith(LIST)||parent.startsWith(LETTERS)||parent.startsWith(LETTER))
+        if(parent.startsWith(LIST))
             return parent.substring(parent.indexOf('/'));
         if(parent.startsWith(CarBrowseBridge.SECTION)){
             String section=parent.substring(CarBrowseBridge.SECTION.length());
@@ -214,7 +214,6 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
                 String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
                 entries.add(CarBrowseBridge.item(id,Texts.t("More library items"),"",false));
             }
-            if("queue".equals(target))entries=grouped(entries,Texts.t("Queue"));
             deliver(parent,target,ok,entries);
         };
         if(cursor==null)app.carBrowse.request("browse",target,receive);
@@ -272,7 +271,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     private int listSize() { return Math.min(app.carListSize(),MAX_ROWS); }
 
-    /** Children of a list: a page of songs, its letters, or the songs of one letter. */
+    /** Children of a list: a page of songs, or all of them. */
     private void readSongs(String parent,String target,int failures) {
         SongList known=songLists.get(target);
         boolean first=parent.startsWith(CarBrowseBridge.PREFIX);
@@ -295,7 +294,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             });
             return;
         }
-        int wanted=parent.startsWith(LIST)?number(parent,LIST)+listSize():first?listSize():Integer.MAX_VALUE;
+        int wanted=parent.startsWith(LIST)?number(parent,LIST)+listSize():listSize();
         if(known.cursor==null||known.songs.size()>=wanted){
             reread.remove(parent);
             deliver(parent,target,true,songRows(parent,target,known));
@@ -319,8 +318,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             else if(failures<2)handler.postDelayed(()->{if(instance==this)readSongs(parent,target,failures+1);},1000L);
             else {
                 reread.remove(parent);
-                // A page can show the songs it has. Letters would hide the missing ones.
-                List<MediaBrowser.MediaItem> rows=wanted==Integer.MAX_VALUE?Collections.emptyList():songRows(parent,target,known);
+                // The page shows the songs it has.
+                List<MediaBrowser.MediaItem> rows=songRows(parent,target,known);
                 deliver(parent,target,!rows.isEmpty(),rows);
             }
         });
@@ -334,51 +333,16 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private List<MediaBrowser.MediaItem> songRows(String parent,String target,SongList list) {
         List<MediaBrowser.MediaItem> rows=new java.util.ArrayList<>();
         List<MediaBrowser.MediaItem> songs=new java.util.ArrayList<>(list.songs.values());
-        if(parent.startsWith(LETTERS)||parent.startsWith(LETTER)){
-            var letters=SongLetters.groups(songs,song->String.valueOf(song.getDescription().getTitle()),MAX_ROWS);
-            if(parent.startsWith(LETTERS)){
-                // Every song from A to Z, without a heading: next to such a list Android Auto
-                // has its strip, which opens all letters on one screen. No app can draw that.
-                // Letters with too many songs for one list start with a row that has them all.
-                int limit=SongLetters.rowsPerLetter(letters,MAX_ROWS);
-                letters.forEach((letter,found)->{
-                    if(found.size()>limit)rows.add(nav(LETTER+"0:"+android.net.Uri.encode(letter)+":"+target,letter,
-                        String.valueOf(found.size()),letterIcon(letter,96),false));
-                    rows.addAll(found.size()>limit?found.subList(0,limit-1):found);
-                });
-                return rows;
-            }
-            int start=number(parent,LETTER);
-            String name=parent.substring((LETTER+start+":").length(),parent.indexOf(":/")),letter=android.net.Uri.decode(name);
-            addPage(rows,letters.getOrDefault(letter,Collections.emptyList()),start,MAX_ROWS,false,from->LETTER+from+":"+name+":"+target);
-            return grouped(rows,letter);
-        }
         int start=parent.startsWith(LIST)?number(parent,LIST):0,size=listSize();
         if(start>0&&start>=songs.size())return rows;
         if(list.playable){
             rows.add(nav(CarBrowseBridge.PLAY+target,Texts.t("Play"),"",icon(R.drawable.ic_play),true));
             rows.add(nav(SHUFFLE+target,Texts.t("Shuffle"),"",icon(R.drawable.ic_car_shuffle),true));
         }
-        if(list.cursor!=null||songs.size()>=SongLetters.FROM)
-            rows.add(nav(LETTERS+target,Texts.t("Jump to letter"),"",icon(R.drawable.ic_car_letters),false));
         addPage(rows,songs,start,size,list.cursor!=null,from->LIST+from+":"+target);
-        return grouped(rows,Texts.t("Songs"));
-    }
-
-    /** Rows under a heading, like Home, where Android Auto shows no A to Z strip of its
-     * own. That strip only knows the songs of the open page. */
-    private static List<MediaBrowser.MediaItem> grouped(List<MediaBrowser.MediaItem> rows,String heading) {
-        List<MediaBrowser.MediaItem> out=new java.util.ArrayList<>();
-        for(MediaBrowser.MediaItem row:rows){
-            MediaDescription from=row.getDescription();
-            Bundle extras=from.getExtras()==null?new Bundle():new Bundle(from.getExtras());
-            if(!extras.containsKey(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE))
-                extras.putString(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,heading);
-            out.add(new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(from.getMediaId()).setTitle(from.getTitle())
-                .setSubtitle(from.getSubtitle()).setDescription(from.getDescription()).setIconBitmap(from.getIconBitmap())
-                .setIconUri(from.getIconUri()).setMediaUri(from.getMediaUri()).setExtras(extras).build(),row.getFlags()));
-        }
-        return out;
+        // Without a heading: next to such a list Android Auto shows its own letters. They
+        // only know the songs of the open page, one more reason to show the whole list.
+        return rows;
     }
 
     private void addPage(List<MediaBrowser.MediaItem> rows,List<MediaBrowser.MediaItem> songs,int start,int size,boolean more,
@@ -395,19 +359,6 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
         return new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(subtitle)
             .setIconBitmap(icon).setExtras(extras).build(),playable?MediaBrowser.MediaItem.FLAG_PLAYABLE:MediaBrowser.MediaItem.FLAG_BROWSABLE);
-    }
-
-    static android.graphics.Bitmap letterIcon(String letter,int size) {
-        android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(size,size,android.graphics.Bitmap.Config.ARGB_8888);
-        android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(android.graphics.Color.WHITE);
-        paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        paint.setTextAlign(android.graphics.Paint.Align.CENTER);
-        paint.setTextSize(size*.7f);
-        float width=paint.measureText(letter);
-        if(width>size*.9f)paint.setTextSize(size*.7f*size*.9f/width);
-        new android.graphics.Canvas(bitmap).drawText(letter,size/2f,(size-paint.ascent()-paint.descent())/2f,paint);
-        return bitmap;
     }
 
     /** Shuffle in a list: its Play button with shuffle on. */
