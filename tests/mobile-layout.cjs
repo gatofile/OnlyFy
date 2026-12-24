@@ -98,6 +98,7 @@ async function test(browser) {
       };
     }};
   });
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>window.mode==="mobile"&&document.getElementById("onlyfy-library"));
@@ -1183,7 +1184,8 @@ async function testNativeNowPlaying(browser) {
       `);
     },mobile);
     await page.addStyleTag({path:dir+'dark.css'});
-    await page.addScriptTag({path:dir+'spotify-labels.js'});
+    await page.addScriptTag({path:dir+'accent.js'});
+  await page.addScriptTag({path:dir+'spotify-labels.js'});
     await page.addScriptTag({path:dir+'mobile-layout.js'});
     const custom = page.locator('[data-onlyfy-now-playing]');
     const native = page.locator('[data-testid="NPV_Panel_OpenDiv"]');
@@ -1354,6 +1356,7 @@ async function testPlayerAnimation(browser) {
     window.at = part => window.motions.forEach(motion=>{ motion.currentTime = motion.effect.getTiming().duration * part; });
   });
   await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   const open = page.getByRole('button',{name:'Open Now Playing'});
@@ -1520,6 +1523,7 @@ async function testTapBesideMenu(browser) {
     };
   });
   await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout') && window.phoneMessage);
@@ -1589,6 +1593,7 @@ async function testSleepTimerAndSwipes(browser) {
     button.addEventListener('click',()=>{ pane.hidden = !pane.hidden; button.setAttribute('aria-pressed',String(!pane.hidden)); });
   });
   await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   const cast = await page.context().newCDPSession(page);
@@ -1855,6 +1860,7 @@ async function testFadeAndLanguage(browser) {
     window.prompt = ()=>null;
   });
   await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.getByRole('button',{name:'Open Now Playing'}).waitFor();
@@ -1948,6 +1954,7 @@ async function testHomeStrip(browser) {
   await page.addStyleTag({content:'.tint{transition:background 1s}'});
   await page.addStyleTag({path:dir+'dark.css'});
   await page.evaluate(()=>{ window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}}}; });
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout'));
@@ -1985,6 +1992,7 @@ async function testMenuAnimation(browser) {
     window.add = html=>{ window.motions = []; document.body.insertAdjacentHTML('beforeend',html); };
   });
   await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout') && window.phoneMessage);
@@ -2139,6 +2147,7 @@ async function testPaneAnimation(browser) {
     };
   });
   await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout') && window.phoneMessage);
@@ -2274,7 +2283,8 @@ async function testSearchVisibility(browser) {
       document.querySelector('#clear').onclick=()=>{document.querySelector('input').value='';};
     },mobile);
     await page.addStyleTag({path:dir+'dark.css'});
-    await page.addScriptTag({path:dir+'spotify-labels.js'});
+    await page.addScriptTag({path:dir+'accent.js'});
+  await page.addScriptTag({path:dir+'spotify-labels.js'});
     await page.addScriptTag({path:dir+'mobile-layout.js'});
     const input=page.locator('input'), dropdown=page.locator('#search-dropdown'), content=page.locator('#content');
     await input.focus();
@@ -2345,6 +2355,7 @@ async function testArtistLayout(browser) {
   await page.goto('https://open.spotify.com/artist/example');
   await page.evaluate(()=>{window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true})}}};window.prompt=()=>null;window.artistActions=[];document.querySelector('#follow').onclick=()=>window.artistActions.push('follow');document.querySelector('#see-more').onclick=()=>window.artistActions.push('see-more');document.querySelector('.save').onclick=()=>window.artistActions.push('save');document.querySelector('.more').onclick=()=>window.artistActions.push('menu');document.querySelector('.track button').onclick=()=>window.artistActions.push('play');});
   await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout'));
@@ -2393,6 +2404,7 @@ async function testRecommendedSongs(browser) {
   await page.goto('https://open.spotify.com/playlist/example');
   await page.evaluate(()=>{window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:true})}}};window.prompt=()=>null;window.taps=[];for(const name of ['play','add'])document.querySelector('.'+name).onclick=()=>window.taps.push(name);});
   await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
   await page.addScriptTag({path:dir+'spotify-labels.js'});
   await page.addScriptTag({path:dir+'mobile-layout.js'});
   await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout')&&document.querySelectorAll('[data-onlyfy-song-fallback]').length===2);
@@ -2438,7 +2450,8 @@ async function testOnboardingClutter(browser) {
     await page.goto('https://open.spotify.com/');
     await page.evaluate(m=>{window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:m})}}};window.prompt=()=>null;window.actions=[];document.querySelector('#avatar').onclick=()=>window.actions.push('profile');document.querySelector('#music').onclick=()=>window.actions.push('play');},mobile);
     await page.addStyleTag({path:dir+'dark.css'});
-    await page.addScriptTag({path:dir+'spotify-labels.js'});
+    await page.addScriptTag({path:dir+'accent.js'});
+  await page.addScriptTag({path:dir+'spotify-labels.js'});
     await page.addScriptTag({path:dir+'mobile-layout.js'});
     await page.locator('#tips').waitFor({state:'hidden'});
     await page.locator('#ring').waitFor({state:'hidden'});
@@ -2561,7 +2574,8 @@ async function testSpotifyLanguages(browser) {
         ['Tudo','Artistas','Playlists','Músicas','Álbuns','Podcasts e programas','Perfis','Géneros e estados de espírito'].map(name=>'<button role="option" style="height:32px;min-width:0;padding:0 12px">'+name+'</button>').join('')+'</div></div>');
       document.querySelector('#global-nav-bar').insertAdjacentHTML('beforeend','<form role="search"><div id="search-row" style="display:flex"><input data-testid="search-input"><button type="button" data-testid="clear-button">x</button><div id="browse-divider" style="border-left:1px solid;padding-left:12px"><button type="button" data-testid="browse-button">b</button></div></div></form>');
     },[open,close,shuffle,create,compact]);
-    await page.addScriptTag({path:dir+'spotify-labels.js'});
+    await page.addScriptTag({path:dir+'accent.js'});
+  await page.addScriptTag({path:dir+'spotify-labels.js'});
     await page.addScriptTag({path:dir+'mobile-layout.js'});
     const name=language+(compact?' narrow':' open');
     await page.waitForFunction(()=>document.querySelectorAll('footer [data-onlyfy-transport-slot]').length===5);
@@ -2585,8 +2599,67 @@ async function testSpotifyLanguages(browser) {
   console.log('PASS: player buttons, library and search filters with Spotify in Portuguese, German and an unknown language.');
 }
 
+/** The accent color: Spotify's written-out greens, and from the first moment of the next page. */
+async function testAccent(browser) {
+  const page = await browser.newPage({viewport:{width:360,height:640}});
+  page.setDefaultTimeout(4000);
+  const cdn = 'https://open.spotifycdn.com/cdn/build/web-player/', css = {
+    'one.css':'/* } */.a,.b:is(.x,.y){color:#1ed760;margin:3px}.c{background:url("data:image/svg+xml;utf8,<svg fill=\'%231ed760\'>") #1db954}@media (min-width:1px){.d{border-color:#3be477;color:red}}@media (min-width:9999px){.e{color:#1ed760}}@keyframes glow{0%{color:#1ed760}to{color:red}}.f{background-color:rgba(30,215,96,.5)}.g{color:#1ed7604d}.g[data-off]{color:#777}.white{color:#fff}',
+    'two.css':'.h{color:#1ed760}.encore-dark-theme .new-set{--text-bright-accent:#1ed760}'};
+  let asked = 0;
+  await page.route('https://open.spotifycdn.com/**',route=>{ asked++; return route.fulfill({contentType:'text/css',headers:{'access-control-allow-origin':'*'},body:css[route.request().url().split('/').at(-1)]}); });
+  await page.route('https://open.spotify.com/**',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html class="encore-dark-theme"><head><link rel="stylesheet" href="${cdn}one.css"></head><body>${'abcdefgh'.split('').map(name=>`<p class="${name} x">${name}</p>`).join('')}<p class="white">w</p><svg><path id="drawn" fill="#1ED760" d="M0 0h9v9z"/></svg><p id="own" style="color:#1ed760">o</p><img id="bars" src="/equaliser-animated-green.f5eb96f2.gif"></body></html>`}));
+  await page.addInitScript({path:dir+'accent.js'});
+  await page.goto('https://open.spotify.com/');
+  await page.addStyleTag({path:dir+'dark.css'});
+  const color = (selector,name='color')=>page.evaluate(([selector,name])=>getComputedStyle(document.querySelector(selector))[name],[selector,name]);
+  const GREEN = 'rgb(30, 215, 96)', PURPLE = 'rgb(169, 112, 255)', BLUE = 'rgb(56, 168, 255)';
+  assert.equal(await color('.a'),GREEN,'Without a choice Spotify keeps its green');
+  assert.equal(await page.locator('#onlyfy-accent-rules').count(),0);
+  await page.evaluate(()=>window.onlyfyTheme({black:false,accent:'#a970ff'}));
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.a')).color === 'rgb(169, 112, 255)');
+  assert.equal(await color('.b'),PURPLE);
+  assert.equal(await color('.c','backgroundColor'),PURPLE);
+  assert.match(await color('.c','backgroundImage'),/%23a970ff/);
+  assert.notEqual(await color('.d','borderTopColor'),'rgb(59, 228, 119)');
+  assert.equal(await color('.d'),'rgb(255, 0, 0)','Another color changed');
+  assert.notEqual(await color('.e'),PURPLE,'A rule for wide screens applied');
+  assert.match(await color('.f','backgroundColor'),/0\.5\)$/);
+  assert.match(await color('.g'),/0\.3\d*\)$/);
+  await page.evaluate(()=>document.querySelector('.g').setAttribute('data-off',''));
+  assert.equal(await color('.g'),'rgb(119, 119, 119)','A stronger rule of Spotify lost');
+  assert.equal(await color('.white'),'rgb(255, 255, 255)');
+  assert.equal(await color('#drawn','fill'),PURPLE);
+  assert.equal(await color('#own'),PURPLE);
+  assert.match(await color('#bars','filter'),/onlyfy-tint/);
+  // A sheet that comes later.
+  await page.evaluate(url=>{ const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = url; document.head.append(link); },cdn+'two.css');
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.h')).color === 'rgb(169, 112, 255)');
+  await page.waitForFunction(()=>Object.keys(JSON.parse(localStorage.getItem('onlyfy-theme'))?.sheets || {}).length === 2);
+
+  // The next page has the color before its first element, and without the app.
+  asked = 0;
+  await page.addInitScript(()=>{
+    new MutationObserver((_,watch)=>{ const first = document.querySelector('.a'); if (first) { window.first = getComputedStyle(first).color; watch.disconnect(); } }).observe(document,{childList:true,subtree:true});
+  });
+  await page.reload();
+  assert.equal(await page.evaluate(()=>window.first),PURPLE,'The page began green');
+  assert.ok(asked <= 1,'The sheets were read again');
+  // Another color, and back to Spotify's.
+  await page.evaluate(()=>window.onlyfyTheme({black:true,accent:'#38a8ff'}));
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.c')).backgroundImage.includes('%2338a8ff'));
+  assert.equal(await color('.a'),BLUE);
+  await page.evaluate(()=>window.onlyfyTheme({black:false,accent:''}));
+  assert.equal(await color('.a'),GREEN);
+  await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('onlyfy-theme')).accent);
+  await page.reload();
+  assert.ok(![PURPLE,BLUE].includes(await page.evaluate(()=>window.first)),'The old color came back');
+  assert.equal(await color('.a'),GREEN);
+  await page.close();
+}
+
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
+  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
 })();

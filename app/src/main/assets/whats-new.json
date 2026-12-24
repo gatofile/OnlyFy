@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.002b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T09:25:31Z",
+  "body": "Equalizer\n• It now changes only the sound of OnlyFy. Other apps keep their own sound. On Android 8, where that is not possible, it switches off while another app plays\n• 16 new presets: Bass booster, Extra bass, Bass reducer, Treble booster, Treble reducer, Loudness, Small speakers, Podcasts, Acoustic, Electronic, Hip-hop, Jazz, Latin, Metal, Piano and R&B\n• Presets are in two rows: for any music, and by kind of music\n\nAccent color\n• Your color is there from the first moment, without Spotify's green showing first\n• Many buttons, icons and lines that stayed green now have your color too"
+ },
+ {
   "tag_name": "v1.6.20261224.001b",
   "draft": false,
   "prerelease": true,

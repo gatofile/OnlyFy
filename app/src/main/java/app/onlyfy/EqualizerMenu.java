@@ -29,9 +29,13 @@ final class EqualizerMenu {
         list.add(refused);
 
         Button[] presets = new Button[Equalizer.PRESETS.length];
-        HorizontalScrollView choices = new HorizontalScrollView(activity);
+        // For any music, and below it the kinds of music.
+        HorizontalScrollView[] choices = {new HorizontalScrollView(activity), new HorizontalScrollView(activity)};
         // The chosen one may be past the edge.
-        Runnable reveal = () -> choices.smoothScrollTo(Math.max(0, presets[equalizer.preset()].getLeft() - OnlyFyDialog.dp(activity, 40)), 0);
+        Runnable reveal = () -> {
+            Button chosen = presets[equalizer.preset()];
+            ((HorizontalScrollView)chosen.getParent().getParent()).smoothScrollTo(Math.max(0, chosen.getLeft() - OnlyFyDialog.dp(activity, 40)), 0);
+        };
         EqualizerBars bars = new EqualizerBars(activity, (bar, level) -> {
             boolean own = equalizer.preset() == Equalizer.CUSTOM;
             equalizer.setBar(bar, level);
@@ -41,7 +45,7 @@ final class EqualizerMenu {
             }
             if (!equalizer.on()) power.setChecked(true);
         });
-        LinearLayout row = new LinearLayout(activity);
+        LinearLayout[] rows = {new LinearLayout(activity), new LinearLayout(activity)};
         for (int i = 0; i < presets.length; i++) {
             int chosen = i;
             Button preset = presets[i] = new Button(activity);
@@ -55,18 +59,22 @@ final class EqualizerMenu {
                 if (!equalizer.on()) power.setChecked(true);
             });
             LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(-2, -2);
-            if (i > 0) place.setMarginStart(OnlyFyDialog.dp(activity, 8));
-            row.addView(preset, place);
+            place.setMarginEnd(OnlyFyDialog.dp(activity, 8));
+            // The person's own comes right after Normal.
+            if (i == Equalizer.CUSTOM) rows[0].addView(preset, 1, place);
+            else rows[i < Equalizer.KINDS ? 0 : 1].addView(preset, place);
         }
         mark(presets, equalizer.preset());
-        choices.setHorizontalScrollBarEnabled(false);
-        choices.addView(row);
-        choices.post(reveal);
-        list.add(choices);
+        for (int i = 0; i < rows.length; i++) {
+            choices[i].setHorizontalScrollBarEnabled(false);
+            choices[i].addView(rows[i]);
+            list.add(choices[i]);
+        }
+        choices[0].post(reveal);
         bars.show(equalizer.bars());
         list.add(bars);
 
-        TextView help = text(activity, Texts.t("While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass."), 13);
+        TextView help = text(activity, Texts.t("This changes only the sound of OnlyFy. If music sounds rough, use less bass."), 13);
         help.setTextColor(0xffaeb9c4);
         list.add(help);
         return new OnlyFyDialog.Builder(activity).setTitle("Equalizer").setView(list.view()).setPositiveButton("Close", null).show();

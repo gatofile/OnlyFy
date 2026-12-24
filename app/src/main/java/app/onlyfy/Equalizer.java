@@ -4,20 +4,24 @@ import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
-/** Ten bars and presets for what the phone plays. The web player's own sound session is out of
- * reach, so this is Android's equalizer for all sound, held only while music plays in OnlyFy. */
+/** Ten bars and presets for what OnlyFy plays, and for nothing else on the phone. */
 final class Equalizer {
-    static final String[] PRESETS = {"Normal", "Rock", "Pop", "Vocal", "Dance", "Classical", "Custom"};
+    static final String[] PRESETS = {
+        "Normal", "Bass booster", "Extra bass", "Bass reducer", "Treble booster", "Treble reducer", "Vocal", "Loudness", "Small speakers", "Podcasts",
+        "Acoustic", "Classical", "Dance", "Electronic", "Hip-hop", "Jazz", "Latin", "Metal", "Piano", "Pop", "R&B", "Rock",
+        "Custom"};
+    /** The first of the kinds of music; the ones before it change the sound for any music. */
+    static final int KINDS = 10;
     static final int CUSTOM = PRESETS.length - 1;
     static final int MOST = 12; // dB, for each bar
-    /** Songs follow each other with short silences. */
+    private static final int PHONE = 0; // All sound of the phone.
     private static final long RELEASE_MS = 3_000L;
     private final FyApp app;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final Runnable release = this::release;
+    private final Runnable release = () -> release(PHONE);
     // Android 9 and later: exactly the ten bars. Before that, the few bands that the phone has.
-    private android.media.audiofx.AudioEffect effect;
-    private boolean on, failed, releasing, simple;
+    private final java.util.Map<Integer, android.media.audiofx.AudioEffect> effects = new java.util.HashMap<>();
+    private boolean on, failed, releasing, simple, listening;
     private int preset;
     private int[] own;
 
@@ -35,7 +39,9 @@ final class Equalizer {
     boolean on() { return on; }
     int preset() { return preset; }
     int[] bars() { return preset == CUSTOM ? own.clone() : EqualizerCurve.preset(preset); }
-    boolean active() { return effect != null; }
+    boolean active() { return !effects.isEmpty(); }
+    /** Whether it changes the sound of other apps. */
+    boolean everywhere() { return effects.containsKey(PHONE); }
 
     /** False when this phone does not allow it; it then stays off. */
     boolean turn(boolean wanted) {
@@ -69,40 +75,79 @@ final class Equalizer {
     }
     private static int[] bars(int preset) { return EqualizerCurve.preset(preset == CUSTOM ? 0 : preset); }
 
-    /** Called on every playback change. */
+    /** Called on every playback change, and when the web player opens or closes its sound. */
     void update() {
-        if (on && app.playing && !app.closing) {
-            if (releasing) { releasing = false; ui.removeCallbacks(release); }
-            if (effect == null && !failed) hold();
-        } else if (effect != null) {
-            if (!on || app.closing) release();
-            else if (!releasing) { releasing = true; ui.postDelayed(release, RELEASE_MS); }
+        AudioSessions.start(this::update);
+        java.util.Set<Integer> wanted = new java.util.HashSet<>();
+        if (on && !app.closing) {
+            for (int session : AudioSessions.open()) wanted.add(session);
+            if (!AudioSessions.known() && app.playing && alone()) wanted.add(PHONE);
         }
+        for (int session : new java.util.ArrayList<>(effects.keySet())) if (!wanted.contains(session)) {
+            // Songs follow each other with short silences.
+            if (session == PHONE && on && !app.closing && !app.playing && !AudioSessions.known() && alone()) {
+                if (!releasing) { releasing = true; ui.postDelayed(release, RELEASE_MS); }
+            } else release(session);
+        }
+        if (app.playing && releasing) { releasing = false; ui.removeCallbacks(release); }
+        if (!failed) for (int session : wanted) if (!effects.containsKey(session)) hold(session);
+    }
+
+    /** Where the web player's sound cannot be told apart, the equalizer makes way for every other sound. */
+    private boolean alone() {
+        android.media.AudioManager audio = app.getSystemService(android.media.AudioManager.class);
+        if (!listening) {
+            listening = true;
+            audio.registerAudioPlaybackCallback(new android.media.AudioManager.AudioPlaybackCallback() {
+                @Override public void onPlaybackConfigChanged(java.util.List<android.media.AudioPlaybackConfiguration> configs) { update(); }
+            }, ui);
+        }
+        return audio.getActivePlaybackConfigurations().size() <= 1;
     }
 
     private boolean available() {
         failed = false;
-        if (effect != null) return true;
-        hold();
-        boolean works = effect != null;
-        if (!app.playing) release();
-        return works;
+        update();
+        if (!effects.isEmpty()) return true;
+        // Nothing plays: try it on a session without sound.
+        int session = app.getSystemService(android.media.AudioManager.class).generateAudioSessionId();
+        hold(session);
+        release(session);
+        return !failed;
     }
 
-    private void hold() {
+    private void hold(int session) {
+        android.media.audiofx.AudioEffect effect = null;
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 28 && !simple) effect = tenBars();
-            if (effect == null) effect = new android.media.audiofx.Equalizer(0, 0);
-            shape();
-            if (effect != null && effect.setEnabled(true) != android.media.audiofx.AudioEffect.SUCCESS) fail(null);
+            if (android.os.Build.VERSION.SDK_INT >= 28 && !simple) {
+                effect = tenBars(session);
+                if (effect != null && start(effect)) { effects.put(session, effect); return; }
+                // This phone has the ten bars in name only.
+                simple = true;
+                if (effect != null) effect.release();
+            }
+            effect = new android.media.audiofx.Equalizer(0, session);
+            if (start(effect)) { effects.put(session, effect); return; }
+            effect.release();
         } catch (RuntimeException | UnsatisfiedLinkError error) {
-            fail(error);
+            android.util.Log.w("OnlyFy", "Equalizer unavailable", error);
+        }
+        failed = true;
+    }
+
+    private boolean start(android.media.audiofx.AudioEffect effect) {
+        try {
+            shape(effect);
+            return effect.setEnabled(true) == android.media.audiofx.AudioEffect.SUCCESS;
+        } catch (RuntimeException error) {
+            android.util.Log.w("OnlyFy", "Equalizer does not work", error);
+            return false;
         }
     }
 
     /** Null where the phone lacks this effect. */
     @android.annotation.TargetApi(28)
-    private static android.media.audiofx.AudioEffect tenBars() {
+    private static android.media.audiofx.AudioEffect tenBars(int session) {
         try {
             var settings = new android.media.audiofx.DynamicsProcessing.Config.Builder(
                 android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, true, EqualizerCurve.TONES.length, false, 0, false, 0, true)
@@ -110,7 +155,7 @@ final class Equalizer {
                 .setPreferredFrameDuration(40);
             // Raised bars must not distort loud songs.
             settings.setLimiterAllChannelsTo(new android.media.audiofx.DynamicsProcessing.Limiter(true, true, 0, 1, 60, 10, -1, 0));
-            return new android.media.audiofx.DynamicsProcessing(0, 0, settings.build());
+            return new android.media.audiofx.DynamicsProcessing(0, session, settings.build());
         } catch (RuntimeException error) {
             android.util.Log.w("OnlyFy", "No ten-bar equalizer", error);
             return null;
@@ -131,42 +176,36 @@ final class Equalizer {
         effect.setInputGainAllChannelsTo(-highest / 2f);
     }
 
-    private void fail(Throwable error) {
-        android.util.Log.w("OnlyFy", "Equalizer unavailable", error);
-        boolean again = effect != null && !(effect instanceof android.media.audiofx.Equalizer);
-        release();
-        if (again) {
-            // This phone has the ten bars in name only.
-            simple = true;
-            hold();
-        } else failed = true;
-    }
-
-    private void release() {
-        ui.removeCallbacks(release);
-        releasing = false;
-        if (effect == null) return;
-        android.media.audiofx.AudioEffect old = effect;
-        effect = null;
+    private void release(int session) {
+        if (session == PHONE) { ui.removeCallbacks(release); releasing = false; }
+        android.media.audiofx.AudioEffect old = effects.remove(session);
+        if (old == null) return;
         try { old.release(); } catch (RuntimeException ignored) { /* Android already let it go. */ }
     }
 
     private void shape() {
-        if (effect == null) return;
-        try {
-            int[] bars = bars();
-            if (!(effect instanceof android.media.audiofx.Equalizer)) {
-                shape((android.media.audiofx.DynamicsProcessing)effect, bars);
-                return;
+        for (int session : new java.util.ArrayList<>(effects.keySet())) {
+            try {
+                shape(effects.get(session));
+            } catch (RuntimeException error) {
+                // Android took it away.
+                release(session);
+                hold(session);
             }
-            android.media.audiofx.Equalizer phone = (android.media.audiofx.Equalizer)effect;
-            short[] range = phone.getBandLevelRange();
-            for (short band = 0; band < phone.getNumberOfBands(); band++) {
-                double level = EqualizerCurve.level(bars, phone.getCenterFreq(band) / 1000.0) * 100;
-                phone.setBandLevel(band, (short)Math.max(range[0], Math.min(range[1], Math.round(level))));
-            }
-        } catch (RuntimeException error) {
-            fail(error);
+        }
+    }
+
+    private void shape(android.media.audiofx.AudioEffect effect) {
+        int[] bars = bars();
+        if (!(effect instanceof android.media.audiofx.Equalizer)) {
+            shape((android.media.audiofx.DynamicsProcessing)effect, bars);
+            return;
+        }
+        android.media.audiofx.Equalizer phone = (android.media.audiofx.Equalizer)effect;
+        short[] range = phone.getBandLevelRange();
+        for (short band = 0; band < phone.getNumberOfBands(); band++) {
+            double level = EqualizerCurve.level(bars, phone.getCenterFreq(band) / 1000.0) * 100;
+            phone.setBandLevel(band, (short)Math.max(range[0], Math.min(range[1], Math.round(level))));
         }
     }
 }

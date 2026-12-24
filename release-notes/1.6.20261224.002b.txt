@@ -1,0 +1,8 @@
+Equalizer
+• It now changes only the sound of OnlyFy. Other apps keep their own sound. On Android 8, where that is not possible, it switches off while another app plays
+• 16 new presets: Bass booster, Extra bass, Bass reducer, Treble booster, Treble reducer, Loudness, Small speakers, Podcasts, Acoustic, Electronic, Hip-hop, Jazz, Latin, Metal, Piano and R&B
+• Presets are in two rows: for any music, and by kind of music
+
+Accent color
+• Your color is there from the first moment, without Spotify's green showing first
+• Many buttons, icons and lines that stayed green now have your color too

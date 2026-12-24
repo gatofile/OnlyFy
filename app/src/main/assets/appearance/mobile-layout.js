@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261224.001b";
+  const APP_VERSION = "1.6.20261224.002b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2798,16 +2798,6 @@
     const settings = document.getElementById(ITEM_ID);
     if (settings) settings.textContent = tr("OnlyFy settings");
   }
-  /** Full black, and another color than Spotify's green; dark.css does the rest. */
-  function showTheme({black,accent}) {
-    const root = document.documentElement;
-    if (!root) return;
-    root.toggleAttribute("data-onlyfy-black",black === true);
-    const color = /^#[0-9a-f]{6}$/i.test(accent || "") ? accent : "";
-    root.toggleAttribute("data-onlyfy-accent",!!color);
-    if (color) root.style.setProperty("--of-accent",color);
-    else root.style.removeProperty("--of-accent");
-  }
   function reportLanguage(again) {
     const language = document.documentElement?.lang;
     if (!phonePort || !language || !again && language === reportedLanguage) return;
@@ -2854,7 +2844,7 @@
         }
         if (message?.type === "texts") showTexts(message.texts || {});
         if (message?.type === "playerAnimation") animations = message.enabled !== false;
-        if (message?.type === "theme") showTheme(message);
+        if (message?.type === "theme") globalThis.onlyfyTheme?.(message);
         if (message?.type === "volume") {
           fadeLevel = Math.max(0,Math.min(1,Number(message.level)));
           if (!Number.isFinite(fadeLevel)) fadeLevel = 1;

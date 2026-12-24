@@ -1196,20 +1196,22 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!app.equalizer.on() && !app.equalizer.active(), "The equalizer should start off");
         for (int preset=0; preset<EqualizerCurve.presets(); preset++) {
             int[] bars = EqualizerCurve.preset(preset);
-            check(bars.length == 10 && java.util.Arrays.stream(bars).allMatch(bar -> Math.abs(bar) <= 6), "A preset is too strong");
+            check(bars.length == 10 && java.util.Arrays.stream(bars).allMatch(bar -> Math.abs(bar) <= 10), "A preset is too strong");
         }
         int[] sample = {5, 0, 0, 0, 0, 0, 8, 0, 0, -4};
         check(EqualizerCurve.presets() == Equalizer.CUSTOM && EqualizerCurve.level(sample, 20) == 5 && EqualizerCurve.level(sample, 2_000) == 8 &&
             Math.abs(EqualizerCurve.level(sample, Math.sqrt(2_000 * 4_000.0)) - 4) < .01 && EqualizerCurve.level(sample, 20_000) == -4, "A bar changes the wrong tones");
         check(java.util.Arrays.equals(sample, EqualizerCurve.parse(EqualizerCurve.text(sample), Equalizer.MOST)) &&
             EqualizerCurve.parse("1,2", Equalizer.MOST) == null && EqualizerCurve.parse("a,0,0,0,0,0,0,0,0,0", Equalizer.MOST) == null, "The bars are not saved well");
+        int rock = java.util.Arrays.asList(Equalizer.PRESETS).indexOf("Rock");
         android.app.AlertDialog[] menu = new android.app.AlertDialog[1];
         runOnMainSync(() -> {
             menu[0] = EqualizerMenu.show(activity, app.equalizer);
             View window = menu[0].getWindow().getDecorView();
-            window.findViewWithTag("onlyfy-equalizer-preset-1").performClick();
+            window.findViewWithTag("onlyfy-equalizer-preset-" + rock).performClick();
         });
-        check(app.equalizer.on() && app.equalizer.active() && app.equalizer.preset() == 1, "The preset did not change the sound");
+        check(app.equalizer.on() && app.equalizer.active() && app.equalizer.preset() == rock, "The preset did not change the sound");
+        check(AudioSessions.known() && !app.equalizer.everywhere(), "The equalizer changes other apps too");
         SystemClock.sleep(500L);
         runOnMainSync(() -> {
             View window = menu[0].getWindow().getDecorView();
@@ -1232,9 +1234,10 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> check(menu[0].getWindow().getDecorView().findViewWithTag("onlyfy-equalizer-preset-" + Equalizer.CUSTOM).getGlobalVisibleRect(new android.graphics.Rect()), "Custom is out of sight"));
         check(new Equalizer(app).preset() == Equalizer.CUSTOM && new Equalizer(app).bars()[5] == 11, "The bars were not saved");
         controller.getTransportControls().pause();
-        await(() -> !app.equalizer.active(), "The equalizer stayed on without music");
+        SystemClock.sleep(4_000L);
+        check(!app.equalizer.everywhere(), "The equalizer changes other apps while OnlyFy is quiet");
         controller.getTransportControls().play();
-        await(() -> app.playing && app.equalizer.active(), "The equalizer did not come back with the music");
+        await(() -> app.playing && app.equalizer.active() && !app.equalizer.everywhere(), "The equalizer did not come back with the music");
         runOnMainSync(() -> {
             app.equalizer.choose(0); app.equalizer.turn(false);
             menu[0].dismiss();

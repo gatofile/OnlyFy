@@ -440,6 +440,8 @@ public final class FyApp extends Application {
         Log.i("OnlyFy", "Started extension: " + folder +
                 (extension.metaData == null ? "" : " " + extension.metaData.version));
         if ("appearance".equals(folder)) {
+            // Before the first sound.
+            equalizer.update();
             session.getWebExtensionController().setMessageDelegate(extension, carBrowse, "onlyfy_car");
             session.getWebExtensionController().setMessageDelegate(extension, phoneUi, "onlyfy_phone");
             extension.setMessageDelegate(carBrowse,"onlyfy_car_bg");
