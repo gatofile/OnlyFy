@@ -1541,6 +1541,18 @@ async function testTapBesideMenu(browser) {
     assert.ok((await did()).includes('click ' + target),'The page stayed blocked after a menu that closes with ' + how);
     await page.evaluate(()=>document.activeElement.blur());
   }
+  // Nothing behind the menu can be touched, also with a banner somewhere on the page; a dialog's own menu leaves the dialog in reach.
+  const shield = there=>page.waitForFunction(there=>!!document.getElementById('onlyfy-menu-shield') === there,there);
+  await shield(false);
+  for (const [style,covered] of [['left:0;top:0;width:100%;height:60px',true],['inset:0',false]]) {
+    await page.evaluate(style=>{ const el = document.createElement('div'); el.id = 'banner'; el.dataset.testid = 'some-dialog'; el.textContent = 'Banner'; el.style.cssText = 'position:fixed;' + style; document.body.append(el); window.open_('pointerdown'); },style);
+    await shown('menu');
+    await shield(covered);
+    const [x,y] = await middle('album');
+    if (covered) assert.equal(await page.evaluate(([x,y])=>document.elementFromPoint(x,y).id,[x,y]),'onlyfy-menu-shield');
+    await page.evaluate(()=>{ document.getElementById('banner').remove(); document.getElementById('menu').remove(); });
+    await shield(false);
+  }
   // The menu itself works, and a submenu closes together with the menu it came from.
   for (const how of ['pointerdown','Escape','never']) {
     await page.evaluate(how=>window.open_(how,true),how);

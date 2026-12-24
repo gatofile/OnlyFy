@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.5.49.52b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T00:03:15Z",
+  "body": "• Tapping beside an open menu no longer highlights the album, playlist or song behind it. The tap only closes the menu."
+ },
+ {
   "tag_name": "v1.5.49.51b",
   "draft": false,
   "prerelease": true,

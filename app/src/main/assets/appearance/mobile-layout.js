@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.5.49.51b";
+  const APP_VERSION = "1.5.49.52b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2513,6 +2513,7 @@
       const modal = confirmation || [...fittedDialogs.values()].map(({root})=>root)
         .findLast(root=>root.matches('dialog[open],[aria-modal="true"],[role="alertdialog"]'));
       fitMenus(picker,modal);
+      shieldMenus();
       finishExpandRequest(modal);
       syncPhoneMenuState();
       restoreTitles();
@@ -2650,6 +2651,27 @@
     if (playerSongFallback?.isConnected && !open.includes(playerSongFallback)) open.push(playerSongFallback);
     return open;
   }
+  // The phone highlights whatever a finger touches, also when its click is stopped.
+  // So an empty layer lies between an open menu and the page until the tap is over.
+  let menuShield = null;
+  function shieldMenus() {
+    const open = enabled ? openMenus() : [];
+    // A menu opened from a dialog leaves that dialog in reach.
+    const behind = open.length && document.elementsFromPoint(innerWidth/2,innerHeight/2)
+      .find(el=>el !== menuShield && !open.some(menu=>menu.contains(el)));
+    const needed = open.length > 0 && typeof open[0].showPopover === "function" &&
+      open.every(el=>el.closest(":popover-open,:modal")) &&
+      !behind?.closest(DIALOG_SELECTOR);
+    if (needed && !menuShield?.isConnected) {
+      menuShield = document.createElement("div");
+      menuShield.id = "onlyfy-menu-shield";
+      menuShield.setAttribute("aria-hidden","true");
+      document.body.append(menuShield);
+    } else if (!needed && menuShield && !tapBeside) {
+      menuShield.remove();
+      menuShield = null;
+    }
+  }
   function closeMenusBeside(open) {
     if (open.has(playerSongFallback)) playerSongFallback.remove();
     if (open.has(playlistPicker?.panel) && visible(playlistPicker.panel)) dismissNativePopup(playlistPicker.panel);
@@ -2677,7 +2699,7 @@
     if (!tapBeside) return;
     event.stopImmediatePropagation();
     // The rest of a scroll is the page's own.
-    if (event.type === "pointercancel") { tapBeside = null; return; }
+    if (event.type === "pointercancel") { tapBeside = null; scheduleScan(); return; }
     if (["mousedown","click","contextmenu"].includes(event.type)) event.preventDefault();
     if (event.type.startsWith("touch") || event.type === "contextmenu") return;
     // Spotify closes its menu itself: for its listeners the empty page was tapped.
@@ -2687,7 +2709,7 @@
       new PointerEvent(event.type,{...init,pointerId:event.pointerId,pointerType:event.pointerType,isPrimary:event.isPrimary}) :
       new MouseEvent(event.type,init));
     // A long press has no click.
-    if (event.type === "pointerup") tapBesideEnd = setTimeout(()=>{ tapBeside = null; },700);
+    if (event.type === "pointerup") tapBesideEnd = setTimeout(()=>{ tapBeside = null; scheduleScan(); },700);
     if (event.type === "click") {
       clearTimeout(tapBesideEnd);
       setTimeout(closeMenusBeside,60,tapBeside);

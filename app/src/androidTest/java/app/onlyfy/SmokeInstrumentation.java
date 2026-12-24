@@ -796,25 +796,27 @@ public final class SmokeInstrumentation extends Instrumentation {
             });
             app.session.loadUri(uri);
         });
+        int row = 0;
         for (String way : new String[]{"pointerdown", "mousedown", "click"}) {
+            float height = (row++ * 16 + 8) / 100f;
             await(() -> title.get().equals("OnlyFy tap open " + way), "The menu that closes with " + way + " did not open");
-            tapPage(activity);
+            tapPage(activity, height);
             try { await(() -> title.get().startsWith("OnlyFy tap closed"), "A tap beside the menu did not close it"); }
             catch (AssertionError error) { throw new AssertionError(error.getMessage() + " with " + way + ": " + title.get()); }
-            check(title.get().equals("OnlyFy tap closed nothing"), "A tap beside a menu pressed what lay behind: " + title.get());
-            tapPage(activity);
+            check(title.get().equals("OnlyFy tap closed nothing"), "A tap beside a menu pressed or highlighted what lay behind: " + title.get());
+            tapPage(activity, height);
             await(() -> !title.get().startsWith("OnlyFy tap closed"), "The page stayed blocked after a menu closed");
         }
         await(() -> title.get().equals("OnlyFy tap done"), "The tap test did not end");
     }
 
-    private void tapPage(MainActivity activity) {
+    private void tapPage(MainActivity activity, float height) {
         runOnMainSync(() -> {
             org.mozilla.geckoview.GeckoView gecko = findGeckoView(activity.getWindow().getDecorView());
             long when = SystemClock.uptimeMillis();
             for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
                 android.view.MotionEvent touch = android.view.MotionEvent.obtain(when,
-                    when + (action == android.view.MotionEvent.ACTION_UP ? 80 : 0), action, gecko.getWidth()/2f, gecko.getHeight()/4f, 0);
+                    when + (action == android.view.MotionEvent.ACTION_UP ? 80 : 0), action, gecko.getWidth()/2f, gecko.getHeight()*height, 0);
                 touch.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
                 gecko.dispatchTouchEvent(touch);
                 touch.recycle();

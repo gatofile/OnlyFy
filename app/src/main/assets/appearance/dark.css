@@ -232,6 +232,15 @@ html.onlyfy-mobile-layout [data-onlyfy-playlist-picker]::backdrop {
   background: #0007;
   pointer-events: none;
 }
+/* Between an open menu and the page: a tap beside the menu touches nothing. */
+#onlyfy-menu-shield {
+  position: fixed !important;
+  inset: 0 !important;
+  display: block !important;
+  z-index: 2147483646 !important;
+  background: transparent !important;
+  touch-action: none !important;
+}
 html.onlyfy-mobile-layout [data-onlyfy-menu-back] {
   box-sizing: border-box;
   position: sticky;
