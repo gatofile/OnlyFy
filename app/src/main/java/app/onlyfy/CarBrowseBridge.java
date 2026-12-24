@@ -56,6 +56,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     static boolean realPath(String value) {
         return value != null && (value.equals("/") || value.equals("/search") || value.matches("/(?:track|artist|album|playlist)/[A-Za-z0-9]{1,64}|/collection/tracks|/(?:genre|section)/[A-Za-z0-9_-]{1,128}|/search/[^/?#]{1,1800}"));
     }
+    /** Spotify's own address of a list without a link, once it was opened. */
+    String realList(String target) {
+        return resolvedPaths.getOrDefault(target,target);
+    }
     MediaBrowser.MediaItem knownItem(String mediaId) {
         for(Map<String,JSONObject> rows:actionResults.values()){
             JSONObject row=rows.get(mediaId);
@@ -76,8 +80,11 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(group!=null && !group.isEmpty())extras.putString(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE,group.substring(0,Math.min(120,group.length())));
         extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
             !playable && image!=null?MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM:MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
-        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_BROWSABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
-        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_PLAYABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        // How the rows inside look. A song has none, and long lists have to stay small enough to send.
+        if(!playable){
+            extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_BROWSABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
+            extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_PLAYABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
+        }
         b.setExtras(extras);
         return new MediaBrowser.MediaItem(b.build(),playable?MediaBrowser.MediaItem.FLAG_PLAYABLE:MediaBrowser.MediaItem.FLAG_BROWSABLE);
     }

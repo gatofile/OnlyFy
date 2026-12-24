@@ -5,8 +5,8 @@ final class CatalogPagination {
     static final int DEFAULT_BATCH = 50;
     /** The most songs the page reads for one request. */
     static final int MAX_BATCH = 200;
-    // A playlist or album can show this many songs at a time, between Previous songs
-    // and Next songs. The person chooses the size.
+    // A playlist or album opens as soon as this many songs are read; the others join
+    // the same page. The person chooses the size.
     static final int MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;
     /** Stands for the whole list; far above any list, but safe to add to an index. */
     static final int WHOLE_LIST = 1_000_000;

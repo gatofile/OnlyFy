@@ -1161,6 +1161,35 @@ public final class SmokeInstrumentation extends Instrumentation {
         return java.util.stream.IntStream.range(from, to).mapToObj(i -> "Batch song " + (i + 1)).collect(java.util.stream.Collectors.joining("|"));
     }
 
+    private static String hugeSongs(int from, int to) {
+        return java.util.stream.IntStream.range(from, to).mapToObj(i -> "Huge song with a longer name " + (i + 1)).collect(java.util.stream.Collectors.joining("|"));
+    }
+
+    /** Collects every version of a page the way an app with the support library gets it. */
+    private android.support.v4.media.MediaBrowserCompat subscribeCompat(String parent, java.util.List<String> seen) {
+        var browser = new java.util.concurrent.atomic.AtomicReference<android.support.v4.media.MediaBrowserCompat>();
+        runOnMainSync(() -> {
+            browser.set(new android.support.v4.media.MediaBrowserCompat(getTargetContext(),
+                new android.content.ComponentName(getTargetContext(), CarMediaService.class),
+                new android.support.v4.media.MediaBrowserCompat.ConnectionCallback() {
+                    @Override public void onConnected() {
+                        browser.get().subscribe(parent, new android.support.v4.media.MediaBrowserCompat.SubscriptionCallback() {
+                            @Override public void onChildrenLoaded(String id, java.util.List<android.support.v4.media.MediaBrowserCompat.MediaItem> items) {
+                                var parcel = android.os.Parcel.obtain();
+                                parcel.writeTypedList(items);
+                                android.util.Log.i("OnlyFyTest", "Compat page of " + items.size() + " rows, " + parcel.dataSize() + " bytes");
+                                parcel.recycle();
+                                seen.add(items.stream().map(item -> (item.isBrowsable() ? ">" : "") + item.getDescription().getTitle())
+                                    .collect(java.util.stream.Collectors.joining("|")));
+                            }
+                        });
+                    }
+                }, null));
+            browser.get().connect();
+        });
+        return browser.get();
+    }
+
     private static String letterSongs(int from, int to) {
         return java.util.stream.IntStream.range(from, to).mapToObj(i -> (char)('A' + i * 7 % 26) + " song " + (i + 1))
             .collect(java.util.stream.Collectors.joining("|"));
@@ -1195,17 +1224,19 @@ public final class SmokeInstrumentation extends Instrumentation {
         // All 420 songs on one page, so Android Auto's letters know every one of them.
         await(() -> (top + batchSongs(0, 420)).equals(carRows(reading.get())), "The long list is not complete", 120_000L);
         var many = reading.get();
+        // A smaller size opens the page early, and the other songs join it without a tap.
         app.saveCarListSize(20);
-        // Next songs and Previous songs change the open page; ">" would mark a row that opens a new one.
-        var pages = subscribeCar(list);
-        await(() -> (top + letterSongs(0, 20) + "|Next songs").equals(carRows(pages.get())), "Wrong first page");
-        transport.playFromMediaId(pages.get().get(22).getMediaId(), null);
-        await(() -> (top + "Previous songs|" + letterSongs(20, 40) + "|Next songs").equals(carRows(pages.get())), "Next songs did not show the next songs");
-        var second = pages.get();
-        check(app.playing && carHasTitle(titleOf(whole.get(3))), "Next songs changed the music");
-        transport.playFromMediaId(second.get(2).getMediaId(), null);
-        await(() -> (top + letterSongs(0, 20) + "|Next songs").equals(carRows(pages.get())), "Previous songs did not go back");
+        var seen = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+        String huge = CarBrowseBridge.PREFIX + "/playlist/hugefixture";
+        var growing = subscribeCompat(huge, seen);
+        await(() -> !seen.isEmpty(), "The first songs did not show", 60_000L);
+        check(seen.get(0).equals(top + hugeSongs(0, 20)), "Wrong first songs: " + seen.get(0));
+        // 1000 songs reach an app that uses the support library, as Android Auto may.
+        await(() -> seen.contains(top + hugeSongs(0, 1000) + "|>Next songs"), "The other songs did not join the page", 180_000L);
+        check(app.playing && carHasTitle(titleOf(whole.get(3))), "Reading a list changed the music");
         app.saveCarListSize(CatalogPagination.DEFAULT_PAGE);
+        openCarList(CarMediaService.PAGE + "1000:/playlist/hugefixture", top + hugeSongs(1000, 1100));
+        runOnMainSync(growing::disconnect);
         // Another song, a list and a shuffled list while music plays. The page with the letters
         // ignores a press during playback, the other one does not.
         String testlist = CarBrowseBridge.PREFIX + "/playlist/testplaylist";
@@ -1221,8 +1252,27 @@ public final class SmokeInstrumentation extends Instrumentation {
         transport.playFromMediaId(small.get(1).getMediaId(), null);
         await(() -> app.playing && app.carBrowse.shuffleMode() == 1 && (carHasTitle("Car song") || carHasTitle("Shuffle song")),
             "A shuffled list did not start over a song", 60_000L);
+        // Play and Shuffle in a library list without a link, over music and from silence.
+        var library = subscribeCar(CarBrowseBridge.SECTION + "library");
+        await(() -> library.get() != null && library.get().stream().anyMatch(item -> "Linkless list".contentEquals(item.getDescription().getTitle())), "No library list without a link", 60_000L);
+        String linkless = library.get().stream().filter(item -> "Linkless list".contentEquals(item.getDescription().getTitle())).findFirst().get().getMediaId();
+        check(linkless.startsWith(CarBrowseBridge.PREFIX + "/onlyfy-local/playlist/"), "The library list has a link: " + linkless);
+        var own = openCarList(linkless, "Play|Shuffle|Car song|Shuffle song");
+        for (boolean silent : new boolean[]{false, true}) {
+            for (int row : new int[]{0, 1}) {
+                transport.playFromMediaId(whole.get(7).getMediaId(), null);
+                await(() -> app.playing && carHasTitle(titleOf(whole.get(7))), "No music before the library list", 60_000L);
+                if (silent) {
+                    transport.pause();
+                    await(() -> !app.playing, "The music did not pause");
+                }
+                transport.playFromMediaId(own.get(row).getMediaId(), null);
+                await(() -> app.playing && (carHasTitle("Car song") || row == 1 && carHasTitle("Shuffle song")) && (row == 0 || app.carBrowse.shuffleMode() == 1),
+                    (row == 0 ? "Play" : "Shuffle") + " in a library list did not start it, silent=" + silent, 60_000L);
+            }
+        }
         // Android Auto shows its letters only next to a list without a heading.
-        for (var rows : java.util.List.of(whole, many, second))
+        for (var rows : java.util.List.of(whole, many))
             check(rows.stream().noneMatch(SmokeInstrumentation::hasHeading), "A song list has a heading");
         String chosen = whole.get(100).getDescription().getTitle().toString();
         carController.getTransportControls().playFromMediaId(whole.get(100).getMediaId(), null);

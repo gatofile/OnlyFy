@@ -117,18 +117,16 @@ public final class PlaybackService extends Service {
             @Override public void onPrepare() { update(false); }
             @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) { update(false); }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
-                String shuffled = CarMediaService.shuffledList(mediaId);
-                if (CarMediaService.retry(mediaId) || CarMediaService.turnPage(mediaId)) update(false);
+                String list = CarMediaService.playedList(mediaId);
+                if (CarMediaService.retry(mediaId)) update(false);
                 else if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
-                else if (shuffled != null) {
-                    if (CarMediaService.connected() && app.carBrowse.knownItem(CarBrowseBridge.PLAY + shuffled) != null)
-                        startFromCar("playList", shuffled, shuffled, true);
+                else if (list != null) {
+                    if (CarMediaService.connected())
+                        startFromCar("playList", app.carBrowse.realList(list), null, mediaId.startsWith(CarMediaService.SHUFFLE));
                 }
                 else if(CarMediaService.connected() && mediaId!=null && app.carBrowse.knownItem(mediaId)!=null && app.carBrowse.knownItem(mediaId).isPlayable()){
-                    String prefix=mediaId.startsWith(CarBrowseBridge.PLAY)?CarBrowseBridge.PLAY:CarBrowseBridge.PREFIX;
-                    if(mediaId.startsWith(prefix)){
-                        startFromCar(CarBrowseBridge.PLAY.equals(prefix)?"playList":"play",mediaId.substring(prefix.length()),null,false);
-                    }
+                    if(mediaId.startsWith(CarBrowseBridge.PREFIX))
+                        startFromCar("play",mediaId.substring(CarBrowseBridge.PREFIX.length()),null,false);
                 }
             }
             @Override public void onPlayFromSearch(String query, Bundle extras) {

@@ -24,9 +24,10 @@ service = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text()
 # Four tabs. A fifth one becomes "More".
 root = service.split('if (ROOT.equals(parentId)) {')[1].split('result.sendResult(')[0]
 assert re.findall(r'items\.add\(tab\("(\w+)"', root) == ['home', 'library', 'search', 'queue'] and root.count('items.add(') == 4
-# Shuffle comes above Previous songs and the songs.
+# Play and Shuffle come above the songs. Next songs opens a page: a playable row would open Now Playing.
 rows = service.split('private List<MediaBrowser.MediaItem> songRows(', 1)[1].split('private static MediaBrowser.MediaItem nav(', 1)[0]
-assert rows.index('Texts.t("Play")') < rows.index('Texts.t("Shuffle")') < rows.index('addPage(rows') < rows.index('Texts.t("Previous songs")') < rows.index('rows.addAll(songs') < rows.index('Texts.t("Next songs")')
+assert rows.index('Texts.t("Play")') < rows.index('Texts.t("Shuffle")') < rows.index('rows.addAll(songs') < rows.index('Texts.t("Next songs")')
+assert re.search(r'Texts\.t\("Next songs"\),"",icon\(R\.drawable\.ic_car_next_page\),false\)', rows) and 'Previous songs' not in service
 # Fail in the fast catalog checks rather than after the emulator completes.
 gradle_version = re.search(r"versionName '([^']+)'", Path('app/build.gradle').read_text()).group(1)
 layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main/assets/appearance/mobile-layout.js').read_text()).group(1)
@@ -61,7 +62,7 @@ player = Path('app/src/main/java/app/onlyfy/PlaybackService.java').read_text()
 assert player.index('state.addCustomAction(CAR_SHUFFLE') < player.index('state.addCustomAction(CAR_REPEAT')
 print('PASS: no Player folder; custom actions ordered shuffle then loop')
 
-# Lists come in pages of the chosen size, the whole list by default.
+# A list opens at the chosen size, the whole list by default.
 assert all(sizes in Path('app/src/main/java/app/onlyfy/CatalogPagination.java').read_text() for sizes in ('MIN_PAGE = 10, MAX_PAGE = 100, PAGE_STEP = 5;', 'DEFAULT_PAGE = WHOLE_LIST;'))
 assert 'Math.min(app.carListSize(),MAX_ROWS)' in service
 # The cover cache is never rescanned for each download.

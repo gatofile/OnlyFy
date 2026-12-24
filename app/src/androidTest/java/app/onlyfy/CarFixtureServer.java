@@ -103,11 +103,13 @@ final class CarFixtureServer implements AutoCloseable {
           else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';
           else if(decodeURIComponent(location.pathname)==='/search/Retry album')main.innerHTML=SEARCH_READY?'<a href="/album/testalbum">Retry album</a>':'<p>Loading…</p>';
           else if(decodeURIComponent(location.pathname)==='/search/While playing')main.innerHTML='<a href="/album/testalbum">While playing</a>';
+          else if(location.pathname==='/playlist/hugefixture')main.innerHTML='<div role="grid" aria-rowcount="1100" data-testid="playlist-tracklist">'+Array.from({length:1100},(_,index)=>
+            '<div role="row" aria-rowindex="'+(index+1)+'" data-testid="tracklist-row"><img src="https://i.scdn.co/image/ab67616d00001e02'+String(index).padStart(24,'0')+'"><a href="/track/'+String(index).padStart(22,'h')+'">Huge song with a longer name '+(index+1)+'</a><a href="/artist/testartist">Car artist and another artist</a></div>').join('')+'</div>';
           else if(location.pathname==='/playlist/batchfixture')main.innerHTML='<div role="grid" aria-rowcount="420" data-testid="playlist-tracklist">'+Array.from({length:420},(_,index)=>
             '<div role="row" aria-rowindex="'+(index+1)+'" data-testid="tracklist-row"><a href="/track/batch'+index+'">Batch song '+(index+1)+'</a></div>').join('')+'</div>';
           else if(location.pathname==='/playlist/letterfixture')main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button></div><div role="grid" aria-rowcount="130" data-testid="playlist-tracklist">'+Array.from({length:130},(_,index)=>
             '<div role="row" aria-rowindex="'+(index+1)+'" data-testid="tracklist-row"><a href="/track/letter'+index+'">'+String.fromCharCode(65+index*7%26)+' song '+(index+1)+'</a><button data-testid="play-track-button">Play</button></div>').join('')+'</div>';
-          else main.innerHTML='<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button><button data-testid="context-shuffle-button" aria-pressed="false">Shuffle</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div><div data-testid="tracklist-row"><a href="/track/shuffletrack">Shuffle song</a><button data-testid="play-track-button" aria-label="Play Shuffle song">Play</button></div>';
+          else main.innerHTML=(location.pathname==='/playlist/linklessfixture'?'<h1>Linkless list</h1>':'')+'<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button><button data-testid="context-shuffle-button" aria-pressed="false">Shuffle</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div><div data-testid="tracklist-row"><a href="/track/shuffletrack">Shuffle song</a><button data-testid="play-track-button" aria-label="Play Shuffle song">Play</button></div>';
           const contextShuffle=main.querySelector('[data-testid=context-shuffle-button]');
           if(contextShuffle)contextShuffle.onclick=()=>contextShuffle.setAttribute('aria-pressed',contextShuffle.getAttribute('aria-pressed')==='false'?'true':'false');
           main.querySelectorAll('button:not([data-testid=context-shuffle-button])').forEach(b=>b.onclick=()=>{
@@ -143,6 +145,8 @@ final class CarFixtureServer implements AutoCloseable {
         document.querySelectorAll('#Desktop_LeftSidebar_Id button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
         setTimeout(()=>document.querySelector('#Desktop_LeftSidebar_Id').insertAdjacentHTML('beforeend',
           '<div><img src="https://i.scdn.co/image/fixture-art"><span>Other artist</span><small>Artist</small></div>'+
+          // Spotify's library rows have no link; only a click opens them.
+          '<div onclick="history.pushState({},\\'\\',\\'/playlist/linklessfixture\\');render()"><img src="https://i.scdn.co/image/fixture-art2"><span>Linkless list</span><small>Playlist</small></div>'+
           '<a href="/playlist/testplaylist2">Car playlist 2</a>'),500);
         </script></body></html>
         """;

@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.016b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T23:20:02Z",
+  "body": "Android Auto\n• Play and Shuffle now work in playlists and albums opened from the Library\n• The previous and next buttons no longer open Now Playing: a list stays on one page. With a smaller list size it opens with the first songs, and the others join the same page a little later\n• Only lists above 1000 songs still have Next songs. It opens a new page, so it has an arrow"
+ },
+ {
   "tag_name": "v1.6.20261224.015b",
   "draft": false,
   "prerelease": true,

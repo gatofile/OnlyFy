@@ -1,0 +1,4 @@
+Android Auto
+• Play and Shuffle now work in playlists and albums opened from the Library
+• The previous and next buttons no longer open Now Playing: a list stays on one page. With a smaller list size it opens with the first songs, and the others join the same page a little later
+• Only lists above 1000 songs still have Next songs. It opens a new page, so it has an arrow
