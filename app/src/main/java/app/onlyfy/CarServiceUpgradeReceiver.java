@@ -10,13 +10,11 @@ public final class CarServiceUpgradeReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
         if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
         PackageManager manager = context.getPackageManager();
-        // Earlier branding settings could explicitly disable the original OnlyFy services.
-        for (Class<?> service : new Class<?>[]{CarMediaService.class, CarPlaybackTemplateService.class}) {
-            ComponentName component = new ComponentName(context, service);
-            if (manager.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-                manager.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-                    PackageManager.DONT_KILL_APP);
-            }
+        // Earlier branding settings could explicitly disable the original OnlyFy service.
+        ComponentName component = new ComponentName(context, CarMediaService.class);
+        if (manager.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            manager.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                PackageManager.DONT_KILL_APP);
         }
     }
 }

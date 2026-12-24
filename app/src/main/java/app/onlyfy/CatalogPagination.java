@@ -1,6 +1,6 @@
 package app.onlyfy;
 
-/** Android Auto reports the end of the visible range as an exclusive index. */
+/** How many songs a list shows in the car, and how many are read at once. */
 final class CatalogPagination {
     static final int DEFAULT_BATCH = 50;
     /** The most songs the page reads for one request. */
@@ -31,34 +31,5 @@ final class CatalogPagination {
 
     static int positionOf(int size) {
         return size >= WHOLE_LIST ? LAST_POSITION : (pageSize(size) - MIN_PAGE) / PAGE_STEP;
-    }
-
-    static int visibleTracks(int available, int rowBudget, boolean hasCursor) {
-        boolean needsNextPage = available > rowBudget || (hasCursor && available == rowBudget);
-        return Math.min(available, needsNextPage && rowBudget > 1 ? rowBudget - 1 : rowBudget);
-    }
-
-    record Window(int tracks, boolean hasNextPage, boolean canRetry) {}
-
-    static Window window(int available, int rowBudget, boolean hasCursor, boolean failed) {
-        int tracks = visibleTracks(available, rowBudget, hasCursor);
-        boolean hasNextPage = available > tracks || hasCursor && available >= rowBudget;
-        return new Window(tracks, hasNextPage, !hasNextPage && hasCursor && failed && tracks < rowBudget);
-    }
-
-    /** One page of a playlist or album: at most pageSize songs besides its buttons. */
-    static Window page(int available, int rowBudget, boolean hasCursor, boolean failed, int pageSize) {
-        // Retry loading replaces Next songs when a page stopped part way.
-        boolean partial = hasCursor && failed && available < pageSize;
-        if (partial && available < rowBudget) return new Window(available, false, true);
-        boolean more = hasCursor || available > pageSize;
-        int budget = Math.min(rowBudget, pageSize + (more ? 1 : 0));
-        int tracks = more && budget > 1 ? Math.min(available, budget - 1) : visibleTracks(available, budget, hasCursor);
-        return new Window(tracks, available > tracks || hasCursor, false);
-    }
-
-    static boolean shouldPrefetch(int last, int controls, int visible, int buffered, boolean hasCursor) {
-        int lead = Math.min(10, Math.max(1, visible / 4));
-        return hasCursor && visible > 0 && buffered < lead && last >= controls + visible - lead + buffered;
     }
 }

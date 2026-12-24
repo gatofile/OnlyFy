@@ -852,6 +852,7 @@ public final class MainActivity extends Activity {
         addSettingsRow(content,size);
         TextView help = new TextView(this);
         help.setText(Texts.t("List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens, without Previous and Next buttons. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto."));
+        help.append("\n\n" + Texts.t("The car shows up to 300 songs at a time. Longer lists continue with %s.", Texts.t("Next songs")));
         help.setTextColor(0xffaeb9c4);
         help.setTextSize(15);
         help.setPadding(dp(4),dp(6),dp(4),dp(4));

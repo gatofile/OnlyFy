@@ -1216,30 +1216,6 @@
       }
       if(local&&localRows.has(target)&&request.entry?.scrollTop!=null)localRows.get(target).scrollTop=request.entry.scrollTop;
       if(local&&request.resolvedRoute&&localRows.has(target)) localRows.get(target).resolved=path(request.resolvedRoute)||localRows.get(target).resolved;
-      if(request.action==="tabSnapshot"){
-        // Read the already mounted surface only. Never navigate, scroll or
-        // expose the phone's library sidebar merely for a background refresh.
-        if(target==="home"&&surfaceReady("/")){
-          const items=entries(main(),null,"/");
-          return {ok:items.length>0,items};
-        }
-        if(target==="library"){
-          if(selectedLibraryFilters().length)return {ok:false};
-          const items=uniqueLibraryItems(libraryRoots().filter(rendered).flatMap(root=>entries(root,null,"library")));
-          return {ok:items.length>0||emptyLibrary(),items:items.slice(0,80)};
-        }
-        return {ok:false};
-      }
-      if(request.action==="queueSnapshot"){
-        const panel=queuePanel();
-        if(!panel){
-          if(request.allowScroll!==true)return {ok:false};
-          const items=await queueBrowse(true);
-          return {ok:items.length>0 || queueEmpty(queuePanel()),items};
-        }
-        const items=await collect(panel,"track","queue",false,null,request.allowScroll===true);
-        return {ok:items.length>0 || queueEmpty(panel),items};
-      }
       if(request.action==="listState"){
         const p=path(target),button=listPlayButton(main());
         return {ok:!!p&&sameRoute(route(),p),active:listPlaying(button)};

@@ -47,15 +47,9 @@ const {chromium}=require("playwright-core");
  assert.equal(home.libraryItems,undefined,"Filtered snapshots must not replace the all-items library");
  assert.equal(home.items[2].group,"Albums featuring songs you like");
  assert.equal(home.items[3].artwork,"https://i.scdn.co/image/van");
- const liveHome=await req("tabSnapshot","home");
- assert.deepEqual(liveHome.items.map(x=>x.title),home.items.map(x=>x.title));
- assert.equal(await page.evaluate(()=>location.pathname),"/");
  let lib=await req("browse","library");
  assert.deepEqual(lib.items.map(x=>x.title),["Music"]);
  assert.equal(lib.items[0].artwork,"https://mosaic.scdn.co/300/music");
- const liveLibrary=await req("tabSnapshot","library");
- assert.deepEqual(liveLibrary.items.map(x=>x.title),["Music"]);
- assert.equal(await page.evaluate(()=>location.pathname),"/");
  assert.equal(await page.evaluate(()=>window.filterClicks),1);
  let detail=await req("browse",lib.items[0].path);
  assert.deepEqual(detail.items.filter(x=>!x.playAll).map(x=>x.title),["Lucid Dreams","Hate Me"]);
@@ -219,23 +213,23 @@ const {chromium}=require("playwright-core");
  const reopenedQueue=await req("browse","queue");
  assert.deepEqual(reopenedQueue.items.map(x=>x.title),["Fresh queue after opening"]);
  await page.evaluate(()=>document.querySelector('[data-testid="queue-track-title"]').textContent="Next song");
- const changed=await req("queueSnapshot","queue");
+ const changed=await req("browse","queue");
  assert.deepEqual(changed.items.map(x=>x.title),["Next song"]);
  await page.evaluate(()=>{
    const row=(id,title,position)=>`<div data-testid="queue-track-row"><a href="/track/${id}">${title}</a><button data-testid="play-track-button" onclick="window.queuePlayed=${position}">Play</button></div>`;
    document.querySelector("#actual-queue").innerHTML=row("duplicate","Repeated track",1)+row("other","Other track",2)+row("duplicate","Repeated track",3);
  });
- const duplicates=await req("queueSnapshot","queue");
+ const duplicates=await req("browse","queue");
  assert.deepEqual(duplicates.items.map(x=>x.title),["Repeated track","Other track","Repeated track"]);
  const ids=duplicates.items.map(x=>x.path);
  assert.equal(new Set(ids).size,3);
- assert.deepEqual((await req("queueSnapshot","queue")).items.map(x=>x.path),ids);
+ assert.deepEqual((await req("browse","queue")).items.map(x=>x.path),ids);
  assert.equal((await req("play",ids[2])).ok,true);
  assert.equal(await page.evaluate(()=>window.queuePlayed),3);
  await page.evaluate(()=>document.querySelector("#actual-queue").lastElementChild.remove());
  assert.equal((await req("play",ids[2])).ok,false,"A removed occurrence must not play another copy");
  await page.evaluate(()=>document.querySelector("#actual-queue").innerHTML='<h2>Queue</h2><div data-testid="empty-queue">Your queue is empty</div>');
- const empty=await req("queueSnapshot","queue");assert.equal(empty.ok,true);assert.deepEqual(empty.items,[]);
+ const empty=await req("browse","queue");assert.equal(empty.ok,true);assert.deepEqual(empty.items,[]);
  await page.evaluate(()=>{
    history.pushState({},"","/search/Juice%20WRLD");
    document.querySelector("main").innerHTML='<section><h2>Songs</h2>'+Array.from({length:35},(_,i)=>'<div data-testid="tracklist-row"><a href="/track/song'+i+'">Song '+i+'</a></div>').join("")+'</section><section><h2>Artists</h2><article data-testid="card"><a href="/artist/juice">Juice WRLD</a></article></section>';
@@ -538,8 +532,6 @@ const {chromium}=require("playwright-core");
    "https://pickasso.spotifycdn.com/image/ab67c0de0000bada/dt/v1/img/dw/cover",
    "https://seed-mix-image.spotifycdn.com/mix","https://pickasso.spotifycdn.com/image/radar"
  ]);
- assert.deepEqual((await req("tabSnapshot","home")).items.map(row=>row.path),
-   ["/playlist/discover","/playlist/mixes","/playlist/radar"]);
  const artistPage=await req("browse","artists");
  assert.equal(artistPage.items.length,80);
  assert.ok(artistPage.nextCursor,"An Artists page must expose its continuation");
@@ -567,8 +559,6 @@ const {chromium}=require("playwright-core");
  const combined=await req("browse","library");
  assert.deepEqual(combined.items.map(row=>row.title),["Juice WRLD","My Playlist #2","Music","Eminem"]);
  assert.equal(combined.items.filter(row=>row.path.startsWith("/onlyfy-local/artist/")).length,2);
- const combinedSnapshot=await req("tabSnapshot","library");
- assert.deepEqual(combinedSnapshot.items.map(row=>row.path),combined.items.map(row=>row.path));
  assert.equal(await page.evaluate(()=>window.nativeLibraryClicks.at(-1)),"×");
 
  await page.evaluate(()=>{

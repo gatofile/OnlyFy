@@ -24,11 +24,10 @@ public final class CarArtworkProvider extends ContentProvider {
     /** What the page itself showed, for when the large cover does not exist. */
     private static final Map<String,String> smaller=new ConcurrentHashMap<>();
     private static final long PRUNE_INTERVAL_MS=10*60_000L;
-    // Every cover of a playlist is fetched before its rows are shown, so allow a
-    // long list plus the host's own requests to wait here.
+    // Android Auto can ask for every cover of a long list at once.
     private static final ThreadPoolExecutor workers=new ThreadPoolExecutor(6,6,20,TimeUnit.SECONDS,new LinkedBlockingQueue<>(12_000));
     static { workers.allowCoreThreadTimeOut(true); }
-    // The host and the page loader share one download per cover.
+    // Requests for the same cover share one download.
     private static final Map<String,CompletableFuture<byte[]>> active=new HashMap<>();
     private static long nextPrune=android.os.SystemClock.elapsedRealtime()+60_000L;
     private static boolean allowedArtwork(String url) {
@@ -72,29 +71,6 @@ public final class CarArtworkProvider extends ContentProvider {
             }
             return Uri.parse("content://"+AUTHORITY+"/"+key);
         } catch(Exception ignored) {return null;}
-    }
-    /** Decode a small thumbnail in our own process so hosts that cannot load
-     * the provider URI still receive a real artwork bitmap. Call off the UI thread. */
-    static android.graphics.Bitmap thumbnail(Context context,Uri uri) {
-        if(uri==null||!"content".equals(uri.getScheme())||!AUTHORITY.equals(uri.getAuthority())||
-            uri.getPathSegments().size()!=1||!sources.containsKey(uri.getLastPathSegment()))return null;
-        try(InputStream in=context.getContentResolver().openInputStream(uri);
-            ByteArrayOutputStream out=new ByteArrayOutputStream()) {
-            if(in==null)return null;
-            byte[] buffer=new byte[8192];int n;
-            while((n=in.read(buffer))!=-1){if(out.size()+n>MAX_BYTES)return null;out.write(buffer,0,n);}
-            byte[] bytes=out.toByteArray();
-            android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
-            options.inJustDecodeBounds=true;
-            android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
-            if(options.outWidth<=0||options.outHeight<=0||options.outWidth>4096||options.outHeight>4096)return null;
-            options.inJustDecodeBounds=false;options.inSampleSize=1;
-            while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>192)options.inSampleSize*=2;
-            android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
-            if(bitmap==null)return null;
-            float scale=Math.min(1f,80f/Math.max(bitmap.getWidth(),bitmap.getHeight()));
-            return android.graphics.Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*scale)),Math.max(1,Math.round(bitmap.getHeight()*scale)),true);
-        } catch(Exception ignored){return null;}
     }
     @Override public boolean onCreate(){return true;}
     @Override public String getType(Uri uri){return "image/*";}
@@ -184,28 +160,6 @@ public final class CarArtworkProvider extends ContentProvider {
         File partial=File.createTempFile("art-",".tmp",dir);
         try(FileOutputStream cache=new FileOutputStream(partial)){cache.write(bytes);}
         if(!partial.renameTo(file))partial.delete();
-    }
-
-    /** Put covers on disk before their rows are shown. Always calls back once on
-     * the handler, at the latest after the timeout; late covers keep loading. */
-    static void prefetch(Context context,Collection<Uri> uris,long timeoutMs,android.os.Handler handler,Runnable done) {
-        Set<Uri> unique=new LinkedHashSet<>(uris);
-        unique.remove(null);
-        java.util.concurrent.atomic.AtomicBoolean finished=new java.util.concurrent.atomic.AtomicBoolean();
-        Runnable finish=()->{if(finished.compareAndSet(false,true))done.run();};
-        PIPES.execute(()->{
-            List<CompletableFuture<byte[]>> downloads=new ArrayList<>();
-            for(Uri uri:unique) {
-                if(!AUTHORITY.equals(uri.getAuthority())||uri.getLastPathSegment()==null)continue;
-                String key=uri.getLastPathSegment(),url=sources.get(key);
-                if(url==null||cached(context,key).length()>0)continue;
-                try{downloads.add(fetch(context,key,url));}
-                catch(RejectedExecutionException busy){break;}
-            }
-            CompletableFuture.allOf(downloads.toArray(new CompletableFuture[0]))
-                .whenComplete((ignored,error)->handler.post(finish));
-        });
-        handler.postDelayed(finish,timeoutMs);
     }
 
     private static byte[] download(String address) throws IOException {

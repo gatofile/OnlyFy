@@ -11,21 +11,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="androidx.car.app.MEDIA_TEMPLATES" />
     <application android:name=".FyApp" android:label="OnlyFy" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false"
         android:supportsRtl="true" android:hardwareAccelerated="true">
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
-        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="8" />
-        <meta-data android:name="androidx.car.app.TintableAttributionIcon" android:resource="@drawable/ic_play" />
-        <service android:name=".CarPlaybackTemplateService" android:exported="true"
-            android:label="OnlyFy" android:icon="@mipmap/ic_launcher">
-            <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <action android:name="androidx.car.app.media.action.SHOW_MEDIA_PLAYBACK" />
-                <category android:name="androidx.car.app.category.MEDIA" />
-            </intent-filter>
-        </service>
         <service android:name=".CarMediaService" android:exported="true"
             android:label="OnlyFy" android:icon="@mipmap/ic_launcher">
             <intent-filter><action android:name="android.media.browse.MediaBrowserService" /></intent-filter>

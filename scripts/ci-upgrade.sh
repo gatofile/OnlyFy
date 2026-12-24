@@ -20,7 +20,8 @@ adb shell pidof app.onlyfi
 adb shell am force-stop app.onlyfi
 adb shell cmd package query-services --brief -a android.media.browse.MediaBrowserService -p app.onlyfi | tee car-services.txt
 grep -F 'app.onlyfi' car-services.txt
-adb shell cmd package query-services --brief -a androidx.car.app.CarAppService -p app.onlyfi | grep -F 'app.onlyfi/'
+# Only Android Auto's own screens: a version that still had OnlyFy's leaves none behind.
+if adb shell cmd package query-services --brief -a androidx.car.app.CarAppService -p app.onlyfi | grep -F 'app.onlyfi/'; then exit 1; fi
 adb install update-ui-test.apk
 case "$part" in
   screens)

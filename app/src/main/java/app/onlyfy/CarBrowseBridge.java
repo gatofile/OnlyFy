@@ -168,7 +168,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     private boolean isCatalogRead(Pending request){
         String action=request.message.optString("action");
-        return isBrowse(request)||"browsePage".equals(action)||"queueSnapshot".equals(action)||"tabSnapshot".equals(action);
+        return isBrowse(request)||"browsePage".equals(action);
     }
     private boolean isBrowse(Pending request) {
         String action=request.message.optString("action");
@@ -194,28 +194,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             ui.postDelayed(()->{if(pending==request)cancel();},budget);
         }
     }
-    void requestLatestBrowse(String action,String target,Consumer<JSONObject> callback){requestLatestBrowse(action,target,null,callback);}
-    void requestLatestBrowse(String action,String target,String source,Consumer<JSONObject> callback){
-        requestLatestBrowse(action,target,source,CatalogPagination.DEFAULT_BATCH,callback);
-    }
-    void requestLatestBrowse(String action,String target,String source,int tracks,Consumer<JSONObject> callback){
-        cancelInteractiveBrowse();
-        requestInternal(action,target,callback,true,source,null,false,tracks);
-    }
-    void cancelInteractiveBrowse(){
-        // Only queued template navigation is superseded; never cancel playback or legacy subscriptions.
-        for(Pending old:new ArrayList<>(waiting))if(old.interactiveBrowse && waiting.remove(old))ui.post(()->old.callback.accept(null));
-        if(pending!=null && pending.interactiveBrowse)cancel();
-    }
     void request(String action,String target,Consumer<JSONObject> callback){requestInternal(action,target,callback,false);}
-    void requestVisibleSnapshot(String action,String target,Consumer<JSONObject> callback){
-        // Passive refresh must never displace a selected tab or playback command.
-        if(pending!=null||!waiting.isEmpty()){callback.accept(null);return;}
-        requestInternal(action,target,callback,true);
-    }
-    void requestFromList(String action,String target,String source,Consumer<JSONObject> callback){
-        requestInternal(action,target,callback,false,source,null);
-    }
     void requestFromList(String action,String target,String source,boolean shuffle,Consumer<JSONObject> callback){
         requestInternal(action,target,callback,false,source,null,shuffle);
     }
@@ -241,7 +220,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(app.closing||waiting.size()>=4||target==null||
             !((("browse".equals(action)||"browsePage".equals(action))&&(isSection(target)||path(target)))||
               (("searchBrowse".equals(action)||"search".equals(action))&&target.length()<=200)||
-              (("play".equals(action)||"playList".equals(action))&&path(target))||("queueSnapshot".equals(action)&&"queue".equals(target))||("tabSnapshot".equals(action)&&("home".equals(target)||"library".equals(target)))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
+              (("play".equals(action)||"playList".equals(action))&&path(target))||"shuffle".equals(action)||"repeat".equals(action))){callback.accept(null);return;}
         try{
             JSONObject message=new JSONObject().put("id",++sequence).put("action",action).put("target",target);
             if("playList".equals(action))message.put("shuffle",shuffle);
@@ -417,7 +396,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             return;
         }
         pending=null;updateModes(data);
-        if(("browse".equals(action)||"browsePage".equals(action)||"searchBrowse".equals(action)||"queueSnapshot".equals(action)) && data.optBoolean("ok")){
+        if(("browse".equals(action)||"browsePage".equals(action)||"searchBrowse".equals(action)) && data.optBoolean("ok")){
             boolean append="browsePage".equals(action)&&request.interactiveBrowse;
             if(!append)actionResults.remove(target);
             Map<String,JSONObject> cached=actionResults.computeIfAbsent(target,key->new LinkedHashMap<>());

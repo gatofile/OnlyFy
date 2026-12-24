@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.013b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T18:56:07Z",
+  "body": "Android Auto\n• OnlyFy now has one Android Auto look, the same in every car. It uses Android Auto's own screens, and OnlyFy's separate car screens are gone\n• The car shows up to 300 songs at a time. Longer lists continue with Next songs"
+ },
+ {
   "tag_name": "v1.6.20261224.012b",
   "draft": false,
   "prerelease": true,

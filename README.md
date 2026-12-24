@@ -37,14 +37,14 @@ To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure lin
 2. Connect your phone to Android Auto and select **OnlyFy** from the car’s media apps.
 3. Use **Home** for recommendations, **Library** for your saved items in one list, **Search** to find music, and **Queue** for upcoming tracks. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported.
 
-Available buttons, artwork placement, and list sizes depend on the Android Auto host. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
+OnlyFy uses Android Auto’s own screens, so it has the same tabs and lists in every car. The car still decides colors, sizes and where its buttons and artwork go. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
 
 **OnlyFy settings → Android Auto** has two options:
 
-- **List size** sets how many songs a playlist or album shows at a time: 10 to 100, or the whole list. The default is 20, with **Next songs** and **Previous songs** to move through the rest. Short lists open faster and scroll more smoothly.
+- **List size** sets how many songs a playlist or album shows at a time: 10 to 100, or the whole list, which is the default. **Next songs** and **Previous songs** move through the rest; the car shows up to 300 songs at a time. Short lists open faster and scroll more smoothly.
 - **Close app when Android Auto ends** closes OnlyFy and removes its player when you leave the car. It is off by default.
 
-OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help with the legacy media entry. Android Auto applies separate eligibility rules to the newer car interface. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)
+OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)
 
 ## Updates
 

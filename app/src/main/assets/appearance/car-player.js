@@ -342,7 +342,7 @@
       }
       return;
     }
-    if (!["resume","shuffle","repeat","browse","searchBrowse","queueSnapshot","tabSnapshot","browsePage","play","playList","search"].includes(data.action) || active) return;
+    if (!["resume","shuffle","repeat","browse","searchBrowse","browsePage","play","playList","search"].includes(data.action) || active) return;
     if (lastResult?.id===data.id) { send(lastResult); return; }
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false,preservePlayback:playing()};

@@ -122,7 +122,6 @@ public final class FyApp extends Application {
         PlaybackService.languageChanged();
         PlayerWidget.refresh(this);
         CarMediaService.refreshSections();
-        CarPlaybackTemplateService.languageChanged();
         MainActivity phone = activity.get();
         if (phone != null) phone.languageChanged();
     }

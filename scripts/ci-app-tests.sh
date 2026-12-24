@@ -10,7 +10,6 @@ case "$part" in
   car)
     adb shell am instrument -w -e carBrowse true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-browse.txt
     grep -F 'PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.' car-browse.txt || { echo "::error::Car test: $(head -c 600 car-browse.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d | grep -Ei 'OnlyFy|GeckoConsole|GeckoView|geckoview|androidruntime|native messag|extension|127.0.0.1' | tail -250; exit 1; }
-    grep -F 'PASS: Android Auto template models and playback action validated.' car-browse.txt
     ;;
   start)
     adb shell am instrument -w -e adBlocker true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee ad-blocker-1.txt
