@@ -1040,12 +1040,18 @@ public final class MainActivity extends Activity {
         Switch yeatFy = list.toggle(R.drawable.ic_settings_face, getString(R.string.yeatify_name), "Another name, icon and start screen", "onlyfy-yeat-fy", isYeatFy());
         yeatFy.setOnCheckedChangeListener((button,enabled) -> setYeatFy(enabled));
         list.group("Tools");
-        list.entry(R.drawable.ic_settings_shield, "uBlock Origin settings", "The built-in blocker", "onlyfy-ublock", leave.apply(() -> {
+        Switch blocker = list.toggle(R.drawable.ic_settings_shield, "Ad blocker", "Turning it on or off reloads the player", "onlyfy-ad-blocker", app.adBlocker());
+        blocker.setOnCheckedChangeListener((button, checked) -> app.saveAdBlocker(checked));
+        list.entry(R.drawable.ic_settings_shield, "uBlock Origin settings", "The built-in blocker", "onlyfy-ublock", () -> {
+            // It has no settings page while it is off.
+            if (!app.adBlocker()) Toast.makeText(this, Texts.t("Turn on the ad blocker first."), Toast.LENGTH_SHORT).show();
+            else leave.apply(() -> {
             int place = rows[0].getScrollY();
             optionsBack = () -> settings(back,place);
             if (app.ready) showExtension("ublock");
             else Toast.makeText(this, Texts.t("Still loading. Try again in a moment."), Toast.LENGTH_SHORT).show();
-        }));
+            }).run();
+        });
         list.entry(R.drawable.ic_settings_storage, "Free up space", "Delete temporary files", "onlyfy-storage", leave.apply(() -> StorageMaintenance.manual(app, this)));
         list.entry(R.drawable.ic_settings_refresh, "Reload player", "If the page gets stuck", "onlyfy-reload", open.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Reload player?")
             .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
@@ -1087,6 +1093,7 @@ public final class MainActivity extends Activity {
         if (isYeatFy()) setYeatFy(false);
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         boolean checked = updates.automaticUpdatesEnabled();
+        app.saveAdBlocker(true);
         android.content.SharedPreferences.Editor edit = prefs.edit();
         for (String name : prefs.getAll().keySet()) if (!KEPT.contains(name)) edit.remove(name);
         edit.apply();

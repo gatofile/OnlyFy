@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest, widgetStartTest, failedPageTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest, widgetStartTest, failedPageTest, adBlockerTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
@@ -26,6 +26,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         carEndTest = arguments != null && "true".equals(arguments.getString("carEnd"));
         phoneMediaTest = carEndTest || arguments != null && "true".equals(arguments.getString("phoneMedia"));
         carBrowseTest = arguments != null && "true".equals(arguments.getString("carBrowse"));
+        adBlockerTest = arguments != null && "true".equals(arguments.getString("adBlocker"));
         failedPageTest = arguments != null && "true".equals(arguments.getString("failedPage"));
         widgetStartTest = arguments != null && "true".equals(arguments.getString("widgetStart"));
         start();
@@ -1341,6 +1342,52 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> shown.findViewById(button).performClick());
     }
 
+    /** Whether the ad on a page that loads now is asked for. */
+    private boolean loadsAd(FyApp app, CarFixtureServer server) {
+        int pages = server.pages.get();
+        server.ads.set(0);
+        runOnMainSync(() -> app.session.reload());
+        await(() -> server.pages.get() > pages, "The page did not load again");
+        SystemClock.sleep(2_000L);
+        return server.ads.get() > 0;
+    }
+
+    private android.widget.Switch blockerSwitch(MainActivity activity) {
+        runOnMainSync(activity::settings);
+        waitForIdleSync();
+        return activity.moreSettingsDialog.getWindow().getDecorView().findViewWithTag("onlyfy-ad-blocker");
+    }
+
+    /** Run twice: the first start turns it off, the next one finds it off and turns it on again. */
+    private void checkAdBlocker() throws Exception {
+        FyApp app = (FyApp)getTargetContext().getApplicationContext();
+        boolean second = !app.adBlocker();
+        try (CarFixtureServer server = new CarFixtureServer()) {
+            server.withAd = true;
+            runOnMainSync(() -> {
+                app.carFixtureOrigin = server.origin();
+                app.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE).edit().putBoolean(MainActivity.LINK_SETUP_SHOWN, true).commit();
+            });
+            MainActivity phone = (MainActivity)startActivitySync(new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            await(() -> app.ready && app.phonePageReady, "OnlyFy did not start with the ad blocker " + (second ? "off" : "on"));
+            check(loadsAd(app, server) == second, second ? "The ad blocker did not stay off" : "The ad blocker does not block");
+            android.widget.Switch toggle = blockerSwitch(phone);
+            check(toggle != null && toggle.isChecked() != second, "The switch does not show the ad blocker");
+            int pages = server.pages.get();
+            runOnMainSync(toggle::performClick);
+            await(() -> server.pages.get() > pages, "The switch did not reload the page");
+            check(app.extensions.get("ublock").metaData.enabled == second, "The switch did not reach the ad blocker");
+            if (second) {
+                // It needs a moment to read its lists.
+                boolean ad = true;
+                for (int attempt = 0; attempt < 5 && ad; attempt++) ad = loadsAd(app, server);
+                check(!ad, "The ad blocker did not turn on again");
+            }
+            else check(loadsAd(app, server), "The ad blocker still blocks when it is off");
+            runOnMainSync(phone::finish);
+        }
+    }
+
     /** Spotify fails a few times while OnlyFy opens. Nobody has to see that or tap anything. */
     private void checkFailedPage() throws Exception {
         FyApp app = (FyApp)getTargetContext().getApplicationContext();
@@ -1531,6 +1578,11 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkCarTemplateModels();
                 checkCarBrowse();
                 result.putString("stream","PASS: Android Auto template models and playback action validated.\nPASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
+                finish(Activity.RESULT_OK,result);return;
+            }
+            if (adBlockerTest) {
+                checkAdBlocker();
+                result.putString("stream","PASS: the ad blocker turns off, stays off for the next start and turns on again.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (failedPageTest) {

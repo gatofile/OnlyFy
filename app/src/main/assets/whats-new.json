@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.006b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T12:18:50Z",
+  "body": "Ad blocker\n• More settings, under Tools, has a switch that turns the ad blocker off and on. The player loads again when you change it, and OnlyFy remembers your choice"
+ },
+ {
   "tag_name": "v1.6.20261224.005b",
   "draft": false,
   "prerelease": true,

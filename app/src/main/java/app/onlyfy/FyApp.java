@@ -60,6 +60,36 @@ public final class FyApp extends Application {
     void saveSleepMinutes(int minutes){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putInt("sleep_minutes",minutes).apply();}
     boolean animations(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("player_animation",true);}
     void saveAnimations(boolean animate){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("player_animation",animate).apply();}
+    boolean adBlocker(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("ad_blocker",true);}
+    /** The page loads again, since what it already loaded or left out does not change. */
+    void saveAdBlocker(boolean on) {
+        if (on == adBlocker()) return;
+        getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("ad_blocker",on).apply();
+        WebExtension blocker = extensions.get("ublock");
+        // Still starting: it follows the choice when it registers.
+        if (blocker != null) followAdBlocker(blocker, changed -> {
+            if (!closing && navigationStarted && session.isOpen()) session.reload();
+        });
+    }
+    private static boolean disabled(WebExtension extension) {
+        return extension.metaData != null && extension.metaData.disabledFlags != 0;
+    }
+    /** Turns the blocker on or off as chosen, and again if the choice changed meanwhile. */
+    private void followAdBlocker(WebExtension blocker, java.util.function.Consumer<WebExtension> done) {
+        boolean on = adBlocker();
+        if (on != disabled(blocker)) { done.accept(blocker); return; }
+        var extensionController = runtime.getWebExtensionController();
+        (on ? extensionController.enable(blocker, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)
+            : extensionController.disable(blocker, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)).accept(changed -> ui.post(() -> {
+                if (closing) return;
+                Log.i("OnlyFy", "Ad blocker " + (on ? "on" : "off"));
+                extensions.replace("ublock", changed);
+                if (adBlocker() == on) done.accept(changed); else followAdBlocker(changed, done);
+            }), exception -> ui.post(() -> {
+                Log.e("OnlyFy", "Could not turn the ad blocker " + (on ? "on" : "off"), exception);
+                if (!closing) done.accept(blocker);
+            }));
+    }
     // Long enough for a wireless connection that drops and returns at once.
     private static final long CAR_END_GRACE_MS=5_000L;
     private final CarSessionEnd carSession=new CarSessionEnd();
@@ -466,7 +496,8 @@ public final class FyApp extends Application {
     private void reuseOrInstall(List<WebExtension> installed, String folder, String id, String version) {
         for (WebExtension extension : installed) {
             if (id.equals(extension.id) && extension.metaData != null &&
-                version != null && version.equals(extension.metaData.version) && extension.metaData.disabledFlags == 0) {
+                version != null && version.equals(extension.metaData.version) &&
+                (extension.metaData.disabledFlags == 0 || "ublock".equals(folder) && !adBlocker())) {
                 register(folder, extension);
                 return;
             }
@@ -476,6 +507,13 @@ public final class FyApp extends Application {
 
     private void register(String folder, WebExtension extension) {
         if (closing) return;
+        if ("ublock".equals(folder)) {
+            final int attempt=extensionAttempt;
+            followAdBlocker(extension, blocker -> {if(extensionAttempt==attempt)registered(folder, blocker);});
+        } else registered(folder, extension);
+    }
+
+    private void registered(String folder, WebExtension extension) {
         extensions.put(folder, extension);
         Log.i("OnlyFy", "Started extension: " + folder +
                 (extension.metaData == null ? "" : " " + extension.metaData.version));

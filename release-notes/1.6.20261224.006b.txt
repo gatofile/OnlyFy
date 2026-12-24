@@ -1,0 +1,2 @@
+Ad blocker
+• More settings, under Tools, has a switch that turns the ad blocker off and on. The player loads again when you change it, and OnlyFy remembers your choice
