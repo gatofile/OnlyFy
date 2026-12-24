@@ -1003,7 +1003,7 @@ public final class MainActivity extends Activity {
             .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")
             .setPositiveButton("App settings", leaves(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))))
             .setNegativeButton("Close", null).show()));
-        list.entry(R.drawable.ic_settings_equalizer, "Equalizer", "Bass, treble and presets", "onlyfy-equalizer", open.apply(() -> EqualizerMenu.show(this, app.equalizer)));
+        list.entry(R.drawable.ic_settings_equalizer, "Equalizer", "Ten bars and presets", "onlyfy-equalizer", open.apply(() -> EqualizerMenu.show(this, app.equalizer)));
         list.entry(R.drawable.ic_settings_audio, "Audio quality", "What the web player allows", "onlyfy-audio", open.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Spotify audio quality")
             .setMessage("OnlyFy uses Spotify's web player. Spotify currently limits web playback to 128 kbps AAC on Free and 256 kbps AAC on Premium. The web player does not expose Spotify's 320 kbps Very High or Lossless options. Browser extensions cannot unlock a higher-quality source stream; an equalizer can only change the sound after decoding.")
             .setPositiveButton("Close", null).show()));
@@ -1385,7 +1385,7 @@ public final class MainActivity extends Activity {
         ui.removeCallbacksAndMessages(null);
         if (viewAttached) { view.releaseSession(); viewAttached=false; }
         if (app.activity.get() == this) {
-            app.activity.clear(); app.session.setNavigationDelegate(null); app.session.setContentDelegate(null); app.session.setProgressDelegate(null); app.session.setPromptDelegate(null);
+            app.activity.clear(); app.session.setNavigationDelegate(null); app.watchPageWithoutPhone(); app.session.setProgressDelegate(null); app.session.setPromptDelegate(null);
 
         }
         super.onDestroy();

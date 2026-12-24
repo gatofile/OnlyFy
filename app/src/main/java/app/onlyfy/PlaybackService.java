@@ -26,14 +26,23 @@ public final class PlaybackService extends Service {
     private android.graphics.Bitmap lastArtwork;
     private boolean waitingForNext, starting, resuming, skipAfterStart;
     private final Runnable resumeFallback = () -> { resuming = false; if (!app.playing && (CarMediaService.connected() || !app.phoneVisible())) startMusic(); else update(false); };
-    private final Runnable startTimeout = () -> { if (starting && !app.playing) startFailed(); };
+    // A closed app has to load everything first, and Spotify's player is the last to be ready.
+    private static final long START_MS = 90_000L;
+    private long startUntil;
+    private int startTries;
+    private PowerManager.WakeLock startLock;
+    private final Runnable askPage = this::askPage;
+    private final Runnable startTimeout = () -> {
+        if (!starting || app.playing) return;
+        if (canAskAgain()) askPage(); else startFailed();
+    };
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable endSession = () -> { if (!app.playing && !starting) finishPlayback(); waitingForNext = false; };
 
     static void playing(FyApp app) {
         app.equalizer.update();
         if (current != null) {
-            current.starting = current.resuming = false; current.ui.removeCallbacks(current.resumeFallback); current.ui.removeCallbacks(current.startTimeout);
+            current.starting = current.resuming = false; current.ui.removeCallbacks(current.resumeFallback); current.stopWaiting();
             current.waitingForNext = false; current.ui.removeCallbacks(current.endSession);
             current.stopped = false;
             if (current.skipAfterStart) {
@@ -146,22 +155,47 @@ public final class PlaybackService extends Service {
     }
 
     private void cancelCarStart() {
-        starting=false; resuming=false; skipAfterStart=false; ui.removeCallbacks(resumeFallback); ui.removeCallbacks(startTimeout);
+        starting=false; resuming=false; skipAfterStart=false; ui.removeCallbacks(resumeFallback); stopWaiting();
         app.carBrowse.cancelResume();
     }
     /** For the car and the widgets: loads the web player without a phone screen, and presses Play in it. */
     private void startMusic() {
         if (starting || app.closing || app.playing) return;
         if (!app.carRequested) app.backgroundRequested=true;
-        starting=true; update(false); PlayerWidget.refresh(app);
-        app.carBrowse.resume(response -> {
-            if (!starting || app.playing) return;
-            if (response == null || !response.optBoolean("ok")) startFailed();
-            else ui.postDelayed(startTimeout, 15_000L);
+        starting=true; startTries=0; startUntil=SystemClock.elapsedRealtime()+START_MS;
+        update(false); PlayerWidget.refresh(app);
+        if (app.backgroundRequested) {
+            // The phone may be locked again before the song begins.
+            if (startLock == null) {
+                startLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OnlyFy:start");
+                startLock.setReferenceCounted(false);
+            }
+            startLock.acquire(START_MS + 10_000L);
+        }
+        askPage();
+    }
+    private boolean canAskAgain() {
+        return app.backgroundRequested && !CarMediaService.connected() && SystemClock.elapsedRealtime() < startUntil;
+    }
+    private void askPage() {
+        if (!starting || app.playing || app.closing) return;
+        boolean patient = !app.carRequested && !CarMediaService.connected();
+        int attempt = ++startTries;
+        app.carBrowse.resume(patient, attempt > 2, response -> {
+            if (!starting || app.playing || attempt != startTries) return;
+            boolean ok = response != null && response.optBoolean("ok");
+            android.util.Log.i("OnlyFy", "Start " + attempt + ": pressed=" + ok);
+            if (ok) ui.postDelayed(startTimeout, patient ? 10_000L : 15_000L);
+            else if (canAskAgain() && (response == null || !response.optBoolean("signedOut"))) ui.postDelayed(askPage, 1_000L);
+            else startFailed();
         });
     }
+    private void stopWaiting() {
+        ui.removeCallbacks(startTimeout); ui.removeCallbacks(askPage);
+        if (startLock != null && startLock.isHeld()) startLock.release();
+    }
     private void startFailed() {
-        starting=false; skipAfterStart=false;
+        starting=false; skipAfterStart=false; stopWaiting();
         if (CarMediaService.connected()) update(false);
         else { app.startFailed=true; finishPlayback(); }
         PlayerWidget.refresh(app);

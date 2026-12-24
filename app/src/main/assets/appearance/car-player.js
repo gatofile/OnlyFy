@@ -83,6 +83,44 @@
     if (!token.cancelled && route()==="/") return {ok:false,redirect:"/collection/tracks"};
     return {ok:false};
   }
+  // A widget starts a closed app: the page, its Play button and its player are ready one after
+  // the other, and a press before the last one does nothing. So keep the page and press again.
+  async function patientResume(token, restart) {
+    const deadline = Date.now()+40000;
+    let shownSince = 0, signedOutSince = 0;
+    if (restart && pauseLabel(globalButton())) { globalButton().click(); await sleep(600); }
+    while (!token.cancelled && Date.now()<deadline) {
+      if (playing()) return {ok:true};
+      const current = globalButton();
+      if (enabled(current)) { if (await clickPlay(current,token)) return {ok:true}; continue; }
+      if (document.querySelector('[data-testid="login-button"]')) {
+        signedOutSince = signedOutSince || Date.now();
+        if (Date.now()-signedOutSince>4000) return {ok:false,signedOut:true};
+      } else signedOutSince = 0;
+      const main = document.querySelector('main, [data-testid="main-view-container"], #main-view');
+      const links = main ? [...main.querySelectorAll('a[href]')].filter(a => enabled(a) && target(a)) : [];
+      const listed = main?.querySelector('[data-testid="action-bar"] [data-testid="play-button"], [data-testid="tracklist-row"] [data-testid="play-track-button"]');
+      if (links.length || listed) shownSince = shownSince || Date.now();
+      // Nothing was played before: take what the page shows.
+      if (!signedOutSince && shownSince && Date.now()-shownSince>8000) {
+        if ((musicPath(route()) || route()==="/collection/tracks") && enabled(listed)) {
+          if (await clickPlay(listed,token)) return {ok:true};
+          continue;
+        }
+        const next = links.find(a => target(a)!==route());
+        if (next) {
+          const wanted = target(next);
+          next.click();
+          for (let i=0;i<20 && !token.cancelled && route()!==wanted;i++) await sleep(200);
+          if (!token.cancelled && route()!==wanted) return {ok:false,redirect:wanted};
+          await sleep(500);
+          continue;
+        }
+      }
+      await sleep(250);
+    }
+    return {ok:false};
+  }
   // Read only two existing playback buttons. No catalog, observer or
   // optimistic state: the native icon follows the actual Spotify setting.
   // Resolve the real Web Player transport buttons, including localized labels
@@ -309,7 +347,7 @@
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false,preservePlayback:playing()};
     let result={ok:false};
-    try { result=await (data.action==="resume" ? resume(token):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):data.action==="playList"?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
+    try { result=await (data.action==="resume" ? (data.patient===true?patientResume(token,data.restart===true):resume(token)):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):data.action==="playList"?playList(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
     if (token.cancelled) {
       if (token.clicked && playing()) {
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();

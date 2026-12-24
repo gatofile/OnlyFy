@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Tämä puhelin ei anna OnlyFyn muuttaa ääntä.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Kun OnlyFy soi, tämä muuttaa puhelimen kaikkea ääntä, myös muiden sovellusten. Jos musiikki kuulostaa rosoiselta, vähennä bassoa.",
   "Equalizer": "Taajuuskorjain",
-  "Bass: %s": "Basso: %s",
-  "Treble: %s": "Diskantti: %s",
-  "Bass, treble and presets": "Basso, diskantti ja esiasetukset",
+  "Ten bars and presets": "Kymmenen säädintä ja esiasetukset",
   "Accent color": "Korostusväri",
   "Black theme": "Musta teema",
   "Full black, for OLED screens": "Täysin musta, OLED-näytöille",
@@ -244,6 +242,7 @@
   "Orange": "Oranssi",
   "Yellow": "Keltainen",
   "Turquoise": "Turkoosi",
-  "White": "Valkoinen"
+  "White": "Valkoinen",
+  "Custom": "Oma"
  }
 }

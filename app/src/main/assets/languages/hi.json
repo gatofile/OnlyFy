@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "यह फ़ोन OnlyFy को आवाज़ बदलने नहीं देता।",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "OnlyFy चलने के दौरान यह फ़ोन की सारी आवाज़ बदलता है, दूसरे ऐप की भी। अगर संगीत खुरदरा लगे, तो बेस कम करें।",
   "Equalizer": "इक्वलाइज़र",
-  "Bass: %s": "बेस: %s",
-  "Treble: %s": "ट्रेबल: %s",
-  "Bass, treble and presets": "बेस, ट्रेबल और प्रीसेट",
+  "Ten bars and presets": "दस बार और प्रीसेट",
   "Accent color": "एक्सेंट रंग",
   "Black theme": "काली थीम",
   "Full black, for OLED screens": "पूरा काला, OLED स्क्रीन के लिए",
@@ -244,6 +242,7 @@
   "Orange": "नारंगी",
   "Yellow": "पीला",
   "Turquoise": "फ़िरोज़ी",
-  "White": "सफ़ेद"
+  "White": "सफ़ेद",
+  "Custom": "कस्टम"
  }
 }

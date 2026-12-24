@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Tento telefon nedovoluje aplikaci OnlyFy měnit zvuk.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Když OnlyFy hraje, mění se tím veškerý zvuk v telefonu, i z jiných aplikací. Pokud hudba zní drsně, uber basy.",
   "Equalizer": "Ekvalizér",
-  "Bass: %s": "Basy: %s",
-  "Treble: %s": "Výšky: %s",
-  "Bass, treble and presets": "Basy, výšky a předvolby",
+  "Ten bars and presets": "Deset pásem a předvolby",
   "Accent color": "Barva zvýraznění",
   "Black theme": "Černý motiv",
   "Full black, for OLED screens": "Úplně černý, pro obrazovky OLED",
@@ -244,6 +242,7 @@
   "Orange": "Oranžová",
   "Yellow": "Žlutá",
   "Turquoise": "Tyrkysová",
-  "White": "Bílá"
+  "White": "Bílá",
+  "Custom": "Vlastní"
  }
 }

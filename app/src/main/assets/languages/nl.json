@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Op deze telefoon kan OnlyFy het geluid niet aanpassen.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Terwijl OnlyFy speelt, verandert dit al het geluid op de telefoon, ook van andere apps. Klinkt de muziek ruw, gebruik dan minder bas.",
   "Equalizer": "Equalizer",
-  "Bass: %s": "Bas: %s",
-  "Treble: %s": "Hoge tonen: %s",
-  "Bass, treble and presets": "Bas, hoge tonen en voorinstellingen",
+  "Ten bars and presets": "Tien balken en voorinstellingen",
   "Accent color": "Accentkleur",
   "Black theme": "Zwart thema",
   "Full black, for OLED screens": "Helemaal zwart, voor OLED-schermen",
@@ -244,6 +242,7 @@
   "Orange": "Oranje",
   "Yellow": "Geel",
   "Turquoise": "Turquoise",
-  "White": "Wit"
+  "White": "Wit",
+  "Custom": "Aangepast"
  }
 }

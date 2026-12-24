@@ -186,7 +186,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         request.sentAt=SystemClock.elapsedRealtime();
         if(request.firstSentAt==0){
             request.firstSentAt=request.sentAt;
-            long budget=isMode(request)?12_000L:"resume".equals(request.message.optString("action"))?45_000L:65_000L;
+            long budget=isMode(request)?12_000L:"resume".equals(request.message.optString("action"))&&!request.message.optBoolean("patient")?45_000L:65_000L;
             ui.postDelayed(()->{if(pending==request)cancel();},budget);
         }
     }
@@ -281,13 +281,14 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         for(Pending request:dropped)request.callback.accept(null);
         if(pending!=null&&pending.interactiveBrowse)cancel();
     }
-    void resume(Consumer<JSONObject> callback) {
+    /** Patient: the app was closed, and nobody waits for lists. Restart: the page says it plays, but nothing is heard. */
+    void resume(boolean patient,boolean restart,Consumer<JSONObject> callback) {
         if(app.closing || waiting.size()>=4 || (pending!=null&&"resume".equals(pending.message.optString("action"))) ||
             waiting.stream().anyMatch(request->"resume".equals(request.message.optString("action")))){
             callback.accept(null);return;
         }
         try {
-            JSONObject message=new JSONObject().put("action","resume");
+            JSONObject message=new JSONObject().put("action","resume").put("patient",patient).put("restart",restart);
             waiting.addFirst(new Pending(message,callback));
             if(pending!=null&&pending.interactiveBrowse)cancel();
             runNext();

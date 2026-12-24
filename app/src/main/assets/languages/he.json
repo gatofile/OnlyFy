@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "הטלפון הזה לא מאפשר ל-OnlyFy לשנות את הצליל.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "בזמן ש-OnlyFy מנגנת, זה משנה את כל הצלילים בטלפון, גם של אפליקציות אחרות. אם המוזיקה נשמעת צורמת, הפחיתו את הבס.",
   "Equalizer": "אקולייזר",
-  "Bass: %s": "בס: %s",
-  "Treble: %s": "טרבל: %s",
-  "Bass, treble and presets": "בס, טרבל והגדרות מוכנות",
+  "Ten bars and presets": "עשרה פסים והגדרות מוכנות",
   "Accent color": "צבע הדגשה",
   "Black theme": "ערכת נושא שחורה",
   "Full black, for OLED screens": "שחור מלא, למסכי OLED",
@@ -244,6 +242,7 @@
   "Orange": "כתום",
   "Yellow": "צהוב",
   "Turquoise": "טורקיז",
-  "White": "לבן"
+  "White": "לבן",
+  "Custom": "מותאם אישית"
  }
 }

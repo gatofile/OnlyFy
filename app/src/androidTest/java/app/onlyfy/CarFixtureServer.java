@@ -8,9 +8,13 @@ import java.nio.charset.StandardCharsets;
 final class CarFixtureServer implements AutoCloseable {
     private final ServerSocket server;
     CarFixtureServer() throws IOException { this(false); }
-    /** Spotify's page takes a moment before it has anything to play. */
+    /** Like Spotify after a cold start: the page comes first, then its Play button works, and only later its player. */
     CarFixtureServer(boolean slow) throws IOException {
-        String html=slow?HTML.replace("render();document.addEventListener","setTimeout(render,1500);document.addEventListener"):HTML;
+        String html=slow?HTML.replace("render();document.addEventListener","setTimeout(render,1500);document.addEventListener")
+            .replace("audio.play();}","if(performance.now()>9000)audio.play();}")
+            .replace("<audio loop>","<button data-testid=\"control-button-playpause\" aria-label=\"Play\" disabled onclick=\"audio.paused?play('Car song'):audio.pause()\">Play</button><audio loop>")
+            .replace("let quiet=false;","const bar=document.querySelector('[data-testid=control-button-playpause]');setTimeout(()=>bar.disabled=false,4000);"+
+                "audio.addEventListener('playing',()=>bar.setAttribute('aria-label','Pause'));audio.addEventListener('pause',()=>bar.setAttribute('aria-label','Play'));let quiet=false;"):HTML;
         server=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"));
         Thread worker=new Thread(()->{
             int searchLoads=0;

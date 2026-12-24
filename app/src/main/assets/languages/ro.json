@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Acest telefon nu permite OnlyFy să schimbe sunetul.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Cât timp redă OnlyFy, aceasta schimbă tot sunetul telefonului, și din alte aplicații. Dacă muzica sună aspru, redu bașii.",
   "Equalizer": "Egalizator",
-  "Bass: %s": "Bas: %s",
-  "Treble: %s": "Înalte: %s",
-  "Bass, treble and presets": "Bas, înalte și presetări",
+  "Ten bars and presets": "Zece bare și presetări",
   "Accent color": "Culoare de accent",
   "Black theme": "Temă neagră",
   "Full black, for OLED screens": "Negru complet, pentru ecrane OLED",
@@ -244,6 +242,7 @@
   "Orange": "Portocaliu",
   "Yellow": "Galben",
   "Turquoise": "Turcoaz",
-  "White": "Alb"
+  "White": "Alb",
+  "Custom": "Personalizat"
  }
 }

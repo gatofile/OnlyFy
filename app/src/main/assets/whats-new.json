@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.001b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T08:45:48Z",
+  "body": "Widgets\n• Fixed: play did not start the music when OnlyFy was closed. The widget now waits until Spotify's player is ready, up to a minute and a half, and presses Play again if needed\n• Fixed: play did nothing after Android had closed Spotify's page in the background\n\nEqualizer\n• Ten bars, from 31 Hz to 16 kHz, each from -12 to +12 dB\n• Presets fill in the bars. Move any bar to make your own sound, which is kept under Custom\n• Raised bars no longer distort loud songs on Android 9 and later"
+ },
+ {
   "tag_name": "v1.6.20261224.000b",
   "draft": false,
   "prerelease": true,

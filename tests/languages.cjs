@@ -54,9 +54,8 @@ for (const file of fs.readdirSync(java)) {
       const own = args.replace(/->\s*\{[\s\S]*/,'').replace(/Texts\.t\([\s\S]*/,'');
       if (/^\s*(?:"|R\.|this,)/.test(own)) add(own);
     });
-  // Names that are kept in a list or given to a slider.
+  // Names that are kept in a list.
   for (const [,names] of source.matchAll(/\bString\[\] (?:NAMES|PRESETS)\s*=\s*\{([^}]*)\}/g)) add(names);
-  for (const [literal] of source.matchAll(/"(?:Bass|Treble): %s"/g)) add(literal);
   for (const [,literal] of source.matchAll(/\bnew OnlyFyDialog\.Builder\([^)]*\)\s*\.setTitle\(("(?:[^"\\\n]|\\.)*")/g)) used.add(text(literal));
 }
 assert.ok(used.size > 100,'The texts of the app were not found: ' + used.size);

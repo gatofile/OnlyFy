@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Bu telefon OnlyFy uygulamasının sesi değiştirmesine izin vermiyor.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "OnlyFy çalarken bu, diğer uygulamalar dahil telefondaki tüm sesi değiştirir. Müzik cızırtılı geliyorsa bası azalt.",
   "Equalizer": "Ekolayzer",
-  "Bass: %s": "Bas: %s",
-  "Treble: %s": "Tiz: %s",
-  "Bass, treble and presets": "Bas, tiz ve hazır ayarlar",
+  "Ten bars and presets": "On çubuk ve hazır ayarlar",
   "Accent color": "Vurgu rengi",
   "Black theme": "Siyah tema",
   "Full black, for OLED screens": "Tam siyah, OLED ekranlar için",
@@ -244,6 +242,7 @@
   "Orange": "Turuncu",
   "Yellow": "Sarı",
   "Turquoise": "Turkuaz",
-  "White": "Beyaz"
+  "White": "Beyaz",
+  "Custom": "Özel"
  }
 }

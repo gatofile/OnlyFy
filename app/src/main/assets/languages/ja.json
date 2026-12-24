@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "このスマートフォンでは OnlyFy が音を変更できません。",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "OnlyFy の再生中は、ほかのアプリを含むスマートフォンのすべての音が変わります。音が割れるときは低音を下げてください。",
   "Equalizer": "イコライザー",
-  "Bass: %s": "低音: %s",
-  "Treble: %s": "高音: %s",
-  "Bass, treble and presets": "低音、高音、プリセット",
+  "Ten bars and presets": "10本のバーとプリセット",
   "Accent color": "アクセントカラー",
   "Black theme": "ブラックテーマ",
   "Full black, for OLED screens": "完全な黒、有機EL画面向け",
@@ -244,6 +242,7 @@
   "Orange": "オレンジ",
   "Yellow": "黄",
   "Turquoise": "ターコイズ",
-  "White": "白"
+  "White": "白",
+  "Custom": "カスタム"
  }
 }

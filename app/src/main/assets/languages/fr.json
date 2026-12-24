@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Ce téléphone ne laisse pas OnlyFy modifier le son.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Quand OnlyFy joue, cela change tout le son du téléphone, même celui des autres applis. Si la musique grésille, baissez les basses.",
   "Equalizer": "Égaliseur",
-  "Bass: %s": "Basses : %s",
-  "Treble: %s": "Aigus : %s",
-  "Bass, treble and presets": "Basses, aigus et préréglages",
+  "Ten bars and presets": "Dix barres et préréglages",
   "Accent color": "Couleur d'accent",
   "Black theme": "Thème noir",
   "Full black, for OLED screens": "Noir complet, pour les écrans OLED",
@@ -244,6 +242,7 @@
   "Orange": "Orange",
   "Yellow": "Jaune",
   "Turquoise": "Turquoise",
-  "White": "Blanc"
+  "White": "Blanc",
+  "Custom": "Personnalisé"
  }
 }

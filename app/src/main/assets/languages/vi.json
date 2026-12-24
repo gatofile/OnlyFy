@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Điện thoại này không cho phép OnlyFy thay đổi âm thanh.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Khi OnlyFy đang phát, mục này thay đổi mọi âm thanh trên điện thoại, kể cả từ ứng dụng khác. Nếu nhạc bị rè, hãy giảm âm trầm.",
   "Equalizer": "Bộ chỉnh âm",
-  "Bass: %s": "Âm trầm: %s",
-  "Treble: %s": "Âm cao: %s",
-  "Bass, treble and presets": "Âm trầm, âm cao và mẫu có sẵn",
+  "Ten bars and presets": "Mười thanh và thiết lập sẵn",
   "Accent color": "Màu nhấn",
   "Black theme": "Giao diện đen",
   "Full black, for OLED screens": "Đen hoàn toàn, cho màn hình OLED",
@@ -244,6 +242,7 @@
   "Orange": "Cam",
   "Yellow": "Vàng",
   "Turquoise": "Ngọc lam",
-  "White": "Trắng"
+  "White": "Trắng",
+  "Custom": "Tùy chỉnh"
  }
 }

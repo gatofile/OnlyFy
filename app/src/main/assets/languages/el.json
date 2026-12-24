@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Αυτό το τηλέφωνο δεν αφήνει το OnlyFy να αλλάξει τον ήχο.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Όσο παίζει το OnlyFy, αυτό αλλάζει όλο τον ήχο του τηλεφώνου, και από άλλες εφαρμογές. Αν η μουσική ακούγεται τραχιά, μείωσε τα μπάσα.",
   "Equalizer": "Ισοσταθμιστής",
-  "Bass: %s": "Μπάσα: %s",
-  "Treble: %s": "Πρίμα: %s",
-  "Bass, treble and presets": "Μπάσα, πρίμα και έτοιμες ρυθμίσεις",
+  "Ten bars and presets": "Δέκα μπάρες και προεπιλογές",
   "Accent color": "Χρώμα έμφασης",
   "Black theme": "Μαύρο θέμα",
   "Full black, for OLED screens": "Εντελώς μαύρο, για οθόνες OLED",
@@ -244,6 +242,7 @@
   "Orange": "Πορτοκαλί",
   "Yellow": "Κίτρινο",
   "Turquoise": "Τιρκουάζ",
-  "White": "Λευκό"
+  "White": "Λευκό",
+  "Custom": "Προσαρμοσμένο"
  }
 }

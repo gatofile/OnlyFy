@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Denne telefonen lar ikke OnlyFy endre lyden.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Mens OnlyFy spiller, endrer dette all lyd på telefonen, også fra andre apper. Hvis musikken låter grov, bruk mindre bass.",
   "Equalizer": "Equalizer",
-  "Bass: %s": "Bass: %s",
-  "Treble: %s": "Diskant: %s",
-  "Bass, treble and presets": "Bass, diskant og forhåndsvalg",
+  "Ten bars and presets": "Ti bånd og forhåndsinnstillinger",
   "Accent color": "Aksentfarge",
   "Black theme": "Svart tema",
   "Full black, for OLED screens": "Helt svart, for OLED-skjermer",
@@ -244,6 +242,7 @@
   "Orange": "Oransje",
   "Yellow": "Gul",
   "Turquoise": "Turkis",
-  "White": "Hvit"
+  "White": "Hvit",
+  "Custom": "Tilpasset"
  }
 }

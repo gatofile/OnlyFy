@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "이 휴대전화에서는 OnlyFy가 소리를 바꿀 수 없습니다.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "OnlyFy가 재생되는 동안 다른 앱을 포함한 휴대전화의 모든 소리가 바뀝니다. 음악이 거칠게 들리면 저음을 줄이세요.",
   "Equalizer": "이퀄라이저",
-  "Bass: %s": "저음: %s",
-  "Treble: %s": "고음: %s",
-  "Bass, treble and presets": "저음, 고음 및 프리셋",
+  "Ten bars and presets": "막대 10개와 프리셋",
   "Accent color": "강조 색상",
   "Black theme": "검은색 테마",
   "Full black, for OLED screens": "OLED 화면을 위한 완전한 검은색",
@@ -244,6 +242,7 @@
   "Orange": "주황",
   "Yellow": "노랑",
   "Turquoise": "청록",
-  "White": "하양"
+  "White": "하양",
+  "Custom": "사용자 설정"
  }
 }

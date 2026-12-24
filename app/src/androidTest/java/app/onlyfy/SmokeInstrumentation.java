@@ -1194,24 +1194,49 @@ public final class SmokeInstrumentation extends Instrumentation {
     /** While music plays: the sound changes only then, and both menus work. */
     private void checkEqualizerAndColors(MainActivity activity, FyApp app, android.media.session.MediaController controller) {
         check(!app.equalizer.on() && !app.equalizer.active(), "The equalizer should start off");
-        for (int preset=0; preset<EqualizerCurve.presets(); preset++) for (int tone=20; tone<20_000; tone+=20)
-            check(Math.abs(EqualizerCurve.level(preset, 0, 0, tone)) <= 6, "A preset is too strong");
-        check(EqualizerCurve.presets() == Equalizer.PRESETS.length && EqualizerCurve.level(0, 5, -4, 60) == 5 &&
-            EqualizerCurve.level(0, 5, -4, 1_000) == 0 && EqualizerCurve.level(0, 5, -4, 14_000) == -4, "Bass or treble changes the wrong tones");
+        for (int preset=0; preset<EqualizerCurve.presets(); preset++) {
+            int[] bars = EqualizerCurve.preset(preset);
+            check(bars.length == 10 && java.util.Arrays.stream(bars).allMatch(bar -> Math.abs(bar) <= 6), "A preset is too strong");
+        }
+        int[] sample = {5, 0, 0, 0, 0, 0, 8, 0, 0, -4};
+        check(EqualizerCurve.presets() == Equalizer.CUSTOM && EqualizerCurve.level(sample, 20) == 5 && EqualizerCurve.level(sample, 2_000) == 8 &&
+            Math.abs(EqualizerCurve.level(sample, Math.sqrt(2_000 * 4_000.0)) - 4) < .01 && EqualizerCurve.level(sample, 20_000) == -4, "A bar changes the wrong tones");
+        check(java.util.Arrays.equals(sample, EqualizerCurve.parse(EqualizerCurve.text(sample), Equalizer.MOST)) &&
+            EqualizerCurve.parse("1,2", Equalizer.MOST) == null && EqualizerCurve.parse("a,0,0,0,0,0,0,0,0,0", Equalizer.MOST) == null, "The bars are not saved well");
         android.app.AlertDialog[] menu = new android.app.AlertDialog[1];
         runOnMainSync(() -> {
             menu[0] = EqualizerMenu.show(activity, app.equalizer);
             View window = menu[0].getWindow().getDecorView();
             window.findViewWithTag("onlyfy-equalizer-preset-1").performClick();
-            ((android.widget.SeekBar)window.findViewWithTag("onlyfy-equalizer-bass")).setProgress(Equalizer.MOST + 4);
         });
-        check(app.equalizer.on() && app.equalizer.active() && app.equalizer.preset() == 1 && app.equalizer.bass() == 4, "The equalizer menu did not change the sound");
+        check(app.equalizer.on() && app.equalizer.active() && app.equalizer.preset() == 1, "The preset did not change the sound");
+        SystemClock.sleep(500L);
+        runOnMainSync(() -> {
+            View window = menu[0].getWindow().getDecorView();
+            for (int i=0; i<10; i++) {
+                View bar = window.findViewWithTag("onlyfy-equalizer-bar-" + i);
+                check(bar.getWidth() >= 20 * activity.getResources().getDisplayMetrics().density, "A bar is too narrow");
+            }
+            // Drag the sixth bar all the way up, and a finger past its end.
+            View bar = window.findViewWithTag("onlyfy-equalizer-bar-5");
+            long now = SystemClock.uptimeMillis();
+            float[] places = {bar.getHeight() / 2f, 40, -50};
+            for (int i=0; i<4; i++) {
+                android.view.MotionEvent touch = android.view.MotionEvent.obtain(now, now + i * 20, i == 0 ? android.view.MotionEvent.ACTION_DOWN : i == 3 ? android.view.MotionEvent.ACTION_UP : android.view.MotionEvent.ACTION_MOVE, bar.getWidth() / 2f, places[Math.min(i, 2)], 0);
+                bar.dispatchTouchEvent(touch); touch.recycle();
+            }
+            check(bar.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null), "A screen reader cannot move a bar");
+        });
+        check(app.equalizer.active() && app.equalizer.preset() == Equalizer.CUSTOM && java.util.Arrays.equals(app.equalizer.bars(), new int[]{5, 5, 4, 2, -1, 11, 1, 3, 4, 5}), "The bars did not change the sound: " + java.util.Arrays.toString(app.equalizer.bars()));
+        SystemClock.sleep(600L);
+        runOnMainSync(() -> check(menu[0].getWindow().getDecorView().findViewWithTag("onlyfy-equalizer-preset-" + Equalizer.CUSTOM).getGlobalVisibleRect(new android.graphics.Rect()), "Custom is out of sight"));
+        check(new Equalizer(app).preset() == Equalizer.CUSTOM && new Equalizer(app).bars()[5] == 11, "The bars were not saved");
         controller.getTransportControls().pause();
         await(() -> !app.equalizer.active(), "The equalizer stayed on without music");
         controller.getTransportControls().play();
         await(() -> app.playing && app.equalizer.active(), "The equalizer did not come back with the music");
         runOnMainSync(() -> {
-            app.equalizer.setBass(0); app.equalizer.choose(0); app.equalizer.turn(false);
+            app.equalizer.choose(0); app.equalizer.turn(false);
             menu[0].dismiss();
             check(!app.equalizer.active(), "The equalizer did not turn off");
             check(Theme.choice() == 0 && !Theme.black() && Theme.pageAccent().isEmpty(), "The colors should start as Spotify's");
@@ -1279,7 +1304,25 @@ public final class SmokeInstrumentation extends Instrumentation {
                 SystemClock.sleep(1_500L);
                 check(app.playing, "The shortcut " + action + " stopped the music");
             }
-            runOnMainSync(() -> phone.finish());
+            // Swiped away: the process may live on, with its page or without it.
+            for (boolean crashed : new boolean[]{false, true}) {
+                android.util.Log.i("OnlyFyCarTest", "Swiped away, page gone=" + crashed);
+                runOnMainSync(() -> { if (!phone.isFinishing()) phone.finishAndRemoveTask(); });
+                await(() -> !app.playing && app.activity.get() == null, "Closing OnlyFy did not stop the music");
+                SystemClock.sleep(1_500L);
+                if (crashed) {
+                    int ended = 0;
+                    for (var process : app.getSystemService(android.app.ActivityManager.class).getRunningAppProcesses())
+                        if (process.processName.matches(".*:.*tab.*")) { android.os.Process.killProcess(process.pid); ended++; }
+                    check(ended > 0, "The page has no process of its own");
+                    await(() -> !app.session.isOpen(), "The page did not end");
+                }
+                pressWidget(app, R.id.widget_play);
+                await(() -> app.playing, "The widget did not start the music after OnlyFy was swiped away, page gone=" + crashed);
+                check(app.activity.get() == null, "The widget opened OnlyFy");
+                SystemClock.sleep(1_000L);
+                if (!crashed) runOnMainSync(() -> app.dismissPhoneTask());
+            }
         }
     }
 

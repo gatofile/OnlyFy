@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "โทรศัพท์นี้ไม่อนุญาตให้ OnlyFy เปลี่ยนเสียง",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "ขณะที่ OnlyFy เล่นเพลง การตั้งค่านี้จะเปลี่ยนเสียงทั้งหมดในโทรศัพท์ รวมถึงเสียงจากแอปอื่น หากเสียงเพลงแตก ให้ลดเสียงเบส",
   "Equalizer": "อีควอไลเซอร์",
-  "Bass: %s": "เบส: %s",
-  "Treble: %s": "เสียงแหลม: %s",
-  "Bass, treble and presets": "เบส เสียงแหลม และค่าสำเร็จรูป",
+  "Ten bars and presets": "แถบปรับ 10 แถบและค่าที่ตั้งไว้",
   "Accent color": "สีเน้น",
   "Black theme": "ธีมสีดำ",
   "Full black, for OLED screens": "ดำสนิท สำหรับหน้าจอ OLED",
@@ -244,6 +242,7 @@
   "Orange": "ส้ม",
   "Yellow": "เหลือง",
   "Turquoise": "เทอร์ควอยซ์",
-  "White": "ขาว"
+  "White": "ขาว",
+  "Custom": "กำหนดเอง"
  }
 }

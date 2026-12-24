@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Ez a telefon nem engedi, hogy az OnlyFy módosítsa a hangot.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Amíg az OnlyFy szól, ez a telefon minden hangját módosítja, más alkalmazásokét is. Ha a zene torzan szól, vedd lejjebb a basszust.",
   "Equalizer": "Hangszínszabályzó",
-  "Bass: %s": "Basszus: %s",
-  "Treble: %s": "Magas: %s",
-  "Bass, treble and presets": "Basszus, magas és előbeállítások",
+  "Ten bars and presets": "Tíz sáv és előbeállítások",
   "Accent color": "Kiemelőszín",
   "Black theme": "Fekete téma",
   "Full black, for OLED screens": "Teljesen fekete, OLED-kijelzőkhöz",
@@ -244,6 +242,7 @@
   "Orange": "Narancs",
   "Yellow": "Sárga",
   "Turquoise": "Türkiz",
-  "White": "Fehér"
+  "White": "Fehér",
+  "Custom": "Egyéni"
  }
 }

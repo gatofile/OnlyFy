@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "此手機不允許 OnlyFy 變更聲音。",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "OnlyFy 播放時，這會改變手機上的所有聲音，包括其他應用程式的聲音。如果音樂聽起來失真，請降低低音。",
   "Equalizer": "等化器",
-  "Bass: %s": "低音：%s",
-  "Treble: %s": "高音：%s",
-  "Bass, treble and presets": "低音、高音和預設組合",
+  "Ten bars and presets": "十個滑桿和預設",
   "Accent color": "強調色",
   "Black theme": "黑色主題",
   "Full black, for OLED screens": "純黑，適合 OLED 螢幕",
@@ -244,6 +242,7 @@
   "Orange": "橘色",
   "Yellow": "黃色",
   "Turquoise": "藍綠色",
-  "White": "白色"
+  "White": "白色",
+  "Custom": "自訂"
  }
 }

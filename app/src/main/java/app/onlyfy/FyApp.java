@@ -255,10 +255,7 @@ public final class FyApp extends Application {
             if (carDisplay == attached && (carRequested || backgroundRequested) && !closing) activateCarBrowser();
         });
         if (phone!=null) return;
-        session.setContentDelegate(new GeckoSession.ContentDelegate() {
-            @Override public void onCrash(GeckoSession session) { recoverHeadlessBrowser(); }
-            @Override public void onKill(GeckoSession session) { recoverHeadlessBrowser(); }
-        });
+        watchPageWithoutPhone();
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession session,String url) {
                 Log.i("OnlyFyCar","Car page start host="+android.net.Uri.parse(url).getHost());
@@ -268,6 +265,14 @@ public final class FyApp extends Application {
                 pagePainted=success;
                 session.setActive(true);
             }
+        });
+    }
+
+    /** Android may end the page's process and keep this one. Unnoticed, a widget would press Play on a page that is gone. */
+    void watchPageWithoutPhone() {
+        session.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override public void onCrash(GeckoSession session) { recoverHeadlessBrowser(); }
+            @Override public void onKill(GeckoSession session) { recoverHeadlessBrowser(); }
         });
     }
 
@@ -347,7 +352,8 @@ public final class FyApp extends Application {
 
     private void finishAfterCar() {
         MainActivity phone = activity.get();
-        if (closing || !carSession.shouldClose(closeAfterCar(), CarMediaService.connected(),
+        // The system can look at the car service while a widget starts the music.
+        if (closing || backgroundRequested || !carSession.shouldClose(closeAfterCar(), CarMediaService.connected(),
                 phone != null && phone.isPhoneVisible(), playing)) {
             if (carEndLock != null && carEndLock.isHeld()) carEndLock.release();
             return;

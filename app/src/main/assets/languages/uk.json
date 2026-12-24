@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Цей телефон не дозволяє OnlyFy змінювати звук.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Поки грає OnlyFy, це змінює весь звук телефона, зокрема інших застосунків. Якщо музика звучить грубо, зменште баси.",
   "Equalizer": "Еквалайзер",
-  "Bass: %s": "Баси: %s",
-  "Treble: %s": "Високі: %s",
-  "Bass, treble and presets": "Баси, високі та готові налаштування",
+  "Ten bars and presets": "Десять смуг і готові налаштування",
   "Accent color": "Колір акценту",
   "Black theme": "Чорна тема",
   "Full black, for OLED screens": "Повністю чорна, для екранів OLED",
@@ -244,6 +242,7 @@
   "Orange": "Помаранчевий",
   "Yellow": "Жовтий",
   "Turquoise": "Бірюзовий",
-  "White": "Білий"
+  "White": "Білий",
+  "Custom": "Власний"
  }
 }

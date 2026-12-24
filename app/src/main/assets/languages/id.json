@@ -228,9 +228,7 @@
   "This phone does not let OnlyFy change its sound.": "Ponsel ini tidak mengizinkan OnlyFy mengubah suara.",
   "While OnlyFy plays, this changes all sound on the phone, also from other apps. If music sounds rough, use less bass.": "Saat OnlyFy memutar musik, ini mengubah semua suara di ponsel, juga dari aplikasi lain. Jika musik terdengar kasar, kurangi bas.",
   "Equalizer": "Ekualiser",
-  "Bass: %s": "Bas: %s",
-  "Treble: %s": "Treble: %s",
-  "Bass, treble and presets": "Bas, treble, dan preset",
+  "Ten bars and presets": "Sepuluh bilah dan preset",
   "Accent color": "Warna aksen",
   "Black theme": "Tema hitam",
   "Full black, for OLED screens": "Hitam penuh, untuk layar OLED",
@@ -244,6 +242,7 @@
   "Orange": "Oranye",
   "Yellow": "Kuning",
   "Turquoise": "Pirus",
-  "White": "Putih"
+  "White": "Putih",
+  "Custom": "Kustom"
  }
 }
