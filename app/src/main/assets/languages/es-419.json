@@ -60,7 +60,7 @@
   "List size": "Tamaño de la lista",
   "List size: %s": "Tamaño de la lista: %s",
   "Close app when Android Auto ends": "Cerrar la app al terminar Android Auto",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "El tamaño de la lista es cuántas canciones se cargan antes de que se abra una playlist o un álbum en el auto. Infinito carga todas las canciones antes de abrir la lista. El nuevo tamaño se usa la próxima vez que abras una lista.\n\nCon el cierre de la app activado, OnlyFy se cierra y su reproductor desaparece poco después de salir del auto.\n\nInicia sesión en Spotify dentro de OnlyFy en el teléfono con el auto parado. En Android Auto, usa Inicio, Biblioteca, Buscar y Cola para explorar. Abre En reproducción para ver la portada y los controles, también Aleatorio y Repetir si tu auto los admite. La app del teléfono puede seguir cerrada mientras usas OnlyFy en Android Auto.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "El tamaño de la lista es cuántas canciones se cargan antes de que se abra una playlist o un álbum en el auto. Infinito carga todas las canciones antes de abrir la lista. El nuevo tamaño se usa la próxima vez que abras una lista.\n\nCon el cierre de la app activado, OnlyFy se cierra y su reproductor desaparece poco después de salir del auto.\n\nInicia sesión en Spotify dentro de OnlyFy en el teléfono con el auto parado. En Android Auto, usa Inicio, Biblioteca, Cola y Explorar, o toca el ícono de búsqueda para encontrar música. Abre En reproducción para ver la portada y los controles, también Aleatorio y Repetir si tu auto los admite. La app del teléfono puede seguir cerrada mientras usas OnlyFy en Android Auto.",
   "What went wrong, and what were you doing?": "¿Qué falló y qué estabas haciendo?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "No se envía nada hasta que elijas dónde. GitHub se abre en tu navegador con esto ya escrito; allí los informes son públicos y necesitan una cuenta gratuita de GitHub. Esto se agrega a tu texto:",
   "Open GitHub": "Abrir GitHub",
@@ -179,7 +179,7 @@
   "Previous song": "Canción anterior",
   "Tap to play music": "Toca para poner música",
   "Home": "Inicio",
-  "Search": "Buscar",
+  "Browse": "Explorar",
   "Queue": "Cola",
   "Play music": "Reproducir música",
   "Start OnlyFy": "Iniciar OnlyFy",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Todos los ajustes volvieron a sus valores predeterminados",
   "Spotify isn’t responding. Trying again…": "Spotify no responde. Intentando de nuevo…",
   "Links open in the Spotify app": "Los enlaces se abren en la app de Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "La app oficial de Spotify está instalada y Android le da todos los enlaces de Spotify, así que no puedes elegir OnlyFy para abrirlos.\n\nDesinstala la app de Spotify, o abre su configuración y desactiva Abrir enlaces admitidos. Luego toca Configurar enlaces otra vez.",
-  "Type to search": "Escribir para buscar",
-  "Space": "Espacio",
-  "Search for %s": "Buscar %s",
-  "Hide For you in Android Auto": "Ocultar Para ti en Android Auto",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Para ti es la segunda página del reproductor pequeño del auto. Es una prueba: si OnlyFy deja de abrirse en el auto, desactívalo de nuevo. El cambio se aplica la próxima vez que te conectes al auto."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "La app oficial de Spotify está instalada y Android le da todos los enlaces de Spotify, así que no puedes elegir OnlyFy para abrirlos.\n\nDesinstala la app de Spotify, o abre su configuración y desactiva Abrir enlaces admitidos. Luego toca Configurar enlaces otra vez."
  }
 }

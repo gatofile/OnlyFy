@@ -60,7 +60,7 @@
   "List size": "Μέγεθος λίστας",
   "List size: %s": "Μέγεθος λίστας: %s",
   "Close app when Android Auto ends": "Κλείσιμο εφαρμογής όταν τελειώνει το Android Auto",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Το μέγεθος λίστας είναι πόσα τραγούδια φορτώνονται πριν ανοίξει ένα playlist ή άλμπουμ στο αυτοκίνητο. Το Άπειρο φορτώνει όλα τα τραγούδια πριν ανοίξει η λίστα. Το νέο μέγεθος ισχύει την επόμενη φορά που θα ανοίξεις λίστα.\n\nΌταν το Κλείσιμο εφαρμογής είναι ενεργό, το OnlyFy κλείνει και το πρόγραμμα αναπαραγωγής εξαφανίζεται λίγο αφού βγεις από το αυτοκίνητο.\n\nΣυνδέσου στο Spotify μέσα στο OnlyFy στο τηλέφωνό σου ενώ είσαι παρκαρισμένος/η. Στο Android Auto, περιηγήσου με Αρχική, Βιβλιοθήκη, Αναζήτηση και Ουρά. Άνοιξε το Παίζει τώρα για το εξώφυλλο και τα χειριστήρια, μαζί με τυχαία σειρά και επανάληψη, αν τα υποστηρίζει το αυτοκίνητό σου. Η εφαρμογή στο τηλέφωνο μπορεί να μένει κλειστή όσο χρησιμοποιείς το OnlyFy στο Android Auto.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Το μέγεθος λίστας είναι πόσα τραγούδια φορτώνονται πριν ανοίξει ένα playlist ή άλμπουμ στο αυτοκίνητο. Το Άπειρο φορτώνει όλα τα τραγούδια πριν ανοίξει η λίστα. Το νέο μέγεθος ισχύει την επόμενη φορά που θα ανοίξεις λίστα.\n\nΌταν το Κλείσιμο εφαρμογής είναι ενεργό, το OnlyFy κλείνει και το πρόγραμμα αναπαραγωγής εξαφανίζεται λίγο αφού βγεις από το αυτοκίνητο.\n\nΣυνδέσου στο Spotify μέσα στο OnlyFy στο τηλέφωνό σου ενώ είσαι παρκαρισμένος/η. Στο Android Auto, χρησιμοποίησε τα Αρχική, Βιβλιοθήκη, Ουρά και Περιήγηση ή πάτησε το εικονίδιο αναζήτησης για να βρεις μουσική. Άνοιξε το Παίζει τώρα για το εξώφυλλο και τα χειριστήρια, μαζί με τυχαία σειρά και επανάληψη, αν τα υποστηρίζει το αυτοκίνητό σου. Η εφαρμογή στο τηλέφωνο μπορεί να μένει κλειστή όσο χρησιμοποιείς το OnlyFy στο Android Auto.",
   "What went wrong, and what were you doing?": "Τι πήγε στραβά και τι έκανες εκείνη τη στιγμή;",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Δεν στέλνεται τίποτα μέχρι να επιλέξεις πού. Το GitHub ανοίγει στο πρόγραμμα περιήγησης με αυτά συμπληρωμένα· οι αναφορές εκεί είναι δημόσιες και χρειάζονται δωρεάν λογαριασμό GitHub. Στο κείμενό σου προστίθεται:",
   "Open GitHub": "Άνοιγμα GitHub",
@@ -179,7 +179,7 @@
   "Previous song": "Προηγούμενο τραγούδι",
   "Tap to play music": "Πάτησε για αναπαραγωγή μουσικής",
   "Home": "Αρχική",
-  "Search": "Αναζήτηση",
+  "Browse": "Περιήγηση",
   "Queue": "Ουρά",
   "Play music": "Αναπαραγωγή μουσικής",
   "Start OnlyFy": "Εκκίνηση OnlyFy",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Όλες οι ρυθμίσεις επανήλθαν στις προεπιλογές",
   "Spotify isn’t responding. Trying again…": "Το Spotify δεν αποκρίνεται. Νέα προσπάθεια…",
   "Links open in the Spotify app": "Οι σύνδεσμοι ανοίγουν στην εφαρμογή Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Η επίσημη εφαρμογή Spotify είναι εγκατεστημένη και το Android τής δίνει όλους τους συνδέσμους Spotify, οπότε δεν μπορείς να επιλέξεις το OnlyFy για αυτούς.\n\nΚατάργησε την εγκατάσταση της εφαρμογής Spotify ή άνοιξε τις ρυθμίσεις της και απενεργοποίησε το Άνοιγμα υποστηριζόμενων συνδέσμων. Μετά πάτησε ξανά Ρύθμιση συνδέσμων.",
-  "Type to search": "Πληκτρολόγησε για αναζήτηση",
-  "Space": "Κενό",
-  "Search for %s": "Αναζήτηση για %s",
-  "Hide For you in Android Auto": "Απόκρυψη του «Για εσένα» στο Android Auto",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Το «Για εσένα» είναι η δεύτερη σελίδα του μικρού προγράμματος αναπαραγωγής στο αυτοκίνητο. Είναι δοκιμή: αν το OnlyFy δεν ανοίγει πια στο αυτοκίνητο, απενεργοποίησέ το ξανά. Η αλλαγή ισχύει από την επόμενη σύνδεση με το αυτοκίνητο."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Η επίσημη εφαρμογή Spotify είναι εγκατεστημένη και το Android τής δίνει όλους τους συνδέσμους Spotify, οπότε δεν μπορείς να επιλέξεις το OnlyFy για αυτούς.\n\nΚατάργησε την εγκατάσταση της εφαρμογής Spotify ή άνοιξε τις ρυθμίσεις της και απενεργοποίησε το Άνοιγμα υποστηριζόμενων συνδέσμων. Μετά πάτησε ξανά Ρύθμιση συνδέσμων."
  }
 }

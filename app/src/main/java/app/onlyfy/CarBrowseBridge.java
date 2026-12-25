@@ -25,8 +25,8 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     static {
         SECTIONS.put("home", "Home");
         SECTIONS.put("library", "Library");
-        SECTIONS.put("search", "Search");
         SECTIONS.put("queue", "Queue");
+        SECTIONS.put("search", "Browse");
         LIBRARY_FILTERS.put("playlists", "Playlists");
         LIBRARY_FILTERS.put("artists", "Artists");
         LIBRARY_FILTERS.put("albums", "Albums");
@@ -70,6 +70,17 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
     }
     static MediaBrowser.MediaItem item(String id, String title, String subtitle, boolean playable) {
         return styledItem(id,title,subtitle,playable,"","",null);
+    }
+    /** A playlist, album or artist as a tile that starts it. */
+    static MediaBrowser.MediaItem playableList(JSONObject row) {
+        String title=row.optString("title"), subtitle=row.optString("subtitle");
+        MediaDescription.Builder b=new MediaDescription.Builder().setMediaId(PLAY+row.optString("path"))
+            .setTitle(title.substring(0,Math.min(title.length(),200))).setSubtitle(subtitle.substring(0,Math.min(subtitle.length(),200)));
+        Uri image=CarArtworkProvider.register(row.optString("artwork"),true);
+        if(image!=null)b.setIconUri(image);
+        Bundle extras=new Bundle();
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
+        return new MediaBrowser.MediaItem(b.setExtras(extras).build(),MediaBrowser.MediaItem.FLAG_PLAYABLE);
     }
     private static MediaBrowser.MediaItem styledItem(String id,String title,String subtitle,boolean playable,String artwork,String group,JSONObject row){
         group=Texts.t(group);

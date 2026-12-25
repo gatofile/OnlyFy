@@ -60,7 +60,7 @@
   "List size": "列表长度",
   "List size: %s": "列表长度：%s",
   "Close app when Android Auto ends": "Android Auto 结束后关闭应用",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "列表长度是指在车上打开歌单或专辑之前先载入多少首歌曲。“不限”会先载入所有歌曲再打开列表。新的长度会在您下次打开列表时生效。\n\n开启“关闭应用”后，您离开汽车不久 OnlyFy 就会关闭，播放器也会消失。\n\n请在停车时于手机上的 OnlyFy 中登录 Spotify。在 Android Auto 中，可通过主页、音乐库、搜索和队列浏览。打开“正在播放”可查看封面和控件；如果汽车支持，还有随机播放和循环播放。在 Android Auto 中使用 OnlyFy 时，手机上的应用可以保持关闭。",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "列表长度是指在车上打开歌单或专辑之前先载入多少首歌曲。“不限”会先载入所有歌曲再打开列表。新的长度会在您下次打开列表时生效。\n\n开启“关闭应用”后，您离开汽车不久 OnlyFy 就会关闭，播放器也会消失。\n\n请在停车时于手机上的 OnlyFy 中登录 Spotify。在 Android Auto 中，可使用主页、音乐库、队列和浏览，或点按搜索图标查找音乐。打开“正在播放”可查看封面和控件；如果汽车支持，还有随机播放和循环播放。在 Android Auto 中使用 OnlyFy 时，手机上的应用可以保持关闭。",
   "What went wrong, and what were you doing?": "出了什么问题？当时您在做什么？",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "在您选择发送位置之前，不会发送任何内容。GitHub 会在浏览器中打开并填好这些内容；那里的报告是公开的，需要免费的 GitHub 帐户。以下内容会添加到您的文字中：",
   "Open GitHub": "打开 GitHub",
@@ -179,7 +179,7 @@
   "Previous song": "上一首",
   "Tap to play music": "点按播放音乐",
   "Home": "主页",
-  "Search": "搜索",
+  "Browse": "浏览",
   "Queue": "队列",
   "Play music": "播放音乐",
   "Start OnlyFy": "启动 OnlyFy",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "所有设置已恢复为默认值",
   "Spotify isn’t responding. Trying again…": "Spotify 没有响应。正在重试…",
   "Links open in the Spotify app": "链接会在 Spotify 应用中打开",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "已安装官方 Spotify 应用，Android 会把所有 Spotify 链接交给它，因此无法选择用 OnlyFy 打开。\n\n请卸载 Spotify 应用，或打开它的设置并关闭“打开支持的链接”。然后再次点按“设置链接”。",
-  "Type to search": "输入以搜索",
-  "Space": "空格",
-  "Search for %s": "搜索 %s",
-  "Hide For you in Android Auto": "在 Android Auto 中隐藏“为你推荐”",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "“为你推荐”是车上小播放器的第二页。这是一项测试：如果 OnlyFy 在车上无法打开，请重新关闭此选项。更改会在下次连接汽车时生效。"
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "已安装官方 Spotify 应用，Android 会把所有 Spotify 链接交给它，因此无法选择用 OnlyFy 打开。\n\n请卸载 Spotify 应用，或打开它的设置并关闭“打开支持的链接”。然后再次点按“设置链接”。"
  }
 }

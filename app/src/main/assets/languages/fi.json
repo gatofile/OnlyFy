@@ -60,7 +60,7 @@
   "List size": "Listan koko",
   "List size: %s": "Listan koko: %s",
   "Close app when Android Auto ends": "Sulje sovellus, kun Android Auto päättyy",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Listan koko kertoo, montako kappaletta ladataan ennen kuin soittolista tai albumi avautuu autossa. Ääretön lataa kaikki kappaleet ennen listan avaamista. Uusi koko tulee käyttöön, kun avaat listan seuraavan kerran.\n\nKun Sulje sovellus on päällä, OnlyFy sulkeutuu ja sen soitin poistuu pian sen jälkeen, kun lähdet autosta.\n\nKirjaudu Spotifyhin OnlyFyssa puhelimellasi, kun auto on pysäköity. Selaa Android Autossa kohdista Koti, Kirjasto, Haku ja Jono. Nyt toistetaan näyttää kansikuvan ja säätimet, myös satunnaistoiston ja toiston uudelleen, jos autosi tukee niitä. Puhelimen sovellus voi olla kiinni, kun käytät OnlyFyta Android Autossa.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Listan koko kertoo, montako kappaletta ladataan ennen kuin soittolista tai albumi avautuu autossa. Ääretön lataa kaikki kappaleet ennen listan avaamista. Uusi koko tulee käyttöön, kun avaat listan seuraavan kerran.\n\nKun Sulje sovellus on päällä, OnlyFy sulkeutuu ja sen soitin poistuu pian sen jälkeen, kun lähdet autosta.\n\nKirjaudu Spotifyhin OnlyFyssa puhelimellasi, kun auto on pysäköity. Käytä Android Autossa kohtia Koti, Kirjasto, Jono ja Selaa, tai etsi musiikkia napauttamalla hakukuvaketta. Nyt toistetaan näyttää kansikuvan ja säätimet, myös satunnaistoiston ja toiston uudelleen, jos autosi tukee niitä. Puhelimen sovellus voi olla kiinni, kun käytät OnlyFyta Android Autossa.",
   "What went wrong, and what were you doing?": "Mikä meni vikaan, ja mitä olit tekemässä?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Mitään ei lähetetä, ennen kuin valitset minne. GitHub avautuu selaimeen tiedot täytettyinä; ilmoitukset ovat siellä julkisia ja vaativat ilmaisen GitHub-tilin. Tekstiisi lisätään tämä:",
   "Open GitHub": "Avaa GitHub",
@@ -179,7 +179,7 @@
   "Previous song": "Edellinen kappale",
   "Tap to play music": "Toista musiikkia napauttamalla",
   "Home": "Koti",
-  "Search": "Haku",
+  "Browse": "Selaa",
   "Queue": "Jono",
   "Play music": "Toista musiikkia",
   "Start OnlyFy": "Käynnistä OnlyFy",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Kaikki asetukset on palautettu oletuksiin",
   "Spotify isn’t responding. Trying again…": "Spotify ei vastaa. Yritetään uudelleen…",
   "Links open in the Spotify app": "Linkit avautuvat Spotify-sovelluksessa",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Virallinen Spotify-sovellus on asennettu, ja Android antaa sille kaikki Spotify-linkit, joten et voi valita niille OnlyFyta.\n\nPoista Spotify-sovelluksen asennus tai avaa sen asetukset ja poista käytöstä Avaa tuetut linkit. Napauta sitten uudelleen Määritä linkit.",
-  "Type to search": "Hae kirjoittamalla",
-  "Space": "Välilyönti",
-  "Search for %s": "Hae: %s",
-  "Hide For you in Android Auto": "Piilota Sinulle Android Autossa",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Sinulle on auton pienen soittimen toinen sivu. Tämä on kokeilu: jos OnlyFy ei enää avaudu autossa, poista tämä käytöstä. Muutos tulee voimaan, kun seuraavan kerran yhdistät autoon."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Virallinen Spotify-sovellus on asennettu, ja Android antaa sille kaikki Spotify-linkit, joten et voi valita niille OnlyFyta.\n\nPoista Spotify-sovelluksen asennus tai avaa sen asetukset ja poista käytöstä Avaa tuetut linkit. Napauta sitten uudelleen Määritä linkit."
  }
 }

@@ -19,7 +19,6 @@ final class ProblemReport {
             "\nAnimations: " + onOff(app.animations()) +
             "\nBeta updates: " + onOff(betas) +
             "\nAndroid Auto connected: " + (CarMediaService.connected() ? "yes" : "no") +
-            "\nHide For you: " + onOff(app.hideForYou()) +
             (app.carRequests().isEmpty() ? "" : "\nAndroid Auto asked:\n" + app.carRequests()) +
             "\nRecent errors:" + (errors.isEmpty() ? " none" : "\n" + errors);
     }

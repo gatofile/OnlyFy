@@ -60,7 +60,7 @@
   "List size": "リストの長さ",
   "List size: %s": "リストの長さ：%s",
   "Close app when Android Auto ends": "Android Autoの終了時にアプリを閉じる",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "リストの長さは、車でプレイリストやアルバムを開く前に読み込む曲数です。「無制限」は全曲を読み込んでからリストを開きます。新しい長さは、次にリストを開いたときに適用されます。\n\n「アプリを閉じる」がオンのときは、車を離れてまもなくOnlyFyが終了し、プレーヤーも消えます。\n\n駐車中に、スマホのOnlyFyでSpotifyにログインしてください。Android Autoでは「ホーム」「ライブラリ」「検索」「キュー」から探せます。「再生中」を開くとカバーと操作ボタンが表示され、車が対応していればシャッフルとリピートも使えます。Android AutoでOnlyFyを使う間、スマホのアプリは閉じたままでかまいません。",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "リストの長さは、車でプレイリストやアルバムを開く前に読み込む曲数です。「無制限」は全曲を読み込んでからリストを開きます。新しい長さは、次にリストを開いたときに適用されます。\n\n「アプリを閉じる」がオンのときは、車を離れてまもなくOnlyFyが終了し、プレーヤーも消えます。\n\n駐車中に、スマホのOnlyFyでSpotifyにログインしてください。Android Autoでは「ホーム」「ライブラリ」「キュー」「見つける」を使うか、検索アイコンをタップして音楽を探せます。「再生中」を開くとカバーと操作ボタンが表示され、車が対応していればシャッフルとリピートも使えます。Android AutoでOnlyFyを使う間、スマホのアプリは閉じたままでかまいません。",
   "What went wrong, and what were you doing?": "何が起きましたか？そのとき何をしていましたか？",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "送信先を選ぶまで何も送信されません。GitHubはこの内容が入力された状態でブラウザに開きます。そこでの報告は公開され、無料のGitHubアカウントが必要です。文章には次の内容が追加されます：",
   "Open GitHub": "GitHubを開く",
@@ -179,7 +179,7 @@
   "Previous song": "前の曲",
   "Tap to play music": "タップして音楽を再生",
   "Home": "ホーム",
-  "Search": "検索",
+  "Browse": "見つける",
   "Queue": "キュー",
   "Play music": "音楽を再生",
   "Start OnlyFy": "OnlyFyを起動",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "すべての設定をデフォルトに戻しました",
   "Spotify isn’t responding. Trying again…": "Spotifyが応答していません。再試行しています…",
   "Links open in the Spotify app": "リンクはSpotifyアプリで開きます",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "公式のSpotifyアプリがインストールされていて、AndroidがSpotifyのリンクをすべてそのアプリに渡すため、OnlyFyを選ぶことができません。\n\nSpotifyアプリをアンインストールするか、その設定を開いて「対応リンクを開く」をオフにしてください。その後、もう一度「リンクを設定」をタップしてください。",
-  "Type to search": "入力して検索",
-  "Space": "スペース",
-  "Search for %s": "%s を検索",
-  "Hide For you in Android Auto": "Android Auto の「おすすめ」を非表示",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "「おすすめ」は車の小さいプレーヤーの2ページ目です。これは試験的な機能です。車で OnlyFy が開かなくなったら、オフに戻してください。変更は次に車に接続したときに反映されます。"
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "公式のSpotifyアプリがインストールされていて、AndroidがSpotifyのリンクをすべてそのアプリに渡すため、OnlyFyを選ぶことができません。\n\nSpotifyアプリをアンインストールするか、その設定を開いて「対応リンクを開く」をオフにしてください。その後、もう一度「リンクを設定」をタップしてください。"
  }
 }

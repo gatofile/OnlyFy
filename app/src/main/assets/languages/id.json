@@ -60,7 +60,7 @@
   "List size": "Ukuran daftar",
   "List size: %s": "Ukuran daftar: %s",
   "Close app when Android Auto ends": "Tutup aplikasi saat Android Auto berakhir",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Ukuran daftar adalah jumlah lagu yang dimuat sebelum playlist atau album terbuka di mobil. Tanpa batas memuat semua lagu sebelum daftar dibuka. Ukuran baru berlaku saat kamu membuka daftar berikutnya.\n\nSaat Tutup aplikasi aktif, OnlyFy tertutup dan pemutarnya hilang tak lama setelah kamu keluar dari mobil.\n\nMasuk ke Spotify di OnlyFy pada ponselmu saat parkir. Di Android Auto, jelajahi lewat Beranda, Koleksi, Cari, dan Antrean. Buka Sedang Diputar untuk sampul dan kontrol, termasuk acak dan ulangi jika mobilmu mendukungnya. Aplikasi di ponsel boleh tetap tertutup saat kamu memakai OnlyFy di Android Auto.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Ukuran daftar adalah jumlah lagu yang dimuat sebelum playlist atau album terbuka di mobil. Tanpa batas memuat semua lagu sebelum daftar dibuka. Ukuran baru berlaku saat kamu membuka daftar berikutnya.\n\nSaat Tutup aplikasi aktif, OnlyFy tertutup dan pemutarnya hilang tak lama setelah kamu keluar dari mobil.\n\nMasuk ke Spotify di OnlyFy pada ponselmu saat parkir. Di Android Auto, gunakan Beranda, Koleksi, Antrean, dan Jelajahi, atau ketuk ikon pencarian untuk menemukan musik. Buka Sedang Diputar untuk sampul dan kontrol, termasuk acak dan ulangi jika mobilmu mendukungnya. Aplikasi di ponsel boleh tetap tertutup saat kamu memakai OnlyFy di Android Auto.",
   "What went wrong, and what were you doing?": "Apa yang salah, dan apa yang sedang kamu lakukan?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Tidak ada yang dikirim sampai kamu memilih tujuannya. GitHub terbuka di browser dengan isi ini; laporan di sana bersifat publik dan memerlukan akun GitHub gratis. Ini ditambahkan ke teksmu:",
   "Open GitHub": "Buka GitHub",
@@ -179,7 +179,7 @@
   "Previous song": "Lagu sebelumnya",
   "Tap to play music": "Ketuk untuk memutar musik",
   "Home": "Beranda",
-  "Search": "Cari",
+  "Browse": "Jelajahi",
   "Queue": "Antrean",
   "Play music": "Putar musik",
   "Start OnlyFy": "Mulai OnlyFy",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Semua setelan sudah kembali ke default",
   "Spotify isn’t responding. Trying again…": "Spotify tidak merespons. Mencoba lagi…",
   "Links open in the Spotify app": "Link terbuka di aplikasi Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplikasi resmi Spotify terinstal dan Android memberikan semua link Spotify kepadanya, jadi kamu tidak bisa memilih OnlyFy untuk link itu.\n\nCopot aplikasi Spotify, atau buka setelannya dan nonaktifkan Buka link yang didukung. Lalu ketuk Siapkan link lagi.",
-  "Type to search": "Ketik untuk mencari",
-  "Space": "Spasi",
-  "Search for %s": "Cari %s",
-  "Hide For you in Android Auto": "Sembunyikan Untuk Anda di Android Auto",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Untuk Anda adalah halaman kedua pemutar kecil di mobil. Ini percobaan: jika OnlyFy tidak lagi terbuka di mobil, matikan lagi. Perubahan berlaku saat Anda terhubung ke mobil berikutnya."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplikasi resmi Spotify terinstal dan Android memberikan semua link Spotify kepadanya, jadi kamu tidak bisa memilih OnlyFy untuk link itu.\n\nCopot aplikasi Spotify, atau buka setelannya dan nonaktifkan Buka link yang didukung. Lalu ketuk Siapkan link lagi."
  }
 }

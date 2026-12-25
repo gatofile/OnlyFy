@@ -60,7 +60,7 @@
   "List size": "सूची का साइज़",
   "List size: %s": "सूची का साइज़: %s",
   "Close app when Android Auto ends": "Android Auto खत्म होने पर ऐप बंद करें",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "सूची का साइज़ यह है कि कार में प्लेलिस्ट या एल्बम खुलने से पहले कितने गाने लोड होते हैं। असीमित में सूची खुलने से पहले सभी गाने लोड होते हैं। नया साइज़ अगली बार सूची खोलने पर लागू होता है।\n\nऐप बंद करें चालू होने पर, कार छोड़ने के थोड़ी देर बाद OnlyFy बंद हो जाता है और उसका प्लेयर हट जाता है।\n\nगाड़ी खड़ी होने पर अपने फ़ोन के OnlyFy में Spotify में लॉग इन करें। Android Auto में होम, लाइब्रेरी, खोजें और कतार से संगीत ढूँढें। कवर और कंट्रोल के लिए अभी चल रहा है खोलें; कार में सुविधा हो तो शफ़ल और रिपीट भी वहीं हैं। Android Auto में OnlyFy इस्तेमाल करते समय फ़ोन का ऐप बंद रह सकता है।",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "सूची का साइज़ यह है कि कार में प्लेलिस्ट या एल्बम खुलने से पहले कितने गाने लोड होते हैं। असीमित में सूची खुलने से पहले सभी गाने लोड होते हैं। नया साइज़ अगली बार सूची खोलने पर लागू होता है।\n\nऐप बंद करें चालू होने पर, कार छोड़ने के थोड़ी देर बाद OnlyFy बंद हो जाता है और उसका प्लेयर हट जाता है।\n\nगाड़ी खड़ी होने पर अपने फ़ोन के OnlyFy में Spotify में लॉग इन करें। Android Auto में होम, लाइब्रेरी, कतार और ब्राउज़ करें का इस्तेमाल करें, या संगीत ढूँढने के लिए खोज आइकन पर टैप करें। कवर और कंट्रोल के लिए अभी चल रहा है खोलें; कार में सुविधा हो तो शफ़ल और रिपीट भी वहीं हैं। Android Auto में OnlyFy इस्तेमाल करते समय फ़ोन का ऐप बंद रह सकता है।",
   "What went wrong, and what were you doing?": "क्या गड़बड़ हुई, और आप क्या कर रहे थे?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "जब तक आप जगह नहीं चुनते, कुछ नहीं भेजा जाता। GitHub आपके ब्राउज़र में यह जानकारी भरकर खुलता है; वहाँ की रिपोर्ट सार्वजनिक होती हैं और मुफ़्त GitHub खाता चाहिए। आपके टेक्स्ट में यह जोड़ा जाएगा:",
   "Open GitHub": "GitHub खोलें",
@@ -179,7 +179,7 @@
   "Previous song": "पिछला गाना",
   "Tap to play music": "संगीत चलाने के लिए टैप करें",
   "Home": "होम",
-  "Search": "खोजें",
+  "Browse": "ब्राउज़ करें",
   "Queue": "कतार",
   "Play music": "संगीत चलाएँ",
   "Start OnlyFy": "OnlyFy शुरू करें",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "सभी सेटिंग डिफ़ॉल्ट पर वापस आ गई हैं",
   "Spotify isn’t responding. Trying again…": "Spotify जवाब नहीं दे रहा है। फिर से कोशिश हो रही है…",
   "Links open in the Spotify app": "लिंक Spotify ऐप में खुलते हैं",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "आधिकारिक Spotify ऐप इंस्टॉल है और Android, Spotify के सभी लिंक उसी को देता है, इसलिए आप उनके लिए OnlyFy नहीं चुन सकते।\n\nSpotify ऐप को अनइंस्टॉल करें, या उसकी सेटिंग खोलकर इस्तेमाल किए जा सकने वाले लिंक खोलें को बंद करें। फिर लिंक सेट करें पर दोबारा टैप करें।",
-  "Type to search": "खोजने के लिए टाइप करें",
-  "Space": "स्पेस",
-  "Search for %s": "%s खोजें",
-  "Hide For you in Android Auto": "Android Auto में “आपके लिए” छिपाएँ",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "“आपके लिए” कार के छोटे प्लेयर का दूसरा पेज है। यह एक परीक्षण है: अगर कार में OnlyFy खुलना बंद हो जाए, तो इसे फिर से बंद कर दें। बदलाव अगली बार कार से कनेक्ट करने पर लागू होगा।"
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "आधिकारिक Spotify ऐप इंस्टॉल है और Android, Spotify के सभी लिंक उसी को देता है, इसलिए आप उनके लिए OnlyFy नहीं चुन सकते।\n\nSpotify ऐप को अनइंस्टॉल करें, या उसकी सेटिंग खोलकर इस्तेमाल किए जा सकने वाले लिंक खोलें को बंद करें। फिर लिंक सेट करें पर दोबारा टैप करें।"
  }
 }

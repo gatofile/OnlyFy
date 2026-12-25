@@ -1,0 +1,5 @@
+Android Auto
+• The search icon with the car's own keyboard is back, on every page. The letter keys are gone
+• The tabs are now Home, Library, Queue and Browse. Browse has the music categories that were on the Search tab
+• For you now gets up to 10 playlists, albums and artists from your Home page and Library. They are saved, so they no longer wait for Spotify to load. The first ones come once Home was open in the car
+• The Hide For you switch is gone. If you had it on, For you comes back by itself

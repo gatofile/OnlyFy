@@ -60,7 +60,7 @@
   "List size": "Lijstgrootte",
   "List size: %s": "Lijstgrootte: %s",
   "Close app when Android Auto ends": "App sluiten als Android Auto stopt",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Lijstgrootte is hoeveel nummers worden geladen voordat een playlist of album in de auto opent. Oneindig laadt elk nummer voordat de lijst opent. Een nieuwe grootte geldt vanaf de volgende keer dat je een lijst opent.\n\nAls App sluiten aanstaat, sluit OnlyFy en verdwijnt de speler kort nadat je de auto verlaat.\n\nLog op je telefoon in bij Spotify in OnlyFy terwijl je geparkeerd staat. Gebruik in Android Auto Home, Bibliotheek, Zoeken en Wachtrij om te bladeren. Open Nu afspelen voor de hoes en de bediening, met Shuffle en Herhalen als je auto dat ondersteunt. De app op je telefoon mag dicht blijven terwijl je OnlyFy in Android Auto gebruikt.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Lijstgrootte is hoeveel nummers worden geladen voordat een playlist of album in de auto opent. Oneindig laadt elk nummer voordat de lijst opent. Een nieuwe grootte geldt vanaf de volgende keer dat je een lijst opent.\n\nAls App sluiten aanstaat, sluit OnlyFy en verdwijnt de speler kort nadat je de auto verlaat.\n\nLog op je telefoon in bij Spotify in OnlyFy terwijl je geparkeerd staat. Gebruik in Android Auto Home, Bibliotheek, Wachtrij en Bladeren, of tik op het zoekpictogram om muziek te vinden. Open Nu afspelen voor de hoes en de bediening, met Shuffle en Herhalen als je auto dat ondersteunt. De app op je telefoon mag dicht blijven terwijl je OnlyFy in Android Auto gebruikt.",
   "What went wrong, and what were you doing?": "Wat ging er mis, en wat was je aan het doen?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Er wordt niets verstuurd tot je kiest waarheen. GitHub opent in je browser met dit al ingevuld; meldingen daar zijn openbaar en vragen een gratis GitHub-account. Dit wordt aan je tekst toegevoegd:",
   "Open GitHub": "GitHub openen",
@@ -179,7 +179,7 @@
   "Previous song": "Vorig nummer",
   "Tap to play music": "Tik om muziek af te spelen",
   "Home": "Home",
-  "Search": "Zoeken",
+  "Browse": "Bladeren",
   "Queue": "Wachtrij",
   "Play music": "Muziek afspelen",
   "Start OnlyFy": "OnlyFy starten",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Alle instellingen staan weer op standaard",
   "Spotify isn’t responding. Trying again…": "Spotify reageert niet. Opnieuw proberen…",
   "Links open in the Spotify app": "Links openen in de Spotify-app",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "De officiële Spotify-app is geïnstalleerd en Android geeft die alle Spotify-links, dus je kunt OnlyFy er niet voor kiezen.\n\nVerwijder de Spotify-app, of open de instellingen ervan en zet Ondersteunde links openen uit. Tik daarna opnieuw op Links instellen.",
-  "Type to search": "Typ om te zoeken",
-  "Space": "Spatie",
-  "Search for %s": "Zoeken naar %s",
-  "Hide For you in Android Auto": "Voor jou verbergen in Android Auto",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Voor jou is de tweede pagina van de kleine speler in de auto. Dit is een test: als OnlyFy niet meer opent in de auto, zet het dan weer uit. Een wijziging geldt vanaf de volgende keer dat je met de auto verbindt."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "De officiële Spotify-app is geïnstalleerd en Android geeft die alle Spotify-links, dus je kunt OnlyFy er niet voor kiezen.\n\nVerwijder de Spotify-app, of open de instellingen ervan en zet Ondersteunde links openen uit. Tik daarna opnieuw op Links instellen."
  }
 }

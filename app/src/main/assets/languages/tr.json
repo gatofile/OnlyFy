@@ -60,7 +60,7 @@
   "List size": "Liste boyutu",
   "List size: %s": "Liste boyutu: %s",
   "Close app when Android Auto ends": "Android Auto bitince uygulamayı kapat",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Liste boyutu, bir çalma listesi veya albüm arabada açılmadan önce kaç şarkının yükleneceğidir. Sınırsız, liste açılmadan önce tüm şarkıları yükler. Yeni boyut, bir listeyi bir sonraki açışında geçerli olur.\n\nUygulamayı kapat açıkken, arabadan ayrılmandan kısa süre sonra OnlyFy kapanır ve oynatıcısı kaybolur.\n\nAraç park hâlindeyken telefonunda OnlyFy içinden Spotify'a giriş yap. Android Auto'da Ana Sayfa, Kitaplık, Ara ve Sıra ile gez. Kapak ve kontroller için Şu An Çalıyor'u aç; araban destekliyorsa karıştırma ve tekrarlama da oradadır. Android Auto'da OnlyFy'ı kullanırken telefondaki uygulama kapalı kalabilir.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Liste boyutu, bir çalma listesi veya albüm arabada açılmadan önce kaç şarkının yükleneceğidir. Sınırsız, liste açılmadan önce tüm şarkıları yükler. Yeni boyut, bir listeyi bir sonraki açışında geçerli olur.\n\nUygulamayı kapat açıkken, arabadan ayrılmandan kısa süre sonra OnlyFy kapanır ve oynatıcısı kaybolur.\n\nAraç park hâlindeyken telefonunda OnlyFy içinden Spotify'a giriş yap. Android Auto'da Ana Sayfa, Kitaplık, Sıra ve Göz at bölümlerini kullan veya müzik bulmak için arama simgesine dokun. Kapak ve kontroller için Şu An Çalıyor'u aç; araban destekliyorsa karıştırma ve tekrarlama da oradadır. Android Auto'da OnlyFy'ı kullanırken telefondaki uygulama kapalı kalabilir.",
   "What went wrong, and what were you doing?": "Ne ters gitti ve o sırada ne yapıyordun?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Nereye gideceğini seçene kadar hiçbir şey gönderilmez. GitHub, bu bilgiler doldurulmuş olarak tarayıcında açılır; oradaki bildirimler herkese açıktır ve ücretsiz bir GitHub hesabı gerektirir. Metnine şu eklenir:",
   "Open GitHub": "GitHub'ı aç",
@@ -179,7 +179,7 @@
   "Previous song": "Önceki şarkı",
   "Tap to play music": "Müzik çalmak için dokun",
   "Home": "Ana Sayfa",
-  "Search": "Ara",
+  "Browse": "Göz at",
   "Queue": "Sıra",
   "Play music": "Müzik çal",
   "Start OnlyFy": "OnlyFy'ı başlat",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Tüm ayarlar varsayılana döndü",
   "Spotify isn’t responding. Trying again…": "Spotify yanıt vermiyor. Yeniden deneniyor…",
   "Links open in the Spotify app": "Bağlantılar Spotify uygulamasında açılıyor",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Resmî Spotify uygulaması yüklü ve Android tüm Spotify bağlantılarını ona veriyor, bu yüzden bunlar için OnlyFy'ı seçemezsin.\n\nSpotify uygulamasını kaldır ya da ayarlarını açıp Desteklenen bağlantıları aç'ı kapat. Sonra Bağlantıları ayarla'ya yeniden dokun.",
-  "Type to search": "Aramak için yaz",
-  "Space": "Boşluk",
-  "Search for %s": "%s ara",
-  "Hide For you in Android Auto": "Android Auto’da Sizin için sayfasını gizle",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Sizin için, arabadaki küçük oynatıcının ikinci sayfasıdır. Bu bir denemedir: OnlyFy artık arabada açılmıyorsa bunu yeniden kapat. Değişiklik, arabaya bir sonraki bağlanışında geçerli olur."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Resmî Spotify uygulaması yüklü ve Android tüm Spotify bağlantılarını ona veriyor, bu yüzden bunlar için OnlyFy'ı seçemezsin.\n\nSpotify uygulamasını kaldır ya da ayarlarını açıp Desteklenen bağlantıları aç'ı kapat. Sonra Bağlantıları ayarla'ya yeniden dokun."
  }
 }

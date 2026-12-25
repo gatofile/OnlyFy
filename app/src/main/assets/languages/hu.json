@@ -60,7 +60,7 @@
   "List size": "Listaméret",
   "List size: %s": "Listaméret: %s",
   "Close app when Android Auto ends": "App bezárása az Android Auto végén",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "A listaméret azt adja meg, hány dal töltődik be, mielőtt egy lejátszási lista vagy album megnyílik az autóban. A Végtelen minden dalt betölt a lista megnyitása előtt. Az új méret a lista következő megnyitásakor lép életbe.\n\nHa az App bezárása be van kapcsolva, az OnlyFy bezárul, és a lejátszója eltűnik nem sokkal azután, hogy kiszállsz az autóból.\n\nParkolás közben jelentkezz be a Spotify fiókodba az OnlyFy appban a telefonodon. Az Android Autóban a Kezdőlap, a Könyvtár, a Keresés és a Várólista segítségével böngészhetsz. A Most szól nézetben találod a borítót és a vezérlőket, köztük a keverést és az ismétlést, ha az autód támogatja. A telefonos app zárva maradhat, amíg az OnlyFy appot az Android Autóban használod.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "A listaméret azt adja meg, hány dal töltődik be, mielőtt egy lejátszási lista vagy album megnyílik az autóban. A Végtelen minden dalt betölt a lista megnyitása előtt. Az új méret a lista következő megnyitásakor lép életbe.\n\nHa az App bezárása be van kapcsolva, az OnlyFy bezárul, és a lejátszója eltűnik nem sokkal azután, hogy kiszállsz az autóból.\n\nParkolás közben jelentkezz be a Spotify fiókodba az OnlyFy appban a telefonodon. Az Android Autóban a Kezdőlap, a Könyvtár, a Várólista és a Böngészés segít, vagy koppints a keresés ikonra, ha zenét keresel. A Most szól nézetben találod a borítót és a vezérlőket, köztük a keverést és az ismétlést, ha az autód támogatja. A telefonos app zárva maradhat, amíg az OnlyFy appot az Android Autóban használod.",
   "What went wrong, and what were you doing?": "Mi romlott el, és mit csináltál közben?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Semmit nem küldünk el, amíg ki nem választod, hová. A GitHub a böngésződben nyílik meg, kitöltve; az ottani jelentések nyilvánosak, és ingyenes GitHub-fiók kell hozzájuk. Ezt adjuk hozzá a szövegedhez:",
   "Open GitHub": "GitHub megnyitása",
@@ -179,7 +179,7 @@
   "Previous song": "Előző dal",
   "Tap to play music": "Koppints a zene lejátszásához",
   "Home": "Kezdőlap",
-  "Search": "Keresés",
+  "Browse": "Böngészés",
   "Queue": "Várólista",
   "Play music": "Zene lejátszása",
   "Start OnlyFy": "Az OnlyFy indítása",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Minden beállítás visszaállt az alapértelmezettre",
   "Spotify isn’t responding. Trying again…": "A Spotify nem válaszol. Újrapróbálás…",
   "Links open in the Spotify app": "A linkek a Spotify appban nyílnak meg",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "A hivatalos Spotify app telepítve van, és az Android minden Spotify-linket neki ad, ezért nem választhatod hozzájuk az OnlyFy appot.\n\nTávolítsd el a Spotify appot, vagy nyisd meg a beállításait, és kapcsold ki a Támogatott linkek megnyitása lehetőséget. Ezután koppints újra a Linkek beállítása gombra.",
-  "Type to search": "Keresés beírással",
-  "Space": "Szóköz",
-  "Search for %s": "%s keresése",
-  "Hide For you in Android Auto": "A Neked oldal elrejtése az Android Autóban",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "A Neked a kis lejátszó második oldala az autóban. Ez egy próba: ha az OnlyFy már nem nyílik meg az autóban, kapcsold ki újra. A változás az autóhoz való következő csatlakozáskor lép életbe."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "A hivatalos Spotify app telepítve van, és az Android minden Spotify-linket neki ad, ezért nem választhatod hozzájuk az OnlyFy appot.\n\nTávolítsd el a Spotify appot, vagy nyisd meg a beállításait, és kapcsold ki a Támogatott linkek megnyitása lehetőséget. Ezután koppints újra a Linkek beállítása gombra."
  }
 }

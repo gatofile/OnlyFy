@@ -60,7 +60,7 @@
   "List size": "Розмір списку",
   "List size: %s": "Розмір списку: %s",
   "Close app when Android Auto ends": "Закривати застосунок після Android Auto",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Розмір списку — це скільки пісень завантажується, перш ніж плейлист або альбом відкриється в авто. «Без обмежень» завантажує всі пісні до відкриття списку. Новий розмір діє з наступного відкриття списку.\n\nЯкщо «Закривати застосунок» увімкнено, OnlyFy закриється, а програвач зникне невдовзі після того, як ви вийдете з авто.\n\nУвійдіть у Spotify в OnlyFy на телефоні, поки авто припарковане. В Android Auto шукайте музику через «Головну», «Медіатеку», «Пошук» і «Чергу». У «Зараз грає» є обкладинка та кнопки, зокрема перемішування й повтор, якщо авто їх підтримує. Застосунок на телефоні може бути закритий, поки ви користуєтеся OnlyFy в Android Auto.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Розмір списку — це скільки пісень завантажується, перш ніж плейлист або альбом відкриється в авто. «Без обмежень» завантажує всі пісні до відкриття списку. Новий розмір діє з наступного відкриття списку.\n\nЯкщо «Закривати застосунок» увімкнено, OnlyFy закриється, а програвач зникне невдовзі після того, як ви вийдете з авто.\n\nУвійдіть у Spotify в OnlyFy на телефоні, поки авто припарковане. В Android Auto користуйтеся розділами «Головна», «Медіатека», «Черга» й «Огляд» або торкніться значка пошуку, щоб знайти музику. У «Зараз грає» є обкладинка та кнопки, зокрема перемішування й повтор, якщо авто їх підтримує. Застосунок на телефоні може бути закритий, поки ви користуєтеся OnlyFy в Android Auto.",
   "What went wrong, and what were you doing?": "Що пішло не так і що ви робили?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Нічого не надішлеться, доки ви не виберете куди. GitHub відкриється в браузері із заповненим текстом; повідомлення там публічні й потребують безкоштовного облікового запису GitHub. До вашого тексту додасться:",
   "Open GitHub": "Відкрити GitHub",
@@ -179,7 +179,7 @@
   "Previous song": "Попередня пісня",
   "Tap to play music": "Натисніть, щоб увімкнути музику",
   "Home": "Головна",
-  "Search": "Пошук",
+  "Browse": "Огляд",
   "Queue": "Черга",
   "Play music": "Увімкнути музику",
   "Start OnlyFy": "Запустити OnlyFy",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Усі налаштування знову типові",
   "Spotify isn’t responding. Trying again…": "Spotify не відповідає. Пробуємо ще раз…",
   "Links open in the Spotify app": "Посилання відкриваються в застосунку Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Офіційний застосунок Spotify встановлено, і Android передає йому всі посилання Spotify, тому вибрати для них OnlyFy не можна.\n\nВидаліть застосунок Spotify або відкрийте його налаштування й вимкніть «Відкривати підтримувані посилання». Потім знову натисніть «Налаштувати посилання».",
-  "Type to search": "Ввести запит",
-  "Space": "Пробіл",
-  "Search for %s": "Шукати %s",
-  "Hide For you in Android Auto": "Сховати «Для вас» в Android Auto",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "«Для вас» — друга сторінка маленького плеєра в авто. Це перевірка: якщо OnlyFy перестане відкриватися в авто, знову вимкніть її. Зміна набуде чинності під час наступного підключення до авто."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Офіційний застосунок Spotify встановлено, і Android передає йому всі посилання Spotify, тому вибрати для них OnlyFy не можна.\n\nВидаліть застосунок Spotify або відкрийте його налаштування й вимкніть «Відкривати підтримувані посилання». Потім знову натисніть «Налаштувати посилання»."
  }
 }

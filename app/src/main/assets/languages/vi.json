@@ -60,7 +60,7 @@
   "List size": "Kích thước danh sách",
   "List size: %s": "Kích thước danh sách: %s",
   "Close app when Android Auto ends": "Đóng ứng dụng khi Android Auto kết thúc",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Kích thước danh sách là số bài hát được tải trước khi danh sách phát hoặc album mở trên xe. Vô hạn tải mọi bài hát trước khi mở danh sách. Kích thước mới áp dụng vào lần mở danh sách tiếp theo.\n\nKhi bật Đóng ứng dụng, OnlyFy sẽ đóng và trình phát biến mất ngay sau khi bạn rời xe.\n\nĐăng nhập Spotify trong OnlyFy trên điện thoại khi xe đang đỗ. Trong Android Auto, duyệt nhạc bằng Trang chủ, Thư viện, Tìm kiếm và Hàng đợi. Mở Đang phát để xem ảnh bìa và các nút điều khiển, gồm trộn bài và lặp lại nếu xe hỗ trợ. Ứng dụng trên điện thoại có thể đóng khi bạn dùng OnlyFy trong Android Auto.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Kích thước danh sách là số bài hát được tải trước khi danh sách phát hoặc album mở trên xe. Vô hạn tải mọi bài hát trước khi mở danh sách. Kích thước mới áp dụng vào lần mở danh sách tiếp theo.\n\nKhi bật Đóng ứng dụng, OnlyFy sẽ đóng và trình phát biến mất ngay sau khi bạn rời xe.\n\nĐăng nhập Spotify trong OnlyFy trên điện thoại khi xe đang đỗ. Trong Android Auto, dùng Trang chủ, Thư viện, Hàng đợi và Duyệt, hoặc chạm vào biểu tượng tìm kiếm để tìm nhạc. Mở Đang phát để xem ảnh bìa và các nút điều khiển, gồm trộn bài và lặp lại nếu xe hỗ trợ. Ứng dụng trên điện thoại có thể đóng khi bạn dùng OnlyFy trong Android Auto.",
   "What went wrong, and what were you doing?": "Đã xảy ra lỗi gì và bạn đang làm gì lúc đó?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Không có gì được gửi cho đến khi bạn chọn nơi gửi. GitHub mở trong trình duyệt với nội dung điền sẵn; báo cáo ở đó là công khai và cần tài khoản GitHub miễn phí. Nội dung này được thêm vào văn bản của bạn:",
   "Open GitHub": "Mở GitHub",
@@ -179,7 +179,7 @@
   "Previous song": "Bài hát trước",
   "Tap to play music": "Nhấn để phát nhạc",
   "Home": "Trang chủ",
-  "Search": "Tìm kiếm",
+  "Browse": "Duyệt",
   "Queue": "Hàng đợi",
   "Play music": "Phát nhạc",
   "Start OnlyFy": "Khởi động OnlyFy",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Mọi cài đặt đã trở về mặc định",
   "Spotify isn’t responding. Trying again…": "Spotify không phản hồi. Đang thử lại…",
   "Links open in the Spotify app": "Liên kết mở trong ứng dụng Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Ứng dụng Spotify chính thức đã được cài đặt và Android giao mọi liên kết Spotify cho ứng dụng đó, nên bạn không thể chọn OnlyFy để mở chúng.\n\nHãy gỡ ứng dụng Spotify, hoặc mở cài đặt của ứng dụng đó và tắt Mở các liên kết được hỗ trợ. Sau đó nhấn lại Thiết lập liên kết.",
-  "Type to search": "Nhập để tìm kiếm",
-  "Space": "Dấu cách",
-  "Search for %s": "Tìm %s",
-  "Hide For you in Android Auto": "Ẩn Dành cho bạn trong Android Auto",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Dành cho bạn là trang thứ hai của trình phát nhỏ trên xe. Đây là thử nghiệm: nếu OnlyFy không còn mở được trên xe, hãy tắt lại. Thay đổi có hiệu lực vào lần kết nối với xe tiếp theo."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Ứng dụng Spotify chính thức đã được cài đặt và Android giao mọi liên kết Spotify cho ứng dụng đó, nên bạn không thể chọn OnlyFy để mở chúng.\n\nHãy gỡ ứng dụng Spotify, hoặc mở cài đặt của ứng dụng đó và tắt Mở các liên kết được hỗ trợ. Sau đó nhấn lại Thiết lập liên kết."
  }
 }

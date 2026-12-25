@@ -23,7 +23,7 @@ assert services[0].get(ns+'label') == 'OnlyFy' and services[0].get(ns+'icon') ==
 service = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text()
 # Four tabs. A fifth one becomes "More".
 root = service.split('if (ROOT.equals(parentId)) {')[1].split('result.sendResult(')[0]
-assert re.findall(r'items\.add\(tab\("(\w+)"', root) == ['home', 'library', 'search', 'queue'] and root.count('items.add(') == 4
+assert re.findall(r'items\.add\(tab\("(\w+)"', root) == ['home', 'library', 'queue', 'search'] and root.count('items.add(') == 4
 # Play and Shuffle come above the songs, and every song is on that one page.
 rows = service.split('private List<MediaBrowser.MediaItem> songRows(', 1)[1].split('private static MediaBrowser.MediaItem nav(', 1)[0]
 assert rows.index('Texts.t("Play")') < rows.index('Texts.t("Shuffle")') < rows.index('rows.addAll(songs')
@@ -57,9 +57,10 @@ for kind in ['main','debug']:
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Android Auto\'s own screens only')
 
-assert 'FLAG_BROWSABLE' in service and 'SEARCH_SUPPORTED' not in service and 'onlyfy:player' not in service
+assert 'FLAG_BROWSABLE' in service and 'KEY_SEARCH_SUPPORTED,true' in service and 'onlyfy:player' not in service
 player = Path('app/src/main/java/app/onlyfy/PlaybackService.java').read_text()
 assert player.index('state.addCustomAction(CAR_SHUFFLE') < player.index('state.addCustomAction(CAR_REPEAT')
+assert 'hide_for_you' not in ''.join(path.read_text(encoding='utf-8') for path in Path('app/src/main/java').rglob('*.java'))
 print('PASS: no Player folder; custom actions ordered shuffle then loop')
 
 # A list opens at the chosen size, the whole list by default.

@@ -60,7 +60,7 @@
   "List size": "Mărimea listei",
   "List size: %s": "Mărimea listei: %s",
   "Close app when Android Auto ends": "Închide aplicația când se termină Android Auto",
-  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Mărimea listei arată câte melodii se încarcă înainte ca un playlist sau un album să se deschidă în mașină. Infinit încarcă toate melodiile înainte de a deschide lista. O mărime nouă se aplică data viitoare când deschizi o listă.\n\nCând Închide aplicația este activată, OnlyFy se închide, iar playerul dispare la scurt timp după ce ieși din mașină.\n\nConectează-te la Spotify în OnlyFy pe telefon cât timp ești parcat. În Android Auto, navighează cu Acasă, Bibliotecă, Caută și Coadă. Deschide Redare acum pentru copertă și comenzi, inclusiv redare aleatorie și repetare, dacă mașina le acceptă. Aplicația de pe telefon poate rămâne închisă cât folosești OnlyFy în Android Auto.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Mărimea listei arată câte melodii se încarcă înainte ca un playlist sau un album să se deschidă în mașină. Infinit încarcă toate melodiile înainte de a deschide lista. O mărime nouă se aplică data viitoare când deschizi o listă.\n\nCând Închide aplicația este activată, OnlyFy se închide, iar playerul dispare la scurt timp după ce ieși din mașină.\n\nConectează-te la Spotify în OnlyFy pe telefon cât timp ești parcat. În Android Auto, folosește Acasă, Bibliotecă, Coadă și Răsfoiește sau atinge pictograma de căutare ca să găsești muzică. Deschide Redare acum pentru copertă și comenzi, inclusiv redare aleatorie și repetare, dacă mașina le acceptă. Aplicația de pe telefon poate rămâne închisă cât folosești OnlyFy în Android Auto.",
   "What went wrong, and what were you doing?": "Ce nu a mers bine și ce făceai atunci?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Nu se trimite nimic până nu alegi unde. GitHub se deschide în browser cu acestea completate; rapoartele de acolo sunt publice și au nevoie de un cont GitHub gratuit. La textul tău se adaugă:",
   "Open GitHub": "Deschide GitHub",
@@ -179,7 +179,7 @@
   "Previous song": "Melodia anterioară",
   "Tap to play music": "Atinge pentru a reda muzică",
   "Home": "Acasă",
-  "Search": "Caută",
+  "Browse": "Răsfoiește",
   "Queue": "Coadă",
   "Play music": "Redă muzică",
   "Start OnlyFy": "Pornește OnlyFy",
@@ -248,11 +248,6 @@
   "All settings are back to their defaults": "Toate setările au revenit la valorile implicite",
   "Spotify isn’t responding. Trying again…": "Spotify nu răspunde. Se încearcă din nou…",
   "Links open in the Spotify app": "Linkurile se deschid în aplicația Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplicația oficială Spotify este instalată și Android îi dă toate linkurile Spotify, așa că nu poți alege OnlyFy pentru ele.\n\nDezinstalează aplicația Spotify sau deschide-i setările și dezactivează Deschide linkurile acceptate. Apoi atinge din nou Configurează linkurile.",
-  "Type to search": "Scrie pentru a căuta",
-  "Space": "Spațiu",
-  "Search for %s": "Caută %s",
-  "Hide For you in Android Auto": "Ascunde Pentru tine în Android Auto",
-  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Pentru tine este a doua pagină a playerului mic din mașină. Este un test: dacă OnlyFy nu se mai deschide în mașină, dezactivează opțiunea. Schimbarea se aplică la următoarea conectare la mașină."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplicația oficială Spotify este instalată și Android îi dă toate linkurile Spotify, așa că nu poți alege OnlyFy pentru ele.\n\nDezinstalează aplicația Spotify sau deschide-i setările și dezactivează Deschide linkurile acceptate. Apoi atinge din nou Configurează linkurile."
  }
 }

@@ -52,9 +52,6 @@ public final class FyApp extends Application {
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
     boolean closeAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("close_after_car",false);}
     void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("close_after_car",close).apply();}
-    /** Refuses Android Auto's request for "For you" in the small player. */
-    boolean hideForYou(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("hide_for_you",false);}
-    void saveHideForYou(boolean hide){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("hide_for_you",hide).apply();}
     /** The last few different ways a car asked for OnlyFy, for a problem report. */
     void noteCarRequest(String client,android.os.Bundle hints){
         StringBuilder asked=new StringBuilder(client.substring(client.lastIndexOf('.')+1));
