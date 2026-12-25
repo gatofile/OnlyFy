@@ -94,7 +94,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if("com.google.android.projection.gearhead".equals(clientPackageName))handler.post(()->{if(instance==this&&!app.closing)try{app.ensureCarDisplay();}catch(RuntimeException error){android.util.Log.w("OnlyFyCar","Browser prewarm",error);}});
         Bundle hints=new Bundle();
         hints.putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED",true);
-        hints.putBoolean(MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED,true);
+        // No search icon: Android Auto would show it on every page.
         hints.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_BROWSABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
         hints.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_PLAYABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
         return new BrowserRoot(ROOT,hints);

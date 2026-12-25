@@ -111,15 +111,11 @@ final class CarFixtureServer implements AutoCloseable {
             '<div role="row" aria-rowindex="'+(index+1)+'" data-testid="tracklist-row"><a href="/track/letter'+index+'">'+String.fromCharCode(65+index*7%26)+' song '+(index+1)+'</a><button data-testid="play-track-button">Play</button></div>').join('')+'</div>';
           else main.innerHTML=(location.pathname==='/playlist/linklessfixture'?'<h1>Linkless list</h1>':'')+'<div data-testid="action-bar"><button data-testid="play-button" aria-label="Play all">Play all</button><button data-testid="context-shuffle-button" aria-pressed="false">Shuffle</button></div><div data-testid="tracklist-row"><a href="/track/testtrack">Car song</a><button data-testid="play-track-button" aria-label="Play Car song">Play</button></div><div data-testid="tracklist-row"><a href="/track/shuffletrack">Shuffle song</a><button data-testid="play-track-button" aria-label="Play Shuffle song">Play</button></div>';
           const contextShuffle=main.querySelector('[data-testid=context-shuffle-button]');
-          if(contextShuffle)contextShuffle.onclick=()=>contextShuffle.setAttribute('aria-pressed',contextShuffle.getAttribute('aria-pressed')==='false'?'true':'false');
+          if(contextShuffle)contextShuffle.onclick=()=>contextShuffle.dataset.pressed='true';
           main.querySelectorAll('button:not([data-testid=context-shuffle-button])').forEach(b=>b.onclick=()=>{
             const row=b.closest('[data-testid=tracklist-row]');
-            // The list starts the way its own switch says, and the player follows.
-            if(!row&&contextShuffle){
-              shuffleMode=contextShuffle.getAttribute('aria-pressed')==='true'?1:0;
-              shuffle.setAttribute('aria-pressed',String(!!shuffleMode));
-            }
-            const title=row?.querySelector('a')?.textContent||(shuffleMode===1?'Shuffle song':'Car song');
+            // The switch above the list is for Premium only: pressing it spoils the test.
+            const title=contextShuffle?.dataset.pressed?'Premium only':row?.querySelector('a')?.textContent||(shuffleMode===1?'Shuffle song':'Car song');
             play(title);
           });
         }

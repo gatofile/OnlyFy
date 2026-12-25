@@ -57,7 +57,7 @@ for kind in ['main','debug']:
     assert 'car-player.js' in js and 'car-catalog.js' in js and 'car-browser.js' not in js
 print('PASS: native media discovery, native catalog and Android Auto\'s own screens only')
 
-assert 'FLAG_BROWSABLE' in service and 'onSearch' in service and 'onlyfy:player' not in service
+assert 'FLAG_BROWSABLE' in service and 'SEARCH_SUPPORTED' not in service and 'onlyfy:player' not in service
 player = Path('app/src/main/java/app/onlyfy/PlaybackService.java').read_text()
 assert player.index('state.addCustomAction(CAR_SHUFFLE') < player.index('state.addCustomAction(CAR_REPEAT')
 print('PASS: no Player folder; custom actions ordered shuffle then loop')

@@ -1,0 +1,4 @@
+Android Auto
+• Play and Shuffle now use the shuffle button at the bottom of Spotify's player, and check it before the list starts. It is pressed only when it is wrong, also when Smart Shuffle is on. The one at the top of a list, which needs Premium, is no longer used
+• If no song was loaded yet, shuffle is set as soon as the list starts
+• Removed the search icon above the current song. The Search tab and voice search stay

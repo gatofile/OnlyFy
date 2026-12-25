@@ -208,55 +208,38 @@
     }
     return {ok:false};
   }
-  // The context action bar has its own shuffle switch (separate from
-  // the bottom transport). Restrict it to the selected music page.
-  function contextShuffleButton(){
-    const root=document.querySelector?.('#main-view,[data-testid="main-view-container"],main');
-    if(!root?.querySelectorAll)return null;
-    const selectors='[data-testid="shuffle-button"],[data-testid="context-shuffle-button"],[data-testid="shuffle-control"],[data-testid="shuffle-play-button"],button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[aria-label*="baralh" i]';
-    const named=b=>["shuffleOff","shuffleOn","shuffleSmart"].some(name=>says(name,b.getAttribute?.("aria-label")));
-    for(let b of [...root.querySelectorAll(selectors),...[...root.querySelectorAll("button[aria-label]")].filter(named)]){
-      if(!b.matches?.('button,[role="button"]'))b=b.querySelector?.('button,[role="button"]')||b.closest?.('button,[role="button"]');
-      if(!b||b.matches?.('[data-testid="control-button-shuffle"]')||b.disabled||b.getAttribute("aria-disabled")==="true")continue;
-      if(b.closest?.('[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar,[data-testid="tracklist-row"],[role="row"],[data-testid="card"],[data-encore-id="card"]'))continue;
-      const label=b.getAttribute("aria-label")||b.getAttribute("title")||"";
-      if(/shuffle play|play shuffled|reproduzir.*aleat/i.test(label)&&mode("shuffle",b)<0)continue;
-      return b;
-    }
-    return null;
-  }
-  // Two switches: the list's own one decides how the list starts, the player's one shows what plays
-  // now. Both can show the old state for a moment, so a state only counts once it stays the same.
+  // Only the player's own switch at the bottom counts. The one at the top of a list does not work
+  // without Premium, so it is never pressed. The switch can show the old state for a moment: a
+  // state only counts once it stays the same, and the switch is pressed only when it is really wrong.
   async function confirmShuffle(wanted,token,started){
-    const player=()=>modeButton("shuffle"),spent=new Map([[player,0],[contextShuffleButton,0]]);
-    let steady=0,wrong=0,unknown=0,known=false,corrected=false;
-    for(let n=0;n<120&&!token.cancelled;n++){
-      // While the list plays, only the player's switch tells the truth.
-      if(started&&spent.get(player)>=4)break;
-      let states=[...spent.keys()].filter(find=>spent.get(find)<4).map(find=>({find,is:mode("shuffle",find())})).filter(x=>x.is>=0);
-      if(started&&states[0]?.find===player)states=[states[0]];
-      if(!states.length){
-        if([...spent.values()].some(v=>v>=4)||++unknown>=(started?24:8))break;
+    // Without a song the player has no switch yet; with one it can just come late.
+    const patience=started?24:mediaSignature()?30:8;
+    let steady=0,wrong=0,seen=-1,unknown=0,spent=0,known=false,corrected=false;
+    for(let n=0;n<120&&!token.cancelled&&spent<6;n++){
+      const button=modeButton("shuffle"),is=mode("shuffle",button);
+      if(is<0){
+        steady=wrong=0;
+        if(++unknown>=patience)break;
         await sleep(150);continue;
       }
       known=true;
-      const off=states.find(x=>x.is!==wanted);
-      if(!off){
-        wrong=0;
-        if(++steady>=(started?14:3))return {ok:true,known,corrected};
+      if(is===wanted){
+        wrong=0;seen=is;
+        if(++steady>=(started?14:corrected?6:3))return {ok:true,known,corrected};
         await sleep(150);continue;
       }
       steady=0;
-      if((started||corrected)&&++wrong<(started?6:12)){await sleep(150);continue;}
+      if(is!==seen){seen=is;wrong=0;}
+      if(++wrong<(started?6:corrected?12:4)){await sleep(150);continue;}
       wrong=0;corrected=true;
-      off.find()?.click();
+      button.click();
       let changed=false;
       for(let i=0;i<14&&!changed&&!token.cancelled;i++){
         await sleep(150);
-        const now=mode("shuffle",off.find());
-        changed=now>=0&&now!==off.is;
+        const now=mode("shuffle");
+        changed=now>=0&&now!==is;
       }
-      spent.set(off.find,spent.get(off.find)+(changed?1:2));
+      spent+=changed?1:2;
     }
     return {ok:false,known,corrected};
   }
@@ -316,7 +299,7 @@
       const next=document.querySelector('[data-testid="control-button-skip-forward"]');
       if(enabled(next)&&!token.cancelled)next.click();
     }
-    return {...result,modeApplied:state.ok||!state.known&&!shuffled,contextApplied:mode("shuffle",contextShuffleButton())===wanted};
+    return {...result,modeApplied:state.ok||!state.known&&!shuffled};
   }
   // Right after the page loads, its player can ignore the first press.
   async function playSong(data,token){

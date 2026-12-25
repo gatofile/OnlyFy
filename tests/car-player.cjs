@@ -32,9 +32,8 @@ async function fixture(path,kind) {
     if(request.action==='prepareList')return {ok:true,listPath:'/playlist/real123'};
     if(request.action==='listState')return {ok:true,active:playing};
     assert.equal(request.action,'playList');assert.equal(request.target,'/playlist/real123');
-    if(kind==='contextList')assert.equal(contextShuffle,0,'header shuffle must be set before Play');
     if(request.shuffle){
-      if(kind==='shuffleBefore')assert.equal(contextShuffle,1,'the list has to start shuffled');
+      assert.equal(contextToggles,0,'the switch above the list must be left alone');
       if(kind!=='noModeShuffle')assert.equal(shuffle,1,'regular Shuffle must be on before Play');
       assert.equal(playing,false,'a paused track can prepare Shuffle Play');
       clicks++;
@@ -78,7 +77,7 @@ async function fixture(path,kind) {
       assert.equal(clicks,1);
       assert.equal(toggles,kind==='shuffleAlreadyOn'?0:kind==='smartAlreadyOn'?2:1);
     }
-    assert.equal(contextShuffle,kind==='shuffleBefore'?1:0);
+    assert.equal(contextToggles,0);
     return;
   }
   if(kind==='stalledList'){
@@ -95,10 +94,10 @@ async function fixture(path,kind) {
   }
   if(kind==='contextList'){
     await receiver({id:1,action:'playList',target:'/playlist/real123'});
-    assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).contextApplied,true);
-    assert.equal(contextShuffle,0);assert.equal(shuffle,0);assert.equal(contextToggles,1);
+    assert.equal(results.at(-1).ok,true);assert.equal(results.at(-1).modeApplied,true);
+    assert.equal(shuffle,0);assert.equal(contextToggles,0);
     await receiver({id:2,action:'playList',target:'/playlist/real123'});
-    assert.equal(results.at(-1).ok,true);assert.equal(contextShuffle,0);assert.equal(contextToggles,1);assert.equal(toggles,0);return;
+    assert.equal(results.at(-1).ok,true);assert.equal(contextToggles,0);assert.equal(toggles,0);return;
   }
   if(kind==='list'||kind==='smartPlainPlay'){
     await receiver({id:1,action:'playList',target:'/playlist/real123'});
