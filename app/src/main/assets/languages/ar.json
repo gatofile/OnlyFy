@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "عادت جميع الإعدادات إلى وضعها الافتراضي",
   "Spotify isn’t responding. Trying again…": "لا يستجيب Spotify. جارٍ إعادة المحاولة…",
   "Links open in the Spotify app": "تُفتح الروابط في تطبيق Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "تطبيق Spotify الرسمي مثبّت، ويمنحه Android كل روابط Spotify، لذلك لا يمكنك اختيار OnlyFy لفتحها.\n\nألغِ تثبيت تطبيق Spotify، أو افتح إعداداته وأوقف «فتح الروابط المتوافقة». ثم اضغط على «إعداد الروابط» مرة أخرى."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "تطبيق Spotify الرسمي مثبّت، ويمنحه Android كل روابط Spotify، لذلك لا يمكنك اختيار OnlyFy لفتحها.\n\nألغِ تثبيت تطبيق Spotify، أو افتح إعداداته وأوقف «فتح الروابط المتوافقة». ثم اضغط على «إعداد الروابط» مرة أخرى.",
+  "Type to search": "اكتب للبحث",
+  "Space": "مسافة",
+  "Search for %s": "البحث عن %s",
+  "Hide For you in Android Auto": "إخفاء «لك» في Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "«لك» هي الصفحة الثانية من المشغّل الصغير في السيارة. هذا الخيار تجريبي: إذا لم يعد OnlyFy يفتح في السيارة، فأوقفه مجددًا. يسري التغيير عند اتصالك التالي بالسيارة."
  }
 }

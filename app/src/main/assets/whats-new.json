@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261225.002b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-25T01:08:18Z",
+  "body": "Android Auto\n• Search with letters: the Search page has a new Type to search row. Tap letter by letter, Back takes the last one away, and the row at the top shows the results. No other page has it\n• New switch in Settings, Android Auto: Hide For you. It is a test and off by default. If OnlyFy no longer opens in the car, turn it off again\n• Report a problem now also says what the car asked OnlyFy for"
+ },
+ {
   "tag_name": "v1.6.20261225.001b",
   "draft": false,
   "prerelease": true,

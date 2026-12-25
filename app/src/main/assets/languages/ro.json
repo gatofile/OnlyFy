@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Toate setările au revenit la valorile implicite",
   "Spotify isn’t responding. Trying again…": "Spotify nu răspunde. Se încearcă din nou…",
   "Links open in the Spotify app": "Linkurile se deschid în aplicația Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplicația oficială Spotify este instalată și Android îi dă toate linkurile Spotify, așa că nu poți alege OnlyFy pentru ele.\n\nDezinstalează aplicația Spotify sau deschide-i setările și dezactivează Deschide linkurile acceptate. Apoi atinge din nou Configurează linkurile."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplicația oficială Spotify este instalată și Android îi dă toate linkurile Spotify, așa că nu poți alege OnlyFy pentru ele.\n\nDezinstalează aplicația Spotify sau deschide-i setările și dezactivează Deschide linkurile acceptate. Apoi atinge din nou Configurează linkurile.",
+  "Type to search": "Scrie pentru a căuta",
+  "Space": "Spațiu",
+  "Search for %s": "Caută %s",
+  "Hide For you in Android Auto": "Ascunde Pentru tine în Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Pentru tine este a doua pagină a playerului mic din mașină. Este un test: dacă OnlyFy nu se mai deschide în mașină, dezactivează opțiunea. Schimbarea se aplică la următoarea conectare la mașină."
  }
 }

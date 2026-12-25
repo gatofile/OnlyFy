@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Mọi cài đặt đã trở về mặc định",
   "Spotify isn’t responding. Trying again…": "Spotify không phản hồi. Đang thử lại…",
   "Links open in the Spotify app": "Liên kết mở trong ứng dụng Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Ứng dụng Spotify chính thức đã được cài đặt và Android giao mọi liên kết Spotify cho ứng dụng đó, nên bạn không thể chọn OnlyFy để mở chúng.\n\nHãy gỡ ứng dụng Spotify, hoặc mở cài đặt của ứng dụng đó và tắt Mở các liên kết được hỗ trợ. Sau đó nhấn lại Thiết lập liên kết."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Ứng dụng Spotify chính thức đã được cài đặt và Android giao mọi liên kết Spotify cho ứng dụng đó, nên bạn không thể chọn OnlyFy để mở chúng.\n\nHãy gỡ ứng dụng Spotify, hoặc mở cài đặt của ứng dụng đó và tắt Mở các liên kết được hỗ trợ. Sau đó nhấn lại Thiết lập liên kết.",
+  "Type to search": "Nhập để tìm kiếm",
+  "Space": "Dấu cách",
+  "Search for %s": "Tìm %s",
+  "Hide For you in Android Auto": "Ẩn Dành cho bạn trong Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Dành cho bạn là trang thứ hai của trình phát nhỏ trên xe. Đây là thử nghiệm: nếu OnlyFy không còn mở được trên xe, hãy tắt lại. Thay đổi có hiệu lực vào lần kết nối với xe tiếp theo."
  }
 }

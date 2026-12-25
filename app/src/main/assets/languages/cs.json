@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Všechna nastavení jsou zpět na výchozích hodnotách",
   "Spotify isn’t responding. Trying again…": "Spotify neodpovídá. Zkouším to znovu…",
   "Links open in the Spotify app": "Odkazy se otevírají v aplikaci Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Oficiální aplikace Spotify je nainstalovaná a Android jí předává všechny odkazy Spotify, takže pro ně nemůžeš vybrat OnlyFy.\n\nOdinstaluj aplikaci Spotify, nebo otevři její nastavení a vypni Otevírat podporované odkazy. Pak znovu klepni na Nastavit odkazy."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Oficiální aplikace Spotify je nainstalovaná a Android jí předává všechny odkazy Spotify, takže pro ně nemůžeš vybrat OnlyFy.\n\nOdinstaluj aplikaci Spotify, nebo otevři její nastavení a vypni Otevírat podporované odkazy. Pak znovu klepni na Nastavit odkazy.",
+  "Type to search": "Psát a hledat",
+  "Space": "Mezera",
+  "Search for %s": "Hledat %s",
+  "Hide For you in Android Auto": "Skrýt Pro tebe v Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Pro tebe je druhá stránka malého přehrávače v autě. Je to zkouška: pokud se OnlyFy v autě přestane otevírat, zase to vypni. Změna platí od dalšího připojení k autu."
  }
 }

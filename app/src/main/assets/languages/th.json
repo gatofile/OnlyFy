@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "การตั้งค่าทั้งหมดกลับเป็นค่าเริ่มต้นแล้ว",
   "Spotify isn’t responding. Trying again…": "Spotify ไม่ตอบสนอง กำลังลองอีกครั้ง…",
   "Links open in the Spotify app": "ลิงก์เปิดในแอป Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "มีการติดตั้งแอป Spotify ทางการไว้ และ Android ส่งลิงก์ Spotify ทั้งหมดไปที่แอปนั้น คุณจึงเลือกให้ OnlyFy เปิดลิงก์ไม่ได้\n\nถอนการติดตั้งแอป Spotify หรือเปิดการตั้งค่าของแอปแล้วปิดเปิดลิงก์ที่รองรับ จากนั้นแตะตั้งค่าลิงก์อีกครั้ง"
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "มีการติดตั้งแอป Spotify ทางการไว้ และ Android ส่งลิงก์ Spotify ทั้งหมดไปที่แอปนั้น คุณจึงเลือกให้ OnlyFy เปิดลิงก์ไม่ได้\n\nถอนการติดตั้งแอป Spotify หรือเปิดการตั้งค่าของแอปแล้วปิดเปิดลิงก์ที่รองรับ จากนั้นแตะตั้งค่าลิงก์อีกครั้ง",
+  "Type to search": "พิมพ์เพื่อค้นหา",
+  "Space": "เว้นวรรค",
+  "Search for %s": "ค้นหา %s",
+  "Hide For you in Android Auto": "ซ่อนหน้าสำหรับคุณใน Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "หน้าสำหรับคุณคือหน้าที่สองของเครื่องเล่นขนาดเล็กในรถ นี่เป็นการทดสอบ หาก OnlyFy เปิดในรถไม่ได้แล้ว ให้ปิดตัวเลือกนี้ การเปลี่ยนแปลงจะมีผลเมื่อเชื่อมต่อกับรถครั้งถัดไป"
  }
 }

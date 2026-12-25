@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Все настройки сброшены",
   "Spotify isn’t responding. Trying again…": "Spotify не отвечает. Пробуем ещё раз…",
   "Links open in the Spotify app": "Ссылки открываются в приложении Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Официальное приложение Spotify установлено, и Android передаёт ему все ссылки Spotify, поэтому выбрать для них OnlyFy нельзя.\n\nУдалите приложение Spotify или откройте его настройки и отключите «Открывать поддерживаемые ссылки». Затем снова нажмите «Настроить ссылки»."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Официальное приложение Spotify установлено, и Android передаёт ему все ссылки Spotify, поэтому выбрать для них OnlyFy нельзя.\n\nУдалите приложение Spotify или откройте его настройки и отключите «Открывать поддерживаемые ссылки». Затем снова нажмите «Настроить ссылки».",
+  "Type to search": "Ввести запрос",
+  "Space": "Пробел",
+  "Search for %s": "Искать %s",
+  "Hide For you in Android Auto": "Скрыть «Для вас» в Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "«Для вас» — вторая страница маленького плеера в машине. Это проверка: если OnlyFy перестанет открываться в машине, снова выключите её. Изменение вступит в силу при следующем подключении к машине."
  }
 }

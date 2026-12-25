@@ -826,6 +826,10 @@ public final class MainActivity extends Activity {
         Switch closeAfterCar = settingsSwitch("Close app when Android Auto ends","onlyfy-close-after-car",app.closeAfterCar());
         closeAfterCar.setOnCheckedChangeListener((button, checked) -> app.saveCloseAfterCar(checked));
         addSettingsRow(content,closeAfterCar);
+        Switch hideForYou = settingsSwitch("Hide For you in Android Auto","onlyfy-hide-for-you",app.hideForYou());
+        hideForYou.setOnCheckedChangeListener((button, checked) -> app.saveHideForYou(checked));
+        addSettingsRow(content,hideForYou);
+        addSettingsRow(content,settingsText("For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car."));
         TextView sizeLabel = new TextView(this);
         sizeLabel.setTag("onlyfy-list-size-text");
         sizeLabel.setTextColor(Color.WHITE);

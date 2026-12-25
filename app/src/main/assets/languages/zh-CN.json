@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "所有设置已恢复为默认值",
   "Spotify isn’t responding. Trying again…": "Spotify 没有响应。正在重试…",
   "Links open in the Spotify app": "链接会在 Spotify 应用中打开",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "已安装官方 Spotify 应用，Android 会把所有 Spotify 链接交给它，因此无法选择用 OnlyFy 打开。\n\n请卸载 Spotify 应用，或打开它的设置并关闭“打开支持的链接”。然后再次点按“设置链接”。"
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "已安装官方 Spotify 应用，Android 会把所有 Spotify 链接交给它，因此无法选择用 OnlyFy 打开。\n\n请卸载 Spotify 应用，或打开它的设置并关闭“打开支持的链接”。然后再次点按“设置链接”。",
+  "Type to search": "输入以搜索",
+  "Space": "空格",
+  "Search for %s": "搜索 %s",
+  "Hide For you in Android Auto": "在 Android Auto 中隐藏“为你推荐”",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "“为你推荐”是车上小播放器的第二页。这是一项测试：如果 OnlyFy 在车上无法打开，请重新关闭此选项。更改会在下次连接汽车时生效。"
  }
 }

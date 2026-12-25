@@ -186,6 +186,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         android.app.AlertDialog[] auto = new android.app.AlertDialog[1];
         runOnMainSync(() -> auto[0] = activity.androidAutoSettings());
         waitForIdleSync();
+        android.widget.Switch forYou = auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-hide-for-you");
+        check(forYou != null && !forYou.isChecked() && !settingsApp.hideForYou(), "Hiding For you should default off");
         android.widget.Switch afterCar = auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-close-after-car");
         check(afterCar!=null && !afterCar.isChecked() && !settingsApp.closeAfterCar(),"Closing after Android Auto should default off");
         runOnMainSync(()->afterCar.setChecked(true));
@@ -1140,6 +1142,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             });
             checkCarLists(app);
             checkCarSearch();
+            checkCarKeys(app);
+            checkForYou(app);
             checkCarRetry(app);
             checkCoverSizes();
             runOnMainSync(() -> carBrowser.disconnect());
@@ -1319,6 +1323,54 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(answers.values().stream().allMatch("[While playing]"::equals), "Wrong search results: " + answers);
         }
         runOnMainSync(() -> browser.get().disconnect());
+    }
+
+    /** The letters are on the Search page only, and lead to the results. */
+    private void checkCarKeys(FyApp app) {
+        var search = subscribeCar(CarBrowseBridge.SECTION + "search");
+        await(() -> hasCarItem(search.get(), CarMediaService.KEYS, "Type to search", false), "No letters on the Search page");
+        check(carRows(search.get()).equals(">Type to search|>Car genre"), "Wrong Search page: " + carRows(search.get()));
+        String typed = "";
+        for (String key : new String[]{"A", "Space", "1"}) {
+            var page = subscribeCar(CarMediaService.KEYS + typed);
+            String before = typed;
+            await(() -> page.get() != null, "No letters after " + before);
+            check(page.get().stream().allMatch(item -> item.isBrowsable() && item.getDescription().getIconBitmap() != null), "A letter has no picture or starts music");
+            check(page.get().size() == (typed.isEmpty() ? 36 : typed.endsWith(" ") ? 37 : 38), "Wrong letters after " + typed + ": " + carRows(page.get()));
+            check(typed.isEmpty() || carRows(page.get()).startsWith(">Search for A|"), "The typed text is missing: " + carRows(page.get()));
+            typed += key.equals("Space") ? " " : key;
+            String next = CarMediaService.KEYS + typed;
+            check(hasCarItem(page.get(), next, key, false), "No key " + key);
+        }
+        var last = subscribeCar(CarMediaService.KEYS + typed);
+        await(() -> hasCarItem(last.get(), CarMediaService.FIND + "A 1", "Search for A 1", false), "No row for the results");
+        openCarList(CarMediaService.FIND + "A 1", ">Typed album");
+        check(app.carBrowse.knownItem(CarBrowseBridge.PREFIX + "/album/testalbum") != null, "A result of the letters cannot be opened");
+    }
+
+    /** "For you" is refused only when the user wants that; everything else always connects. */
+    private void checkForYou(FyApp app) {
+        for (boolean hide : new boolean[]{false, true}) for (boolean suggested : new boolean[]{false, true}) {
+            runOnMainSync(() -> app.saveHideForYou(hide));
+            var answer = new java.util.concurrent.atomic.AtomicReference<String>();
+            var browser = new java.util.concurrent.atomic.AtomicReference<android.support.v4.media.MediaBrowserCompat>();
+            Bundle hints = new Bundle();
+            hints.putBoolean(androidx.media.MediaBrowserServiceCompat.BrowserRoot.EXTRA_SUGGESTED, suggested);
+            runOnMainSync(() -> {
+                browser.set(new android.support.v4.media.MediaBrowserCompat(getTargetContext(),
+                    new android.content.ComponentName(getTargetContext(), CarMediaService.class),
+                    new android.support.v4.media.MediaBrowserCompat.ConnectionCallback() {
+                        @Override public void onConnected() { answer.set(browser.get().getRoot()); }
+                        @Override public void onConnectionFailed() { answer.set("refused"); }
+                    }, hints));
+                browser.get().connect();
+            });
+            await(() -> answer.get() != null, "No answer to a car");
+            check(answer.get().equals(hide && suggested ? "refused" : CarMediaService.ROOT), "Wrong answer to a car: " + answer.get());
+            runOnMainSync(() -> browser.get().disconnect());
+        }
+        runOnMainSync(() -> app.saveHideForYou(false));
+        check(app.carRequests().contains("SUGGESTED=true"), "The request is not in the report: " + app.carRequests());
     }
 
     /** No row while a page loads, and a failed page is read again without another page. */

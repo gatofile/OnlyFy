@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Nasa default na ulit ang lahat ng setting",
   "Spotify isn’t responding. Trying again…": "Hindi sumasagot ang Spotify. Sinusubukan ulit…",
   "Links open in the Spotify app": "Sa Spotify app nagbubukas ang mga link",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Naka-install ang opisyal na Spotify app at ibinibigay rito ng Android ang lahat ng link ng Spotify, kaya hindi mo mapipili ang OnlyFy para sa mga ito.\n\nI-uninstall ang Spotify app, o buksan ang mga setting nito at i-off ang Buksan ang mga sinusuportahang link. Pagkatapos, i-tap ulit ang I-set up ang mga link."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Naka-install ang opisyal na Spotify app at ibinibigay rito ng Android ang lahat ng link ng Spotify, kaya hindi mo mapipili ang OnlyFy para sa mga ito.\n\nI-uninstall ang Spotify app, o buksan ang mga setting nito at i-off ang Buksan ang mga sinusuportahang link. Pagkatapos, i-tap ulit ang I-set up ang mga link.",
+  "Type to search": "Mag-type para maghanap",
+  "Space": "Puwang",
+  "Search for %s": "Hanapin ang %s",
+  "Hide For you in Android Auto": "Itago ang Para sa iyo sa Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Ang Para sa iyo ay ang ikalawang pahina ng maliit na player sa kotse. Pagsubok ito: kung hindi na bumubukas ang OnlyFy sa kotse, i-off ito ulit. Magkakabisa ang pagbabago sa susunod na pagkonekta mo sa kotse."
  }
 }

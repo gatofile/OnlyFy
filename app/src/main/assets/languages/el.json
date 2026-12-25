@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Όλες οι ρυθμίσεις επανήλθαν στις προεπιλογές",
   "Spotify isn’t responding. Trying again…": "Το Spotify δεν αποκρίνεται. Νέα προσπάθεια…",
   "Links open in the Spotify app": "Οι σύνδεσμοι ανοίγουν στην εφαρμογή Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Η επίσημη εφαρμογή Spotify είναι εγκατεστημένη και το Android τής δίνει όλους τους συνδέσμους Spotify, οπότε δεν μπορείς να επιλέξεις το OnlyFy για αυτούς.\n\nΚατάργησε την εγκατάσταση της εφαρμογής Spotify ή άνοιξε τις ρυθμίσεις της και απενεργοποίησε το Άνοιγμα υποστηριζόμενων συνδέσμων. Μετά πάτησε ξανά Ρύθμιση συνδέσμων."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Η επίσημη εφαρμογή Spotify είναι εγκατεστημένη και το Android τής δίνει όλους τους συνδέσμους Spotify, οπότε δεν μπορείς να επιλέξεις το OnlyFy για αυτούς.\n\nΚατάργησε την εγκατάσταση της εφαρμογής Spotify ή άνοιξε τις ρυθμίσεις της και απενεργοποίησε το Άνοιγμα υποστηριζόμενων συνδέσμων. Μετά πάτησε ξανά Ρύθμιση συνδέσμων.",
+  "Type to search": "Πληκτρολόγησε για αναζήτηση",
+  "Space": "Κενό",
+  "Search for %s": "Αναζήτηση για %s",
+  "Hide For you in Android Auto": "Απόκρυψη του «Για εσένα» στο Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Το «Για εσένα» είναι η δεύτερη σελίδα του μικρού προγράμματος αναπαραγωγής στο αυτοκίνητο. Είναι δοκιμή: αν το OnlyFy δεν ανοίγει πια στο αυτοκίνητο, απενεργοποίησέ το ξανά. Η αλλαγή ισχύει από την επόμενη σύνδεση με το αυτοκίνητο."
  }
 }

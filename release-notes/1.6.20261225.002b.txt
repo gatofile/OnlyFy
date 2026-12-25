@@ -1,0 +1,4 @@
+Android Auto
+• Search with letters: the Search page has a new Type to search row. Tap letter by letter, Back takes the last one away, and the row at the top shows the results. No other page has it
+• New switch in Settings, Android Auto: Hide For you. It is a test and off by default. If OnlyFy no longer opens in the car, turn it off again
+• Report a problem now also says what the car asked OnlyFy for

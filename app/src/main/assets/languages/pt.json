@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Todas as definições voltaram às predefinições",
   "Spotify isn’t responding. Trying again…": "O Spotify não está a responder. A tentar de novo…",
   "Links open in the Spotify app": "Os links abrem na app do Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "A app oficial do Spotify está instalada e o Android entrega-lhe todos os links do Spotify, por isso não podes escolher a OnlyFy para os abrir.\n\nDesinstala a app do Spotify, ou abre as definições dela e desliga Abrir links suportados. Depois toca outra vez em Configurar links."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "A app oficial do Spotify está instalada e o Android entrega-lhe todos os links do Spotify, por isso não podes escolher a OnlyFy para os abrir.\n\nDesinstala a app do Spotify, ou abre as definições dela e desliga Abrir links suportados. Depois toca outra vez em Configurar links.",
+  "Type to search": "Escrever para pesquisar",
+  "Space": "Espaço",
+  "Search for %s": "Pesquisar %s",
+  "Hide For you in Android Auto": "Esconder Para ti no Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Para ti é a segunda página do leitor pequeno no carro. Isto é um teste: se o OnlyFy deixar de abrir no carro, volta a desligar. A alteração conta a partir da próxima ligação ao carro."
  }
 }

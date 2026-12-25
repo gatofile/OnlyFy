@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Minden beállítás visszaállt az alapértelmezettre",
   "Spotify isn’t responding. Trying again…": "A Spotify nem válaszol. Újrapróbálás…",
   "Links open in the Spotify app": "A linkek a Spotify appban nyílnak meg",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "A hivatalos Spotify app telepítve van, és az Android minden Spotify-linket neki ad, ezért nem választhatod hozzájuk az OnlyFy appot.\n\nTávolítsd el a Spotify appot, vagy nyisd meg a beállításait, és kapcsold ki a Támogatott linkek megnyitása lehetőséget. Ezután koppints újra a Linkek beállítása gombra."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "A hivatalos Spotify app telepítve van, és az Android minden Spotify-linket neki ad, ezért nem választhatod hozzájuk az OnlyFy appot.\n\nTávolítsd el a Spotify appot, vagy nyisd meg a beállításait, és kapcsold ki a Támogatott linkek megnyitása lehetőséget. Ezután koppints újra a Linkek beállítása gombra.",
+  "Type to search": "Keresés beírással",
+  "Space": "Szóköz",
+  "Search for %s": "%s keresése",
+  "Hide For you in Android Auto": "A Neked oldal elrejtése az Android Autóban",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "A Neked a kis lejátszó második oldala az autóban. Ez egy próba: ha az OnlyFy már nem nyílik meg az autóban, kapcsold ki újra. A változás az autóhoz való következő csatlakozáskor lép életbe."
  }
 }

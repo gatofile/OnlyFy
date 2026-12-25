@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "모든 설정이 기본값으로 돌아갔습니다",
   "Spotify isn’t responding. Trying again…": "Spotify가 응답하지 않습니다. 다시 시도하는 중…",
   "Links open in the Spotify app": "링크가 Spotify 앱에서 열립니다",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "공식 Spotify 앱이 설치되어 있고 Android가 모든 Spotify 링크를 그 앱에 넘기기 때문에 OnlyFy를 선택할 수 없습니다.\n\nSpotify 앱을 제거하거나 그 앱의 설정을 열어 지원되는 링크 열기를 끄세요. 그런 다음 링크 설정을 다시 누르세요."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "공식 Spotify 앱이 설치되어 있고 Android가 모든 Spotify 링크를 그 앱에 넘기기 때문에 OnlyFy를 선택할 수 없습니다.\n\nSpotify 앱을 제거하거나 그 앱의 설정을 열어 지원되는 링크 열기를 끄세요. 그런 다음 링크 설정을 다시 누르세요.",
+  "Type to search": "입력하여 검색",
+  "Space": "띄어쓰기",
+  "Search for %s": "%s 검색",
+  "Hide For you in Android Auto": "Android Auto에서 추천 페이지 숨기기",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "추천은 차량의 작은 플레이어에 있는 두 번째 페이지입니다. 시험 기능이므로 차량에서 OnlyFy가 더 이상 열리지 않으면 다시 끄세요. 변경 사항은 다음에 차량에 연결할 때 적용됩니다."
  }
 }

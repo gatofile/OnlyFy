@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Semua setelan sudah kembali ke default",
   "Spotify isn’t responding. Trying again…": "Spotify tidak merespons. Mencoba lagi…",
   "Links open in the Spotify app": "Link terbuka di aplikasi Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplikasi resmi Spotify terinstal dan Android memberikan semua link Spotify kepadanya, jadi kamu tidak bisa memilih OnlyFy untuk link itu.\n\nCopot aplikasi Spotify, atau buka setelannya dan nonaktifkan Buka link yang didukung. Lalu ketuk Siapkan link lagi."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplikasi resmi Spotify terinstal dan Android memberikan semua link Spotify kepadanya, jadi kamu tidak bisa memilih OnlyFy untuk link itu.\n\nCopot aplikasi Spotify, atau buka setelannya dan nonaktifkan Buka link yang didukung. Lalu ketuk Siapkan link lagi.",
+  "Type to search": "Ketik untuk mencari",
+  "Space": "Spasi",
+  "Search for %s": "Cari %s",
+  "Hide For you in Android Auto": "Sembunyikan Untuk Anda di Android Auto",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Untuk Anda adalah halaman kedua pemutar kecil di mobil. Ini percobaan: jika OnlyFy tidak lagi terbuka di mobil, matikan lagi. Perubahan berlaku saat Anda terhubung ke mobil berikutnya."
  }
 }

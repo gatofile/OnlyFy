@@ -248,6 +248,11 @@
   "All settings are back to their defaults": "Tüm ayarlar varsayılana döndü",
   "Spotify isn’t responding. Trying again…": "Spotify yanıt vermiyor. Yeniden deneniyor…",
   "Links open in the Spotify app": "Bağlantılar Spotify uygulamasında açılıyor",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Resmî Spotify uygulaması yüklü ve Android tüm Spotify bağlantılarını ona veriyor, bu yüzden bunlar için OnlyFy'ı seçemezsin.\n\nSpotify uygulamasını kaldır ya da ayarlarını açıp Desteklenen bağlantıları aç'ı kapat. Sonra Bağlantıları ayarla'ya yeniden dokun."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Resmî Spotify uygulaması yüklü ve Android tüm Spotify bağlantılarını ona veriyor, bu yüzden bunlar için OnlyFy'ı seçemezsin.\n\nSpotify uygulamasını kaldır ya da ayarlarını açıp Desteklenen bağlantıları aç'ı kapat. Sonra Bağlantıları ayarla'ya yeniden dokun.",
+  "Type to search": "Aramak için yaz",
+  "Space": "Boşluk",
+  "Search for %s": "%s ara",
+  "Hide For you in Android Auto": "Android Auto’da Sizin için sayfasını gizle",
+  "For you is the second page of the small player in the car. This is a test: if OnlyFy no longer opens in the car, turn it off again. A change counts the next time you connect to the car.": "Sizin için, arabadaki küçük oynatıcının ikinci sayfasıdır. Bu bir denemedir: OnlyFy artık arabada açılmıyorsa bunu yeniden kapat. Değişiklik, arabaya bir sonraki bağlanışında geçerli olur."
  }
 }

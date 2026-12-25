@@ -52,6 +52,23 @@ public final class FyApp extends Application {
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
     boolean closeAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("close_after_car",false);}
     void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("close_after_car",close).apply();}
+    /** Refuses Android Auto's request for "For you" in the small player. */
+    boolean hideForYou(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("hide_for_you",false);}
+    void saveHideForYou(boolean hide){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("hide_for_you",hide).apply();}
+    /** The last few different ways a car asked for OnlyFy, for a problem report. */
+    void noteCarRequest(String client,android.os.Bundle hints){
+        StringBuilder asked=new StringBuilder(client.substring(client.lastIndexOf('.')+1));
+        if(hints!=null)for(String key:new java.util.TreeSet<>(hints.keySet())){
+            Object value=hints.get(key);
+            if(value instanceof Boolean||value instanceof Integer)asked.append(' ').append(key.substring(key.lastIndexOf('.')+1)).append('=').append(value);
+        }
+        java.util.List<String> all=new java.util.ArrayList<>(java.util.List.of(carRequests().split("\n")));
+        all.removeIf(line->line.isEmpty()||line.contentEquals(asked));
+        all.add(asked.toString());
+        while(all.size()>5)all.remove(0);
+        getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putString("car_requests",String.join("\n",all)).apply();
+    }
+    String carRequests(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getString("car_requests","");}
     /** Songs per page in Android Auto lists, or CatalogPagination.WHOLE_LIST. */
     int carListSize(){return CatalogPagination.pageSize(getSharedPreferences("onlyfy",MODE_PRIVATE).getInt("car_list_size",CatalogPagination.DEFAULT_PAGE));}
     void saveCarListSize(int songs){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putInt("car_list_size",CatalogPagination.pageSize(songs)).apply();}

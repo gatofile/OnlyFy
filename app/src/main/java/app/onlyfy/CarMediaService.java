@@ -36,6 +36,10 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private static final int MAX_TRIES=3;
     private static final String QUEUE=CarBrowseBridge.SECTION+"queue";
     static final String SHUFFLE="onlyfy:shuffle:";
+    private static final String SEARCH=CarBrowseBridge.SECTION+"search";
+    /** A page of letters with the text typed so far, and the results for a text. */
+    static final String KEYS="onlyfy:keys:", FIND="onlyfy:find:";
+    private static final int MAX_TYPED=40;
     // Android Auto's letters only know the open page, so a page holds nearly every list whole.
     private static final int MAX_ROWS=10_000, BUTTON_ROWS=3, MAX_LISTS=6, READ_AT_ONCE=100;
     private final java.util.Map<String,SongList> songLists=new java.util.LinkedHashMap<>();
@@ -89,6 +93,10 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     @Override public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
         if(!trustedCaller(this,clientPackageName,clientUid))return null;
+        app.noteCarRequest(clientPackageName,rootHints);
+        // "For you" of the small player. Newer versions of Android Auto can ask this way for all of
+        // OnlyFy too, so it is only refused when the user wants that.
+        if(app.hideForYou()&&rootHints!=null&&rootHints.getBoolean(BrowserRoot.EXTRA_SUGGESTED))return null;
         // Prewarm on Android Auto connection, even if the phone UI is closed.
         // Do not start playback or acquire audio focus; only load the browser.
         if("com.google.android.projection.gearhead".equals(clientPackageName))handler.post(()->{if(instance==this&&!app.closing)try{app.ensureCarDisplay();}catch(RuntimeException error){android.util.Log.w("OnlyFyCar","Browser prewarm",error);}});
@@ -134,8 +142,13 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             result.sendResult(compat(items)); return;
         }
         String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
+        if(actual.startsWith(KEYS)){
+            openPage=actual;
+            result.sendResult(compat(keys(actual.substring(KEYS.length())))); return;
+        }
         String target = browseTarget(actual);
-        if (!CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
+        if (actual.startsWith(FIND)?target.trim().isEmpty()||target.length()>MAX_TYPED:
+            !CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
             result.sendResult(null); return;
         }
         if(CarBrowseBridge.isSongList(target))openList=actual;
@@ -186,6 +199,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     }
 
     static String browseTarget(String parent) {
+        // Always in capitals, so a text is never the name of a page.
+        if(parent.startsWith(FIND))return parent.substring(FIND.length()).toUpperCase(java.util.Locale.ROOT);
         if(parent.startsWith(CarBrowseBridge.SECTION)){
             String section=parent.substring(CarBrowseBridge.SECTION.length());
             if(section.matches("(library|playlists|artists):[0-9]{1,8}:[0-9]{1,5}"))return section.substring(0,section.indexOf(':'));
@@ -254,6 +269,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
                 String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
                 entries.add(CarBrowseBridge.item(id,Texts.t("More library items"),"",false));
             }
+            if(SEARCH.equals(parent)&&ok)
+                entries.add(0,nav(KEYS,Texts.t("Type to search"),"",icon(R.drawable.ic_car_search),false));
             if(QUEUE.equals(parent)&&ok){
                 // Spotify can still show the old queue just after a song changed: one more look then.
                 boolean same=queueRefresh&&!queueChecked&&ids(queueRows).equals(ids(entries));
@@ -264,7 +281,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             }
             deliver(parent,target,ok,entries);
         };
-        if(cursor==null)app.carBrowse.request("browse",target,receive);
+        if(parent.startsWith(FIND))app.carBrowse.request("searchBrowse",target,receive);
+        else if(cursor==null)app.carBrowse.request("browse",target,receive);
         else app.carBrowse.requestLibraryPage(target,cursor,receive);
     }
 
@@ -409,6 +427,35 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         rows.addAll(songs.subList(0,Math.min(songs.size(),size)));
         // Without a heading: next to such a list Android Auto shows its own letters.
         return rows;
+    }
+
+    /**
+     * Android Auto's own keyboard comes with a search icon on every page. These letters are only on the
+     * Search page: each one opens the same page with one letter more, and Back takes it away again.
+     */
+    private List<MediaBrowser.MediaItem> keys(String typed) {
+        List<MediaBrowser.MediaItem> rows=new java.util.ArrayList<>();
+        if(!typed.trim().isEmpty())
+            rows.add(nav(FIND+typed.trim(),Texts.t("Search for %s",typed.trim()),"",icon(R.drawable.ic_car_search),false));
+        if(typed.length()>=MAX_TYPED)return rows;
+        for(String key:CarKeys.of(Texts.code()))rows.add(key(typed+key,key,key));
+        if(!typed.isEmpty()&&!typed.endsWith(" "))rows.add(key(typed+" ","\u2423",Texts.t("Space")));
+        for(char digit='0';digit<='9';digit++)rows.add(key(typed+digit,String.valueOf(digit),String.valueOf(digit)));
+        return rows;
+    }
+
+    private static MediaBrowser.MediaItem key(String typed,String sign,String title) {
+        android.graphics.Bitmap picture=android.graphics.Bitmap.createBitmap(96,96,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(android.graphics.Color.WHITE);
+        paint.setTextSize(64);
+        paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+        new android.graphics.Canvas(picture).drawText(sign,48,48-(paint.ascent()+paint.descent())/2,paint);
+        Bundle extras=new Bundle();
+        extras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM,
+            MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM);
+        return new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(KEYS+typed).setTitle(title)
+            .setIconBitmap(picture).setExtras(extras).build(),MediaBrowser.MediaItem.FLAG_BROWSABLE);
     }
 
     private static MediaBrowser.MediaItem nav(String id,String title,String subtitle,android.graphics.Bitmap icon,boolean playable) {
