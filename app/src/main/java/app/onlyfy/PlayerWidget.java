@@ -55,7 +55,7 @@ public class PlayerWidget extends AppWidgetProvider {
                 if (manager.getAppWidgetIds(widget).length > 0) manager.updateAppWidget(widget, views(app, kind.layout()));
             }
         } catch (RuntimeException error) {
-            android.util.Log.w("OnlyFy", "Cannot update the home screen widget", error);
+            EventLog.w("OnlyFy", "Cannot update the home screen widget", error);
         }
     }
 

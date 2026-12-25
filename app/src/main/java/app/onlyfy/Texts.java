@@ -127,7 +127,7 @@ final class Texts {
                 }
             }
         } catch (IOException | JSONException error) {
-            android.util.Log.w("OnlyFy", "Cannot read the translations", error);
+            EventLog.w("OnlyFy", "Cannot read the translations", error);
             return false;
         }
         code = wanted;

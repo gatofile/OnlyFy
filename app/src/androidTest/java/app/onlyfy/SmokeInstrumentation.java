@@ -551,7 +551,19 @@ public final class SmokeInstrumentation extends Instrumentation {
         check("E/OnlyFy: at [link] and [link] by [e-mail]".equals(
             ProblemReport.clean("E/OnlyFy: at https://open.spotify.com/track/1?si=2 and spotify:track:3 by some.one@example.com")),
             "Reports should not contain links or addresses");
-        android.util.Log.e("OnlyFy", "Report test https://example.com/private");
+        android.util.Log.e("AndroidRuntime", "Report test https://example.com/private");
+        for (int i = 0; i < 3; i++) EventLog.w("OnlyFy", "Log test https://example.com/private");
+        try { EventLog.crash(Thread.currentThread(), new IllegalStateException("Crash test", new RuntimeException("Its cause"))); }
+        catch (Exception error) { throw new AssertionError(error); }
+        String log = EventLog.recent(300);
+        check(log.contains(" App: started, ") && log.contains("App: WARNING Log test [link]\n    (the same 2 more times)\n") &&
+            log.contains("java.lang.IllegalStateException: Crash test\n    at app.onlyfy.SmokeInstrumentation.checkProblemReport") &&
+            log.contains("    caused by java.lang.RuntimeException: Its cause") && !log.contains("example.com"), "The log misses something: " + log);
+        for (int i = 0; i < 4000; i++) EventLog.add("App", "filling the log to its limit " + i);
+        check(EventLog.recent(300).split("\n").length == 300 && EventLog.recent(20).contains("limit 3999"), "The log lost its newest lines");
+        long size = 0;
+        for (java.io.File file : new java.io.File(getTargetContext().getFilesDir(), "log").listFiles()) size += file.length();
+        check(size < 220 * 1024, "The log grows without a limit: " + size);
         String[] errors = new String[1];
         await(() -> (errors[0] = ProblemReport.recentErrors()).contains("Report test [link]"), "Recent errors were not read");
         android.app.AlertDialog[] dialog = new android.app.AlertDialog[1];
@@ -559,7 +571,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         TextView details = dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-report-details");
         String text = details.getText().toString();
-        check(text.contains("OnlyFy " + version) && text.contains(android.os.Build.MODEL) && text.contains("Report test [link]"),
+        check(text.contains("OnlyFy " + version) && text.contains(android.os.Build.MODEL) && text.contains("Report test [link]") && text.contains("Log, newest last:") && text.contains("limit 3999"),
             "The report should show everything it contains: " + text);
         String url = ProblemReport.issueUrl("It & breaks?\nBadly", version, text + "\nlast line".repeat(2000));
         check(url.length() <= 7000 && url.startsWith("https://github.com/gatofile/OnlyFy/issues/new?title=It%20%26%20breaks%3F&body=It%20%26%20breaks%3F%0ABadly") &&

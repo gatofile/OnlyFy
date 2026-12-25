@@ -2,7 +2,6 @@ package app.onlyfy;
 
 import android.app.Application;
 import android.content.Intent;
-import android.util.Log;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -53,25 +52,9 @@ public final class FyApp extends Application {
     boolean closeAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("close_after_car",false);}
     void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("close_after_car",close).apply();}
     static final String GOOGLE_APP="com.google.android.googlequicksearchbox";
-    private static final int CAR_NOTES=25;
-    /** What a car or the Google app just did with OnlyFy, for a problem report. No titles, names or texts. */
-    synchronized void noteCar(String client,String what){
-        android.content.SharedPreferences saved=getSharedPreferences("car-notes",MODE_PRIVATE);
-        long installed=0;
-        try{installed=getPackageManager().getPackageInfo(getPackageName(),0).lastUpdateTime;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
-        // Only what happened with this version counts.
-        String kept=saved.getLong("installed",0)==installed?saved.getString("notes",""):"";
-        String text=(client==null?"unknown":client.substring(client.lastIndexOf('.')+1))+" "+what;
-        java.util.List<String> all=new java.util.ArrayList<>(java.util.List.of(kept.split("\n")));
-        all.removeIf(String::isEmpty);
-        int times=1;
-        if(!all.isEmpty()){
-            java.util.regex.Matcher last=java.util.regex.Pattern.compile("\\S+ \\S+ (.*?)(?: x(\\d+))?").matcher(all.get(all.size()-1));
-            if(last.matches()&&last.group(1).equals(text)){times=last.group(2)==null?2:Integer.parseInt(last.group(2))+1;all.remove(all.size()-1);}
-        }
-        all.add(new java.text.SimpleDateFormat("MM-dd HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date())+" "+text+(times>1?" x"+times:""));
-        while(all.size()>CAR_NOTES)all.remove(0);
-        saved.edit().putLong("installed",installed).putString("notes",String.join("\n",all)).apply();
+    /** What a car or the Google app just did with OnlyFy. No titles, names or texts. */
+    void noteCar(String client,String what){
+        EventLog.add("Car",(client==null?"unknown":client.substring(client.lastIndexOf('.')+1))+" "+what);
     }
     void noteCarRequest(String client,android.os.Bundle hints){
         StringBuilder asked=new StringBuilder("connected");
@@ -81,7 +64,6 @@ public final class FyApp extends Application {
         }
         noteCar(client,asked.toString());
     }
-    String carNotes(){return getSharedPreferences("car-notes",MODE_PRIVATE).getString("notes","");}
     /** Songs per page in Android Auto lists, or CatalogPagination.WHOLE_LIST. */
     int carListSize(){return CatalogPagination.pageSize(getSharedPreferences("onlyfy",MODE_PRIVATE).getInt("car_list_size",CatalogPagination.DEFAULT_PAGE));}
     void saveCarListSize(int songs){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putInt("car_list_size",CatalogPagination.pageSize(songs)).apply();}
@@ -112,11 +94,11 @@ public final class FyApp extends Application {
         (on ? extensionController.enable(blocker, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)
             : extensionController.disable(blocker, org.mozilla.geckoview.WebExtensionController.EnableSource.APP)).accept(changed -> ui.post(() -> {
                 if (closing) return;
-                Log.i("OnlyFy", "Ad blocker " + (on ? "on" : "off"));
+                EventLog.i("OnlyFy", "Ad blocker " + (on ? "on" : "off"));
                 extensions.replace("ublock", changed);
                 if (adBlocker() == on) done.accept(changed); else followAdBlocker(changed, done);
             }), exception -> ui.post(() -> {
-                Log.e("OnlyFy", "Could not turn the ad blocker " + (on ? "on" : "off"), exception);
+                EventLog.e("OnlyFy", "Could not turn the ad blocker " + (on ? "on" : "off"), exception);
                 if (!closing) done.accept(blocker);
             }));
     }
@@ -139,11 +121,37 @@ public final class FyApp extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
+        boolean main = getPackageName().equals(getProcessNameOrNull());
+        if (main) { EventLog.start(this); logNetwork(); }
         Texts.load(this);
         Theme.load(this);
         equalizer = new Equalizer(this);
         // A widget left over from a process that ended must not look like it still plays.
-        if (getPackageName().equals(getProcessNameOrNull())) PlayerWidget.refresh(this);
+        if (main) PlayerWidget.refresh(this);
+    }
+
+    private String network = "";
+    private void logNetwork() {
+        try {
+            getSystemService(android.net.ConnectivityManager.class).registerDefaultNetworkCallback(new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onCapabilitiesChanged(android.net.Network which, android.net.NetworkCapabilities can) {
+                    now((can.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ? "Wi-Fi" :
+                        can.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ? "mobile data" : "other network") +
+                        (can.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) ? " with VPN" : "") +
+                        (can.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? "" : ", no internet yet"));
+                }
+                @Override public void onLost(android.net.Network which) { now("no connection"); }
+                private void now(String state) {
+                    if (state.equals(network)) return;
+                    network = state;
+                    EventLog.add("Network", state);
+                }
+            });
+        } catch (RuntimeException error) { EventLog.w("OnlyFy", "Cannot follow the connection", error); }
+    }
+    String network() { return network.isEmpty() ? "unknown" : network; }
+    private static String minutes(double seconds) {
+        return Double.isFinite(seconds) && seconds >= 0 ? String.format(java.util.Locale.ROOT, "%d:%02d", (int)seconds / 60, (int)seconds % 60) : "?";
     }
 
     /** Everything that is on screen now; the rest asks for its text when it shows. */
@@ -183,6 +191,7 @@ public final class FyApp extends Application {
             @Override public void onActivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) { media = m; PlaybackService.refresh(); }
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
+                EventLog.add("Music", "Spotify's player closed");
                 playing = false; media = null; mediaFeatures = 0; artworkGeneration++;
                 ui.removeCallbacks(transitionEnd); ui.postDelayed(transitionEnd, 15_000L);
                 PlaybackService.refresh(); PlaybackService.ended();
@@ -193,6 +202,7 @@ public final class FyApp extends Application {
                 ui.removeCallbacks(transitionEnd);
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 startFailed = false;
+                EventLog.add("Music", "playing" + (phoneVisible() ? "" : ", OnlyFy not on screen"));
                 if (backgroundRequested) { ui.removeCallbacks(backgroundDone); ui.postDelayed(backgroundDone, 10_000L); }
                 PlaybackService.playing(FyApp.this);
                 sleepTimer.playbackChanged();
@@ -205,6 +215,7 @@ public final class FyApp extends Application {
                 if (media != m) return;
                 position = currentPosition(); positionUpdatedAt = SystemClock.elapsedRealtime();
                 playing = false; if (playback != null) playback.pause();
+                EventLog.add("Music", "paused at " + minutes(position) + " of " + minutes(duration));
                 PlaybackService.refresh();
                 sleepTimer.playbackChanged();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
@@ -213,6 +224,7 @@ public final class FyApp extends Application {
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
                 playing = false;
+                EventLog.add("Music", "stopped at " + minutes(currentPosition()) + " of " + minutes(duration));
                 ui.removeCallbacks(transitionEnd); ui.postDelayed(transitionEnd, 15_000L);
                 PlaybackService.ended();
                 PlaybackService.refresh();
@@ -223,7 +235,7 @@ public final class FyApp extends Application {
                 String nextTitle = data.title == null ? "Spotify" : data.title;
                 String nextArtist = data.artist == null ? "" : data.artist, nextAlbum = data.album == null ? "" : data.album;
                 // Two songs in a row can have the same name.
-                if (!title.equals(nextTitle) || !artist.equals(nextArtist) || !album.equals(nextAlbum)) artwork = null;
+                if (!title.equals(nextTitle) || !artist.equals(nextArtist) || !album.equals(nextAlbum)) { artwork = null; if (data.title != null && !data.title.isEmpty()) EventLog.add("Music", "another song"); }
                 title = nextTitle;
                 artist = nextArtist;
                 album = nextAlbum;
@@ -304,9 +316,9 @@ public final class FyApp extends Application {
                 carDisplay = new CarBrowserDisplay(this,session);
                 phoneUi.updateSurface();
                 restorePhoneLayout=true;
-                Log.i("OnlyFyCar","Private browser display attached");
+                EventLog.i("OnlyFyCar", "Private browser display attached");
             } catch (RuntimeException error) {
-                Log.e("OnlyFyCar","Cannot attach car display",error);
+                EventLog.e("OnlyFyCar", "Cannot attach car display",error);
             }
         }
         activateCarBrowser();
@@ -319,10 +331,10 @@ public final class FyApp extends Application {
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession session,String url) {
                 pageStarted();
-                Log.i("OnlyFyCar","Car page start host="+android.net.Uri.parse(url).getHost());
+                EventLog.i("OnlyFyCar", "Car page start host="+android.net.Uri.parse(url).getHost());
             }
             @Override public void onPageStop(GeckoSession session,boolean success) {
-                Log.i("OnlyFyCar","Car page loaded="+success);
+                EventLog.i("OnlyFyCar", "Car page loaded="+success);
                 pagePainted=success;
                 session.setActive(true);
             }
@@ -332,8 +344,8 @@ public final class FyApp extends Application {
     /** Android may end the page's process and keep this one. Unnoticed, a widget would press Play on a page that is gone. */
     void watchPageWithoutPhone() {
         session.setContentDelegate(new GeckoSession.ContentDelegate() {
-            @Override public void onCrash(GeckoSession session) { recoverHeadlessBrowser(); }
-            @Override public void onKill(GeckoSession session) { recoverHeadlessBrowser(); }
+            @Override public void onCrash(GeckoSession session) { EventLog.e("OnlyFy", "The web page crashed in the background"); recoverHeadlessBrowser(); }
+            @Override public void onKill(GeckoSession session) { EventLog.w("OnlyFy", "Android ended the web page in the background"); recoverHeadlessBrowser(); }
         });
     }
 
@@ -360,7 +372,7 @@ public final class FyApp extends Application {
         if (dialog && failedLoads >= FAILED_PAGE_WAITS.length) return;
         pageFailed = true;
         phonePageReady = false;
-        Log.w("OnlyFy", "Spotify answered with an error, attempt " + (failedLoads + 1));
+        EventLog.w("OnlyFy", "Spotify answered with an error, attempt " + (failedLoads + 1));
         long wait = FAILED_PAGE_WAITS[Math.min(failedLoads++, FAILED_PAGE_WAITS.length - 1)];
         ui.removeCallbacks(failedPageRetry);
         ui.postDelayed(failedPageRetry, wait);
@@ -431,11 +443,12 @@ public final class FyApp extends Application {
         try {
             carConnection = new androidx.car.app.connection.CarConnection(this).getType();
             carConnection.observeForever(type -> {
+                EventLog.add("Car", "connection " + (type == null || type == 0 ? "none" : type == 1 ? "car with Android built in" : type == 2 ? "Android Auto" : "type " + type));
                 carConnection(type != null &&
                     type != androidx.car.app.connection.CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
             });
         } catch (RuntimeException error) {
-            Log.w("OnlyFyCar", "Car connection state unavailable", error);
+            EventLog.w("OnlyFyCar", "Car connection state unavailable", error);
         }
     }
 
@@ -464,7 +477,7 @@ public final class FyApp extends Application {
             if (carEndLock != null && carEndLock.isHeld()) carEndLock.release();
             return;
         }
-        Log.i("OnlyFyCar", "Closing after Android Auto");
+        EventLog.i("OnlyFyCar", "Closing after Android Auto");
         cancelFocusResume();
         if (media != null) media.pause();
         playing = false;
@@ -479,7 +492,7 @@ public final class FyApp extends Application {
     void releaseCarDisplay() {
         CarBrowserDisplay old=carDisplay; carDisplay=null;
         if (old!=null) {
-            Log.i("OnlyFyCar","Releasing private browser display");
+            EventLog.i("OnlyFyCar", "Releasing private browser display");
             old.close();
         }
     }
@@ -501,6 +514,7 @@ public final class FyApp extends Application {
         ui.postDelayed(()->{
             if(closing || !loading || extensionAttempt!=attempt)return;
             loading=false;extensionAttempt++;
+            EventLog.w("OnlyFy", "The extensions did not start in time");
             if(!startupRetried){startupRetried=true;installExtensions();return;}
             error="Startup is taking longer than expected.";
             MainActivity a=activity.get();if(a!=null)a.showStartupState();
@@ -523,7 +537,7 @@ public final class FyApp extends Application {
             for (int count; (count = input.read(chunk)) != -1;) buffer.write(chunk, 0, count);
             return new org.json.JSONObject(buffer.toString("UTF-8")).getString("version");
         } catch (Exception exception) {
-            Log.e("OnlyFy", "Cannot read bundled extension manifest: " + folder, exception);
+            EventLog.e("OnlyFy", "Cannot read bundled extension manifest: " + folder, exception);
             // Do not reuse any installed version if the packaged version cannot be read.
             return null;
         }
@@ -551,7 +565,7 @@ public final class FyApp extends Application {
 
     private void registered(String folder, WebExtension extension) {
         extensions.put(folder, extension);
-        Log.i("OnlyFy", "Started extension: " + folder +
+        EventLog.i("OnlyFy", "Started extension: " + folder +
                 (extension.metaData == null ? "" : " " + extension.metaData.version));
         if ("appearance".equals(folder)) {
             // Before the first sound.
@@ -589,7 +603,7 @@ public final class FyApp extends Application {
         if (carFixtureOrigin!=null && isCarFixture(android.net.Uri.parse(carFixtureOrigin)) &&
             target.startsWith("https://open.spotify.com/"))
             target=carFixtureOrigin+target.substring("https://open.spotify.com".length());
-        if(carRequested) Log.i("OnlyFyCar","Navigation requested host="+android.net.Uri.parse(target).getHost());
+        if(carRequested) EventLog.i("OnlyFyCar", "Navigation requested host="+android.net.Uri.parse(target).getHost());
         session.loadUri(target);
         lastSpotifyNavigation = target;
     }
@@ -599,7 +613,7 @@ public final class FyApp extends Application {
         runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + folder + "/", id).accept(extension -> ui.post(() -> {
             if(extensionAttempt!=attempt || closing)return;
             if(expectedVersion != null && (extension.metaData == null || !expectedVersion.equals(extension.metaData.version))) {
-                Log.e("OnlyFy", "Bundled extension version mismatch: " + folder + " expected=" + expectedVersion +
+                EventLog.e("OnlyFy", "Bundled extension version mismatch: " + folder + " expected=" + expectedVersion +
                     " actual=" + (extension.metaData == null ? "unknown" : extension.metaData.version));
                 error = Texts.t("Could not update %s.", folder);
                 completeInstall();
@@ -608,7 +622,7 @@ public final class FyApp extends Application {
             register(folder, extension);
         }), exception -> ui.post(() -> {
             if(extensionAttempt!=attempt)return;
-            Log.e("OnlyFy", "Extension installation failed: " + folder, exception);
+            EventLog.e("OnlyFy", "Extension installation failed: " + folder, exception);
             error = Texts.t("Could not start %s.", folder);
             completeInstall();
         }));
@@ -665,6 +679,7 @@ public final class FyApp extends Application {
 
     void closeApp() {
         if (closing) return;
+        EventLog.add("App", "closing");
         closing = true;
         playing = false;
         PlayerWidget.refresh(this);

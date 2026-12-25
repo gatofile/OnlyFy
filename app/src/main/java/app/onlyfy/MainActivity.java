@@ -194,8 +194,8 @@ public final class MainActivity extends Activity {
                     setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 }
             }
-            @Override public void onCrash(GeckoSession s) { recoverClosedBrowser(); }
-            @Override public void onKill(GeckoSession s) { recoverClosedBrowser(); }
+            @Override public void onCrash(GeckoSession s) { EventLog.e("OnlyFy", "The web page crashed"); recoverClosedBrowser(); }
+            @Override public void onKill(GeckoSession s) { EventLog.w("OnlyFy", "Android ended the web page"); recoverClosedBrowser(); }
         });
         app.session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             private boolean standaloneDocument, blankDocument;
@@ -204,6 +204,7 @@ public final class MainActivity extends Activity {
                 // The browser's own empty first page says nothing about Spotify.
                 blankDocument = "about:blank".equals(url);
                 if (blankDocument) return;
+                EventLog.add("Page", "loading " + uri.getHost());
                 app.pageStarted();
                 documentLoaded=false;
                 loadFailed=false;
@@ -224,6 +225,7 @@ public final class MainActivity extends Activity {
             @Override public void onPageStop(GeckoSession s, boolean success) {
                 if (blankDocument) return;
                 documentLoaded=success;
+                EventLog.add("Page", success ? "loaded" : "NOT loaded, at " + startupPageProgress + "%");
                 if (success && standaloneDocument) app.phonePageReady = true;
                 if (!success && !app.phonePageReady) startupSlow = true;
                 showStartupState();
@@ -519,7 +521,7 @@ public final class MainActivity extends Activity {
             manager.registerDefaultNetworkCallback(networkBack);
         } catch (RuntimeException error) {
             networkBack = null;
-            android.util.Log.w("OnlyFy","Cannot watch the connection",error);
+            EventLog.w("OnlyFy", "Cannot watch the connection",error);
         }
     }
 
@@ -671,7 +673,7 @@ public final class MainActivity extends Activity {
         if ("app.onlyfy.PLAY".equals(intent.getAction()) && !app.playing) {
             // The same way as from a widget: it also starts a player that has no song yet.
             try { startForegroundService(new Intent(this, PlaybackService.class).setAction("play")); }
-            catch (RuntimeException error) { android.util.Log.w("OnlyFy", "Playback service start restricted", error); }
+            catch (RuntimeException error) { EventLog.w("OnlyFy", "Playback service start restricted", error); }
         }
         intent.setAction(Intent.ACTION_MAIN);
     }
@@ -981,7 +983,7 @@ public final class MainActivity extends Activity {
             for (int count; (count = input.read(buffer)) != -1;) bytes.write(buffer,0,count);
             return ReleaseNotes.parse(bytes.toString("UTF-8"));
         } catch (java.io.IOException | org.json.JSONException error) {
-            android.util.Log.w("OnlyFy","Cannot read the saved release notes",error);
+            EventLog.w("OnlyFy", "Cannot read the saved release notes",error);
             return java.util.List.of();
         }
     }
@@ -1411,6 +1413,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         phoneVisible=true;
+        EventLog.add("Screen", "OnlyFy opened");
         app.startFailed=false;
         if (!viewAttached) {
             app.releaseBackground();
@@ -1469,6 +1472,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStop() {
         phoneVisible=false;
+        EventLog.add("Screen", "OnlyFy left");
         if (app.carRequested && !app.closing) app.ensureCarDisplay();
         else if (!app.playing) app.session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
         super.onStop();

@@ -1,0 +1,4 @@
+• Report a problem now has a real log: what happened in OnlyFy, in order and with the time. It covers the music, Android Auto, pages, the connection, the sleep timer, updates and errors
+• It also says why OnlyFy closed, if it crashed or Android closed it, even after a restart or an update
+• The report shows more about the phone and your settings
+• The log stays on your phone until you share it, and holds no names of songs or lists, searches, links or accounts

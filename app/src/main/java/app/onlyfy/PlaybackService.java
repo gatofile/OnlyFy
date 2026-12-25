@@ -55,7 +55,7 @@ public final class PlaybackService extends Service {
         }
         try { app.startForegroundService(new Intent(app, PlaybackService.class)); }
         catch (RuntimeException error) {
-            android.util.Log.w("OnlyFy", "Playback service start restricted", error);
+            EventLog.w("OnlyFy", "Playback service start restricted", error);
             app.holdPlaybackFocus();
             if (current != null) current.update(false);
         }
@@ -100,11 +100,11 @@ public final class PlaybackService extends Service {
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
-    /** What the Google app or Android Auto pressed. */
+    /** What was pressed, and by which app: Android Auto, Google, Bluetooth or the phone's own player. */
     private void note(String what) {
         String caller;
         try { caller = session.getCurrentControllerInfo().getPackageName(); } catch (RuntimeException unknown) { return; }
-        if (FyApp.GOOGLE_APP.equals(caller) || "com.google.android.projection.gearhead".equals(caller)) app.noteCar(caller, what);
+        EventLog.add("Player", caller.substring(caller.lastIndexOf('.') + 1) + " " + what);
     }
     static void languageChanged() {
         if (current == null) return;
@@ -142,8 +142,8 @@ public final class PlaybackService extends Service {
                 if (wanted.isEmpty() || (hasTrack() && wanted.equalsIgnoreCase(app.title))) requestResume();
                 else if(CarMediaService.connected())app.carBrowse.request("search",wanted.substring(0,Math.min(200,wanted.length())),response->update(false));
             }
-            @Override public void onPause() { carStart++; cancelCarStart(); app.cancelFocusResume(); if (app.media != null) app.media.pause(); update(false); }
-            @Override public void onStop() { stopPlayback(); }
+            @Override public void onPause() { note("pressed pause"); carStart++; cancelCarStart(); app.cancelFocusResume(); if (app.media != null) app.media.pause(); update(false); }
+            @Override public void onStop() { note("pressed stop"); stopPlayback(); }
             @Override public void onSeekTo(long milliseconds) {
                 if (supports(Feature.SEEK_TO)) app.media.seekTo(Math.max(0, milliseconds)/1000.0, false);
             }
@@ -151,10 +151,11 @@ public final class PlaybackService extends Service {
                 if(!CarMediaService.connected())return;
                 String mode=CAR_SHUFFLE.equals(action) ? "shuffle" :
                     CAR_REPEAT.equals(action) ? "repeat" : null;
+                note("pressed "+mode);
                 if(mode!=null)app.carBrowse.toggleMode(mode,response->update(false));
             }
-            @Override public void onSkipToNext() { if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
-            @Override public void onSkipToPrevious() { if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
+            @Override public void onSkipToNext() { note("pressed next" + (supports(Feature.NEXT_TRACK) ? "" : ", not possible now")); if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
+            @Override public void onSkipToPrevious() { note("pressed previous" + (supports(Feature.PREVIOUS_TRACK) ? "" : ", not possible now")); if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
         });
         session.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS | MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
         // Leave unoccupied transport slots available for the host to display shuffle and repeat.
@@ -171,7 +172,7 @@ public final class PlaybackService extends Service {
         app.carBrowse.requestFromList(action, target, source, shuffle, response -> {
             boolean ok = response != null && response.optBoolean("ok");
             if (!ok && turn == carStart) {
-                android.util.Log.w("OnlyFy", "The car's tap started nothing: " + (response == null ? "no answer" : response.optString("reason")));
+                EventLog.w("OnlyFy", "The car's tap started nothing: " + (response == null ? "no answer" : response.optString("reason")));
                 if (again) ui.postDelayed(() -> {
                     if (turn == carStart && CarMediaService.connected()) startFromCar(action, target, source, shuffle, turn, false);
                 }, 500L);
@@ -192,6 +193,7 @@ public final class PlaybackService extends Service {
     private void startMusic() {
         if (starting || app.closing || app.playing) return;
         if (!app.carRequested) app.backgroundRequested=true;
+        EventLog.add("Player", "starting music without a song loaded");
         starting=true; startTries=0; startUntil=SystemClock.elapsedRealtime()+START_MS;
         update(false); PlayerWidget.refresh(app);
         if (app.backgroundRequested) {
@@ -214,7 +216,7 @@ public final class PlaybackService extends Service {
         app.carBrowse.resume(patient, attempt > 2, response -> {
             if (!starting || app.playing || attempt != startTries) return;
             boolean ok = response != null && response.optBoolean("ok");
-            android.util.Log.i("OnlyFy", "Start " + attempt + ": pressed=" + ok);
+            EventLog.i("OnlyFy", "Start " + attempt + ": pressed=" + ok);
             if (ok) ui.postDelayed(startTimeout, patient ? 10_000L : 15_000L);
             else if (canAskAgain() && (response == null || !response.optBoolean("signedOut"))) ui.postDelayed(askPage, 1_000L);
             else startFailed();
@@ -225,6 +227,7 @@ public final class PlaybackService extends Service {
         if (startLock != null && startLock.isHeld()) startLock.release();
     }
     private void startFailed() {
+        EventLog.w("OnlyFy", "Music could not be started");
         starting=false; skipAfterStart=false; stopWaiting();
         if (CarMediaService.connected()) update(false);
         else { app.startFailed=true; finishPlayback(); }
@@ -244,7 +247,7 @@ public final class PlaybackService extends Service {
         try {
             startForegroundService(new Intent(this, PlaybackService.class).setAction("play"));
         } catch (RuntimeException error) {
-            android.util.Log.w("OnlyFy", "Media resume service start restricted", error);
+            EventLog.w("OnlyFy", "Media resume service start restricted", error);
             unavailable();
         }
     }
@@ -269,6 +272,7 @@ public final class PlaybackService extends Service {
         goForeground();
         started = true;
         String action = intent == null ? null : intent.getAction();
+        if (action != null) EventLog.add("Player", "widget or notification: " + action);
         boolean wanted = "play".equals(action) || "next".equals(action) || "previous".equals(action);
         if (app.closing || app.media == null && !wanted) { finishPlayback(); PlayerWidget.refresh(app); return START_NOT_STICKY; }
         stopped = false;
@@ -386,7 +390,7 @@ public final class PlaybackService extends Service {
             foreground = true;
         } catch (IllegalStateException refused) {
             foreground = false;
-            android.util.Log.w("OnlyFy", "Player notification refused in the background: " + refused.getClass().getSimpleName());
+            EventLog.w("OnlyFy", "Player notification refused in the background: " + refused.getClass().getSimpleName());
             getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification());
             foregroundAgainAt = android.os.SystemClock.elapsedRealtime() + FOREGROUND_AGAIN_MS;
             ui.postDelayed(foregroundAgain, FOREGROUND_AGAIN_MS);

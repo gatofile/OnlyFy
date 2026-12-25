@@ -168,19 +168,27 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         // Allow the cold browser and extension handshake its own budget. The
         // actual catalog execution deadline starts only when a request is sent.
         boolean mode=isMode(request);
-        ui.postDelayed(()->{if(pending==request && request.firstSentAt==0)cancel();},mode?12_000L:50_000L);
-        try{app.ensureBrowser("resume".equals(request.message.optString("action")));flush();}catch(RuntimeException error){cancel();}
+        ui.postDelayed(()->{if(pending==request && request.firstSentAt==0)cancel("WARNING no answer: the page never took it");},mode?12_000L:50_000L);
+        try{app.ensureBrowser("resume".equals(request.message.optString("action")));flush();}catch(RuntimeException error){cancel("ERROR "+error);}
         if(mode) {
             ui.postDelayed(()->{
                 if(pending==request&&!request.recovered){
                     request.recovered=true;
                     try{app.refreshCarSurface();flush();}
-                    catch(RuntimeException error){cancel();}
+                    catch(RuntimeException error){cancel("ERROR "+error);}
                 }
             },7_000L);
         } else if(isBrowse(request)||"resume".equals(request.message.optString("action"))) {
             watchForStalledLoad(request,12_000L);
         }
+    }
+    /** What was asked of the page, without saying which list, song or search. */
+    private static String kind(Pending request){
+        String action=request.message.optString("action"),target=request.message.optString("target");
+        if(action.startsWith("search")||target.isEmpty())return action;
+        String[] parts=target.split("/");
+        String first=target.startsWith("/")?parts.length>1?parts[1]:"home":isSection(target)?target:"";
+        return action+" "+(first.matches("[a-zA-Z:-]{1,30}")?first:"other");
     }
     private boolean isMode(Pending request) {
         String action=request.message.optString("action");
@@ -204,9 +212,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             if(pending!=request||request.sentAt!=0||request.recovered||
                 !expected.equals(request.expectedRoute)||app.playing)return;
             request.recovered=true;
+            EventLog.w("OnlyFyCar", "The page did not take "+kind(request)+", loading it again");
             ready=false;
             request.previousDocument=request.document.isEmpty()?portDocument:request.document;
-            try{app.recoverCarBrowser(expected);}catch(RuntimeException error){cancel();}
+            try{app.recoverCarBrowser(expected);}catch(RuntimeException error){cancel("ERROR "+error);}
         },delay);
     }
     private void markSent(Pending request,String document) {
@@ -215,7 +224,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(request.firstSentAt==0){
             request.firstSentAt=request.sentAt;
             long budget=isMode(request)?12_000L:"resume".equals(request.message.optString("action"))&&!request.message.optBoolean("patient")?45_000L:65_000L;
-            ui.postDelayed(()->{if(pending==request)cancel();},budget);
+            ui.postDelayed(()->{if(pending==request)cancel("WARNING no answer in time");},budget);
         }
     }
     void request(String action,String target,Consumer<JSONObject> callback){requestInternal(action,target,callback,false);}
@@ -377,8 +386,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(pending!=null&&"resume".equals(pending.message.optString("action")))cancel();
     }
 
-    void cancel() {
+    void cancel() { cancel("stopped for something newer"); }
+    private void cancel(String why) {
         if(pending==null)return;
+        EventLog.add("Page",kind(pending)+" "+why+", after "+(SystemClock.elapsedRealtime()-pending.startedAt)/100/10.0+" s");
         Pending old=pending;cancelled=old.message.optInt("id");pending=null;
         if(port!=null)try{port.postMessage(wireMessage(cancellation()));}catch(RuntimeException ignored){}
         old.callback.accept(null);ui.post(this::runNext);
@@ -452,6 +463,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             return;
         }
         pending=null;updateModes(data);
+        JSONArray found=data.optJSONArray("items");
+        EventLog.add("Page",kind(request)+(data.optBoolean("ok")?" ok":" FAILED")+(found==null?"":", "+found.length()+" rows")+
+            (data.optString("reason").isEmpty()?"":", "+data.optString("reason"))+", "+(SystemClock.elapsedRealtime()-request.startedAt)/100/10.0+" s");
         if(("browse".equals(action)||"browsePage".equals(action)||"searchBrowse".equals(action)) && data.optBoolean("ok")){
             boolean append="browsePage".equals(action)&&request.interactiveBrowse;
             if(!append)actionResults.remove(target);

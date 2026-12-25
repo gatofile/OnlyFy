@@ -35,6 +35,7 @@ final class SleepTimer {
 
     void startMinutes(int minutes) {
         app.saveSleepMinutes(minutes);
+        EventLog.add("Sleep timer", "set to " + minutes + " minutes");
         start(minutes * 60_000L);
     }
 
@@ -51,6 +52,7 @@ final class SleepTimer {
         clear();
         fullVolume();
         song = true;
+        EventLog.add("Sleep timer", "set to the end of the song");
         current = track();
         followSong();
         app.phoneUi.sendSleepTimer();
@@ -154,6 +156,7 @@ final class SleepTimer {
     }
 
     private void finish() {
+        EventLog.add("Sleep timer", "stops the music");
         clear();
         app.phoneUi.sendSleepTimer();
         app.cancelFocusResume();

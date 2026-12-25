@@ -18,9 +18,9 @@ final class AudioSessions {
         try {
             if (!loaded) { System.loadLibrary("onlyfyaudio"); loaded = true; }
             watching = watch();
-            android.util.Log.i("OnlyFy", "Own sound found: " + watching);
+            EventLog.i("OnlyFy", "Own sound found: " + watching);
         } catch (LinkageError error) {
-            android.util.Log.w("OnlyFy", "Own sound not found", error);
+            EventLog.w("OnlyFy", "Own sound not found", error);
         }
     }
 

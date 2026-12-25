@@ -53,6 +53,7 @@ final class Equalizer {
     boolean turn(boolean wanted) {
         if (wanted && !available()) return false;
         on = wanted;
+        EventLog.add("App", "equalizer " + (on ? "on" : "off"));
         saved().edit().putBoolean("equalizer", on).apply();
         update();
         return true;
@@ -141,7 +142,7 @@ final class Equalizer {
             if (start(effect)) { effects.put(session, effect); return; }
             effect.release();
         } catch (RuntimeException | UnsatisfiedLinkError error) {
-            android.util.Log.w("OnlyFy", "Equalizer unavailable", error);
+            EventLog.w("OnlyFy", "Equalizer unavailable", error);
         }
         failed = true;
     }
@@ -151,7 +152,7 @@ final class Equalizer {
             shape(effect);
             return effect.setEnabled(true) == android.media.audiofx.AudioEffect.SUCCESS;
         } catch (RuntimeException error) {
-            android.util.Log.w("OnlyFy", "Equalizer does not work", error);
+            EventLog.w("OnlyFy", "Equalizer does not work", error);
             return false;
         }
     }
@@ -168,7 +169,7 @@ final class Equalizer {
             settings.setLimiterAllChannelsTo(new android.media.audiofx.DynamicsProcessing.Limiter(true, true, 0, 1, 60, 10, -1, 0));
             return new android.media.audiofx.DynamicsProcessing(0, session, settings.build());
         } catch (RuntimeException error) {
-            android.util.Log.w("OnlyFy", "No ten-bar equalizer", error);
+            EventLog.w("OnlyFy", "No ten-bar equalizer", error);
             return null;
         }
     }

@@ -22,6 +22,7 @@ final class PlaybackController {
     };
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            EventLog.add("Music", "headphones or speaker disconnected");
             cancelResume();
             if (app.media != null) app.media.pause();
         }
@@ -38,6 +39,9 @@ final class PlaybackController {
             .setAcceptsDelayedFocusGain(true)
             .setOnAudioFocusChangeListener(change -> {
                 if (app.media == null || app.closing) return;
+                EventLog.add("Music", change == AudioManager.AUDIOFOCUS_GAIN ? "sound is OnlyFy's again" + (resumeOnFocus ? ", going on" : "") :
+                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ? "another app makes a short sound" :
+                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ? "paused by another app for a moment" : "another app took over the sound");
                 if (change == AudioManager.AUDIOFOCUS_GAIN) {
                     focusHeld = true;
                     if (resumeOnFocus) { resumeOnFocus = false; if (!app.playing) app.media.play(); }
@@ -67,7 +71,7 @@ final class PlaybackController {
             if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
                 // GeckoView has already started the user-requested media. A denied or
                 // temporarily unavailable focus request must not immediately pause it.
-                android.util.Log.w("OnlyFy", "Audio focus request was denied; keeping playback active");
+                EventLog.w("OnlyFy", "Audio focus request was denied; keeping playback active");
             }
         }
         // Keep the browser alive independently of whether Android grants focus.

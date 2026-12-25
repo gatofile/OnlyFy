@@ -9,29 +9,53 @@ import java.util.concurrent.TimeUnit;
 
 /** The text of a problem report. The user sees all of it before it goes anywhere. */
 final class ProblemReport {
-    private static final int MAX_ERRORS = 25, MAX_URL = 7000;
+    private static final int MAX_ERRORS = 25, MAX_LOG = 300, MAX_URL = 7000;
+    private static final String LOG = "\n\nLog, newest last:\n";
 
     static String details(FyApp app, String version, boolean betas, String errors) {
         return "OnlyFy " + version +
             "\nPhone: " + Build.MANUFACTURER + " " + Build.MODEL +
             "\nAndroid " + Build.VERSION.RELEASE + " (" + Build.SUPPORTED_ABIS[0] + ")" +
-            "\nMobile layout: " + onOff(app.savedMobileLayout()) +
-            "\nAnimations: " + onOff(app.animations()) +
+            "\nBrowser engine: " + org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION +
+            "\nAndroid Auto: " + installed(app, "com.google.android.projection.gearhead") + ", connected: " + (CarMediaService.connected() ? "yes" : "no") +
+            "\nGoogle app: " + installed(app, FyApp.GOOGLE_APP) +
+            "\nNetwork: " + app.network() +
+            "\nMemory: " + memory(app) +
+            "\nBattery: " + battery(app) +
+            "\nLanguage: " + Texts.code() +
+            "\nMobile layout: " + onOff(app.savedMobileLayout()) + ", animations: " + onOff(app.animations()) +
+            "\nAd blocker: " + onOff(app.adBlocker()) + ", equalizer: " + onOff(app.equalizer.on()) + (app.equalizer.active() ? " and working" : "") +
+            "\nClose after car: " + onOff(app.closeAfterCar()) + ", car list size: " + (app.carListSize() == CatalogPagination.WHOLE_LIST ? "whole list" : app.carListSize()) +
             "\nBeta updates: " + onOff(betas) +
-            "\nAndroid Auto connected: " + (CarMediaService.connected() ? "yes" : "no") +
-            "\nAndroid Auto and Google with this version:" + (app.carNotes().isEmpty() ? " nothing" : "\n" + app.carNotes()) +
-            "\nRecent errors:" + (errors.isEmpty() ? " none" : "\n" + errors);
+            "\nNow: " + (app.playing ? "music playing" : app.media != null ? "music paused" : "no music") + ", page " + (app.phonePageReady ? "ready" : "not ready") + (app.pageFailed ? ", Spotify error page" : "") +
+            (errors.isEmpty() ? "" : "\n\nCrashes Android still remembers, also old ones:\n" + errors) +
+            LOG + EventLog.recent(MAX_LOG);
+    }
+
+    private static String installed(FyApp app, String name) {
+        try { return app.getPackageManager().getPackageInfo(name, 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException missing) { return "not installed"; }
+    }
+    private static String memory(FyApp app) {
+        android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
+        app.getSystemService(android.app.ActivityManager.class).getMemoryInfo(info);
+        return (info.availMem >> 20) + " MB free of " + (info.totalMem >> 20) + " MB" + (info.lowMemory ? ", low" : "");
+    }
+    private static String battery(FyApp app) {
+        android.os.PowerManager power = app.getSystemService(android.os.PowerManager.class);
+        return (power.isIgnoringBatteryOptimizations(app.getPackageName()) ? "no limits for OnlyFy" : "Android may limit OnlyFy") +
+            (power.isPowerSaveMode() ? ", battery saver on" : "");
     }
 
     private static String onOff(boolean on) { return on ? "on" : "off"; }
 
-    /** Android only lets an app read its own messages. Call away from the main thread. */
+    /** Crashes from before OnlyFy kept a log, and those of the browser engine. Android only lets an app read its own. Call away from the main thread. */
     static String recentErrors() {
         ArrayDeque<String> lines = new ArrayDeque<>();
         Process process = null;
         try {
             process = new ProcessBuilder("logcat", "-d", "-v", "time", "-b", "main,crash", "-t", "2000",
-                "OnlyFy:W", "OnlyFyCar:W", "AndroidRuntime:E", "*:S").redirectErrorStream(true).start();
+                "AndroidRuntime:E", "libc:F", "DEBUG:F", "*:S").redirectErrorStream(true).start();
             Process running = process;
             Thread guard = new Thread(() -> {
                 try { if (!running.waitFor(3, TimeUnit.SECONDS)) running.destroy(); }
@@ -64,21 +88,23 @@ final class ProblemReport {
         return (problem.isEmpty() ? "" : problem + "\n\n") + details;
     }
 
-    /** A new issue, already filled in. GitHub refuses very long addresses, so the oldest errors go first. */
+    /** A new issue, already filled in. GitHub refuses very long addresses, so the oldest part of the log goes first. */
     static String issueUrl(String description, String version, String details) {
         String problem = description.trim();
         if (problem.length() > 1500) problem = problem.substring(0, 1500) + "…";
         String first = problem.split("\n", 2)[0];
         String title = first.isEmpty() ? "Problem in OnlyFy " + version : first.length() > 80 ? first.substring(0, 80) + "…" : first;
-        String shortened = details;
+        int log = details.indexOf(LOG);
+        String head = log < 0 ? details : details.substring(0, log), tail = log < 0 ? "" : details.substring(log + LOG.length());
+        // Every letter takes at least one in the address.
+        if (tail.length() > MAX_URL) tail = tail.substring(tail.length() - MAX_URL);
+        if (head.length() > MAX_URL / 3) head = head.substring(0, MAX_URL / 3) + "…";
         while (true) {
             String url = "https://github.com/gatofile/OnlyFy/issues/new?title=" + Uri.encode(title) +
-                "&body=" + Uri.encode(problem + "\n\n```\n" + shortened + "\n```");
-            int errors = shortened.indexOf("Recent errors:\n");
-            if (url.length() <= MAX_URL || errors < 0) return url;
-            int start = errors + "Recent errors:\n".length(), next = shortened.indexOf('\n', start);
-            shortened = next < 0 ? shortened.substring(0, start - 1) + " too long to include"
-                : shortened.substring(0, start) + shortened.substring(next + 1);
+                "&body=" + Uri.encode(problem + "\n\n```\n" + head + (tail.isEmpty() ? "" : LOG + tail) + "\n```");
+            if (url.length() <= MAX_URL || tail.isEmpty()) return url;
+            int next = tail.indexOf('\n');
+            tail = next < 0 ? "" : tail.substring(next + 1);
         }
     }
 

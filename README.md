@@ -74,7 +74,7 @@ A `b` at the end, as in `1.6.20261223.000b`, means a beta version. Versions up t
 
 ## Report a problem
 
-**OnlyFy settings → Report a problem** collects the app version, phone model, settings and recent errors, and shows all of it. Nothing is sent until you choose to open a GitHub issue or share the text.
+**OnlyFy settings → Report a problem** collects the app version, phone model, settings, recent crashes and a log of what OnlyFy did, and shows all of it. The log stays on your phone and holds no names of songs or lists, searches, links or accounts. Nothing is sent until you choose to open a GitHub issue or share the text.
 
 ## Spotify account and playback
 

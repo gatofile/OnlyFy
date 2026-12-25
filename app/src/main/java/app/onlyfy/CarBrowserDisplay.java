@@ -57,7 +57,7 @@ final class CarBrowserDisplay implements AutoCloseable {
         if(view!=null && attached) {
             attached=false;
             try { view.releaseSession(); } catch(RuntimeException error) {
-                android.util.Log.w("OnlyFyCar","Virtual GeckoView release",error);
+                EventLog.w("OnlyFyCar", "Virtual GeckoView release",error);
             }
         }
         if(presentation!=null) {

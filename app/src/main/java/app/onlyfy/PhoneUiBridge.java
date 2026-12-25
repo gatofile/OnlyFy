@@ -72,6 +72,7 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
                 return;
             }
             if (state.optBoolean("playbackStalled")) {
+                EventLog.w("OnlyFy", "Spotify's player does not go on");
                 String track = state.optString("resumeTrack");
                 String path = state.optString("path");
                 MainActivity phone = app.activity.get();

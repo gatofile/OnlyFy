@@ -200,10 +200,10 @@ final class UpdateChecker {
                         betas.add(feeds.submit(()->readFeed("https://github.com/gatofile/"+REPO+
                             "/releases/download/"+tag+"/update.json",code,tag.substring(1),true)));
                     }
-                } catch (Exception error) { failed=true; }
+                } catch (Exception error) { failed=true; EventLog.w("OnlyFy", "Cannot read the list of betas", error); }
             }
             try { release=stable.get(); }
-            catch (ExecutionException error) { failed=true; }
+            catch (ExecutionException error) { failed=true; EventLog.w("OnlyFy", "Cannot check for updates", error.getCause()); }
             for (Future<UpdateInfo> beta:betas) {
                 try { release=UpdateInfo.newest(release,beta.get(),true); }
                 catch (ExecutionException error) { failed=true; }
@@ -215,7 +215,9 @@ final class UpdateChecker {
             failed=true;
         } catch (Exception error) {
             failed=true;
+            EventLog.w("OnlyFy", "Cannot check for updates", error);
         }
+        EventLog.add("Update", release!=null ? "found "+release.versionName : failed ? "check failed" : "nothing newer");
         return new CheckResult(release,includeBeta,failed);
     }
 
@@ -372,6 +374,7 @@ final class UpdateChecker {
                     !Arrays.equals(installed.signatures,candidate.signatures)) throw new IOException("Incorrect APK");
                 success=true;
             } catch (Exception failed) {
+                EventLog.w("OnlyFy", "The update was not downloaded", failed);
                 destination.delete();
             }
             boolean verified=success;
