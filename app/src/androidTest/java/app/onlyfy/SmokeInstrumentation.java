@@ -1478,10 +1478,15 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void checkSleepTimerAndWidget(MainActivity activity, FyApp app, android.media.session.MediaController controller) {
         checkWidget(activity, app, "OnlyFy Test", "Pause");
         // A set time, with the player going on until then.
-        runOnMainSync(() -> app.sleepTimer.start(1_500L));
+        runOnMainSync(() -> app.sleepTimer.start(8_000L));
         check(app.sleepTimer.active() && app.playing, "The sleep timer stopped the music at once");
-        await(() -> app.sleepTimer.volume() < .5, "The music did not fade before the sleep timer ended");
-        check(app.playing || app.sleepTimer.volume() < .1, "The music stopped before it was quiet");
+        // Both are read at the same moment: once the music has stopped, the volume goes back to normal.
+        AtomicBoolean fading = new AtomicBoolean();
+        await(() -> {
+            fading.set(app.playing && app.sleepTimer.volume() < .5);
+            return fading.get() || !app.playing;
+        }, "The music did not fade before the sleep timer ended");
+        check(fading.get(), "The music stopped before it was quiet");
         await(() -> !app.playing, "The sleep timer did not pause the music");
         check(!app.sleepTimer.active(), "The sleep timer did not end");
         await(() -> app.sleepTimer.volume() == 1, "The volume did not come back after the sleep timer");
