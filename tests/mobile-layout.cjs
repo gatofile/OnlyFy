@@ -423,8 +423,7 @@ async function test(browser) {
         await page.waitForFunction(()=>window.reportedPhoneMenu===true);
         await page.evaluate(()=>window.receivePhoneMessage({type:'back'}));
         await expanded.waitFor({state:'detached'});
-        await panel.waitFor({state:'detached'});
-        await button.tap();
+        // The song page was opened from this pane, so Back shows it again.
         await panel.waitFor();
       }
       if(process.env.SHOTS) await page.screenshot({path:'phone-screens/'+kind+width+'.jpg',quality:80});
@@ -1599,6 +1598,149 @@ async function testTapBesideMenu(browser) {
   console.log('PASS: the layer behind a menu always goes away.');
 }
 
+/** Back always shows the screen the user came from, also over an earlier page. */
+async function testBack(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(5000);
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width">
+    <style>body{margin:0;background:#121212;color:white;font:16px system-ui}
+    #shell{display:grid;height:100vh;grid-template:"global-nav global-nav global-nav" 56px "left-sidebar main-view right-sidebar" 1fr "now-playing-bar now-playing-bar now-playing-bar" 140px / 0 1fr 0}
+    #global-nav-bar{grid-area:global-nav;display:flex}#global-nav-bar button{width:48px;height:48px}#Desktop_LeftSidebar_Id{grid-area:left-sidebar;overflow:hidden}
+    #main-view{grid-area:main-view;overflow:auto}footer{grid-area:now-playing-bar;background:#000}#rail{grid-area:right-sidebar}a{display:block;height:48px}
+    [data-testid="lyrics-button"],[data-testid="control-button-queue"]{position:fixed!important;bottom:4px;left:280px!important;width:44px;height:44px;z-index:9999}[data-testid="control-button-queue"]{left:335px!important}</style>
+    <div data-testid="root"><div id="shell"><nav id="global-nav-bar"><div><button data-testid="home-button">H</button></div><div><button data-testid="search-icon">S</button></div></nav>
+    <nav id="Desktop_LeftSidebar_Id"><h2>Your Library</h2><a id="mix" href="/playlist/mix">Mix</a></nav>
+    <main id="main-view"><h1></h1><a id="album" href="/album/one">Album</a></main><div id="rail"></div>
+    <footer class="Root__now-playing-bar"><div data-testid="now-playing-bar"><div data-testid="now-playing-widget"><div data-testid="cover-art-button"><img data-testid="cover-art-image" id="art" style="width:42px;height:42px" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='42'%3E%3C/svg%3E"></div>
+    <div data-testid="context-item-info-title"><a data-testid="context-item-link" href="/track/one">Song</a></div><div data-testid="context-item-info-subtitles"><a data-testid="context-item-info-artist" id="artist" href="/artist/one">Artist</a></div></div>
+    <div data-testid="player-controls"><button data-testid="control-button-playpause" aria-label="Play">P</button></div>
+    <button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">L</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">Q</button></div></footer></div></div>`}));
+  await page.goto('https://open.spotify.com/');
+  await page.evaluate(()=>{
+    window.replies = {};
+    window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}},
+      runtime:{connectNative:()=>({onMessage:{addListener:callback=>window.phoneMessage=callback},onDisconnect:{addListener:()=>{}},
+        postMessage:message=>{ if (message.back) window.replies[message.back] = message.handled; }})}};
+    window.prompt = ()=>null;
+    const show = ()=>document.querySelector('h1').textContent = 'Page ' + location.pathname;
+    window.go = path=>{ if (path !== location.pathname) history.pushState({},'',path); show(); };
+    addEventListener('popstate',show); show();
+    // Spotify answers a link a moment later.
+    document.addEventListener('click',event=>{
+      const link = event.target.closest('a[href]');
+      if (!link || event.defaultPrevented) return;
+      event.preventDefault();
+      setTimeout(()=>window.go(link.getAttribute('href')),150);
+    });
+    document.querySelector('[data-testid="home-button"]').onclick = ()=>window.go('/');
+    const rail = document.getElementById('rail'), shell = document.getElementById('shell');
+    const press = (id,open,close)=>{
+      const button = document.querySelector(`[data-testid="${id}"]`);
+      button.addEventListener('click',()=>{
+        const on = button.getAttribute('aria-pressed') !== 'true';
+        button.setAttribute('aria-pressed',String(on));
+        on ? setTimeout(open,60) : close();
+      });
+    };
+    press('lyrics-button',()=>shell.insertAdjacentHTML('beforeend','<div id="lyrics-cinema" style="grid-area:1/2/4/-1"><div data-testid="lyrics-page"><p>Line</p></div></div>'),()=>document.getElementById('lyrics-cinema').remove());
+    // Once its queue is closed, Spotify shows its own view of the current song.
+    press('control-button-queue',()=>{ rail.innerHTML = '<aside id="Desktop_PanelContainer_Id" aria-label="Queue"><header><h2>Queue</h2><button id="close-queue" aria-label="Close" style="width:48px;height:48px">x</button></header><ol><li data-testid="queue-track"><a id="queued" href="/album/queued">Next song</a></li></ol></aside>';
+      document.getElementById('close-queue').onclick = ()=>document.querySelector('[data-testid="control-button-queue"]').click(); },
+      ()=>setTimeout(()=>{ rail.innerHTML = '<aside data-testid="now-playing-view" aria-label="Now playing view"><p>Song</p></aside>'; },80));
+    // A menu that closes with Escape.
+    window.menu = role=>{
+      const el = document.createElement('div');
+      el.id = 'menu'; el.setAttribute('role',role); el.style.cssText = 'position:fixed;left:40px;top:200px;width:200px;background:#333';
+      el.innerHTML = '<button role="menuitem">Add to queue</button>';
+      el.addEventListener('keydown',event=>{ if (event.key === 'Escape') el.remove(); });
+      document.body.append(el);
+    };
+    let id = 0;
+    // As the app does it: with nothing open in the page, it goes back a page.
+    window.back = ()=>{
+      window.phoneMessage({type:'back',id:++id,expires:Date.now()+700});
+      if (window.replies[id] === false) history.back();
+      return window.replies[id];
+    };
+  });
+  await page.addStyleTag({path:dir+'dark.css'});
+  await page.addScriptTag({path:dir+'accent.js'});
+  await page.addScriptTag({path:dir+'spotify-labels.js'});
+  await page.addScriptTag({path:dir+'mobile-layout.js'});
+  await page.waitForFunction(()=>document.getElementById('onlyfy-library') && document.querySelector('[data-onlyfy-cover-trigger],[aria-label="Open Now Playing"]') && window.phoneMessage);
+  await page.evaluate(()=>window.phoneMessage({phoneSurface:true}));
+  const screen = ()=>page.evaluate(()=>location.pathname + ' ' + (document.querySelector('[data-onlyfy-now-playing]:not([data-onlyfy-player-closing])') ? 'song' :
+    document.documentElement.classList.contains('onlyfy-library-open') ? 'library' : document.querySelector('[data-onlyfy-player-pane]')?.getAttribute('data-onlyfy-player-pane') || 'page'));
+  const now = async (expected,why)=>{
+    for (let i = 0; i < 50 && await screen() !== expected; i++) await page.waitForTimeout(50);
+    // And it stays there.
+    await page.waitForTimeout(700);
+    assert.equal(await screen(),expected,why);
+  };
+  const back = ()=>page.evaluate(()=>window.back());
+  const library = ()=>page.locator('#onlyfy-library').tap();
+  const queue = ()=>page.locator('[data-testid="control-button-queue"]').tap();
+  const song = ()=>page.getByRole('button',{name:'Open Now Playing'}).tap();
+
+  await library(); await now('/ library','The library did not open');
+  await page.locator('#mix').tap(); await now('/playlist/mix page','The playlist did not open');
+  await back(); await now('/ library','Back from a playlist should show the library it was opened from');
+  await back(); await now('/ page','Back from the library');
+
+  await queue(); await now('/ queue','The queue did not open');
+  await back(); await now('/ page','Back from the queue opened the song page');
+
+  await song(); await now('/ song','The song page did not open');
+  await queue(); await now('/ queue','The queue did not open from the song page');
+  await back(); await now('/ song','Back from the queue should show the song page it was opened from');
+  await queue(); await now('/ queue','The queue did not open again');
+  await page.locator('#close-queue').tap(); await now('/ song','The close button of the queue should also go back');
+  await page.locator('#artist').tap(); await now('/artist/one page','The artist did not open');
+  await back(); await now('/ song','Back from the artist should show the song page');
+  await back(); await now('/ page','Back from the song page');
+
+  await page.locator('#album').tap(); await now('/album/one page','The album did not open');
+  await queue(); await now('/album/one queue','The queue did not open over the album');
+  await page.locator('#queued').tap(); await now('/album/queued page','The queued song did not open');
+  await library(); await now('/album/queued library','The library did not open over the album');
+  await back(); await now('/album/queued page','Back from the library over an album');
+  await back(); await now('/album/one queue','Back should show the queue again');
+  await back(); await now('/album/one page','Back from the queue over an album');
+  await back(); await now('/ page','Back to the first page');
+
+  // Going back and forth between two screens does not make the way back longer.
+  await queue(); await now('/ queue','queue'); await song(); await now('/ song','song'); await queue(); await now('/ queue','queue again');
+  await back(); await now('/ page','Back went through the same screens again');
+
+  // One page at a time, also through pages without a tap; the same page twice counts as one.
+  await page.evaluate(()=>{ for (const path of ['/album/a','/album/b','/album/b']) { history.pushState({},'',path); } window.go('/album/b'); });
+  await now('/album/b page','b'); await back(); await now('/album/a page','Back skipped a page or stayed'); await back(); await now('/ page','Back from a');
+
+  // A menu is closed also when Back comes right after it opened, and a dialog that does not say it is one.
+  await page.locator('#album').tap(); await now('/album/one page','album');
+  for (const role of ['menu','dialog']) {
+    assert.equal(await page.evaluate(role=>{ window.menu(role); return window.back(); },role),true,'Back did not see the new ' + role);
+    assert.equal(await page.locator('#menu').count(),0,'Back left the ' + role + ' open');
+    await now('/album/one page','Back in a ' + role + ' left the page');
+    await page.evaluate(role=>window.menu(role),role);
+    await page.waitForTimeout(400);
+    await back(); await page.locator('#menu').waitFor({state:'detached'});
+    await now('/album/one page','Back in an open ' + role + ' left the page');
+  }
+  // One that cannot be closed does not take Back away.
+  await page.evaluate(()=>{ document.body.insertAdjacentHTML('beforeend','<div role="dialog" id="stuck" style="position:fixed;top:200px">Notice</div>'); });
+  await page.waitForTimeout(300);
+  await back(); await back(); await now('/ page','A notice kept Back from working');
+  // Too late: the app has gone back by itself.
+  await page.evaluate(()=>document.getElementById('stuck').remove());
+  await library(); await now('/ library','library');
+  await page.evaluate(()=>window.phoneMessage({type:'back',id:999,expires:Date.now()-1}));
+  await now('/ library','A late Back was still carried out');
+  assert.equal(await page.evaluate(()=>window.replies[999]),undefined);
+  await page.close();
+  console.log('PASS: Back returns to the library, song page, queue or page it came from, and only closes an open menu.');
+}
+
 /** Spotify's messages at the bottom are white cards of its light theme: here they look like OnlyFy, and say and do the same. */
 async function testMessages(browser) {
   const page = await browser.newPage({viewport:{width:360,height:740},hasTouch:true,isMobile:true});
@@ -2367,8 +2509,13 @@ async function testPaneAnimation(browser) {
         `The screen flashed from ${from} to ${to}${stays ? ' while the old one stays' : ''}: ${seen.join(' | ')}`);
     }
     assert.deepEqual(seen.at(-1),b);
-    for (const kind of ['lyrics','queue']) if (await button[kind].getAttribute('aria-pressed')==='true') await button[kind].tap();
+    // Closing the one in front shows the one before it again, whether Spotify kept it or not.
+    await button[to].tap();
+    await page.waitForFunction(kind=>document.querySelector(`[data-onlyfy-player-pane="${kind}"]`) && !document.querySelector('[data-onlyfy-opening],[data-onlyfy-pane-cover]'),from);
+    await button[from].tap();
     await page.waitForFunction(()=>!document.querySelector('[data-onlyfy-player-pane],[data-onlyfy-pane-cover]'));
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('[data-onlyfy-player-pane]').count(),0,'A closed pane came back');
   }
   await cast.detach();
 
@@ -2913,5 +3060,5 @@ async function testFailedPages(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testMessages(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testFailedPages(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
+  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testBack(browser); await testMessages(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testFailedPages(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
 })();

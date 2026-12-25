@@ -9,6 +9,8 @@ final class CarFixtureServer implements AutoCloseable {
     private final ServerSocket server;
     /** Puts a script in the page that the ad blocker knows as an ad. */
     volatile boolean withAd;
+    /** Added at the end of the page. */
+    volatile String extra="";
     final java.util.concurrent.atomic.AtomicInteger pages=new java.util.concurrent.atomic.AtomicInteger(), ads=new java.util.concurrent.atomic.AtomicInteger();
     /** Pages that fail before the server works: "text" as from Spotify's servers, "dialog" as from Spotify itself. */
     final java.util.Queue<String> failures=new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -36,7 +38,7 @@ final class CarFixtureServer implements AutoCloseable {
                     if(request.startsWith("GET /ads/slideup.js ")) ads.incrementAndGet();
                     else if(!request.startsWith("GET /favicon")) pages.incrementAndGet();
                     boolean searchReady=retrySearch&&++searchLoads>1;
-                    byte[] content=(withAd?html.replaceFirst("<body>","<body><script src=\"/ads/slideup.js\"></script>"):html).replace("SEARCH_READY",Boolean.toString(searchReady)).getBytes(StandardCharsets.UTF_8);
+                    byte[] content=(withAd?html.replaceFirst("<body>","<body><script src=\"/ads/slideup.js\"></script>"):html).replace("</body>",extra+"</body>").replace("SEARCH_READY",Boolean.toString(searchReady)).getBytes(StandardCharsets.UTF_8);
                     OutputStream out=socket.getOutputStream();
                     String failure=request.startsWith("GET /favicon")?null:failures.poll();
                     if("text".equals(failure)) content="upstream request timeout".getBytes(StandardCharsets.UTF_8);

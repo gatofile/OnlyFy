@@ -94,6 +94,11 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
                 app.pageFailed("dialog".equals(state.optString("pageFailed")));
                 return;
             }
+            if (state.has("back")) {
+                Runnable leave = backs.remove(state.optInt("back"));
+                if (leave != null && !state.optBoolean("handled")) leave.run();
+                return;
+            }
             menuOpen = state.optBoolean("menuOpen");
             if (state.optBoolean("pageReady")) markPageReady();
         }
@@ -281,18 +286,29 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
 
     boolean responded(int id) { return lastPong == id; }
 
-    boolean dismissMenu() {
-        return menuOpen && send("back");
-    }
+    private static final long BACK_LIMIT = 700L;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int lastBack;
+    private final java.util.Map<Integer, Runnable> backs = new java.util.HashMap<>();
 
-    private boolean send(String type) {
-        if (port == null) return false;
-        try {
-            port.postMessage(new JSONObject().put("type", type));
-            return true;
-        } catch (JSONException | RuntimeException error) {
-            menuOpen = false;
-            return false;
+    /** The page closes what is open in it. Only the page knows that for sure, so it is always asked;
+        with nothing open, or no answer, {@code leave} goes back a page. */
+    void back(Runnable leave) {
+        if (port != null) {
+            int id = ++lastBack;
+            try {
+                port.postMessage(new JSONObject().put("type", "back").put("id", id)
+                    .put("expires", System.currentTimeMillis() + BACK_LIMIT));
+                backs.put(id, leave);
+                ui.postDelayed(() -> {
+                    Runnable unanswered = backs.remove(id);
+                    if (unanswered != null && !menuOpen) unanswered.run();
+                }, BACK_LIMIT + 100L);
+                return;
+            } catch (JSONException | RuntimeException error) {
+                menuOpen = false;
+            }
         }
+        leave.run();
     }
 }

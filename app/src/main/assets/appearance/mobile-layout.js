@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261225.009b";
+  const APP_VERSION = "1.6.20261225.010b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -667,6 +667,7 @@
       shortcut.setAttribute("aria-expanded", String(libraryOpen));
       shortcut.innerHTML = LIBRARY_ICON;
       shortcut.addEventListener("click", () => {
+        if (libraryOpen) exitScreen();
         showLibrary(!libraryOpen);
         scheduleScan();
       });
@@ -1117,6 +1118,8 @@
     if (!open) nativeNowPlayingOpen = false;
     else if (!nativeNowPlayingOpen && coverTrigger && !document.hidden) {
       nativeNowPlayingOpen = true;
+      // Spotify shows its own by itself once the queue or the lyrics are closed.
+      if (performance.now()-paneClosedAt < 2500 || PLAYER_BUTTONS[trail.at(-1)?.view]) return;
       if (phoneInteracted && !hasOtherPlayerPane(coverTrigger.player)) requestExpandedPlayer();
     }
   }
@@ -1255,6 +1258,7 @@
     if (restoreFocus) {
       const state = expandedPlayer;
       if (state.closing) return;
+      exitScreen();
       let remaining = 280;
       if (state.motions.length && animations) {
         remaining = Number(state.motions[0].currentTime) || 0;
@@ -1903,7 +1907,7 @@
     if (playerPane !== begun.surface) return;
     const kind = playerPane.getAttribute("data-onlyfy-player-pane");
     const button = document.querySelector(PLAYER)?.querySelector(PLAYER_BUTTONS[kind]);
-    if (button && isPanelActive(button)) button.click();
+    if (button && isPanelActive(button)) { exitScreen(); button.click(); }
   }
   function syncSongMenus(nativeNowPlaying) {
     const player = enabled || expandedPlayer || expandRequest || nativeNowPlaying ? document.querySelector(PLAYER) : null;
@@ -2577,6 +2581,7 @@
       fitMenus(picker,modal);
       shieldMenus();
       finishExpandRequest(modal);
+      noteScreen();
       syncPhoneMenuState();
       restoreTitles();
       forceMaximumVolume();
@@ -2634,6 +2639,106 @@
     });
   }
 
+  // The way to the screen that is shown: pages, and over a page the library, the song page, the queue or the lyrics.
+  // Spotify's history only knows the pages. Leaving a screen, by Back or its own button, returns to the one before it.
+  let trail = [], left = [], restore = null, exitUntil = 0, paneClosedAt = -Infinity, pagePath = location.pathname;
+  function shownScreen() {
+    return expandedPlayer ? (expandedPlayer.closing ? null : "player") : libraryOpen ? "library" : shownPane;
+  }
+  function screenPath() {
+    if (location.pathname !== "/lyrics") pagePath = location.pathname;
+    return pagePath;
+  }
+  function exitScreen() { exitUntil = performance.now() + 2000; }
+  function restoreScreen(path,view) {
+    exitUntil = 0;
+    left = [];
+    // Spotify's side panes are closed a frame after the page changes, and only then can one be opened.
+    restore = {path,view,from:performance.now()+(PLAYER_BUTTONS[view] ? 120 : 0),until:performance.now()+3000,asked:false};
+    scheduleScan();
+  }
+  function openRestored() {
+    const wait = restore.from-performance.now();
+    if (wait > 0 || expandedPlayer) { setTimeout(scheduleScan,Math.max(wait,60)); return; }
+    if (restore.asked) return;
+    restore.asked = true;
+    setTimeout(scheduleScan,3050);
+    if (restore.view === "library") {
+      previousLocation = location.pathname;
+      showLibrary(true);
+    } else if (restore.view === "player") requestExpandedPlayer();
+    else {
+      const button = document.querySelector(PLAYER)?.querySelector(PLAYER_BUTTONS[restore.view]);
+      if (button && !isPanelActive(button)) button.click();
+    }
+    scheduleScan();
+  }
+  function noteScreen() {
+    if (!enabled) { trail = []; left = []; restore = null; return; }
+    if (document.hidden) return;
+    const path = screenPath(), view = shownScreen();
+    if (restore && (path !== restore.path || view === restore.view || performance.now() > restore.until)) restore = null;
+    if (restore) { openRestored(); return; }
+    const top = trail.at(-1);
+    if (!top) { trail.push({path,view:null}); if (view) trail.push({path,view}); return; }
+    if (path !== top.path) {
+      // The screen a link was on is closed before the page changes.
+      if (left[0]?.path === top.path) trail.push(...left);
+      left = [];
+      trail.push({path,view:null});
+      if (trail.length > 200) trail.splice(0,100);
+      return;
+    }
+    if (view === top.view) return;
+    const exiting = performance.now() < exitUntil;
+    let first = trail.length;
+    while (first && trail[first-1].path === path) first--;
+    const known = trail.findIndex((screen,index)=>index >= first && screen.view === view);
+    if (known >= 0 || !view) {
+      const closed = trail.splice(known < 0 ? first : known+1);
+      if (known < 0) trail.push({path,view});
+      if (closed.some(screen=>PLAYER_BUTTONS[screen.view])) paneClosedAt = performance.now();
+      left = view ? [] : closed;
+      const before = !view && exiting && closed.at(-2);
+      if (before) {
+        trail.push(...closed.slice(0,-1));
+        restoreScreen(path,before.view);
+      }
+    } else {
+      // A pane that was open behind the one that was closed.
+      if (exiting) trail.pop();
+      const again = left.findIndex(screen=>screen.view === view);
+      if (left[0]?.path === path) trail.push(...(again < 0 ? left : left.slice(0,again)));
+      left = [];
+      trail.push({path,view});
+    }
+    exitUntil = 0;
+  }
+  /** One page back. The browser's own Back skips pages that were not tapped on, also when they were seen.
+      The car leaves the same page in the history more than once: those count as one. */
+  function previousPage() {
+    try {
+      const {navigation} = window, entries = navigation.entries(), at = navigation.currentEntry.index;
+      let to = at-1;
+      while (to >= 0 && entries[to].url === entries[at].url) to--;
+      return to >= 0 ? ()=>window.history.go(to-at) : null;
+    } catch (_) { return null; } // The app goes back.
+  }
+  /** Spotify went back to a page: show what was open over it when it was left. */
+  function returnedToPage() {
+    const lyrics = location.pathname === "/lyrics" && trail.findLast(screen=>screen.view === "lyrics");
+    if (lyrics) pagePath = lyrics.path;
+    const path = screenPath();
+    if (!trail.length || path === trail.at(-1).path) return;
+    const index = trail.findLastIndex(screen=>screen.path === path);
+    trail = index < 0 ? [{path,view:null}] : trail.slice(0,index+1);
+    left = [];
+    restore = null;
+    exitUntil = 0;
+    const {view} = trail.at(-1);
+    if (view && enabled) restoreScreen(path,view);
+  }
+
   let phonePort = null;
   let reportedPhoneState = null;
   let requestedHome = false;
@@ -2656,6 +2761,7 @@
   }
   let startupCandidate = null;
   let startupSettled = false;
+  const backTried = new WeakSet(); // what Back could not close must not keep it from working
   function phoneMenu() {
     if (!enabled && !expandedPlayer) return null;
     const confirmation = [...confirmations.values()].findLast(({cancel})=>visible(cancel));
@@ -2678,12 +2784,17 @@
         }
       };
     }
+    // One that has only just opened, or that OnlyFy does not know.
+    const other = [...document.querySelectorAll([MENU_SELECTOR,OPTION_POPUP,DEVICE_PICKER,'[role="dialog"],[role="alertdialog"],dialog[open]'].join(","))]
+      .findLast(el=>!backTried.has(el) && !positionedMenus.get(el)?.dismissed && visible(el) && !el.closest(PLAYER));
+    if (other) return ()=>{ backTried.add(other); dismissNativePopup(other); };
     if (expandedPlayer && !expandedPlayer.closing) return ()=>closeExpandedPlayer();
-    if (libraryOpen) return ()=>showLibrary(false);
+    if (libraryOpen) return ()=>{ exitScreen(); showLibrary(false); };
     const player = document.querySelector(PLAYER);
-    const selected = player && Object.values(PLAYER_BUTTONS)
-      .map(selector=>player.querySelector(selector)).find(isPanelActive);
-    return selected ? ()=>selected.click() : null;
+    // The one in front first: Spotify can leave the other open behind it.
+    const selected = player && Object.keys(PLAYER_BUTTONS).sort((a,b)=>(b === shownPane)-(a === shownPane))
+      .map(kind=>player.querySelector(PLAYER_BUTTONS[kind])).find(isPanelActive);
+    return selected ? ()=>{ exitScreen(); selected.click(); } : null;
   }
 
   function dismissNativePopup(el) {
@@ -2948,7 +3059,11 @@
         if (message?.type === "layout") {
           changeLayout(message.mobile === true);
         } else if (message?.type === "back") {
-          phoneMenu()?.();
+          // The app has gone back itself by then.
+          if (message.expires && Date.now() > message.expires) return;
+          const close = phoneMenu() || previousPage();
+          if (message.id) phonePort?.postMessage({back:message.id,handled:!!close});
+          close?.();
           scheduleScan();
         } else if (message?.type === "probe") {
           if (message.refresh) {
@@ -3153,6 +3268,7 @@
         scheduleScan();
       }
     }, true);
+    window.addEventListener("pointerdown", event => { if (event.isTrusted) { left = []; exitUntil = 0; } },true);
     document.addEventListener("click", event => {
       if (event.isTrusted) resumeAfterReload = null;
       if (event.isTrusted && phoneSurface) phoneInteracted = true;
@@ -3180,6 +3296,7 @@
           if (event.isTrusted) {
             expandRequest = null;
             paneInteractionUntil = performance.now() + 2000;
+            if (!expandedPlayer && shownPane === kind && isPanelActive(button)) exitScreen();
           }
           closeExpandedPlayer(false);
           if (!enabled) break;
@@ -3208,7 +3325,10 @@
           }
           break;
         }
-      } else removePaneCover();
+      } else {
+        removePaneCover();
+        if (event.isTrusted && playerPane?.contains(event.target) && !event.target.closest("a[href]")) exitScreen();
+      }
       if (enabled && event.target.closest(FULLSCREEN)) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -3243,7 +3363,7 @@
       const rail=document.querySelector(LIBRARY);
       if(rail){previousLocation=location.pathname;showLibrary(true);expandLibrary(rail);scheduleScan();}
     });
-    window.addEventListener("popstate", () => { closeExpandedPlayer(false); showLibrary(false); syncSearchVisibility(); scheduleScan(); });
+    window.addEventListener("popstate", event => { closeExpandedPlayer(false); showLibrary(false); if (event.isTrusted) returnedToPage(); syncSearchVisibility(); scheduleScan(); });
     document.addEventListener("keydown", event => {
       if (event.isTrusted && phoneSurface) phoneInteracted = true;
       if (["Enter"," "].includes(event.key) && opensExpandedPlayer(event.target)) {

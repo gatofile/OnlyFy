@@ -1,0 +1,3 @@
+• Back, and closing a Spotify screen, now always return to the screen you came from: the library, the song page, the queue or the page before it
+• Closing the queue no longer opens the song page by itself
+• Back closes a menu that has only just opened, instead of leaving the page

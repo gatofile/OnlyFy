@@ -1376,8 +1376,10 @@ public final class MainActivity extends Activity {
             return;
         }
         if (fullscreen) { app.session.exitFullScreen(); return; }
-        if (app.phoneUi.dismissMenu()) return;
-        if (app.canGoBack) app.session.goBack(); else moveTaskToBack(true);
+        app.phoneUi.back(() -> {
+            if (app.canGoBack) app.session.goBack();
+            else if (!isFinishing() && !isDestroyed()) moveTaskToBack(true);
+        });
     }
 
     @Override public boolean onKeyLongPress(int keyCode, android.view.KeyEvent event) {

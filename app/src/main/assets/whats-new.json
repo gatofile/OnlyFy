@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261225.010b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-25T09:45:44Z",
+  "body": "• Back, and closing a Spotify screen, now always return to the screen you came from: the library, the song page, the queue or the page before it\n• Closing the queue no longer opens the song page by itself\n• Back closes a menu that has only just opened, instead of leaving the page"
+ },
+ {
   "tag_name": "v1.6.20261225.009b",
   "draft": false,
   "prerelease": true,

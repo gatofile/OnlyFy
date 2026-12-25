@@ -1746,8 +1746,47 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(server.failures::isEmpty, "The page was not loaded again");
             await(() -> app.pageFailed && bar.isShown(), "An error after the start was not noticed");
             await(() -> !app.pageFailed && !bar.isShown(), "OnlyFy did not recover from a later error");
+            checkBackInPage((MainActivity)phone, app, server);
             runOnMainSync(phone::finish);
         }
+    }
+
+    /** The Back button closes what is open in the page, then goes back a page, and then leaves OnlyFy. */
+    private void checkBackInPage(MainActivity phone, FyApp app, CarFixtureServer server) {
+        java.util.concurrent.atomic.AtomicReference<String> title = new java.util.concurrent.atomic.AtomicReference<>("");
+        server.extra = "<script>setTimeout(()=>{history.pushState({},'','/playlist/before');history.pushState({},'','/playlist/back');history.pushState({},'','/playlist/back');const menu=document.createElement('div');" +
+            "menu.setAttribute('role','menu');menu.style.cssText='position:fixed;left:20px;top:200px;width:200px';" +
+            "menu.innerHTML='<button role=\"menuitem\">Share</button>';document.body.append(menu);" +
+            "menu.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.remove();document.title='Back: closed on '+location.pathname;}});" +
+            "addEventListener('popstate',()=>setTimeout(()=>document.title='Back: page '+location.pathname,300));" +
+            "document.title='Back: open';},4000);</script>";
+        runOnMainSync(() -> {
+            app.session.setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate() {
+                @Override public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String text) {
+                    if (text != null && text.startsWith("Back: ")) title.set(text);
+                }
+                @Override public void onFirstContentfulPaint(org.mozilla.geckoview.GeckoSession s) {
+                    app.pagePainted = true; phone.showStartupState();
+                }
+            });
+            app.session.reload();
+        });
+        await(() -> title.get().equals("Back: open"), "The page for the Back test did not open");
+        await(phone::hasWindowFocus, "OnlyFy did not get the focus for the Back test");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        await(() -> !title.get().equals("Back: open"), "Back did nothing with a menu open");
+        SystemClock.sleep(1_500L);
+        check(title.get().equals("Back: closed on /playlist/back"), "Back with a menu open also left the page: " + title.get());
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        await(() -> title.get().startsWith("Back: page "), "Back did not go back a page");
+        SystemClock.sleep(700L);
+        check(title.get().equals("Back: page /playlist/before") && phone.isPhoneVisible(), "Back went to the wrong place: " + title.get());
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        await(() -> !title.get().contains("/playlist/before"), "Back did not go back to the first page");
+        check(phone.isPhoneVisible(), "Back left OnlyFy too early");
+        await(() -> !app.canGoBack, "There is still a page before the first one");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        await(() -> !phone.isPhoneVisible(), "Back on the first page did not leave OnlyFy");
     }
 
     /** OnlyFy is closed: its widgets start it in the background, like Android Auto does. */
