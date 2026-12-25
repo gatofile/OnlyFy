@@ -1,0 +1,1 @@
+• The pop-ups at the bottom no longer stack: only the newest one shows, always in the same place, and the old one goes away at once

@@ -1614,9 +1614,10 @@ async function testMessages(browser) {
   await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout'));
   await page.evaluate(()=>{
     window.undone = 0;
-    document.querySelector('main').insertAdjacentHTML('beforeend','<div class="notistack-SnackbarContainer">' +
+    // Each in its own place, because only the newest message of a place shows.
+    document.querySelector('main').insertAdjacentHTML('beforeend',
       ['Added to Liked Songs','Spotify can’t play this right now. If you have the file on your computer you can import it.'].map((text,at)=>
-        `<div class="notistack-CollapseWrapper"><div class="notistack-Snackbar"><div role="alert" aria-live="polite"><div class="box encore-light-theme encore-layout-themes" data-encore-id="box"><div style="display:flex;gap:8px"><span data-encore-id="text">${text}</span>${at ? '' : '<button id="undo">Undo</button>'}</div></div></div></div></div>`).join('') + '</div>');
+        `<div class="notistack-SnackbarContainer" style="bottom:${at ? 14 : 120}px"><div class="notistack-CollapseWrapper"><div class="notistack-Snackbar"><div role="alert" aria-live="polite"><div class="box encore-light-theme encore-layout-themes" data-encore-id="box"><div style="display:flex;gap:8px"><span data-encore-id="text">${text}</span>${at ? '' : '<button id="undo">Undo</button>'}</div></div></div></div></div></div>`).join(''));
     document.getElementById('undo').addEventListener('click',()=>window.undone++);
   });
   const look = ()=>page.evaluate(()=>[...document.querySelectorAll('.notistack-Snackbar .box')].map(card=>{
@@ -1646,8 +1647,47 @@ async function testMessages(browser) {
   }
   await page.locator('#undo').tap();
   assert.equal(await page.evaluate(()=>window.undone),1,'Undo in a message does nothing');
+  // Like Spotify: a tap closes a message, it is gone 370 ms later, and a message that is still there is not added again.
+  await page.evaluate(()=>{
+    for (const old of document.querySelectorAll('.notistack-SnackbarContainer')) old.remove();
+    const stack = document.createElement('div'); stack.className = 'notistack-SnackbarContainer';
+    stack.style.flexDirection = 'column-reverse'; document.querySelector('main').append(stack);
+    window.taps = 0;
+    window.say = text=>{
+      if ([...stack.children].some(item=>item.textContent === text)) return;
+      const item = document.createElement('div');
+      item.innerHTML = '<div class="notistack-CollapseWrapper"><div class="notistack-Snackbar"><div role="alert" aria-live="polite"><div class="box encore-light-theme"></div></div></div></div>';
+      item.querySelector('.box').textContent = text;
+      item.querySelector('[role="alert"]').addEventListener('click',()=>{ window.taps++; setTimeout(()=>item.remove(),370); });
+      stack.append(item);
+    };
+    window.said = ()=>[...stack.querySelectorAll('.box')].filter(box=>box.getClientRects().length).map(box=>({text:box.textContent,bottom:box.getBoundingClientRect().bottom}));
+    // What is on the screen in the first frame after a message arrives.
+    window.next = text=>new Promise(done=>{ say(text); requestAnimationFrame(()=>done(said())); });
+  });
+  const spots = [];
+  for (const text of ['One','Two','Three','Four','One']) {
+    const seen = await page.evaluate(text=>next(text),text);
+    assert.deepEqual(seen.map(item=>item.text),[text],'More than the newest message shows');
+    spots.push(seen[0].bottom);
+    if (text === 'Four') await page.waitForTimeout(500);
+  }
+  assert.equal(new Set(spots).size,1,'The messages do not show in the same place: ' + spots);
+  await page.waitForTimeout(600);
+  assert.deepEqual(await page.evaluate(()=>[said().map(item=>item.text),taps]),[['One'],4],'An old message came back or was not closed');
+  // The newest one ends first: the old one must not return.
+  assert.deepEqual(await page.evaluate(async()=>{
+    document.body.insertAdjacentHTML('beforeend','<div role="menu" id="open-menu" style="position:fixed;top:0;left:0;width:200px;height:200px"><button role="menuitem">Item</button></div>');
+    await new Promise(done=>setTimeout(done,500));
+    const seen = await next('With a menu');
+    document.querySelector('.notistack-SnackbarContainer').lastElementChild.remove();
+    await new Promise(requestAnimationFrame);
+    const after = said().length, tapped = taps;
+    document.getElementById('open-menu').remove();
+    return [seen.map(item=>item.text),after,tapped];
+  }),[['With a menu'],0,4],'A message beside an open menu tapped the page, or an old one came back');
   await page.close();
-  console.log('PASS: Spotify’s messages at the bottom match OnlyFy and its accent color, and stay readable.');
+  console.log('PASS: Spotify’s messages at the bottom match OnlyFy and its accent color, stay readable, and show one at a time in one place.');
 }
 
 // Spotify's menus and pop-ups move in when they open, once, and end exactly

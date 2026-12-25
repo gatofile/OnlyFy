@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261225.008b";
+  const APP_VERSION = "1.6.20261225.009b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2332,6 +2332,24 @@
     }
   }
 
+  // One message at a time: a new one takes the place of the one before, which goes away at once.
+  // A message closes when it is tapped. An old one is closed that way, because Spotify does not
+  // show a message again while the same one is still there.
+  const messageStacks = document.getElementsByClassName("notistack-SnackbarContainer");
+  function keepNewestMessage() {
+    for (const stack of messageStacks) {
+      if (stack.childElementCount < 2) continue;
+      const shown = [...stack.children].filter(item=>!item.matches("[data-onlyfy-smart-shuffle-notice]") &&
+        !item.querySelector("[data-onlyfy-smart-shuffle-notice]"));
+      for (const old of shown.slice(0,-1)) {
+        if (old.hasAttribute("data-onlyfy-old-message")) continue;
+        old.setAttribute("data-onlyfy-old-message","");
+        // An open menu could take the tap as one beside it. The hidden message then ends by itself.
+        if (!openMenus().length) old.querySelector('[role="alert"]')?.click();
+      }
+    }
+  }
+
   function hidePageFooter() {
     const main = document.querySelector("#main-view");
     if (!main) return;
@@ -3039,6 +3057,7 @@
         if (record.type === "characterData") hideSmartShuffleNotices(record.target.parentElement);
         for (const node of record.addedNodes) hideSmartShuffleNotices(node.nodeType===1 ? node : node.parentElement);
       }
+      keepNewestMessage();
       // Take over a new menu before it is painted in its desktop place.
       // The same goes for lyrics or a queue that was just asked for.
       if (enabled && !scanQueued && (records.some(addsPopup) || shownPane !== preferredPane && performance.now() < paneInteractionUntil &&

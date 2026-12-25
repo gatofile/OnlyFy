@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261225.009b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-25T08:36:55Z",
+  "body": "• The pop-ups at the bottom no longer stack: only the newest one shows, always in the same place, and the old one goes away at once"
+ },
+ {
   "tag_name": "v1.6.20261225.008b",
   "draft": false,
   "prerelease": true,

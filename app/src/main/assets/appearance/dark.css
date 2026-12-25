@@ -2235,6 +2235,10 @@ html[data-onlyfy-update] #onlyfy-settings-button::after {
   box-shadow: 0 8px 24px #000a !important;
   overflow-wrap: anywhere;
 }
+/* Only the newest message shows. */
+[data-onlyfy-old-message] {
+  display: none !important;
+}
 /* The button in a message, such as Undo. */
 .notistack-SnackbarContainer [role="alert"] :is(button,a) {
   color: var(--of-accent-soft,#6fd0f7) !important;
