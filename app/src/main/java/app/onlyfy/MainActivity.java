@@ -277,7 +277,7 @@ public final class MainActivity extends Activity {
                     app.saveMobileLayout(mobile);
                     app.phoneUi.layoutApplied(mobile);
                     result.complete(p.dismiss());
-                    if (changed) ui.post(()->{if(!app.closing)s.reload();});
+                    if (changed) ui.post(()->{if(!app.closing){EventLog.i("OnlyFy","Reload: the page layout changed");s.reload();}});
                     return result;
                 }
                 EditText text = new EditText(MainActivity.this); text.setText(p.defaultValue);
@@ -488,7 +488,7 @@ public final class MainActivity extends Activity {
         }
         if (app.navigationStarted && !app.playing && !startupRetried) {
             startupRetried = true;
-            reloadBrowser();
+            reloadBrowser("nothing showed on the screen in time");
         } else {
             startupSlow = true;
             showStartupState();
@@ -514,7 +514,7 @@ public final class MainActivity extends Activity {
                     ui.postDelayed(() -> {
                         if (!foreground || !loadFailed || !startupSlow || app.playing || webPageVisible()) return;
                         startupRetried = false;
-                        reloadBrowser();
+                        reloadBrowser("the connection is back");
                     }, 1500L);
                 }
             };
@@ -528,11 +528,13 @@ public final class MainActivity extends Activity {
     /** False while OnlyFy is not in front. */
     boolean retryFailedPage() {
         if (!foreground || isFinishing()) return false;
-        reloadBrowser();
+        reloadBrowser("the page failed to load");
         return true;
     }
 
-    private void reloadBrowser() {
+    /** The reason goes in the log: a page that loads again for no visible reason is hard to explain later. */
+    private void reloadBrowser(String why) {
+        EventLog.i("OnlyFy", "Reload: " + why);
         app.pageStarted();
         startupSlow = false;
         startupPageProgress=-1;
@@ -568,7 +570,7 @@ public final class MainActivity extends Activity {
         if (foreground && !startupRetried) {
             startupRetried = true;
             ui.post(() -> {
-                if (foreground && !app.closing && !app.session.isOpen()) reloadBrowser();
+                if (foreground && !app.closing && !app.session.isOpen()) reloadBrowser("the browser had stopped");
             });
         }
     }
@@ -588,7 +590,7 @@ public final class MainActivity extends Activity {
             activatePhoneBrowser();
             if (++missedWebProbes >= 2 && !app.playing && !startupRetried && !showingOptions()) {
                 startupRetried = true;
-                reloadBrowser();
+                reloadBrowser("the page did not answer");
             }
         }
         webProbe = 0;
@@ -602,16 +604,18 @@ public final class MainActivity extends Activity {
                 isFinishing() || isDestroyed() || app.playing || app.carRequested ||
                 (lastIdlePlaybackRecovery != 0 && now - lastIdlePlaybackRecovery < 60_000L)) return false;
         lastIdlePlaybackRecovery = now;
-        ui.post(this::reloadBrowser);
+        ui.post(() -> reloadBrowser("play was asked for on an idle page"));
         return true;
     }
+
+    private void reloadSilentPlayer() { reloadBrowser("asked for after playback did not start"); }
 
     void offerPlaybackRecovery() {
         if(!foreground||!webPageVisible()||showingOptions()||isFinishing()||isDestroyed()||
             !hasWindowFocus()||playbackRecovery!=null&&playbackRecovery.isShowing())return;
         playbackRecovery=new OnlyFyDialog.Builder(this).setTitle("Playback didn’t start")
             .setMessage("You can reload the player and try again. Your sign-in is kept.")
-            .setPositiveButton("Reload player",(dialog,which)->reloadBrowser())
+            .setPositiveButton("Reload player",(dialog,which)->reloadSilentPlayer())
             .setNegativeButton("Cancel",null).show();
     }
 
@@ -648,7 +652,7 @@ public final class MainActivity extends Activity {
             showStartupState();
             watchStartup(LOAD_WAIT_MS);
         } else if((startupSlow||app.pageFailed)&&app.navigationStarted&&!app.playing) {
-            reloadBrowser();
+            reloadBrowser("asked for on the loading screen");
         }
     }
 
@@ -1083,7 +1087,7 @@ public final class MainActivity extends Activity {
         list.entry(R.drawable.ic_settings_storage, "Free up space", "Delete temporary files", "onlyfy-storage", leave.apply(() -> StorageMaintenance.manual(app, this)));
         list.entry(R.drawable.ic_settings_refresh, "Reload player", "If the page gets stuck", "onlyfy-reload", open.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Reload player?")
             .setMessage("Reload the music page without closing OnlyFy. Playback may stop, but your sign-in is preserved.")
-            .setPositiveButton("Reload", leaves(() -> { if (app.ready && app.session != null) app.session.reload(); }))
+            .setPositiveButton("Reload", leaves(() -> { if (app.ready && app.session != null) { EventLog.i("OnlyFy", "Reload: asked for in settings"); app.session.reload(); } }))
             .setNegativeButton("Cancel",null).show()));
         list.entry(R.drawable.ic_settings_restore, "Restore defaults", "Put every setting back", "onlyfy-restore", open.apply(this::confirmRestore));
         list.entry(R.drawable.ic_settings_info, "About OnlyFy", "Version and licenses", "onlyfy-about", open.apply(() -> new OnlyFyDialog.Builder(this).setTitle("OnlyFy " + installedVersion())
@@ -1443,7 +1447,8 @@ public final class MainActivity extends Activity {
         startupRetried=false;
         missedWebProbes=0;
         app.session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
-        if ((!app.session.isOpen() || app.pageFailed && !app.playing) && app.navigationStarted) reloadBrowser();
+        if ((!app.session.isOpen() || app.pageFailed && !app.playing) && app.navigationStarted)
+            reloadBrowser(app.session.isOpen() ? "back on screen after the page failed" : "back on screen after the browser stopped");
         activatePhoneBrowser();
         view.post(() -> {
             activatePhoneBrowser();

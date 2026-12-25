@@ -1571,8 +1571,83 @@ async function testTapBesideMenu(browser) {
     assert.deepEqual(await did(),[],'A tap beside a submenu reached the album');
     await clear();
   }
-  await page.close();
   console.log('PASS: a tap beside an open menu only closes it, however Spotify closes its menus; the next tap works.');
+  // A finger that moves beside a menu ends without a click. The next tap may come right after, and the page must not stay blocked.
+  const finger = await page.context().newCDPSession(page);
+  const [px,py] = await middle('album');
+  await page.evaluate(()=>window.open_('pointerdown'));
+  await shown('menu');
+  await finger.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:px,y:py}]});
+  for (const step of [20,40,60]) await finger.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:px+step,y:py}]});
+  await finger.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForTimeout(100);
+  await page.touchscreen.tap(px,py);
+  await page.waitForFunction(()=>!document.getElementById('onlyfy-menu-shield'),null,{timeout:2500})
+    .catch(()=>assert.fail('The page stayed blocked after a finger moved beside a menu'));
+  await did();
+  await page.touchscreen.tap(px,py);
+  assert.ok((await did()).includes('click album'),'A tap after a finger moved beside a menu did nothing');
+  // Also when the page draws nothing for a while.
+  await page.evaluate(()=>{ window.open_('never'); });
+  await shown('menu');
+  await shield(true);
+  await page.evaluate(()=>{ window.draw = window.requestAnimationFrame; window.requestAnimationFrame = ()=>0; document.getElementById('menu').remove(); });
+  await page.waitForFunction(()=>!document.getElementById('onlyfy-menu-shield'),null,{timeout:2500,polling:100})
+    .catch(()=>assert.fail('The page stayed blocked while it drew nothing'));
+  await page.evaluate(()=>{ window.requestAnimationFrame = window.draw; });
+  await page.close();
+  console.log('PASS: the layer behind a menu always goes away.');
+}
+
+/** Spotify's messages at the bottom are white cards of its light theme: here they look like OnlyFy, and say and do the same. */
+async function testMessages(browser) {
+  const page = await browser.newPage({viewport:{width:360,height:740},hasTouch:true,isMobile:true});
+  page.setDefaultTimeout(4000);
+  await page.route('https://open.spotify.com/**',r=>r.fulfill({contentType:'text/html',body:fixture}));
+  await page.goto('https://open.spotify.com/');
+  await page.evaluate(()=>{ window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true}),set:async()=>{}}}}; window.prompt = ()=>null; });
+  await page.addStyleTag({content:`.encore-light-theme{--background-base:#fff;--background-elevated-base:#fff;--text-base:#000;--text-bright-accent:#107434;--essential-base:#000}
+    .box{background:var(--background-elevated-base);color:var(--text-base);padding:12px;border-radius:8px;max-width:450px}.box button{color:var(--text-bright-accent)}
+    .notistack-SnackbarContainer{position:absolute;bottom:14px;width:100%;display:flex;flex-direction:column;align-items:center}`});
+  await page.addStyleTag({path:dir+'dark.css'});
+  for (const file of ['accent.js','spotify-labels.js','mobile-layout.js']) await page.addScriptTag({path:dir+file});
+  await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-mobile-layout'));
+  await page.evaluate(()=>{
+    window.undone = 0;
+    document.querySelector('main').insertAdjacentHTML('beforeend','<div class="notistack-SnackbarContainer">' +
+      ['Added to Liked Songs','Spotify can’t play this right now. If you have the file on your computer you can import it.'].map((text,at)=>
+        `<div class="notistack-CollapseWrapper"><div class="notistack-Snackbar"><div role="alert" aria-live="polite"><div class="box encore-light-theme encore-layout-themes" data-encore-id="box"><div style="display:flex;gap:8px"><span data-encore-id="text">${text}</span>${at ? '' : '<button id="undo">Undo</button>'}</div></div></div></div></div>`).join('') + '</div>');
+    document.getElementById('undo').addEventListener('click',()=>window.undone++);
+  });
+  const look = ()=>page.evaluate(()=>[...document.querySelectorAll('.notistack-Snackbar .box')].map(card=>{
+    const paint = document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+    const rgb = color=>{ paint.clearRect(0,0,1,1); paint.fillStyle = color; paint.fillRect(0,0,1,1); return [...paint.getImageData(0,0,1,1).data].slice(0,3); };
+    const light = color=>{ const [r,g,b] = rgb(color).map(part=>(part/=255) <= .04045 ? part/12.92 : ((part+.055)/1.055)**2.4); return .2126*r+.7152*g+.0722*b; };
+    const contrast = (a,b)=>{ const [low,high] = [light(a),light(b)].sort((x,y)=>x-y); return (high+.05)/(low+.05); };
+    const style = getComputedStyle(card), button = card.querySelector('button'), box = card.getBoundingClientRect();
+    return {back:rgb(style.backgroundColor),text:contrast(style.color,style.backgroundColor),border:rgb(style.borderTopColor),
+      button:button && rgb(getComputedStyle(button).color),action:button ? contrast(getComputedStyle(button).color,style.backgroundColor) : 21,left:box.left,right:innerWidth-box.right,seen:box.height > 20};
+  }));
+  const plain = await look();
+  for (const accent of ['','#a970ff','#ff3b30','#1ed760']) for (const black of [false,true]) {
+    await page.evaluate(theme=>onlyfyTheme(theme),{black,accent});
+    const cards = await look(), name = `${accent || 'no accent'}${black ? ', black' : ''}`;
+    assert.equal(cards.length,2);
+    for (const card of cards) {
+      assert.ok(card.seen,'A message is not visible, ' + name);
+      assert.ok(Math.max(...card.back) < 80,`A message is still light, ${name}: ${card.back}`);
+      assert.ok(card.text > 7 && card.action > 4.5,`A message is hard to read, ${name}: ${JSON.stringify(card)}`);
+      assert.ok(card.left >= 8 && card.right >= 8,`A message touches the edge, ${name}: ${JSON.stringify(card)}`);
+    }
+    if (accent === '#a970ff') {
+      assert.notDeepEqual(cards[0].border,plain[0].border,'The border does not follow the accent color');
+      assert.notDeepEqual(cards[0].button,plain[0].button,'The button does not follow the accent color');
+    }
+  }
+  await page.locator('#undo').tap();
+  assert.equal(await page.evaluate(()=>window.undone),1,'Undo in a message does nothing');
+  await page.close();
+  console.log('PASS: Spotify’s messages at the bottom match OnlyFy and its accent color, and stay readable.');
 }
 
 // Spotify's menus and pop-ups move in when they open, once, and end exactly
@@ -2798,5 +2873,5 @@ async function testFailedPages(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testFailedPages(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
+  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testMessages(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testFailedPages(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
 })();

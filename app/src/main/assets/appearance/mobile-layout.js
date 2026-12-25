@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261225.007b";
+  const APP_VERSION = "1.6.20261225.008b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2697,7 +2697,8 @@
   }
   // The phone highlights whatever a finger touches, also when its click is stopped.
   // So an empty layer lies between an open menu and the page until the tap is over.
-  let menuShield = null;
+  // Left behind it would block the whole page, so while it is there it is also checked without a change or a drawn frame.
+  let menuShield = null, shieldWatch = 0;
   function shieldMenus() {
     const open = enabled ? openMenus() : [];
     // A menu opened from a dialog leaves that dialog in reach.
@@ -2711,7 +2712,10 @@
       menuShield.id = "onlyfy-menu-shield";
       menuShield.setAttribute("aria-hidden","true");
       document.body.append(menuShield);
+      clearInterval(shieldWatch);
+      shieldWatch = setInterval(shieldMenus,400);
     } else if (!needed && menuShield && !tapBeside) {
+      clearInterval(shieldWatch);
       menuShield.remove();
       menuShield = null;
     }

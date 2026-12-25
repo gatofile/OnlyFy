@@ -857,6 +857,10 @@ public final class SmokeInstrumentation extends Instrumentation {
                 @Override public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String text) {
                     if (text != null && text.startsWith("OnlyFy tap ")) title.set(text);
                 }
+                // Without this OnlyFy takes the page for one that never showed, and loads it again after a while.
+                @Override public void onFirstContentfulPaint(org.mozilla.geckoview.GeckoSession s) {
+                    app.pagePainted = true; activity.showStartupState();
+                }
             });
             app.session.loadUri(uri);
         });

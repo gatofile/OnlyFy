@@ -2207,6 +2207,40 @@ html[data-onlyfy-update] #onlyfy-settings-button::after {
   margin-inline-start: 10px;
 }
 
+/* Spotify's messages at the bottom are white cards of its light theme. Here they are dark, with the accent color. */
+:is(.notistack-SnackbarContainer [role="alert"] > *,[data-encore-id="snackbar"]) {
+  --background-base: var(--of-accent-back,#17303c) !important;
+  --background-highlight: #ffffff1a !important;
+  --background-press: #ffffff0d !important;
+  --background-elevated-base: var(--of-accent-back,#17303c) !important;
+  --background-elevated-highlight: #ffffff1a !important;
+  --background-elevated-press: #ffffff0d !important;
+  --background-tinted-base: #ffffff1a !important;
+  --background-tinted-highlight: #ffffff24 !important;
+  --background-tinted-press: #ffffff36 !important;
+  --text-base: #fff !important;
+  --text-subdued: #c4c7cc !important;
+  --text-bright-accent: var(--of-accent-soft,#6fd0f7) !important;
+  --essential-base: #fff !important;
+  --essential-subdued: #9a9ea6 !important;
+  --essential-bright-accent: var(--of-accent-soft,#6fd0f7) !important;
+  box-sizing: border-box !important;
+  color-scheme: dark !important;
+  max-width: min(450px,calc(100vw - 32px)) !important;
+  padding: 12px 16px !important;
+  border: 1px solid color-mix(in srgb,var(--of-accent,#00aff0) 55%,transparent) !important;
+  border-radius: 16px !important;
+  background: var(--of-accent-back,#17303c) !important;
+  color: #fff !important;
+  box-shadow: 0 8px 24px #000a !important;
+  overflow-wrap: anywhere;
+}
+/* The button in a message, such as Undo. */
+.notistack-SnackbarContainer [role="alert"] :is(button,a) {
+  color: var(--of-accent-soft,#6fd0f7) !important;
+  font-weight: 700 !important;
+}
+
 /* The black theme of OnlyFy settings. Spotify names its colours; these are its dark ones. */
 html[data-onlyfy-black] {
   --of-page: #000;

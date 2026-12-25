@@ -80,7 +80,7 @@ public final class FyApp extends Application {
         WebExtension blocker = extensions.get("ublock");
         // Still starting: it follows the choice when it registers.
         if (blocker != null) followAdBlocker(blocker, changed -> {
-            if (!closing && navigationStarted && session.isOpen()) session.reload();
+            if (!closing && navigationStarted && session.isOpen()) { EventLog.i("OnlyFy", "Reload: the ad blocker was switched"); session.reload(); }
         });
     }
     private static boolean disabled(WebExtension extension) {
@@ -390,7 +390,7 @@ public final class FyApp extends Application {
         MainActivity phone = activity.get();
         // A phone screen that is not in front loads the page again when it comes back.
         if (phone != null && phone.retryFailedPage()) return;
-        if (carRequested || backgroundRequested) session.reload();
+        if (carRequested || backgroundRequested) { EventLog.i("OnlyFy", "Reload: the page failed to load"); session.reload(); }
     }
 
     private void recoverHeadlessBrowser() {

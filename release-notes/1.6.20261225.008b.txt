@@ -1,0 +1,3 @@
+• Spotify's white pop-ups at the bottom, like "Added to Liked Songs", now match OnlyFy: dark, with your accent color
+• Fixed: after closing a menu, the page could stop answering taps
+• The log in Report a problem now says why a page was loaded again
