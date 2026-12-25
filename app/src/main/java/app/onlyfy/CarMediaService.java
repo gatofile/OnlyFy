@@ -27,7 +27,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     static final String ROOT = "onlyfy:root";
     static final String CURRENT = "onlyfy:current";
     static final String FOR_YOU = "onlyfy:foryou", FOR_YOU_LIST = "onlyfy:foryou:list";
-    private static final long FILL_FOR_YOU_MS=20_000L;
+    private static final long FILL_FOR_YOU_MS=20_000L, WAIT_FOR_YOU_MS=45_000L;
     private static CarMediaService instance;
     private FyApp app;
     private boolean bound;
@@ -116,21 +116,44 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         return hints!=null&&hints.getBoolean(BrowserRoot.EXTRA_SUGGESTED)?FOR_YOU_LIST:FOR_YOU;
     }
 
-    /** Answered at once, without the web page: what Home and the Library showed last, or a row that starts the music. */
-    private List<MediaBrowser.MediaItem> forYou() {
+    private final List<Result<List<MediaBrowserCompat.MediaItem>>> forYouReplies=new java.util.ArrayList<>();
+    /**
+     * What Home and the Library showed last. The Google app reads this once and keeps showing it, so
+     * without any lists yet it waits for Home instead of getting a single row.
+     */
+    private void answerForYou(Result<List<MediaBrowserCompat.MediaItem>> result) {
         List<MediaBrowser.MediaItem> rows=CarForYou.rows(this);
-        return rows.isEmpty()?Collections.singletonList(current()):rows;
+        if(!rows.isEmpty()){result.sendResult(compat(rows));return;}
+        result.detach();
+        forYouReplies.add(result);
+        handler.postDelayed(()->{if(forYouReplies.remove(result))result.sendResult(compat(Collections.singletonList(current())));},WAIT_FOR_YOU_MS);
+        handler.post(this::fillForYou);
+    }
+    static void forYouChanged() {
+        CarMediaService service=instance;
+        if(service==null)return;
+        List<MediaBrowser.MediaItem> rows=CarForYou.rows(service);
+        if(!rows.isEmpty()){
+            for(Result<List<MediaBrowserCompat.MediaItem>> reply:service.forYouReplies)reply.sendResult(compat(rows));
+            service.forYouReplies.clear();
+        }
+        service.notifyChildrenChanged(FOR_YOU);
+        service.notifyChildrenChanged(FOR_YOU_LIST);
     }
     private void remember(String target,JSONObject response) {
-        if(!CarForYou.save(this,target,response.optJSONArray("items")))return;
-        notifyChildrenChanged(FOR_YOU);
-        notifyChildrenChanged(FOR_YOU_LIST);
+        if(CarForYou.save(this,target,response.optJSONArray("items")))forYouChanged();
     }
+    private boolean fillingForYou;
     /** Android Auto may show "For you" before anyone opened Home in the car. */
     private void fillForYou() {
-        if(instance!=this||app.closing||!CarForYou.rows(this).isEmpty())return;
+        if(instance!=this||app.closing||fillingForYou||!CarForYou.rows(this).isEmpty())return;
+        // Do not turn the page of someone who uses the phone. Home reports its lists by itself there.
+        MainActivity phone=app.activity.get();
+        if(phone!=null&&phone.isPhoneVisible())return;
+        fillingForYou=true;
         app.carBrowse.request("browse","home",response->{
-            if(instance==this&&response!=null&&response.optBoolean("ok")&&!response.optBoolean("partial"))remember("home",response);
+            fillingForYou=false;
+            if(instance==this&&response!=null&&response.optBoolean("ok"))remember("home",response);
         });
     }
 
@@ -158,21 +181,19 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
 
     @Override public void onLoadChildren(String parentId, Result<List<MediaBrowserCompat.MediaItem>> result) {
         if (ROOT.equals(parentId)) {
-            // Android Auto shows four tabs. A fifth item, whatever it is, turns the
-            // last tab into "More" and hides the queue in there.
+            // Android Auto shows up to four tabs. A fifth item, whatever it is, would
+            // turn the last one into "More".
             List<MediaBrowser.MediaItem> items = new java.util.ArrayList<>();
             items.add(tab("home", "Home", R.drawable.ic_car_home));
             items.add(tab("library", "Library", R.drawable.ic_car_library));
             items.add(tab("queue", "Queue", R.drawable.ic_car_queue));
-            // The categories of Spotify's search page.
-            items.add(tab("search", "Browse", R.drawable.ic_car_browse));
             result.sendResult(compat(items)); return;
         }
         if (FOR_YOU.equals(parentId)) {
             // Its reader looks for music in the folders of the root.
             result.sendResult(compat(Collections.singletonList(CarBrowseBridge.item(FOR_YOU_LIST,Texts.t("Home"),"",false)))); return;
         }
-        if (FOR_YOU_LIST.equals(parentId)) { result.sendResult(compat(forYou())); return; }
+        if (FOR_YOU_LIST.equals(parentId)) { answerForYou(result); return; }
         String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
         String target = browseTarget(actual);
         if (!CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
@@ -632,6 +653,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         if (instance == this) { instance = null; app.carBrowse.clearCatalog(); PlaybackService.carDisconnected(); app.carDisconnected(); PlaybackService.refresh(); }
         for(String parent:new java.util.ArrayList<>(waitingReplies.keySet()))finishReplies(parent,Collections.emptyList());
         answerSearch(Collections.emptyList());
+        for(Result<List<MediaBrowserCompat.MediaItem>> reply:forYouReplies)reply.sendResult(compat(Collections.singletonList(current())));
+        forYouReplies.clear();
         handler.removeCallbacksAndMessages(null);
         if (bound) unbindService(connection);
         super.onDestroy();

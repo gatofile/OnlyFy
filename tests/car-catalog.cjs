@@ -1,6 +1,6 @@
 const vm=require('vm'), fs=require('fs'), assert=require('assert/strict');
 let listener, sent, plays=0, handshake=false, shuffle=false, repeat=0;
-function link(href,text,row=null){return {textContent:text,getAttribute:n=>n==='href'?href:null,querySelector:()=>null,closest:s=>s.startsWith('footer')?null:row,contains:()=>false,compareDocumentPosition:()=>4,click(){location.pathname=href;main.textContent='Loaded '+href;}};}
+function link(href,text,row=null){return {textContent:text,getAttribute:n=>n==='href'?href:null,querySelector:()=>null,closest:s=>s.startsWith('footer')||s.includes('language-')?null:row,contains:()=>false,compareDocumentPosition:()=>4,click(){location.pathname=href;main.textContent='Loaded '+href;}};}
 const play={disabled:false,getAttribute:()=> 'Play',click:()=>plays++};
 const artist=link('/artist/abc','Artist');
 const track=link('/track/xyz','Test song',{querySelectorAll:()=>[artist],querySelector:()=>play,contains:other=>other===track||other===artist});

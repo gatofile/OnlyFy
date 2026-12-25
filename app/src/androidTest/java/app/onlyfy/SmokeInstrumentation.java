@@ -905,8 +905,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(() -> carItems.get() != null, "Android Auto got no tabs");
         // A fifth item, playable or not, turns the last tab into "More".
         check(carItems.get().stream().map(android.media.browse.MediaBrowser.MediaItem::getMediaId).toList().equals(
-            java.util.stream.Stream.of("home","library","queue","search").map(tab -> CarBrowseBridge.SECTION + tab).toList()),
-            "Expected the tabs Home, Library, Queue and Browse, got " + carItems.get());
+            java.util.stream.Stream.of("home","library","queue").map(tab -> CarBrowseBridge.SECTION + tab).toList()),
+            "Expected the tabs Home, Library and Queue, got " + carItems.get());
         await(() -> carController.getPlaybackState() != null &&
             carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED &&
             (carController.getPlaybackState().getActions() & android.media.session.PlaybackState.ACTION_PLAY)!=0,
@@ -1315,9 +1315,11 @@ public final class SmokeInstrumentation extends Instrumentation {
         var folder = subscribeCar(CarMediaService.FOR_YOU);
         await(() -> hasCarItem(folder.get(), CarMediaService.FOR_YOU_LIST, "Home", false), "For you has no folder");
         var list = subscribeCar(CarMediaService.FOR_YOU_LIST);
-        await(() -> list.get() != null && list.get().size() == 1 && CarMediaService.CURRENT.equals(list.get().get(0).getMediaId()) && list.get().get(0).isPlayable(),
-            "For you is empty before Home was read");
-        check(app.runtime == null && !app.playing, "For you woke the player");
+        SystemClock.sleep(1500L);
+        check(list.get() == null, "For you did not wait for Home: " + list.get());
+        // Nobody opened Home: For you reads it by itself.
+        await(() -> hasCarItem(list.get(), CarBrowseBridge.PLAY + "/playlist/testplaylist", "Car playlist", true), "For you did not read Home by itself", 120_000L);
+        check(!app.playing, "For you started music");
         return list;
     }
     private void checkForYou(FyApp app, java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>> list) {
@@ -2125,7 +2127,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> app.playing, "Returning interrupted playback");
             (carMediaTest ? carController : controller).getTransportControls().stop();
             if (carMediaTest) {
-                await(() -> carItems.get() != null && carItems.get().size() == 4 && carItems.get().stream().allMatch(item -> item.isBrowsable()), "The stopped car player still shows a song among the tabs");
+                await(() -> carItems.get() != null && carItems.get().size() == 3 && carItems.get().stream().allMatch(item -> item.isBrowsable()), "The stopped car player still shows a song among the tabs");
                 await(() -> carController.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED,
                     "Car stop failed to clear current playback");
                 runOnMainSync(() -> carBrowser.disconnect());

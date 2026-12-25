@@ -100,7 +100,22 @@
       !b.closest?.(trackRows+","+cards+",[role=row],[role=listitem]")&&!/shuffle|aleat/i.test(b.getAttribute("aria-label")||"")&&
       !["shuffleOff","shuffleOn","shuffleSmart"].some(name=>says(name,b.getAttribute("aria-label")))&&!b.disabled&&b.getAttribute("aria-disabled")!=="true")||null;
   }
-  const itemPath = el => path(el?.getAttribute("href")) || path(el?.getAttribute("data-uri")) || path(el?.getAttribute("data-context-uri")) || path(el?.getAttribute("data-spotify-uri")) || path(el?.getAttribute("data-entity-uri"));
+  // Every page has a hidden list of languages. Its links lead to the page that was loaded first, so
+  // they look like links to that playlist or album, and pressing one changes the whole account's language.
+  const LANGUAGES='[data-testid="language-selection-modal"],[data-testid^="language-option"]';
+  const languageLink = el => {
+    if(el?.closest?.(LANGUAGES))return true;
+    const other=/^(?:https:\/\/open\.spotify\.com)?\/intl-([a-z]+)/i.exec(el?.getAttribute?.("href")||"")?.[1];
+    const own=/^\/intl-([a-z]+)/i.exec(location.pathname)?.[1]||String(document.documentElement?.lang||"").split("-")[0];
+    return !!other&&!!own&&other.toLowerCase()!==own.toLowerCase();
+  };
+  // Only a real tap may choose a language.
+  window.addEventListener?.("click",event=>{
+    if(event.isTrusted||!event.target?.closest?.(LANGUAGES))return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },true);
+  const itemPath = el => languageLink(el) ? "" : path(el?.getAttribute("href")) || path(el?.getAttribute("data-uri")) || path(el?.getAttribute("data-context-uri")) || path(el?.getAttribute("data-spotify-uri")) || path(el?.getAttribute("data-entity-uri"));
   const candidates = root => root ? [...root.querySelectorAll("a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]")] : [];
   const localRows = new Map();
   const queueRowIds = new WeakMap();
@@ -1092,6 +1107,20 @@
     if(target==="home")return hydrateHomeArtwork(ready);
     return (await collect(main(),kind,p,false,progress,allowScroll)).filter(x=>x.path!==p||x.playAll);
   }
+  /** For "For you" in Android Auto: the lists on Home and in the Library, as far as the page shows them. Changes nothing. */
+  globalThis.onlyfyForYou = () => {
+    if(currentToken||route()!=="/"||!main())return null;
+    const list=item=>/^\/(?:playlist|album|artist)\/|^\/collection\/tracks$/.test(item.path)&&item.title&&item.artwork;
+    const short=({path,title,subtitle,artwork})=>({path,title,subtitle,artwork});
+    const home=entries(main(),null,"/").map(item=>item.path.startsWith("/onlyfy-local/")?{...item,path:item.resolvedRoute||""}:item);
+    // Library rows have no link. Spotify's address of the list is in the id of the title.
+    const saved=[...document.querySelectorAll('[id^="listrow-title-spotify:"]')].map(title=>{
+      const row=title.closest(libraryRows)||title.parentElement,p=path(title.id.slice(14));
+      return {path:p,title:clean(title.textContent),subtitle:clean(document.getElementById("listrow-subtitle-"+title.id.slice(14))?.textContent),
+        artwork:p?visual(row,null,p,"library").artwork:""};
+    });
+    return {home:home.filter(list).slice(0,20).map(short),library:saved.filter(list).slice(0,20).map(short)};
+  };
   async function hydrateHomeArtwork(initial){
     const cards=rows=>rows.slice(0,24).some(item=>!item.artwork&&!/^\/(?:genre|section)\//.test(item.path));
     if(!cards(initial))return initial;

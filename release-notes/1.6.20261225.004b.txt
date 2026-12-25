@@ -1,0 +1,4 @@
+Android Auto
+• Fixed: opening a category, playlist or album in the car could change the language of Spotify, and OnlyFy with it. If yours changed, choose your language again in Spotify's settings. OnlyFy follows by itself
+• The Browse tab is gone. The tabs are Home, Library and Queue, and the search icon stays
+• For you now shows playlists, albums and artists with their covers instead of only Play music. It takes them from your Home page and Library, also when you open Home on the phone. If nothing is saved yet, it waits for Home to load

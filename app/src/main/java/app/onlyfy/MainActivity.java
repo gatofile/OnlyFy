@@ -856,7 +856,7 @@ public final class MainActivity extends Activity {
         });
         addSettingsRow(content,size);
         TextView help = new TextView(this);
-        help.setText(Texts.t("List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Queue and Browse, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto."));
+        help.setText(Texts.t("List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library and Queue, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto."));
         help.append("\n\n" + Texts.t("The rest of the songs join the same page a little later."));
         help.setTextColor(0xffaeb9c4);
         help.setTextSize(15);

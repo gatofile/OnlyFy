@@ -22,9 +22,19 @@ final class CarForYou {
 
     /** Lists only: a song needs the page it is on. Library rows without a link are only known until the app closes. */
     private static boolean usable(JSONObject row) {
-        String path = row.optString("path");
+        String path = list(row);
         return CarBrowseBridge.isSongList(path) && !path.startsWith("/onlyfy-local/") && !row.optBoolean("playAll")
             && !row.optString("title").trim().isEmpty();
+    }
+
+    /** The list itself, also for a row that only has a name of its own on that page. */
+    private static String list(JSONObject row) {
+        String path = row.optString("path"), known = row.optString("resolvedRoute");
+        return path.startsWith("/onlyfy-local/") && !known.isEmpty() ? known : path;
+    }
+
+    private static boolean hasCover(JSONObject row) {
+        return row != null && usable(row) && !row.optString("artwork").isEmpty();
     }
 
     /** True when something changed. */
@@ -32,11 +42,14 @@ final class CarForYou {
         if (rows == null || !"home".equals(page) && !"library".equals(page)) return false;
         JSONArray kept = new JSONArray();
         Set<String> seen = new HashSet<>();
+        int covers = 0;
+        for (int i = 0; i < rows.length(); i++) if (hasCover(rows.optJSONObject(i))) covers++;
         for (int i = 0; i < rows.length() && kept.length() < MAX_ROWS; i++) {
             JSONObject row = rows.optJSONObject(i);
-            if (row == null || !usable(row) || !seen.add(row.optString("path"))) continue;
+            // A row whose cover has not loaded yet looks empty beside the others.
+            if (row == null || !usable(row) || covers >= 4 && !hasCover(row) || !seen.add(list(row))) continue;
             try {
-                kept.put(new JSONObject().put("path", row.optString("path")).put("title", row.optString("title"))
+                kept.put(new JSONObject().put("path", list(row)).put("title", row.optString("title"))
                     .put("subtitle", row.optString("subtitle")).put("artwork", row.optString("artwork")));
             } catch (JSONException impossible) { return false; }
         }

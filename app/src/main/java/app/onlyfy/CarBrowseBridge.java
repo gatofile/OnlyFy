@@ -26,7 +26,6 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         SECTIONS.put("home", "Home");
         SECTIONS.put("library", "Library");
         SECTIONS.put("queue", "Queue");
-        SECTIONS.put("search", "Browse");
         LIBRARY_FILTERS.put("playlists", "Playlists");
         LIBRARY_FILTERS.put("artists", "Artists");
         LIBRARY_FILTERS.put("albums", "Albums");
@@ -483,6 +482,11 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
                 return GeckoResult.fromValue(null);
         } else if(!trusted(sender))return GeckoResult.fromValue(null);
         if("result".equals(data.optString("type"))){response(data);return GeckoResult.fromValue(null);}
+        if("forYou".equals(data.optString("type"))){
+            boolean home=CarForYou.save(app,"home",data.optJSONArray("home")), library=CarForYou.save(app,"library",data.optJSONArray("library"));
+            if(home||library)CarMediaService.forYouChanged();
+            return GeckoResult.fromValue(null);
+        }
         if(!"poll".equals(data.optString("type")))return GeckoResult.fromValue(null);
         if(cancelled!=0 && data.optInt("busyId",-1)==cancelled)return pollReply(cancellation());
         MainActivity phone=app.activity.get();

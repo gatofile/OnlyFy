@@ -694,6 +694,39 @@ const {chromium}=require("playwright-core");
    assert.deepEqual((await plays()).slice(0,2),["Play One More by Duo",true],"The song from before goes on when nothing works");
    await other.close();
  }
+ {
+   // Spotify's hidden list of languages keeps the address of the page that was loaded first.
+   const other=await browser.newPage({viewport:{width:430,height:900}});
+   const rows=Array.from({length:7},(_,i)=>`<article data-testid="card"><img src="https://i.scdn.co/image/c${i}"><a href="/playlist/list${i}">List ${i}</a></article>`).join("");
+   await other.route("https://open.spotify.com/**",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html><html lang="pt-PT"><body>
+     <main id="main-view"><section><h2>For today</h2>${rows}<article data-testid="card"><a href="/playlist/nocover">No cover</a></article></section></main>
+     <div role="row"><img src="https://mosaic.scdn.co/300/saved"><p id="listrow-title-spotify:playlist:saved1">Saved list</p><p id="listrow-subtitle-spotify:playlist:saved1">Playlist • me</p></div>
+     <div data-testid="language-selection-modal" style="display:none">${["genre/pop","playlist/first","album/first","artist/first"].map(p=>
+       `<a data-testid="language-option-ar" href="https://open.spotify.com/intl-ar/${p}">Arabic</a><a data-testid="language-option-pt" href="https://open.spotify.com/intl-pt/${p}">Portuguese</a>`).join("")}</div>
+     <footer><a href="https://open.spotify.com/intl-de/playlist/first">Deutsch</a></footer>
+     <script>window.languages=[];document.addEventListener("click",e=>{const a=e.target.closest("a");if(a){e.preventDefault();languages.push(a.href);}});</script></body></html>`}));
+   await other.route(/scdn\.co/,r=>r.abort());
+   await other.goto("https://open.spotify.com/");
+   await other.evaluate(()=>{window.sent=[];window.browser={runtime:{connectNative(){throw new Error("no port");},sendMessage:async m=>{sent.push(m.data);return null;}}};});
+   for(const name of ["car-catalog","car-player"])await other.addScriptTag({content:fs.readFileSync("app/src/main/assets/appearance/"+name+".js","utf8")});
+   for(const target of ["/genre/pop","/playlist/first","/album/first","/artist/first"]){
+     await other.evaluate(target=>Promise.race([onlyfyCatalog({action:"browse",target,allowScroll:false},{cancelled:false}),new Promise(done=>setTimeout(done,4000))]),target);
+     assert.deepEqual(await other.evaluate(()=>languages.splice(0)),[],"Opening "+target+" pressed a language");
+   }
+   await other.evaluate(()=>document.querySelector('[data-testid="language-option-ar"]').click());
+   assert.deepEqual(await other.evaluate(()=>languages.splice(0)),[],"A script can still choose a language");
+   await other.evaluate(()=>{document.querySelector('[data-testid="language-selection-modal"]').style.display="block";});
+   await other.click('[data-testid="language-option-pt"]');
+   assert.equal((await other.evaluate(()=>languages.splice(0))).length,1,"A real tap must still choose a language");
+   // Home on the phone hands its lists over for "For you" in the car.
+   await other.evaluate(()=>history.pushState({},"","/"));
+   await other.waitForFunction(()=>sent.some(m=>m.type==="forYou"),null,{timeout:15000});
+   const lists=await other.evaluate(()=>sent.find(m=>m.type==="forYou"));
+   assert.deepEqual(lists.home.map(x=>x.path),Array.from({length:7},(_,i)=>"/playlist/list"+i));
+   assert.ok(lists.home.every(x=>x.title&&x.artwork));
+   assert.deepEqual(lists.library.map(x=>[x.path,x.title,x.subtitle,x.artwork]),[["/playlist/saved1","Saved list","Playlist • me","https://mosaic.scdn.co/300/saved"]]);
+   await other.close();
+ }
  console.log("PASS: real DOM shelf order, sibling artwork, mixed library categories, playlist and artist song-only lists, track tap playback");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

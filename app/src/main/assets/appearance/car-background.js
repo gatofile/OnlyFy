@@ -11,6 +11,6 @@ browser.runtime.onMessage.addListener((message,sender)=>{
   if(message.onlyfyPhoneReady===true||message.onlyfyPhonePlaybackStalled===true)
     return browser.runtime.sendNativeMessage("onlyfy_phone_bg",{source:url.origin,playbackStalled:message.onlyfyPhonePlaybackStalled===true});
   const data=message.data;
-  if(!data || !["poll","result"].includes(data.type))return undefined;
+  if(!data || !["poll","result","forYou"].includes(data.type))return undefined;
   return browser.runtime.sendNativeMessage("onlyfy_car_bg",{...data,source:url.origin});
 });

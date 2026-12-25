@@ -21,9 +21,9 @@ services = [item for item in app.findall('service')
 assert [item.get(ns+'name') for item in services] == ['.CarMediaService']
 assert services[0].get(ns+'label') == 'OnlyFy' and services[0].get(ns+'icon') == '@mipmap/ic_launcher'
 service = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text()
-# Four tabs. A fifth one becomes "More".
+# Three tabs. A fifth one would become "More".
 root = service.split('if (ROOT.equals(parentId)) {')[1].split('result.sendResult(')[0]
-assert re.findall(r'items\.add\(tab\("(\w+)"', root) == ['home', 'library', 'queue', 'search'] and root.count('items.add(') == 4
+assert re.findall(r'items\.add\(tab\("(\w+)"', root) == ['home', 'library', 'queue'] and root.count('items.add(') == 3
 # Play and Shuffle come above the songs, and every song is on that one page.
 rows = service.split('private List<MediaBrowser.MediaItem> songRows(', 1)[1].split('private static MediaBrowser.MediaItem nav(', 1)[0]
 assert rows.index('Texts.t("Play")') < rows.index('Texts.t("Shuffle")') < rows.index('rows.addAll(songs')

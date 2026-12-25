@@ -35,7 +35,7 @@ To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure lin
 
 1. While parked, sign in to Spotify in OnlyFy on your phone.
 2. Connect your phone to Android Auto and select **OnlyFy** from the car’s media apps.
-3. Use **Home** for recommendations, **Library** for your saved items in one list, **Queue** for upcoming tracks, and **Browse** for music by category. The search icon opens the car's keyboard to find anything. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported.
+3. Use **Home** for recommendations, **Library** for your saved items in one list, and **Queue** for upcoming tracks. The search icon opens the car's keyboard to find anything. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported.
 
 OnlyFy uses Android Auto’s own screens, so it has the same tabs and lists in every car. The car still decides colors, sizes and where its buttons and artwork go. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
 

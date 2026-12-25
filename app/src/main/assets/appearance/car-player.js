@@ -5,6 +5,8 @@
   const musicPath = p => /^\/(?:track|album|playlist)\/[a-zA-Z0-9]{1,64}$/.test(p);
   const target = a => {
     try {
+      // The hidden list of languages has links to the page that was loaded first.
+      if (a.closest?.('[data-testid="language-selection-modal"],[data-testid^="language-option"]')) return "";
       const u = new URL(a.getAttribute("href"), location.origin);
       const p = u.pathname.replace(/^\/intl-[a-zA-Z-]+(?=\/)/, "");
       return u.origin === location.origin && musicPath(p) ? p : "";
@@ -366,8 +368,26 @@
   }
   // GeckoView versions without a content native port use the background relay.
   let phoneLayoutRevision=0;
+  // Home was opened, on the phone or in the car: its lists are kept for "For you" in Android Auto.
+  let home={open:false,next:0,looks:0,sent:0};
+  function offerForYou() {
+    const now=Date.now(),open=route()==="/";
+    if(open!==home.open)home={open,next:now+2500,looks:0,sent:0};
+    if(!open||active||now<home.next||home.looks>=6||home.sent>=10||typeof globalThis.onlyfyForYou!=="function")return;
+    home.next=now+3000;
+    const lists=globalThis.onlyfyForYou();
+    // The car is reading a page right now.
+    if(!lists)return;
+    home.looks++;
+    // Covers come in later. Every look that found more counts.
+    const count=Math.min(10,lists.home.length)+(lists.home.length<10?Math.min(10,lists.library.length):0);
+    if(count<=home.sent||count<6&&home.looks<4)return;
+    home.sent=count;
+    rpc({type:"forYou",...lists}).catch(()=>{});
+  }
   async function poll() {
     connectPort();
+    try { offerForYou(); } catch (_) {}
     let delay=port?1000:350;
     try {
       {

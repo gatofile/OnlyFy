@@ -88,8 +88,9 @@ public final class CarArtworkProvider extends ContentProvider {
         if(uid!=Process.myUid() && uid!=Process.SYSTEM_UID && !trusted(context,caller,uid))
             throw new FileNotFoundException();
         String key=uri.getLastPathSegment(),url=sources.get(key);
-        if(url==null)throw new FileNotFoundException();
         File file=cached(context,key);
+        // Android Auto can keep a page longer than this app runs.
+        if(url==null&&!file.isFile())throw new FileNotFoundException();
         try {
             if(file.isFile() && file.length()>0) {
                 // Marks the cover as recently used; no need to write it for every row shown.
