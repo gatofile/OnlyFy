@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261225.005b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-25T03:03:05Z",
+  "body": "Android Auto\n• For you no longer shows Play music. That row is gone. It now always has playlists with covers, right away: yours from Home and your Library, and until those were read once, Liked Songs and some of Spotify's own playlists"
+ },
+ {
   "tag_name": "v1.6.20261225.004b",
   "draft": false,
   "prerelease": true,

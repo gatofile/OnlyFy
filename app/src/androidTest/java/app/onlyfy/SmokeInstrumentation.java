@@ -1293,10 +1293,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         String google = "com.google.android.googlequicksearchbox", suggested = androidx.media.MediaBrowserServiceCompat.BrowserRoot.EXTRA_SUGGESTED;
         Bundle hints = new Bundle();
         hints.putBoolean(suggested, true);
-        check(CarMediaService.FOR_YOU.equals(CarMediaService.rootFor(google, null)) && CarMediaService.FOR_YOU.equals(CarMediaService.rootFor(google, new Bundle())) &&
-            CarMediaService.FOR_YOU_LIST.equals(CarMediaService.rootFor(google, hints)), "Wrong page for the Google app");
-        for (Bundle asked : new Bundle[]{null, hints})
-            check(CarMediaService.ROOT.equals(CarMediaService.rootFor("com.google.android.projection.gearhead", asked)), "Android Auto lost its tabs");
+        check(CarMediaService.FOR_YOU.equals(CarMediaService.rootFor(google)), "Wrong page for the Google app");
+        check(CarMediaService.ROOT.equals(CarMediaService.rootFor("com.google.android.projection.gearhead")), "Android Auto lost its tabs");
         // Version 002b had a switch that refused these suggestions. Left on, it must not matter.
         app.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE).edit().putBoolean("hide_for_you", true).commit();
         AtomicBoolean connected = new AtomicBoolean();
@@ -1312,11 +1310,21 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(browser.get().getExtras().getBoolean(androidx.media.utils.MediaConstants.BROWSER_SERVICE_EXTRAS_KEY_SEARCH_SUPPORTED), "No search icon");
         runOnMainSync(browser.get()::disconnect);
         CarForYou.clear(app);
-        var folder = subscribeCar(CarMediaService.FOR_YOU);
-        await(() -> hasCarItem(folder.get(), CarMediaService.FOR_YOU_LIST, "Home", false), "For you has no folder");
-        var list = subscribeCar(CarMediaService.FOR_YOU_LIST);
-        SystemClock.sleep(1500L);
-        check(list.get() == null, "For you did not wait for Home: " + list.get());
+        // Nothing is saved yet, and still there are lists with covers on it, without waiting for a page.
+        // The addresses of versions 003b and 004b get them too.
+        for (String page : new String[]{"onlyfy:foryou", "onlyfy:foryou:list"}) {
+            var old = subscribeCar(page);
+            await(() -> old.get() != null && old.get().size() >= 4, "The earlier For you page is empty: " + page, 5_000L);
+        }
+        var list = subscribeCar(CarMediaService.FOR_YOU);
+        await(() -> list.get() != null, "For you did not answer at once", 5_000L);
+        var first = list.get();
+        check(first.size() >= 4 && first.stream().allMatch(item -> item.isPlayable() && item.getDescription().getIconUri() != null &&
+            CarMediaService.playedList(item.getMediaId()) != null), "Wrong first rows in For you: " + first);
+        check(hasCarItem(first, CarBrowseBridge.PLAY + "/collection/tracks", "Liked Songs", true), "For you misses Liked Songs: " + first);
+        for (var item : first) try (var cover = getTargetContext().getContentResolver().openInputStream(item.getDescription().getIconUri())) {
+            check(android.graphics.BitmapFactory.decodeStream(cover) != null, "For you has a broken cover: " + item);
+        } catch (java.io.IOException error) { throw new AssertionError("No cover in For you: " + item, error); }
         // Nobody opened Home: For you reads it by itself.
         await(() -> hasCarItem(list.get(), CarBrowseBridge.PLAY + "/playlist/testplaylist", "Car playlist", true), "For you did not read Home by itself", 120_000L);
         check(!app.playing, "For you started music");
@@ -1325,6 +1333,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void checkForYou(FyApp app, java.util.concurrent.atomic.AtomicReference<java.util.List<android.media.browse.MediaBrowser.MediaItem>> list) {
         String id = CarBrowseBridge.PLAY + "/playlist/testplaylist";
         await(() -> hasCarItem(list.get(), id, "Car playlist", true), "For you did not take over the lists of Home");
+        check(id.equals(list.get().get(0).getMediaId()), "Home does not come first in For you: " + list.get());
         check(list.get().stream().allMatch(item -> item.isPlayable() && CarMediaService.playedList(item.getMediaId()) != null) && list.get().size() <= 10,
             "Wrong rows in For you: " + list.get());
         check(list.get().stream().anyMatch(item -> id.equals(item.getMediaId()) && item.getDescription().getIconUri() != null), "For you has no cover");

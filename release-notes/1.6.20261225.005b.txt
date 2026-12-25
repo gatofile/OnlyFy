@@ -1,0 +1,2 @@
+Android Auto
+• For you no longer shows Play music. That row is gone. It now always has playlists with covers, right away: yours from Home and your Library, and until those were read once, Liked Songs and some of Spotify's own playlists

@@ -13,10 +13,21 @@ import org.json.JSONObject;
 
 /** The playlists, albums and artists that Home and the Library showed last, for "For you" in Android Auto. */
 final class CarForYou {
-    private static final int MAX_ROWS = 10;
+    private static final int MAX_ROWS = 10, ENOUGH = 4;
+    private static final String COVER = "https://i.scdn.co/image/ab67706f00000002";
+    /** Lists everybody has, until Home or the Library was read once. */
+    private static final String[][] STARTERS = {
+        {"/collection/tracks", "Liked Songs", "https://misc.scdn.co/liked-songs/liked-songs-300.png"},
+        {"/playlist/37i9dQZF1DXcBWIGoYBM5M", "Today\u2019s Top Hits", COVER + "cfa356453951f3504f0e4f41"},
+        {"/playlist/37i9dQZF1DX4JAvHpjipBk", "New Music Friday", COVER + "40afef5892fb1c00bcc58992"},
+        {"/playlist/37i9dQZF1DX4WYpdgoIcn6", "Chill Hits", COVER + "0408713c731caaf1f800615a"},
+        {"/playlist/37i9dQZF1DX0XUsuxWHRQd", "RapCaviar", COVER + "86f86265bd52c98d3a266724"},
+        {"/playlist/37i9dQZF1DWXRqgorJj26U", "Rock Classics", COVER + "694bf33281695f3b7542a09a"},
+        {"/playlist/37i9dQZF1DX10zKzsJ2jva", "Viva Latino", COVER + "8fc14985ed6c6f7c3c88b6de"},
+        {"/playlist/37i9dQZF1DX4dyzvuaRJ0n", "mint", COVER + "5c77a3461f38910cb095d1d7"}};
     private CarForYou() {}
 
-    private static SharedPreferences saved(Context context) {
+    private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("car-for-you", Context.MODE_PRIVATE);
     }
 
@@ -53,18 +64,35 @@ final class CarForYou {
                     .put("subtitle", row.optString("subtitle")).put("artwork", row.optString("artwork")));
             } catch (JSONException impossible) { return false; }
         }
-        if (kept.length() == 0 || kept.toString().equals(saved(context).getString(page, ""))) return false;
-        saved(context).edit().putString(page, kept.toString()).apply();
+        if (kept.length() == 0 || kept.toString().equals(prefs(context).getString(page, ""))) return false;
+        prefs(context).edit().putString(page, kept.toString()).apply();
         return true;
     }
 
-    /** Home first, filled up from the Library. */
+    /** Whether Home or the Library was read already. */
+    static boolean saved(Context context) { return !own(context, new HashSet<>()).isEmpty(); }
+
+    /** Never empty: the user's own lists, with playlists of Spotify behind them while there are only a few. */
     static List<MediaBrowser.MediaItem> rows(Context context) {
-        List<MediaBrowser.MediaItem> result = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        List<MediaBrowser.MediaItem> result = own(context, seen);
+        if (result.size() >= ENOUGH) return result;
+        for (String[] list : STARTERS) {
+            if (result.size() >= MAX_ROWS || !seen.add(list[0])) continue;
+            try {
+                result.add(CarBrowseBridge.playableList(new JSONObject().put("path", list[0])
+                    .put("title", list[0].startsWith("/collection/") ? Texts.t("Liked Songs") : list[1]).put("artwork", list[2])));
+            } catch (JSONException impossible) { throw new IllegalStateException(impossible); }
+        }
+        return result;
+    }
+
+    /** Home first, filled up from the Library. */
+    private static List<MediaBrowser.MediaItem> own(Context context, Set<String> seen) {
+        List<MediaBrowser.MediaItem> result = new ArrayList<>();
         for (String page : new String[]{"home", "library"}) {
             JSONArray rows;
-            try { rows = new JSONArray(saved(context).getString(page, "[]")); } catch (JSONException broken) { continue; }
+            try { rows = new JSONArray(prefs(context).getString(page, "[]")); } catch (JSONException broken) { continue; }
             for (int i = 0; i < rows.length() && result.size() < MAX_ROWS; i++) {
                 JSONObject row = rows.optJSONObject(i);
                 if (row != null && usable(row) && seen.add(row.optString("path"))) result.add(CarBrowseBridge.playableList(row));
@@ -75,6 +103,6 @@ final class CarForYou {
 
     /** Someone signs in or out: the lists can be of another account. */
     static void clear(Context context) {
-        if (!saved(context).getAll().isEmpty()) saved(context).edit().clear().apply();
+        if (!prefs(context).getAll().isEmpty()) prefs(context).edit().clear().apply();
     }
 }
