@@ -7,8 +7,10 @@ It tests an in-place upgrade from the previous signed APK on an Android 15 emula
 
 Versions are named <version>.<yyyymmdd>.<number of the day>, such as
 1.6.20261223.000, with a b at the end for a beta. The extension version in both
-manifest.json files leaves out the b and leading zeros (1.6.20261223.0), so give
-a stable release a new number instead of reusing the one of its beta.
+manifest.json files leaves out the b and leading zeros (1.6.20261223.0).
+Phones only replace the extension when that version differs, so a stable release
+with the number of its beta gets a 0 behind it: 1.6.20261225.011b has 1.6.20261225.11
+and 1.6.20261225.011 has 1.6.20261225.110.
 
 For a new version, increment versionCode, set versionName in app/build.gradle
 and update the About title. When changing the appearance extension, also bump

@@ -1,6 +1,6 @@
 # OnlyFy
 
-OnlyFy is an independent Android app that runs Spotify’s desktop web player in GeckoView. It adds a phone-friendly layout, background playback with Android media controls, home screen widgets, a sleep timer, and a native Android Auto interface. It speaks all 32 languages of Spotify. Sign in with your existing Spotify account.
+OnlyFy is an independent Android app that runs Spotify’s desktop web player in GeckoView. It adds a phone-friendly layout, background playback with Android media controls, home screen widgets, a sleep timer, an equalizer, your own accent color, and a native Android Auto interface. It speaks all 32 languages of Spotify. Sign in with your existing Spotify account.
 
 [Download the latest stable APK](https://github.com/gatofile/OnlyFy/releases/latest) · [Browse all releases](https://github.com/gatofile/OnlyFy/releases) · [Report an issue](https://github.com/gatofile/OnlyFy/issues) · [Support on Ko-fi](https://ko-fi.com/gatofile)
 
@@ -18,16 +18,18 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 - **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. Turn it off in **OnlyFy settings** to use the desktop layout.
 - **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer**.
 - **Sleep timer** has a wheel for hours and one for minutes, up to 24 hours, and can also stop at the end of the song. It fades the music out over the last 30 seconds and remembers the last time you used. Closing OnlyFy from Recents turns it off.
+- **Back** closes an open menu first, then returns to the screen or page you came from.
+- **Library menus**: every playlist, artist, album and folder in the library has a three-dot button with Spotify’s own menu for it.
 - **Swipes**: left or right on the big cover in the expanded player changes the song. Down closes the expanded player, Lyrics or Queue.
 - **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**. They take their color from the song’s cover. If OnlyFy is closed, play starts the music in the background without opening the app.
 - **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
 - **Language** follows Spotify, or the one you choose in **More settings**. It applies to the phone, the car and the widgets. The notes in What’s new are in English.
 - **Equalizer** in **More settings** has ten bars and 21 presets. It changes only the sound of OnlyFy; on Android 8 it switches off while another app plays.
-- **Black theme** and **Accent color** in **More settings** change the look of Spotify’s page and OnlyFy’s menus.
+- **Black theme** and **Accent color** in **More settings** change the look of Spotify’s page, its pop-up messages and OnlyFy’s menus.
 - **App icon shortcuts**: hold the OnlyFy icon for Continue playing, Search, Liked Songs, Library, Home and Settings. Many phones show only the first four.
 - **Animations** move the expanded player, Lyrics, Queue, menus and pop-ups. Turn them off in **More settings**.
 - **What’s new** in OnlyFy settings lists the changes in each version, also offline and for versions whose release was deleted. A **Betas** tab appears next to **Stable** when **Beta updates** is on.
-- **More settings** includes the update options, background playback and audio quality information, Spotify app conflict help, uBlock Origin settings, freeing up space, player reload, and the optional **YeatiFy** phone name, icon, and splash screen.
+- **More settings** includes the update options, background playback and audio quality information, Spotify app conflict help, a switch for the ad blocker, uBlock Origin settings, freeing up space, player reload, **Restore defaults**, and the optional **YeatiFy** phone name, icon, and splash screen.
 
 To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure links**, then enable **Open supported links** for the Spotify domains Android lists. If the official Spotify app opens those links instead, disable its supported-link handling in Android settings. OnlyFy also handles standard `spotify:` content links.
 
@@ -35,7 +37,7 @@ To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure lin
 
 1. While parked, sign in to Spotify in OnlyFy on your phone.
 2. Connect your phone to Android Auto and select **OnlyFy** from the car’s media apps.
-3. Use **Home** for recommendations, **Library** for your saved items in one list, and **Queue** for upcoming tracks. The search icon opens the car's keyboard to find anything. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported.
+3. Use **Home** for recommendations, **Library** for your saved items in one list, and **Queue** for upcoming tracks. The search icon opens the car's keyboard to find anything. Long lists have Android Auto’s own letters to jump to, in cars that support them. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported. **For you**, beside the map, shows playlists, albums and artists from your Home page and Library.
 
 OnlyFy uses Android Auto’s own screens, so it has the same tabs and lists in every car. The car still decides colors, sizes and where its buttons and artwork go. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
 
@@ -62,15 +64,15 @@ Updates use the standard APK; the smaller ARM64 file stays on the release page f
 
 ### Version numbers
 
-A version such as `1.6.20261223.000` has three parts:
+A version such as `1.6.20261225.011` has three parts:
 
 | Part | Meaning |
 | --- | --- |
 | `1.6` | The version of OnlyFy |
-| `20261223` | The date: year, month, day |
-| `000` | The number of the release on that day, starting at `000` |
+| `20261225` | The date: year, month, day |
+| `011` | The number of the release on that day, starting at `000` |
 
-A `b` at the end, as in `1.6.20261223.000b`, means a beta version. Versions up to 1.5.49.52b used the old numbering.
+A `b` at the end, as in `1.6.20261225.011b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
 
 ## Report a problem
 

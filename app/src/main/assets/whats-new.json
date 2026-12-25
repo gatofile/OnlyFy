@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261225.011",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-25T11:53:26Z",
+  "body": "Everything new since 1.6.20261223.000:\n\nAndroid Auto\n• One look with the same tabs in every car: Home, Library and Queue, with a search icon on every page\n• Lists show all their songs, with Android Auto's own letters\n• Play and Shuffle start a list the right way, also while music plays\n• For you shows your playlists, albums and artists\n• Search gives the results of Spotify's search page\n\nLook\n• Accent color and a black theme\n• Spotify's pop-ups at the bottom match OnlyFy, one at a time\n\nSound\n• Equalizer with ten bars and 21 presets, only for OnlyFy\n\nPhone\n• Back returns to the screen you came from\n• Three-dot menus for everything in your library\n• Widgets start the music without opening OnlyFy, and the 3x1 widget has a new look\n• Hold the app icon for Continue playing, Search, Liked Songs and Library\n\nSettings\n• Ad blocker switch and Restore defaults\n• Buttons for OnlyFy on GitHub and the developer's other projects\n• Configure links says when the Spotify app is taking the links\n• Report a problem has a full log, which stays on your phone until you share it\n\nFixes\n• Spotify's server errors no longer leave a black page: OnlyFy loads it again\n• OnlyFy no longer closes when Android refuses its player notification\n• The page no longer stops answering taps after a menu closes"
+ },
+ {
   "tag_name": "v1.6.20261225.011b",
   "draft": false,
   "prerelease": true,

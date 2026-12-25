@@ -73,6 +73,13 @@ public final class UpdateInfoTest {
             UpdateInfo offer=validate(installed,167,dated,"https://github.com/gatofile/OnlyFy/releases/download/v"+dated+"/OnlyFy-"+dated+".apk",PKG);
             if (offer==null || !dated.equals(offer.versionName)) throw new AssertionError("A dated version was not offered: "+dated);
         }
+        // A stable release with the number of its beta: offered to the beta before it and to the last stable, with beta updates on or off.
+        String dayStable="1.6.20261225.011", stableUrl="https://github.com/gatofile/OnlyFy/releases/download/v"+dayStable+"/OnlyFy-"+dayStable+".apk";
+        UpdateInfo lastBeta=validate(167,196,dayStable+"b",stableUrl.replace(dayStable,dayStable+"b"),PKG).asPrerelease();
+        for (long installed : new long[]{167,196}) for (boolean beta : new boolean[]{true,false}) {
+            UpdateInfo offer=UpdateInfo.newest(validate(installed,197,dayStable,stableUrl,PKG),lastBeta,beta);
+            if (offer==null || !dayStable.equals(offer.versionName) || offer.prerelease) throw new AssertionError("The stable release was not offered to "+installed);
+        }
         if(validate(1,2,VERSION,URL,PKG)==null)throw new AssertionError("New release was ignored");
         if(validate(2,2,VERSION,URL,PKG)!=null)throw new AssertionError("Equal version prompted");
         if(validate(3,2,VERSION,URL,PKG)!=null)throw new AssertionError("Downgrade prompted");
