@@ -3,6 +3,13 @@
 # One part per emulator: screens or music. Both do the update first.
 set -e
 part="$1"
+# A step that never answers says which one it was, instead of using up the time of the whole job.
+adb() {
+  local status=0
+  timeout "${ADB_LIMIT:-400}" adb "$@" || status=$?
+  if [ "$status" = 124 ]; then echo "::error::No answer from: adb $*" >&2; fi
+  return "$status"
+}
 adb shell settings put global hide_error_dialogs 1 && sleep 1
 adb install previous.apk
 adb shell dumpsys package app.onlyfi | grep -F "versionName=$PREVIOUS_VERSION"
