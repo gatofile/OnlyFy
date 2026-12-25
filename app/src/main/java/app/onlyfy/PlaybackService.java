@@ -100,6 +100,12 @@ public final class PlaybackService extends Service {
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
+    /** What the Google app or Android Auto pressed. */
+    private void note(String what) {
+        String caller;
+        try { caller = session.getCurrentControllerInfo().getPackageName(); } catch (RuntimeException unknown) { return; }
+        if (FyApp.GOOGLE_APP.equals(caller) || "com.google.android.projection.gearhead".equals(caller)) app.noteCar(caller, what);
+    }
     static void languageChanged() {
         if (current == null) return;
         current.nameChannel();
@@ -113,11 +119,12 @@ public final class PlaybackService extends Service {
         session = new MediaSessionCompat(this, "OnlyFy");
         session.setSessionActivity(openApp());
         session.setCallback(new MediaSessionCompat.Callback() {
-            @Override public void onPlay() { requestResume(); }
+            @Override public void onPlay() { note("pressed play"); requestResume(); }
             @Override public void onPrepare() { update(false); }
             @Override public void onPrepareFromMediaId(String mediaId, Bundle extras) { update(false); }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 String list = CarMediaService.playedList(mediaId);
+                note(CarMediaService.CURRENT.equals(mediaId) ? "played the current song" : list != null ? "played a list" : "played a row");
                 if (CarMediaService.retry(mediaId)) update(false);
                 else if (CarMediaService.CURRENT.equals(mediaId)) requestResume();
                 else if (list != null) {
@@ -131,6 +138,7 @@ public final class PlaybackService extends Service {
             }
             @Override public void onPlayFromSearch(String query, Bundle extras) {
                 String wanted = query == null ? "" : query.trim();
+                note(wanted.isEmpty() ? "asked for any music" : "asked for music by name");
                 if (wanted.isEmpty() || (hasTrack() && wanted.equalsIgnoreCase(app.title))) requestResume();
                 else if(CarMediaService.connected())app.carBrowse.request("search",wanted.substring(0,Math.min(200,wanted.length())),response->update(false));
             }
@@ -258,8 +266,7 @@ public final class PlaybackService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         // Publish immediately; foreground status must precede audio focus and background resume.
-        startForeground(NOTIFICATION_ID, notification());
-        foreground = true;
+        goForeground();
         started = true;
         String action = intent == null ? null : intent.getAction();
         boolean wanted = "play".equals(action) || "next".equals(action) || "previous".equals(action);
@@ -269,7 +276,7 @@ public final class PlaybackService extends Service {
             // A widget can outlive the process: start the web player again, without opening the app.
             if ("next".equals(action)) skipAfterStart = true;
             startMusic();
-            if (starting) startForeground(NOTIFICATION_ID, notification());
+            if (starting) goForeground();
             return START_NOT_STICKY;
         }
         if ("stop".equals(action)) { stopPlayback(); return START_NOT_STICKY; }
@@ -352,8 +359,7 @@ public final class PlaybackService extends Service {
         // or promote the bound-only private service to foreground.
         if (!started) return;
         if (app.playing || waitingForNext || (starting || resuming) && foreground) {
-            if (!foreground || changed) startForeground(NOTIFICATION_ID, notification());
-            foreground = true;
+            if (foreground ? changed : changed || android.os.SystemClock.elapsedRealtime() >= foregroundAgainAt) goForeground();
             if (acquireFocus && app.playing) app.holdPlaybackFocus();
         } else {
             // Keep pause/resume controls available, without an idle foreground service.
@@ -362,6 +368,29 @@ public final class PlaybackService extends Service {
             if (changed) getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification());
         }
         stateKnown = true; lastPlaying = app.playing;
+    }
+
+    /** Only for a test: Android refuses this by itself while OnlyFy is in the background. */
+    static boolean refuseForeground;
+    static boolean inForeground() { return current != null && current.foreground; }
+    private static final long FOREGROUND_AGAIN_MS = 10_000L;
+    private long foregroundAgainAt;
+    private final Runnable foregroundAgain = () -> { if (app.playing && !foreground) update(false); };
+    /** Android can refuse this when music starts in the background. The music goes on, and it is tried again. */
+    @android.annotation.SuppressLint({"MissingPermission", "NotificationPermission"})
+    private void goForeground() {
+        ui.removeCallbacks(foregroundAgain);
+        try {
+            if (refuseForeground) throw new IllegalStateException("Refused by a test");
+            startForeground(NOTIFICATION_ID, notification());
+            foreground = true;
+        } catch (IllegalStateException refused) {
+            foreground = false;
+            android.util.Log.w("OnlyFy", "Player notification refused in the background: " + refused.getClass().getSimpleName());
+            getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification());
+            foregroundAgainAt = android.os.SystemClock.elapsedRealtime() + FOREGROUND_AGAIN_MS;
+            ui.postDelayed(foregroundAgain, FOREGROUND_AGAIN_MS);
+        }
     }
 
     /** The page rounds the length differently from one report to the next. */

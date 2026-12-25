@@ -70,7 +70,8 @@ final class CarForYou {
     }
 
     /** Whether Home or the Library was read already. */
-    static boolean saved(Context context) { return !own(context, new HashSet<>()).isEmpty(); }
+    static boolean saved(Context context) { return count(context) > 0; }
+    static int count(Context context) { return own(context, new HashSet<>()).size(); }
 
     /** Never empty: the user's own lists, with playlists of Spotify behind them while there are only a few. */
     static List<MediaBrowser.MediaItem> rows(Context context) {

@@ -1321,6 +1321,9 @@ public final class SmokeInstrumentation extends Instrumentation {
         var first = list.get();
         check(first.size() >= 4 && first.stream().allMatch(item -> item.isPlayable() && item.getDescription().getIconUri() != null &&
             CarMediaService.playedList(item.getMediaId()) != null), "Wrong first rows in For you: " + first);
+        String notes = ProblemReport.details(app, "1", true, "");
+        check(notes.contains(" connected ") && notes.contains("asked for For you: got " + first.size() + " lists, 0 of the user"),
+            "The report does not say what the car got: " + notes);
         check(hasCarItem(first, CarBrowseBridge.PLAY + "/collection/tracks", "Liked Songs", true), "For you misses Liked Songs: " + first);
         for (var item : first) try (var cover = getTargetContext().getContentResolver().openInputStream(item.getDescription().getIconUri())) {
             check(android.graphics.BitmapFactory.decodeStream(cover) != null, "For you has a broken cover: " + item);
@@ -2132,6 +2135,16 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> app.playing, "Lock-screen play did not resume the browser video in the background");
             await(() -> controller.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PLAYING,
                 "Android player did not report resumed playback");
+            // Android refuses the player notification when the page starts music in the background.
+            (carMediaTest ? carController : controller).getTransportControls().pause();
+            await(() -> !app.playing && !PlaybackService.inForeground(), "The background player did not pause again");
+            runOnMainSync(() -> { PlaybackService.refuseForeground = true; app.media.play(); });
+            await(() -> app.playing, "Music did not start while Android refused the notification");
+            SystemClock.sleep(3_000L);
+            check(app.playing && !PlaybackService.inForeground() && notifications.getActiveNotifications().length == 1,
+                "The refused notification stopped the music or the player");
+            PlaybackService.refuseForeground = false;
+            await(PlaybackService::inForeground, "The player notification was not tried again", 20_000L);
             runOnMainSync(() -> activity.startActivity(intent));
             await(() -> app.playing, "Returning interrupted playback");
             (carMediaTest ? carController : controller).getTransportControls().stop();

@@ -52,20 +52,36 @@ public final class FyApp extends Application {
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
     boolean closeAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("close_after_car",false);}
     void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("close_after_car",close).apply();}
-    /** The last few different ways a car asked for OnlyFy, for a problem report. */
+    static final String GOOGLE_APP="com.google.android.googlequicksearchbox";
+    private static final int CAR_NOTES=25;
+    /** What a car or the Google app just did with OnlyFy, for a problem report. No titles, names or texts. */
+    synchronized void noteCar(String client,String what){
+        android.content.SharedPreferences saved=getSharedPreferences("car-notes",MODE_PRIVATE);
+        long installed=0;
+        try{installed=getPackageManager().getPackageInfo(getPackageName(),0).lastUpdateTime;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+        // Only what happened with this version counts.
+        String kept=saved.getLong("installed",0)==installed?saved.getString("notes",""):"";
+        String text=(client==null?"unknown":client.substring(client.lastIndexOf('.')+1))+" "+what;
+        java.util.List<String> all=new java.util.ArrayList<>(java.util.List.of(kept.split("\n")));
+        all.removeIf(String::isEmpty);
+        int times=1;
+        if(!all.isEmpty()){
+            java.util.regex.Matcher last=java.util.regex.Pattern.compile("\\S+ \\S+ (.*?)(?: x(\\d+))?").matcher(all.get(all.size()-1));
+            if(last.matches()&&last.group(1).equals(text)){times=last.group(2)==null?2:Integer.parseInt(last.group(2))+1;all.remove(all.size()-1);}
+        }
+        all.add(new java.text.SimpleDateFormat("MM-dd HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date())+" "+text+(times>1?" x"+times:""));
+        while(all.size()>CAR_NOTES)all.remove(0);
+        saved.edit().putLong("installed",installed).putString("notes",String.join("\n",all)).apply();
+    }
     void noteCarRequest(String client,android.os.Bundle hints){
-        StringBuilder asked=new StringBuilder(client.substring(client.lastIndexOf('.')+1));
+        StringBuilder asked=new StringBuilder("connected");
         if(hints!=null)for(String key:new java.util.TreeSet<>(hints.keySet())){
             Object value=hints.get(key);
             if(value instanceof Boolean||value instanceof Integer)asked.append(' ').append(key.substring(key.lastIndexOf('.')+1)).append('=').append(value);
         }
-        java.util.List<String> all=new java.util.ArrayList<>(java.util.List.of(carRequests().split("\n")));
-        all.removeIf(line->line.isEmpty()||line.contentEquals(asked));
-        all.add(asked.toString());
-        while(all.size()>5)all.remove(0);
-        getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putString("car_requests",String.join("\n",all)).apply();
+        noteCar(client,asked.toString());
     }
-    String carRequests(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getString("car_requests","");}
+    String carNotes(){return getSharedPreferences("car-notes",MODE_PRIVATE).getString("notes","");}
     /** Songs per page in Android Auto lists, or CatalogPagination.WHOLE_LIST. */
     int carListSize(){return CatalogPagination.pageSize(getSharedPreferences("onlyfy",MODE_PRIVATE).getInt("car_list_size",CatalogPagination.DEFAULT_PAGE));}
     void saveCarListSize(int songs){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putInt("car_list_size",CatalogPagination.pageSize(songs)).apply();}

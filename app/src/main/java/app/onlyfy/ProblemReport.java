@@ -19,7 +19,7 @@ final class ProblemReport {
             "\nAnimations: " + onOff(app.animations()) +
             "\nBeta updates: " + onOff(betas) +
             "\nAndroid Auto connected: " + (CarMediaService.connected() ? "yes" : "no") +
-            (app.carRequests().isEmpty() ? "" : "\nAndroid Auto asked:\n" + app.carRequests()) +
+            "\nAndroid Auto and Google with this version:" + (app.carNotes().isEmpty() ? " nothing" : "\n" + app.carNotes()) +
             "\nRecent errors:" + (errors.isEmpty() ? " none" : "\n" + errors);
     }
 

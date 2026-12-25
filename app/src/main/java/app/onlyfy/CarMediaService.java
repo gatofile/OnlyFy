@@ -92,7 +92,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     }
 
     @Override public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
-        if(!trustedCaller(this,clientPackageName,clientUid))return null;
+        if(!trustedCaller(this,clientPackageName,clientUid)){app.noteCar(clientPackageName,"refused");return null;}
         app.noteCarRequest(clientPackageName,rootHints);
         String root=rootFor(clientPackageName);
         // Prewarm on Android Auto connection, even if the phone UI is closed.
@@ -114,7 +114,16 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
      * itself always gets the tabs: newer versions can ask for suggestions there as well.
      */
     static String rootFor(String client) {
-        return "com.google.android.googlequicksearchbox".equals(client)?FOR_YOU:ROOT;
+        return FyApp.GOOGLE_APP.equals(client)?FOR_YOU:ROOT;
+    }
+
+    /** Who asks for a page right now. */
+    private String caller() {
+        try{return getCurrentBrowserInfo().getPackageName();}catch(IllegalStateException|NullPointerException unknown){return null;}
+    }
+    private void noteGoogle(String what) {
+        String caller=caller();
+        if(FyApp.GOOGLE_APP.equals(caller))app.noteCar(caller,what);
     }
 
     static void forYouChanged() {
@@ -174,10 +183,13 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         }
         if (FOR_YOU.equals(parentId) || parentId.startsWith(OLD_FOR_YOU)) {
             // At once and never empty: the Google app may read this only once and keep what it got.
-            result.sendResult(compat(CarForYou.rows(this)));
+            List<MediaBrowser.MediaItem> rows=CarForYou.rows(this);
+            app.noteCar(caller(),"asked for For you: got "+rows.size()+" lists, "+CarForYou.count(this)+" of the user");
+            result.sendResult(compat(rows));
             handler.post(this::fillForYou);
             return;
         }
+        noteGoogle("asked for another page");
         String actual=parentId.startsWith(RETRY)?parentId.substring(RETRY.length()):parentId;
         String target = browseTarget(actual);
         if (!CarBrowseBridge.isSection(target) && !CarBrowseBridge.path(target)) {
@@ -485,6 +497,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     }
 
     @Override public void onLoadItem(String itemId, Result<MediaBrowserCompat.MediaItem> result) {
+        noteGoogle(CURRENT.equals(itemId)?"asked for the current song":"asked for one row");
         if (!CURRENT.equals(itemId)) {
             result.sendResult(compat(app.carBrowse.knownItem(itemId))); return;
         }
@@ -527,6 +540,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     }
     @Override public void onSearch(String query,Bundle extras,Result<List<MediaBrowserCompat.MediaItem>> result){
         String wanted=query==null?"":query.trim();
+        noteGoogle(wanted.isEmpty()?"searched without text":"searched");
         if(wanted.isEmpty()){result.sendResult(Collections.emptyList());return;}
         wanted=wanted.substring(0,Math.min(160,wanted.length()));
         result.detach();

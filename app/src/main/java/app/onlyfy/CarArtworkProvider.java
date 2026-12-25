@@ -87,6 +87,7 @@ public final class CarArtworkProvider extends ContentProvider {
         String caller=getCallingPackage();
         if(uid!=Process.myUid() && uid!=Process.SYSTEM_UID && !trusted(context,caller,uid))
             throw new FileNotFoundException();
+        if(FyApp.GOOGLE_APP.equals(caller)&&context.getApplicationContext() instanceof FyApp)((FyApp)context.getApplicationContext()).noteCar(caller,"took a cover");
         String key=uri.getLastPathSegment(),url=sources.get(key);
         File file=cached(context,key);
         // Android Auto can keep a page longer than this app runs.

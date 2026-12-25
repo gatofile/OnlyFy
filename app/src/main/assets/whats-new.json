@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261225.006b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-25T03:29:54Z",
+  "body": "• Fixed: OnlyFy could close by itself when music started in the background and Android refused its player notification. The music goes on now, and the notification is tried again\n• Report a problem now lists, with the time, what Android Auto and the Google app asked OnlyFy for and what they got. This is to find out why For you still shows only Play music. It holds no song names or searches"
+ },
+ {
   "tag_name": "v1.6.20261225.005b",
   "draft": false,
   "prerelease": true,
