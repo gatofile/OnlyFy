@@ -12,6 +12,10 @@ for(const type of ['pointerdown','mousedown','touchstart','mouseover','pointerov
   for(const el of rows)el.addEventListener(type,()=>{ if(el!==row)return; reached.add(type);
     if(type==='click'&&!document.getElementById('menu')){ document.title='OnlyFy tap reached '+[...reached].join(','); setTimeout(openMenu,300); } });
 (function look(){ for(const state of ['hover','active','focus'])if(row?.matches(':'+state))reached.add(':'+state); requestAnimationFrame(look); })();
+// For the report of a failed test: where the tap after a closed menu ended up.
+for(const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','touchcancel','click','contextmenu'])
+  addEventListener(type,event=>{ if(event.isTrusted&&document.title.startsWith('OnlyFy tap closed'))
+    document.title+=' | '+type+' '+(event.target.id||event.target.tagName||'page')+(document.getElementById('onlyfy-menu-shield')?' (layer still there)':''); },true);
 const ways=['pointerdown','mousedown','click'];
 // Closes like Spotify's menus: when something outside is pressed.
 function openMenu(){

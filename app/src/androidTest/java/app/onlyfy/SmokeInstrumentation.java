@@ -870,7 +870,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             catch (AssertionError error) { throw new AssertionError(error.getMessage() + " with " + way + ": " + title.get()); }
             check(title.get().equals("OnlyFy tap closed nothing"), "A tap beside a menu pressed or highlighted what lay behind: " + title.get());
             tapPage(activity, height);
-            await(() -> !title.get().startsWith("OnlyFy tap closed"), "The page stayed blocked after a menu closed");
+            try { await(() -> !title.get().startsWith("OnlyFy tap closed"), "The page stayed blocked after a menu closed"); }
+            catch (AssertionError error) { throw new AssertionError(error.getMessage() + " with " + way + ": " + title.get()); }
         }
         await(() -> title.get().equals("OnlyFy tap done"), "The tap test did not end");
     }

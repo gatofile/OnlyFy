@@ -299,6 +299,7 @@ jobs:
             arm64.sha256
             update-ui-test.apk
   # Each update on two emulators: the menus and links on one, the music on the other.
+  # A failed menu test says where the tap went.
   upgrade:
     needs: release
     runs-on: ubuntu-latest
