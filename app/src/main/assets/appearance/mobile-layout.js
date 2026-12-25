@@ -6,7 +6,7 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261225.010b";
+  const APP_VERSION = "1.6.20261225.011b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -3336,7 +3336,7 @@
       }
       if (libraryOpen &&
           (event.target.closest('[data-testid="home-button"], [data-testid="search-input"], [data-testid="search-icon"]') ||
-           (event.target.closest(LIBRARY) && event.target.closest("a[href]")))) {
+           (event.target.closest(LIBRARY) && event.target.closest("a[href]") && !event.target.closest("[data-onlyfy-library-menu]")))) {
         // Do not collapse the source rail in capture phase, before the
         // site's own navigation handler receives the click.
         setTimeout(()=>{if(libraryOpen)showLibrary(false);},0);
@@ -3363,7 +3363,7 @@
       const rail=document.querySelector(LIBRARY);
       if(rail){previousLocation=location.pathname;showLibrary(true);expandLibrary(rail);scheduleScan();}
     });
-    window.addEventListener("popstate", event => { closeExpandedPlayer(false); showLibrary(false); if (event.isTrusted) returnedToPage(); syncSearchVisibility(); scheduleScan(); });
+    window.addEventListener("popstate", event => { closeExpandedPlayer(false); if (location.pathname !== previousLocation) showLibrary(false); if (event.isTrusted) returnedToPage(); syncSearchVisibility(); scheduleScan(); });
     document.addEventListener("keydown", event => {
       if (event.isTrusted && phoneSurface) phoneInteracted = true;
       if (["Enter"," "].includes(event.key) && opensExpandedPlayer(event.target)) {
@@ -3372,13 +3372,14 @@
         return;
       }
       if (event.key === "Escape") {
-        if (expandedPlayer && !playlistPicker && !confirmations.size && !fittedDialogs.size &&
+        if (expandedPlayer && event.isTrusted && !playlistPicker && !confirmations.size && !fittedDialogs.size &&
             ![...positionedMenus.keys()].some(visible)) {
           event.preventDefault();
           closeExpandedPlayer();
           return;
         }
-        if (libraryOpen) {
+        // OnlyFy closes a menu with an Escape of its own, and one key press closes one thing.
+        if (libraryOpen && event.isTrusted && !openMenus().length && !confirmations.size && !fittedDialogs.size) {
           showLibrary(false);
           document.getElementById(LIBRARY_BUTTON)?.focus();
         }

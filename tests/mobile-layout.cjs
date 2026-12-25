@@ -1708,6 +1708,32 @@ async function testBack(browser) {
   await back(); await now('/album/one page','Back from the queue over an album');
   await back(); await now('/ page','Back to the first page');
 
+  // The three dots of a playlist or artist in the library: however its menu closes, the library stays.
+  await page.evaluate(()=>{
+    document.getElementById('Desktop_LeftSidebar_Id').insertAdjacentHTML('beforeend','<div style="width:340px;flex:none">' + ['playlist/two','artist/two'].map(path=>
+      `<a href="/${path}" class="row"><div data-encore-id="listRow" style="position:relative;height:48px;width:340px"><p>Row ${path}</p></div></a>`).join('') + '</div>');
+    document.addEventListener('contextmenu',event=>{ if (event.target.closest('.row')) { event.preventDefault(); window.menu('menu'); } });
+  });
+  await library(); await now('/ library','The library did not open for its menus');
+  const dots = page.locator('[data-onlyfy-library-menu]'), menu = page.locator('#menu');
+  for (const row of [0,1]) for (const how of ['Back','Back at once','a tap beside it','Escape']) {
+    await dots.nth(row).tap(); await menu.waitFor();
+    if (how !== 'Back at once') await now('/ library','Opening a menu closed the library');
+    if (how.startsWith('Back')) await back();
+    else if (how === 'Escape') await page.keyboard.press('Escape');
+    else await page.touchscreen.tap(195,560);
+    // The keyboard is not in this page's menu, which only listens to its own keys.
+    if (how === 'Escape') await page.evaluate(()=>document.getElementById('menu')?.remove());
+    await menu.waitFor({state:'detached'});
+    await now('/ library',`Closing the menu of row ${row} with ${how} closed the library`);
+  }
+  await dots.first().tap(); await menu.waitFor(); await now('/ library','menu');
+  await page.evaluate(()=>{ document.getElementById('menu').remove(); window.menu('dialog'); }); await page.waitForTimeout(300);
+  await back(); await menu.waitFor({state:'detached'}); await now('/ library','Closing a dialog closed the library');
+  await page.locator('.row p').first().tap(); await now('/playlist/two page','The row no longer opens its playlist');
+  await back(); await now('/ library','Back from a playlist opened from its row');
+  await page.keyboard.press('Escape'); await now('/ page','Escape should still close the library itself');
+
   // Going back and forth between two screens does not make the way back longer.
   await queue(); await now('/ queue','queue'); await song(); await now('/ song','song'); await queue(); await now('/ queue','queue again');
   await back(); await now('/ page','Back went through the same screens again');

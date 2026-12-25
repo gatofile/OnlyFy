@@ -1,0 +1,2 @@
+• The three-dot menu of a playlist or artist in the library no longer sends you to the home page, when it opens or when it closes
+• Back, or a tap beside a menu, now closes only that menu and leaves the library open

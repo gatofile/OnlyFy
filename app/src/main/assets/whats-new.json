@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261225.011b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-25T11:14:49Z",
+  "body": "• The three-dot menu of a playlist or artist in the library no longer sends you to the home page, when it opens or when it closes\n• Back, or a tap beside a menu, now closes only that menu and leaves the library open"
+ },
+ {
   "tag_name": "v1.6.20261225.010b",
   "draft": false,
   "prerelease": true,
