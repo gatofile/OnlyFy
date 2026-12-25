@@ -1231,11 +1231,10 @@ public final class SmokeInstrumentation extends Instrumentation {
         var growing = subscribeCompat(huge, seen);
         await(() -> !seen.isEmpty(), "The first songs did not show", 60_000L);
         check(seen.get(0).equals(top + hugeSongs(0, 20)), "Wrong first songs: " + seen.get(0));
-        // 1000 songs reach an app that uses the support library, as Android Auto may.
-        await(() -> seen.contains(top + hugeSongs(0, 1000) + "|>Next songs"), "The other songs did not join the page", 180_000L);
+        // All 2600 songs reach an app that uses the support library, as Android Auto may.
+        await(() -> seen.contains(top + hugeSongs(0, 2600)), "The other songs did not join the page", 180_000L);
         check(app.playing && carHasTitle(titleOf(whole.get(3))), "Reading a list changed the music");
         app.saveCarListSize(CatalogPagination.DEFAULT_PAGE);
-        openCarList(CarMediaService.PAGE + "1000:/playlist/hugefixture", top + hugeSongs(1000, 1100));
         runOnMainSync(growing::disconnect);
         // Another song, a list and a shuffled list while music plays. The page with the letters
         // ignores a press during playback, the other one does not.
@@ -1267,7 +1266,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                     await(() -> !app.playing, "The music did not pause");
                 }
                 transport.playFromMediaId(own.get(row).getMediaId(), null);
-                await(() -> app.playing && (carHasTitle("Car song") || row == 1 && carHasTitle("Shuffle song")) && (row == 0 || app.carBrowse.shuffleMode() == 1),
+                await(() -> app.playing && (carHasTitle("Car song") || row == 1 && carHasTitle("Shuffle song")) && app.carBrowse.shuffleMode() == row,
                     (row == 0 ? "Play" : "Shuffle") + " in a library list did not start it, silent=" + silent, 60_000L);
             }
         }
@@ -1334,6 +1333,9 @@ public final class SmokeInstrumentation extends Instrumentation {
         var queue = subscribeCar(id);
         await(() -> queue.get() != null && queue.get() != before, "The queue did not open");
         var shown = queue.get();
+        // Also behind another page.
+        openCarList(CarBrowseBridge.PREFIX + "/playlist/testplaylist", "Play|Shuffle|Car song|Shuffle song");
+        check(queue.get() == shown, "The queue was read without a reason");
         carController.getTransportControls().skipToNext();
         await(() -> carHasTitle("Car next"), "The next song did not start");
         await(() -> queue.get() != shown, "The queue was not read again for the next song", 120_000L);

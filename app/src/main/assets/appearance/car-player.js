@@ -208,21 +208,6 @@
     }
     return {ok:false};
   }
-  async function setShuffle(wanted,token,waitForControl=false){
-    if(waitForControl){
-      const until=Date.now()+3500;
-      while(!token.cancelled && mode("shuffle")<0 && Date.now()<until)await sleep(150);
-    }
-    for(let i=0;i<3 && !token.cancelled;i++){
-      const before=mode("shuffle");
-      if(before===wanted)return true;
-      if(before<0)return false;
-      const result=await toggleMode("shuffle",token);
-      if(!result.ok)return false;
-    }
-    const after=mode("shuffle");
-    return !token.cancelled && after===wanted;
-  }
   // The context action bar has its own shuffle switch (separate from
   // the bottom transport). Restrict it to the selected music page.
   function contextShuffleButton(){
@@ -240,25 +225,40 @@
     }
     return null;
   }
-  async function setContextShuffle(wanted,token){
-    for(let n=0;n<3&&!token.cancelled;n++){
-      const b=contextShuffleButton();
-      if(!b)return null;
-      const previous=mode("shuffle",b);
-      if(previous===wanted)return true;
-      // Do not guess whether an unlabelled switch is on or off.
-      if(previous<0)return false;
-      b.click();
-      const until=Date.now()+1400;
-      do{
-        const after=mode("shuffle",contextShuffleButton());
-        if(after===wanted)return true;
-        if(after>=0&&after!==previous)break;
-        await sleep(120);
-      }while(!token.cancelled&&Date.now()<until);
-      if(mode("shuffle",contextShuffleButton())===previous)return false;
+  // Two switches: the list's own one decides how the list starts, the player's one shows what plays
+  // now. Both can show the old state for a moment, so a state only counts once it stays the same.
+  async function confirmShuffle(wanted,token,started){
+    const player=()=>modeButton("shuffle"),spent=new Map([[player,0],[contextShuffleButton,0]]);
+    let steady=0,wrong=0,unknown=0,known=false,corrected=false;
+    for(let n=0;n<120&&!token.cancelled;n++){
+      // While the list plays, only the player's switch tells the truth.
+      if(started&&spent.get(player)>=4)break;
+      let states=[...spent.keys()].filter(find=>spent.get(find)<4).map(find=>({find,is:mode("shuffle",find())})).filter(x=>x.is>=0);
+      if(started&&states[0]?.find===player)states=[states[0]];
+      if(!states.length){
+        if([...spent.values()].some(v=>v>=4)||++unknown>=(started?24:8))break;
+        await sleep(150);continue;
+      }
+      known=true;
+      const off=states.find(x=>x.is!==wanted);
+      if(!off){
+        wrong=0;
+        if(++steady>=(started?14:3))return {ok:true,known,corrected};
+        await sleep(150);continue;
+      }
+      steady=0;
+      if((started||corrected)&&++wrong<(started?6:12)){await sleep(150);continue;}
+      wrong=0;corrected=true;
+      off.find()?.click();
+      let changed=false;
+      for(let i=0;i<14&&!changed&&!token.cancelled;i++){
+        await sleep(150);
+        const now=mode("shuffle",off.find());
+        changed=now>=0&&now!==off.is;
+      }
+      spent.set(off.find,spent.get(off.find)+(changed?1:2));
     }
-    return mode("shuffle",contextShuffleButton())===wanted;
+    return {ok:false,known,corrected};
   }
   function mediaSignature(){
     const metadata=navigator.mediaSession?.metadata;
@@ -300,15 +300,8 @@
   async function playList(data,token){
     const prepared=await globalThis.onlyfyCatalog({...data,action:"prepareList"},token);
     if(!prepared.ok||token.cancelled)return prepared;
-    const shuffled=data.shuffle===true;
-    if(shuffled){
-      // The switch may not work for what plays now; then it is set once the list plays.
-      if(!await setShuffle(1,token,true)&&!playing())
-        return {ok:false,reason:mediaSignature()?"shuffle_not_ready":"shuffle_needs_track"};
-    }else{
-      await setContextShuffle(0,token);
-      if(mode("shuffle")>0)await setShuffle(0,token);
-    }
+    const shuffled=data.shuffle===true,wanted=shuffled?1:0;
+    await confirmShuffle(wanted,token,false);
     if(token.cancelled)return {ok:false};
     const before=shuffled?mediaSignature():"";
     const result=await globalThis.onlyfyCatalog({...data,action:"playList",target:prepared.listPath,firstPath:prepared.firstPath},token);
@@ -317,11 +310,13 @@
       ? await confirmShuffledList(prepared.listPath,before,token)
       : await confirmList({...prepared,...result},token);
     if(!confirmed)return {ok:false,requested:true,reason:"playback_not_confirmed"};
-    if(shuffled)return {...result,modeApplied:await setShuffle(1,token,true)};
-    const contextApplied=await setContextShuffle(0,token);
-    const globalApplied=mode("shuffle")>=0?await setShuffle(0,token,true):null;
-    const modeApplied=(contextApplied===true||globalApplied===true||(contextApplied===null&&globalApplied===null))&&globalApplied!==false;
-    return {...result,modeApplied,contextApplied:contextApplied===true};
+    const state=await confirmShuffle(wanted,token,true);
+    // It began in the order of the list and was shuffled after that: not with the first song then.
+    if(shuffled&&state.ok&&state.corrected&&prepared.firstTitle&&navigator.mediaSession?.metadata?.title===prepared.firstTitle){
+      const next=document.querySelector('[data-testid="control-button-skip-forward"]');
+      if(enabled(next)&&!token.cancelled)next.click();
+    }
+    return {...result,modeApplied:state.ok||!state.known&&!shuffled,contextApplied:mode("shuffle",contextShuffleButton())===wanted};
   }
   // Right after the page loads, its player can ignore the first press.
   async function playSong(data,token){

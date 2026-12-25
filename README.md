@@ -41,7 +41,7 @@ OnlyFy uses Android Auto’s own screens, so it has the same tabs and lists in e
 
 **OnlyFy settings → Android Auto** has two options:
 
-- **List size** sets how many songs a playlist or album shows at a time: 10 to 100, or the whole list, which is the default. The rest of the songs join the same page a little later. The car shows up to 1000 songs on a page; longer lists continue with **Next songs**. Short lists open faster and scroll more smoothly.
+- **List size** sets how many songs load before a playlist or album opens: 10 to 100, or the whole list, which is the default. The rest of the songs join the same page a little later.
 - **Close app when Android Auto ends** closes OnlyFy and removes its player when you leave the car. It is off by default.
 
 OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)

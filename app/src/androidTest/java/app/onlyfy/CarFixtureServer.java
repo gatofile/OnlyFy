@@ -103,7 +103,7 @@ final class CarFixtureServer implements AutoCloseable {
           else if(location.pathname==='/search')main.innerHTML='<section><h2>Browse all</h2><a href="/genre/testgenre">Car genre</a></section>';
           else if(decodeURIComponent(location.pathname)==='/search/Retry album')main.innerHTML=SEARCH_READY?'<a href="/album/testalbum">Retry album</a>':'<p>Loading…</p>';
           else if(decodeURIComponent(location.pathname)==='/search/While playing')main.innerHTML='<a href="/album/testalbum">While playing</a>';
-          else if(location.pathname==='/playlist/hugefixture')main.innerHTML='<div role="grid" aria-rowcount="1100" data-testid="playlist-tracklist">'+Array.from({length:1100},(_,index)=>
+          else if(location.pathname==='/playlist/hugefixture')main.innerHTML='<div role="grid" aria-rowcount="2600" data-testid="playlist-tracklist">'+Array.from({length:2600},(_,index)=>
             '<div role="row" aria-rowindex="'+(index+1)+'" data-testid="tracklist-row"><img src="https://i.scdn.co/image/ab67616d00001e02'+String(index).padStart(24,'0')+'"><a href="/track/'+String(index).padStart(22,'h')+'">Huge song with a longer name '+(index+1)+'</a><a href="/artist/testartist">Car artist and another artist</a></div>').join('')+'</div>';
           else if(location.pathname==='/playlist/batchfixture')main.innerHTML='<div role="grid" aria-rowcount="420" data-testid="playlist-tracklist">'+Array.from({length:420},(_,index)=>
             '<div role="row" aria-rowindex="'+(index+1)+'" data-testid="tracklist-row"><a href="/track/batch'+index+'">Batch song '+(index+1)+'</a></div>').join('')+'</div>';
@@ -114,8 +114,12 @@ final class CarFixtureServer implements AutoCloseable {
           if(contextShuffle)contextShuffle.onclick=()=>contextShuffle.setAttribute('aria-pressed',contextShuffle.getAttribute('aria-pressed')==='false'?'true':'false');
           main.querySelectorAll('button:not([data-testid=context-shuffle-button])').forEach(b=>b.onclick=()=>{
             const row=b.closest('[data-testid=tracklist-row]');
-            const title=row?.querySelector('a')?.textContent||
-              (shuffleMode===1&&contextShuffle?.getAttribute('aria-pressed')==='false'?'Shuffle song':'Car song');
+            // The list starts the way its own switch says, and the player follows.
+            if(!row&&contextShuffle){
+              shuffleMode=contextShuffle.getAttribute('aria-pressed')==='true'?1:0;
+              shuffle.setAttribute('aria-pressed',String(!!shuffleMode));
+            }
+            const title=row?.querySelector('a')?.textContent||(shuffleMode===1?'Shuffle song':'Car song');
             play(title);
           });
         }

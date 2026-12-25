@@ -127,6 +127,7 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         if(nextShuffle<0)nextShuffle=shuffle;
         if(nextRepeat<0)nextRepeat=repeat;
         if(nextShuffle!=shuffle||nextRepeat!=repeat){
+            if(shuffle>=0&&nextShuffle!=shuffle)CarMediaService.orderChanged();
             shuffle=nextShuffle;repeat=nextRepeat;
             if(CarMediaService.connected())PlaybackService.refresh();
         }

@@ -28,7 +28,6 @@
   "‹ Back": "‹ 뒤로"
  },
  "app": {
-  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "차량에는 한 번에 최대 1000곡이 표시됩니다. 더 긴 목록은 %s(으)로 이어집니다.",
   "OnlyFy settings": "OnlyFy 설정",
   "Language": "언어",
   "Same as Spotify": "Spotify와 동일",
@@ -61,7 +60,7 @@
   "List size": "목록 길이",
   "List size: %s": "목록 길이: %s",
   "Close app when Android Auto ends": "Android Auto가 끝나면 앱 닫기",
-  "List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "목록 길이는 차에서 플레이리스트나 앨범에 한 번에 표시되는 곡 수입니다. 짧은 목록이 더 빨리 열리고 더 부드럽게 스크롤됩니다. 무제한은 모든 곡을 불러온 뒤 목록을 엽니다. 새 길이는 다음에 목록을 열 때 적용됩니다.\n\n앱 닫기를 켜면 차에서 내린 뒤 곧 OnlyFy가 닫히고 플레이어가 사라집니다.\n\n주차 중에 휴대폰의 OnlyFy에서 Spotify에 로그인하세요. Android Auto에서는 홈, 라이브러리, 검색, 대기열로 둘러볼 수 있습니다. 지금 재생 중을 열면 커버와 조작 버튼이 나오며, 차에서 지원하면 셔플과 반복도 쓸 수 있습니다. Android Auto에서 OnlyFy를 쓰는 동안 휴대폰 앱은 닫혀 있어도 됩니다.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "목록 길이는 차에서 플레이리스트나 앨범이 열리기 전에 불러오는 곡 수입니다. 무제한은 모든 곡을 불러온 뒤 목록을 엽니다. 새 길이는 다음에 목록을 열 때 적용됩니다.\n\n앱 닫기를 켜면 차에서 내린 뒤 곧 OnlyFy가 닫히고 플레이어가 사라집니다.\n\n주차 중에 휴대폰의 OnlyFy에서 Spotify에 로그인하세요. Android Auto에서는 홈, 라이브러리, 검색, 대기열로 둘러볼 수 있습니다. 지금 재생 중을 열면 커버와 조작 버튼이 나오며, 차에서 지원하면 셔플과 반복도 쓸 수 있습니다. Android Auto에서 OnlyFy를 쓰는 동안 휴대폰 앱은 닫혀 있어도 됩니다.",
   "What went wrong, and what were you doing?": "무엇이 잘못되었고, 무엇을 하고 있었나요?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "보낼 곳을 선택하기 전에는 아무것도 전송되지 않습니다. GitHub는 이 내용이 채워진 상태로 브라우저에서 열립니다. 그곳의 신고는 공개되며 무료 GitHub 계정이 필요합니다. 작성한 글에 다음이 추가됩니다:",
   "Open GitHub": "GitHub 열기",
@@ -197,7 +196,6 @@
   "Music": "음악",
   "Play all": "모두 재생",
   "The rest of the songs join the same page a little later.": "나머지 곡은 잠시 후 같은 페이지에 추가됩니다.",
-  "Next songs": "다음 곡",
   "Music will stop in %s": "%s 후 음악이 멈춥니다",
   "Normal": "기본",
   "Rock": "록",

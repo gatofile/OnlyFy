@@ -28,7 +28,6 @@
   "‹ Back": "‹ वापस"
  },
  "app": {
-  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "कार एक बार में 1000 गाने तक दिखाती है। इससे लंबी सूचियाँ %s से आगे बढ़ती हैं।",
   "OnlyFy settings": "OnlyFy सेटिंग",
   "Language": "भाषा",
   "Same as Spotify": "Spotify जैसी",
@@ -61,7 +60,7 @@
   "List size": "सूची का साइज़",
   "List size: %s": "सूची का साइज़: %s",
   "Close app when Android Auto ends": "Android Auto खत्म होने पर ऐप बंद करें",
-  "List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "सूची का साइज़ यह है कि कार में प्लेलिस्ट या एल्बम एक बार में कितने गाने दिखाता है। छोटी सूचियाँ जल्दी खुलती हैं और आसानी से स्क्रोल होती हैं। असीमित में सूची खुलने से पहले सभी गाने लोड होते हैं। नया साइज़ अगली बार सूची खोलने पर लागू होता है।\n\nऐप बंद करें चालू होने पर, कार छोड़ने के थोड़ी देर बाद OnlyFy बंद हो जाता है और उसका प्लेयर हट जाता है।\n\nगाड़ी खड़ी होने पर अपने फ़ोन के OnlyFy में Spotify में लॉग इन करें। Android Auto में होम, लाइब्रेरी, खोजें और कतार से संगीत ढूँढें। कवर और कंट्रोल के लिए अभी चल रहा है खोलें; कार में सुविधा हो तो शफ़ल और रिपीट भी वहीं हैं। Android Auto में OnlyFy इस्तेमाल करते समय फ़ोन का ऐप बंद रह सकता है।",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "सूची का साइज़ यह है कि कार में प्लेलिस्ट या एल्बम खुलने से पहले कितने गाने लोड होते हैं। असीमित में सूची खुलने से पहले सभी गाने लोड होते हैं। नया साइज़ अगली बार सूची खोलने पर लागू होता है।\n\nऐप बंद करें चालू होने पर, कार छोड़ने के थोड़ी देर बाद OnlyFy बंद हो जाता है और उसका प्लेयर हट जाता है।\n\nगाड़ी खड़ी होने पर अपने फ़ोन के OnlyFy में Spotify में लॉग इन करें। Android Auto में होम, लाइब्रेरी, खोजें और कतार से संगीत ढूँढें। कवर और कंट्रोल के लिए अभी चल रहा है खोलें; कार में सुविधा हो तो शफ़ल और रिपीट भी वहीं हैं। Android Auto में OnlyFy इस्तेमाल करते समय फ़ोन का ऐप बंद रह सकता है।",
   "What went wrong, and what were you doing?": "क्या गड़बड़ हुई, और आप क्या कर रहे थे?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "जब तक आप जगह नहीं चुनते, कुछ नहीं भेजा जाता। GitHub आपके ब्राउज़र में यह जानकारी भरकर खुलता है; वहाँ की रिपोर्ट सार्वजनिक होती हैं और मुफ़्त GitHub खाता चाहिए। आपके टेक्स्ट में यह जोड़ा जाएगा:",
   "Open GitHub": "GitHub खोलें",
@@ -197,7 +196,6 @@
   "Music": "संगीत",
   "Play all": "सब चलाएँ",
   "The rest of the songs join the same page a little later.": "बाकी गाने थोड़ी देर बाद उसी पेज पर जुड़ जाते हैं।",
-  "Next songs": "अगले गाने",
   "Music will stop in %s": "संगीत %s में रुकेगा",
   "Normal": "सामान्य",
   "Rock": "रॉक",

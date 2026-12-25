@@ -24,10 +24,10 @@ service = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text()
 # Four tabs. A fifth one becomes "More".
 root = service.split('if (ROOT.equals(parentId)) {')[1].split('result.sendResult(')[0]
 assert re.findall(r'items\.add\(tab\("(\w+)"', root) == ['home', 'library', 'search', 'queue'] and root.count('items.add(') == 4
-# Play and Shuffle come above the songs. Next songs opens a page: a playable row would open Now Playing.
+# Play and Shuffle come above the songs, and every song is on that one page.
 rows = service.split('private List<MediaBrowser.MediaItem> songRows(', 1)[1].split('private static MediaBrowser.MediaItem nav(', 1)[0]
-assert rows.index('Texts.t("Play")') < rows.index('Texts.t("Shuffle")') < rows.index('rows.addAll(songs') < rows.index('Texts.t("Next songs")')
-assert re.search(r'Texts\.t\("Next songs"\),"",icon\(R\.drawable\.ic_car_next_page\),false\)', rows) and 'Previous songs' not in service
+assert rows.index('Texts.t("Play")') < rows.index('Texts.t("Shuffle")') < rows.index('rows.addAll(songs')
+assert 'Next songs' not in service and 'Previous songs' not in service and 'MAX_ROWS=10_000' in service
 # Fail in the fast catalog checks rather than after the emulator completes.
 gradle_version = re.search(r"versionName '([^']+)'", Path('app/build.gradle').read_text()).group(1)
 layout_version = re.search(r'const APP_VERSION = "([^"]+)";', Path('app/src/main/assets/appearance/mobile-layout.js').read_text()).group(1)

@@ -28,7 +28,6 @@
   "‹ Back": "‹ Wstecz"
  },
  "app": {
-  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "Samochód pokazuje do 1000 utworów naraz. Dłuższe listy są kontynuowane przez %s.",
   "OnlyFy settings": "Ustawienia OnlyFy",
   "Language": "Język",
   "Same as Spotify": "Taki sam jak w Spotify",
@@ -61,7 +60,7 @@
   "List size": "Rozmiar listy",
   "List size: %s": "Rozmiar listy: %s",
   "Close app when Android Auto ends": "Zamknij aplikację po zakończeniu Android Auto",
-  "List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Rozmiar listy to liczba utworów, które playlista lub album pokazuje naraz w samochodzie. Krótkie listy otwierają się szybciej i przewijają płynniej. Bez limitu wczytuje wszystkie utwory przed otwarciem listy. Nowy rozmiar zadziała przy następnym otwarciu listy.\n\nGdy opcja Zamknij aplikację jest włączona, OnlyFy zamyka się, a odtwarzacz znika krótko po wyjściu z samochodu.\n\nZaloguj się do Spotify w OnlyFy na telefonie podczas postoju. W Android Auto przeglądaj muzykę przez Start, Bibliotekę, Szukaj i Kolejkę. Otwórz Teraz odtwarzane, aby zobaczyć okładkę i sterowanie, w tym odtwarzanie losowe i powtarzanie, jeśli samochód je obsługuje. Aplikacja na telefonie może być zamknięta, gdy używasz OnlyFy w Android Auto.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Rozmiar listy to liczba utworów wczytywanych, zanim playlista lub album otworzy się w samochodzie. Bez limitu wczytuje wszystkie utwory przed otwarciem listy. Nowy rozmiar zadziała przy następnym otwarciu listy.\n\nGdy opcja Zamknij aplikację jest włączona, OnlyFy zamyka się, a odtwarzacz znika krótko po wyjściu z samochodu.\n\nZaloguj się do Spotify w OnlyFy na telefonie podczas postoju. W Android Auto przeglądaj muzykę przez Start, Bibliotekę, Szukaj i Kolejkę. Otwórz Teraz odtwarzane, aby zobaczyć okładkę i sterowanie, w tym odtwarzanie losowe i powtarzanie, jeśli samochód je obsługuje. Aplikacja na telefonie może być zamknięta, gdy używasz OnlyFy w Android Auto.",
   "What went wrong, and what were you doing?": "Co poszło nie tak i co wtedy robiłeś(-aś)?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Nic nie zostanie wysłane, dopóki nie wybierzesz dokąd. GitHub otworzy się w przeglądarce z wypełnionym zgłoszeniem; zgłoszenia są tam publiczne i wymagają bezpłatnego konta GitHub. Do Twojego tekstu zostanie dodane:",
   "Open GitHub": "Otwórz GitHub",
@@ -197,7 +196,6 @@
   "Music": "Muzyka",
   "Play all": "Odtwórz wszystko",
   "The rest of the songs join the same page a little later.": "Pozostałe utwory pojawią się na tej samej stronie chwilę później.",
-  "Next songs": "Następne utwory",
   "Music will stop in %s": "Muzyka zatrzyma się za %s",
   "Normal": "Normalny",
   "Rock": "Rock",

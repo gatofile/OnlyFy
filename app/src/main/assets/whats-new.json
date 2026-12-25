@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261224.017b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T23:50:52Z",
+  "body": "Android Auto\n• Fixed Play sometimes starting a list shuffled and Shuffle starting it in order: OnlyFy now checks Spotify's shuffle before and after the list starts, and corrects it\n• Next songs is gone: every song of a list is on one page, also above 1000 songs\n• The queue is now read again when the song changes or shuffle is turned on or off, also after you opened another page\n• The settings now explain List size correctly: it is how many songs load before a list opens"
+ },
+ {
   "tag_name": "v1.6.20261224.016b",
   "draft": false,
   "prerelease": true,

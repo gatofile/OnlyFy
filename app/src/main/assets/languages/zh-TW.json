@@ -28,7 +28,6 @@
   "‹ Back": "‹ 返回"
  },
  "app": {
-  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "車上一次最多顯示 1000 首歌曲。更長的清單可透過「%s」繼續瀏覽。",
   "OnlyFy settings": "OnlyFy 設定",
   "Language": "語言",
   "Same as Spotify": "與 Spotify 相同",
@@ -61,7 +60,7 @@
   "List size": "清單長度",
   "List size: %s": "清單長度：%s",
   "Close app when Android Auto ends": "Android Auto 結束後關閉應用程式",
-  "List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "清單長度是指在車上播放清單或專輯一次顯示多少首歌曲。較短的清單開啟更快，捲動更順暢。「不限」會先載入所有歌曲再開啟清單。新的長度會在你下次開啟清單時生效。\n\n開啟「關閉應用程式」後，你離開車子不久 OnlyFy 就會關閉，播放器也會消失。\n\n請在停車時於手機上的 OnlyFy 登入 Spotify。在 Android Auto 中，可透過首頁、音樂庫、搜尋和佇列瀏覽。開啟「正在播放」可查看封面和控制項；如果車子支援，還有隨機播放和重複播放。在 Android Auto 中使用 OnlyFy 時，手機上的應用程式可以保持關閉。",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "清單長度是指在車上開啟播放清單或專輯之前先載入多少首歌曲。「不限」會先載入所有歌曲再開啟清單。新的長度會在你下次開啟清單時生效。\n\n開啟「關閉應用程式」後，你離開車子不久 OnlyFy 就會關閉，播放器也會消失。\n\n請在停車時於手機上的 OnlyFy 登入 Spotify。在 Android Auto 中，可透過首頁、音樂庫、搜尋和佇列瀏覽。開啟「正在播放」可查看封面和控制項；如果車子支援，還有隨機播放和重複播放。在 Android Auto 中使用 OnlyFy 時，手機上的應用程式可以保持關閉。",
   "What went wrong, and what were you doing?": "發生了什麼問題？當時你在做什麼？",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "在你選擇傳送位置之前，不會傳送任何內容。GitHub 會在瀏覽器中開啟並填好這些內容；那裡的回報是公開的，需要免費的 GitHub 帳戶。以下內容會加到你的文字中：",
   "Open GitHub": "開啟 GitHub",
@@ -197,7 +196,6 @@
   "Music": "音樂",
   "Play all": "全部播放",
   "The rest of the songs join the same page a little later.": "其餘歌曲稍後會加入同一頁。",
-  "Next songs": "下一頁歌曲",
   "Music will stop in %s": "音樂將在 %s後停止",
   "Normal": "標準",
   "Rock": "搖滾",

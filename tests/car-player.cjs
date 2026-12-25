@@ -34,8 +34,8 @@ async function fixture(path,kind) {
     assert.equal(request.action,'playList');assert.equal(request.target,'/playlist/real123');
     if(kind==='contextList')assert.equal(contextShuffle,0,'header shuffle must be set before Play');
     if(request.shuffle){
-      assert.equal(contextShuffle,0,'Shuffle Play must leave the header switch alone');
-      assert.equal(shuffle,1,'regular Shuffle must be on before Play');
+      if(kind==='shuffleBefore')assert.equal(contextShuffle,1,'the list has to start shuffled');
+      if(kind!=='noModeShuffle')assert.equal(shuffle,1,'regular Shuffle must be on before Play');
       assert.equal(playing,false,'a paused track can prepare Shuffle Play');
       clicks++;
       playing=true;
@@ -67,9 +67,10 @@ async function fixture(path,kind) {
     if(kind!=='noModeShuffle')mediaSession.metadata={title:'Paused song'};
     await receiver({id:1,action:'playList',target:'/playlist/real123',shuffle:true});
     if(kind==='noModeShuffle'){
-      assert.equal(results.at(-1).ok,false);
-      assert.equal(results.at(-1).reason,'shuffle_needs_track');
-      assert.equal(clicks,0);
+      // No switch to be found: the list starts, but nobody claims that it is shuffled.
+      assert.equal(results.at(-1).ok,true);
+      assert.equal(results.at(-1).modeApplied,false);
+      assert.equal(clicks,1);
       assert.equal(toggles,0);
     }else{
       assert.equal(results.at(-1).ok,true);
@@ -77,7 +78,7 @@ async function fixture(path,kind) {
       assert.equal(clicks,1);
       assert.equal(toggles,kind==='shuffleAlreadyOn'?0:kind==='smartAlreadyOn'?2:1);
     }
-    assert.equal(contextShuffle,0);
+    assert.equal(contextShuffle,kind==='shuffleBefore'?1:0);
     return;
   }
   if(kind==='stalledList'){

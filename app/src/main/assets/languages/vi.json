@@ -28,7 +28,6 @@
   "‹ Back": "‹ Quay lại"
  },
  "app": {
-  "The car shows up to 1000 songs at a time. Longer lists continue with %s.": "Xe hiển thị tối đa 1000 bài hát mỗi lần. Danh sách dài hơn tiếp tục bằng %s.",
   "OnlyFy settings": "Cài đặt OnlyFy",
   "Language": "Ngôn ngữ",
   "Same as Spotify": "Giống Spotify",
@@ -61,7 +60,7 @@
   "List size": "Kích thước danh sách",
   "List size: %s": "Kích thước danh sách: %s",
   "Close app when Android Auto ends": "Đóng ứng dụng khi Android Auto kết thúc",
-  "List size is how many songs a playlist or album shows at a time in the car. Short lists open faster and scroll more smoothly. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Kích thước danh sách là số bài hát mà danh sách phát hoặc album hiển thị mỗi lần trên xe. Danh sách ngắn mở nhanh hơn và cuộn mượt hơn. Vô hạn tải mọi bài hát trước khi mở danh sách. Kích thước mới áp dụng vào lần mở danh sách tiếp theo.\n\nKhi bật Đóng ứng dụng, OnlyFy sẽ đóng và trình phát biến mất ngay sau khi bạn rời xe.\n\nĐăng nhập Spotify trong OnlyFy trên điện thoại khi xe đang đỗ. Trong Android Auto, duyệt nhạc bằng Trang chủ, Thư viện, Tìm kiếm và Hàng đợi. Mở Đang phát để xem ảnh bìa và các nút điều khiển, gồm trộn bài và lặp lại nếu xe hỗ trợ. Ứng dụng trên điện thoại có thể đóng khi bạn dùng OnlyFy trong Android Auto.",
+  "List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library, Search and Queue to browse. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto.": "Kích thước danh sách là số bài hát được tải trước khi danh sách phát hoặc album mở trên xe. Vô hạn tải mọi bài hát trước khi mở danh sách. Kích thước mới áp dụng vào lần mở danh sách tiếp theo.\n\nKhi bật Đóng ứng dụng, OnlyFy sẽ đóng và trình phát biến mất ngay sau khi bạn rời xe.\n\nĐăng nhập Spotify trong OnlyFy trên điện thoại khi xe đang đỗ. Trong Android Auto, duyệt nhạc bằng Trang chủ, Thư viện, Tìm kiếm và Hàng đợi. Mở Đang phát để xem ảnh bìa và các nút điều khiển, gồm trộn bài và lặp lại nếu xe hỗ trợ. Ứng dụng trên điện thoại có thể đóng khi bạn dùng OnlyFy trong Android Auto.",
   "What went wrong, and what were you doing?": "Đã xảy ra lỗi gì và bạn đang làm gì lúc đó?",
   "Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:": "Không có gì được gửi cho đến khi bạn chọn nơi gửi. GitHub mở trong trình duyệt với nội dung điền sẵn; báo cáo ở đó là công khai và cần tài khoản GitHub miễn phí. Nội dung này được thêm vào văn bản của bạn:",
   "Open GitHub": "Mở GitHub",
@@ -197,7 +196,6 @@
   "Music": "Âm nhạc",
   "Play all": "Phát tất cả",
   "The rest of the songs join the same page a little later.": "Các bài hát còn lại sẽ được thêm vào cùng trang sau đó một chút.",
-  "Next songs": "Các bài hát tiếp theo",
   "Music will stop in %s": "Nhạc sẽ dừng sau %s",
   "Normal": "Bình thường",
   "Rock": "Rock",

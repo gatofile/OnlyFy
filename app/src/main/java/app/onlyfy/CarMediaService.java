@@ -35,9 +35,9 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private static final long RESPONSE_BUDGET_MS=75_000L;
     private static final int MAX_TRIES=3;
     private static final String QUEUE=CarBrowseBridge.SECTION+"queue";
-    static final String PAGE="onlyfy:list:", SHUFFLE="onlyfy:shuffle:";
+    static final String SHUFFLE="onlyfy:shuffle:";
     // Android Auto's letters only know the open page, so a page holds nearly every list whole.
-    private static final int MAX_ROWS=1000, BUTTON_ROWS=3, MAX_LISTS=6, READ_AT_ONCE=100;
+    private static final int MAX_ROWS=10_000, BUTTON_ROWS=3, MAX_LISTS=6, READ_AT_ONCE=100;
     private final java.util.Map<String,SongList> songLists=new java.util.LinkedHashMap<>();
     /** Rows whose list was just read again for them. */
     private final java.util.Set<String> reread=new java.util.HashSet<>();
@@ -47,7 +47,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     /** The queue as it was shown last, and the song that played then. */
     private List<MediaBrowser.MediaItem> queueRows=Collections.emptyList();
     private String queueTitle="";
-    private boolean queueRefresh;
+    private boolean queueRefresh, queueChecked;
+    private String queueReadFor="";
     private final Runnable queueChanged=this::refreshQueue;
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final java.util.Map<String,java.util.List<BrowseReply>> waitingReplies=new java.util.HashMap<>();
@@ -138,7 +139,12 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             result.sendResult(null); return;
         }
         if(CarBrowseBridge.isSongList(target))openList=actual;
-        openPage=actual;
+        // Android Auto can keep the queue open behind another tab. Reading it again there
+        // must not push the page on the screen aside.
+        boolean behind=QUEUE.equals(actual)&&queueRefresh&&!QUEUE.equals(openPage);
+        if(!behind)openPage=actual;
+        // A visit reads the queue anyway.
+        if(QUEUE.equals(actual)&&!queueRefresh)handler.removeCallbacks(queueChanged);
         // Every visit gets all its tries again.
         if(!loading.contains(actual)){tries.remove(actual);coldRetried.remove(actual);}
         requested.add(actual);
@@ -155,7 +161,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         handler.postDelayed(reply.timeout,RESPONSE_BUDGET_MS);
         fetch(actual,target);
         // The page on the screen goes before the ones that were left.
-        app.carBrowse.prefer(target);
+        if(!behind)app.carBrowse.prefer(target);
     }
 
     private List<MediaBrowser.MediaItem> displayRows(String parent,List<MediaBrowser.MediaItem> items) {
@@ -179,18 +185,12 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         return true;
     }
 
-    /** Where the page starts in its list. Only a list above MAX_ROWS has more than one page. */
-    private static int firstSong(String parent) {
-        return parent.startsWith(PAGE)?Integer.parseInt(parent.substring(PAGE.length(),parent.indexOf(':',PAGE.length()))):0;
-    }
-
     static String browseTarget(String parent) {
         if(parent.startsWith(CarBrowseBridge.SECTION)){
             String section=parent.substring(CarBrowseBridge.SECTION.length());
             if(section.matches("(library|playlists|artists):[0-9]{1,8}:[0-9]{1,5}"))return section.substring(0,section.indexOf(':'));
             return section;
         }
-        if(parent.matches(PAGE+"[0-9]{1,7}:/.+"))return parent.substring(parent.indexOf(':',PAGE.length())+1);
         return parent.startsWith(CarBrowseBridge.PREFIX)?parent.substring(CarBrowseBridge.PREFIX.length()):"";
     }
 
@@ -214,7 +214,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         // A very long list shows what it has, and all of it once that is read.
         String target=browseTarget(actual);
         SongList list=CarBrowseBridge.isSongList(target)?songLists.get(target):null;
-        finishReply(reply,displayRows(actual,list!=null?songRows(actual,target,list,MAX_ROWS,false):
+        finishReply(reply,displayRows(actual,list!=null?songRows(target,list,MAX_ROWS):
             QUEUE.equals(actual)&&queueRefresh?queueRows:Collections.emptyList()));
     }
 
@@ -243,6 +243,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             return;
         }
         JSONObject cursor=libraryCursor(parent,target);
+        if(QUEUE.equals(parent))queueReadFor=app.title;
         java.util.function.Consumer<JSONObject> receive=response -> {
             boolean partial=response!=null && response.optBoolean("partial");
             if(partial || instance!=this)return;
@@ -253,7 +254,14 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
                 String id=CarBrowseBridge.SECTION+target+":"+next.optInt("scroll")+":"+next.optInt("skip");
                 entries.add(CarBrowseBridge.item(id,Texts.t("More library items"),"",false));
             }
-            if(QUEUE.equals(parent)&&ok){queueRows=entries;queueTitle=app.title;}
+            if(QUEUE.equals(parent)&&ok){
+                // Spotify can still show the old queue just after a song changed: one more look then.
+                boolean same=queueRefresh&&!queueChecked&&ids(queueRows).equals(ids(entries));
+                queueRows=entries;
+                queueTitle=queueReadFor;
+                if(same){queueChecked=true;queueTitle=null;readQueueSoon(5000L);}
+                else if(!java.util.Objects.equals(queueTitle,app.title))readQueueSoon(1500L);
+            }
             deliver(parent,target,ok,entries);
         };
         if(cursor==null)app.carBrowse.request("browse",target,receive);
@@ -275,6 +283,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             }
         }
         boolean keepQueue=!ok&&QUEUE.equals(parent)&&queueRefresh&&!queueRows.isEmpty();
+        if(keepQueue&&!queueChecked){queueChecked=true;queueTitle=null;readQueueSoon(10_000L);}
         if(QUEUE.equals(parent))queueRefresh=false;
         List<MediaBrowser.MediaItem> items=displayRows(parent,keepQueue?queueRows:entries);
         finishReplies(parent,items);
@@ -320,21 +329,20 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         }
     }
 
-    private boolean usable(SongList list,boolean first) {
-        if(list.songs.isEmpty()||first&&android.os.SystemClock.elapsedRealtime()-list.read>LIST_AGE_MS)return false;
+    private boolean usable(SongList list) {
+        if(list.songs.isEmpty()||android.os.SystemClock.elapsedRealtime()-list.read>LIST_AGE_MS)return false;
         java.util.List<String> ids=new java.util.ArrayList<>(list.songs.keySet());
         return app.carBrowse.knownItem(ids.get(0))!=null&&app.carBrowse.knownItem(ids.get(ids.size()-1))!=null;
     }
 
     private int listSize() { return Math.min(app.carListSize(),MAX_ROWS); }
 
-    /** Children of a list: a page of songs, or all of them. */
+    /** Children of a list: all of its songs, on one page. */
     private void readSongs(String parent,String target,int failures) {
         SongList known=songLists.get(target);
-        boolean first=firstSong(parent)==0;
         // Opening a list reads it again after a while, so a changed playlist shows. Songs
         // the bridge no longer knows could be seen but not played.
-        if(known==null||!reread.contains(parent)&&!usable(known,first)){
+        if(known==null||!reread.contains(parent)&&!usable(known)){
             app.carBrowse.request("browse",target,response->{
                 if(response!=null&&response.optBoolean("partial")||instance!=this)return;
                 if(response==null||!response.optBoolean("ok")){
@@ -351,14 +359,13 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             });
             return;
         }
-        int wanted=firstSong(parent)+MAX_ROWS;
-        if(known.cursor==null||known.songs.size()>=wanted){
+        if(known.cursor==null||known.songs.size()>=MAX_ROWS){
             reread.remove(parent);
-            deliver(parent,target,true,songRows(parent,target,known,MAX_ROWS,true));
+            deliver(parent,target,true,songRows(target,known,MAX_ROWS));
             return;
         }
         // A smaller list size opens the page early. The other songs then join that same page.
-        if(known.songs.size()>=firstSong(parent)+listSize())showFirst(parent,songRows(parent,target,known,listSize(),false));
+        if(known.songs.size()>=listSize())showFirst(parent,songRows(target,known,listSize()));
         if(!parent.equals(openList)){
             // Another list was opened meanwhile. Goes on from here once that one is read.
             reread.remove(parent);
@@ -368,7 +375,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         }
         JSONObject from=known.cursor;
         int before=known.songs.size();
-        app.carBrowse.requestNextPage(target,from,Math.min(READ_AT_ONCE,wanted-before),response->{
+        app.carBrowse.requestNextPage(target,from,Math.min(READ_AT_ONCE,MAX_ROWS-before),response->{
             if(instance!=this)return;
             boolean ok=response!=null&&response.optBoolean("ok");
             if(ok&&known.cursor==from)known.add(response);
@@ -377,7 +384,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             else {
                 reread.remove(parent);
                 // The page shows the songs it has.
-                List<MediaBrowser.MediaItem> rows=songRows(parent,target,known,MAX_ROWS,true);
+                List<MediaBrowser.MediaItem> rows=songRows(target,known,MAX_ROWS);
                 deliver(parent,target,!rows.isEmpty(),rows);
             }
         });
@@ -391,18 +398,15 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         finishReplies(parent,rows);
     }
 
-    private List<MediaBrowser.MediaItem> songRows(String parent,String target,SongList list,int size,boolean next) {
+    private List<MediaBrowser.MediaItem> songRows(String target,SongList list,int size) {
         List<MediaBrowser.MediaItem> rows=new java.util.ArrayList<>();
         List<MediaBrowser.MediaItem> songs=new java.util.ArrayList<>(list.songs.values());
-        int start=firstSong(parent),end=Math.min(songs.size(),start+size);
-        if(start>=end)return rows;
+        if(songs.isEmpty())return rows;
         if(list.playable){
             rows.add(nav(CarBrowseBridge.PLAY+target,Texts.t("Play"),"",icon(R.drawable.ic_play),true));
             rows.add(nav(SHUFFLE+target,Texts.t("Shuffle"),"",icon(R.drawable.ic_car_shuffle),true));
         }
-        rows.addAll(songs.subList(start,end));
-        // Opens a page, so it has a ">". Android Auto shows Now Playing for every row without one.
-        if(next&&(list.cursor!=null||end<songs.size()))rows.add(nav(PAGE+end+":"+target,Texts.t("Next songs"),"",icon(R.drawable.ic_car_next_page),false));
+        rows.addAll(songs.subList(0,Math.min(songs.size(),size)));
         // Without a heading: next to such a list Android Auto shows its own letters.
         return rows;
     }
@@ -533,17 +537,37 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         for(Result<List<MediaBrowserCompat.MediaItem>> reply:replies)reply.sendResult(compat(items));
     }
 
-    /** The song changed: an open queue is read again. Other pages stay as they are. */
+    /** The song changed: the queue is read again if the car has it open. Other pages stay as they are. */
     static void invalidate() {
         CarMediaService service=instance;
-        if(service==null||!QUEUE.equals(service.openPage)||java.util.Objects.equals(service.queueTitle,service.app.title))return;
-        service.handler.removeCallbacks(service.queueChanged);
-        service.handler.postDelayed(service.queueChanged,1500L);
+        if(service==null||java.util.Objects.equals(service.queueTitle,service.app.title))return;
+        service.queueChecked=false;
+        service.readQueueSoon(1500L);
+    }
+    /** Shuffle was turned on or off: the same song plays, but other songs follow. */
+    static void orderChanged() {
+        CarMediaService service=instance;
+        if(service==null)return;
+        service.queueTitle=null;
+        service.queueChecked=false;
+        service.readQueueSoon(1500L);
+    }
+    private void readQueueSoon(long delay) {
+        handler.removeCallbacks(queueChanged);
+        handler.postDelayed(queueChanged,delay);
+    }
+    private static List<String> ids(List<MediaBrowser.MediaItem> rows) {
+        List<String> ids=new java.util.ArrayList<>();
+        for(MediaBrowser.MediaItem row:rows)ids.add(row.getMediaId());
+        return ids;
     }
     private void refreshQueue() {
-        if(instance!=this||!QUEUE.equals(openPage)||loading.contains(QUEUE)||java.util.Objects.equals(queueTitle,app.title))return;
+        if(instance!=this||java.util.Objects.equals(queueTitle,app.title))return;
+        // The read that goes on now may be of the old queue.
+        if(loading.contains(QUEUE)){readQueueSoon(1500L);return;}
         queueTitle=app.title;
         queueRefresh=true;
+        // Does nothing while the car does not have the queue open.
         notifyChildrenChanged(QUEUE);
         // Nobody asked: the next failure is one of a normal visit.
         handler.postDelayed(()->{if(!loading.contains(QUEUE))queueRefresh=false;},3000L);
