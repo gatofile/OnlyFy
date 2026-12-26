@@ -10,6 +10,12 @@ import sys
 from pathlib import Path
 
 OUTPUT = Path(__file__).resolve().parent.parent / 'app/src/main/assets/appearance/spotify-labels.js'
+TEST_NAMES = OUTPUT.parents[5] / 'tests/spotify-names.json'
+# The names tests/all-languages.cjs puts on its imitation of Spotify.
+TESTED = ('pause play shuffleOff shuffleOn shuffleSmart repeatOff repeatAll repeatOne queue lyrics previous next cancel done '
+          'newPlaylist moreFor findPlaylist addToPlaylist search nowPlayingView connectDevice friendActivity recentSearches '
+          'yourLibrary libraryOpen libraryClose create playlist artist album artists clearFilters likedSongs installApp '
+          'gettingStarted').split()
 X = 'web-player.your-library-x.'
 SHUFFLE = 'web-player.smart-shuffle.button-'
 KEYS = {
@@ -26,12 +32,17 @@ KEYS = {
     'repeatOff': ['playback-control.enable-repeat'],
     'repeatAll': ['playback-control.enable-repeat-one'],
     'repeatOne': ['playback-control.disable-repeat'],
+    # Any state, for finding the button: in Polish two states of it have the same name.
+    'shuffle': ['playback-control.enable-shuffle', 'playback-control.disable-shuffle', SHUFFLE + 'enable-shuffle-generic', SHUFFLE + 'enable-shuffle-specific',
+                SHUFFLE + 'disable-shuffle-generic', SHUFFLE + 'disable-shuffle-specific', SHUFFLE + 'enable-smart-shuffle-generic',
+                SHUFFLE + 'enable-smart-shuffle-specific', SHUFFLE + 'disable-smart-shuffle-generic', SHUFFLE + 'disable-smart-shuffle-specific'],
+    'repeat': ['playback-control.enable-repeat', 'playback-control.enable-repeat-one', 'playback-control.disable-repeat'],
     'queue': ['playback-control.queue'],
     'queueSection': ['queue.now-playing', 'queue.next-in-queue', 'queue.next-from'],
     'queueEmpty': ['web-player.now-playing-view.empty-queue'],
     'clearQueueQuestion': ['queue.confirm-title-v2'],
     'clearQueue': ['queue.confirm-button-v2', 'queue.clear-queue'],
-    'cancel': ['queue.cancel-button', 'desktop.settings.storage.cancel', 'explicit-content.dialog.cancel'],
+    'cancel': ['queue.cancel-button', 'web-player.aligned-curation.button.cancel', 'desktop.settings.storage.cancel', 'explicit-content.dialog.cancel'],
     'done': ['web-player.aligned-curation.button.done', 'web-player.your-library-tags.done'],
     'alreadyAdded': ['duplicate.tracks.alreadyAdded'],
     'dontAdd': ['duplicate.tracks.dontAdd'],
@@ -54,11 +65,32 @@ KEYS = {
     'everything': ['search.title.all'],
     'likedSongs': ['shared.library.entity-row.liked-songs.title', 'sidebar.liked_songs'],
     'moreOptions': ['ad-formats.more-options', 'web-player.taste-profile.tell-us-more.more'],
+    'moreFor': ['more.label.context', 'more.label.track'],
+    'findPlaylist': ['web-player.aligned-curation.search-placeholder', 'contextmenu.find-playlist'],
+    'addToPlaylist': ['web-player.aligned-curation.tooltips.add-to-playlist', 'contextmenu.add-to-playlist'],
+    'removeFromPlaylist': ['web-player.assisted-curation.add-button.remove-aria-label'],
+    'addToLikedSongs': ['web-player.aligned-curation.tooltips.add-to-liked-songs', 'save_to_your_liked_songs'],
+    'search': ['navbar.search', 'web-player.search-modal.title'],
+    'lyrics': ['web-player.lyrics.title'],
+    'previous': ['playback-control.skip-back'],
+    'next': ['playback-control.skip-forward'],
+    'nowPlayingView': ['web-player.now-playing-view.label', 'web-player.cinema-mode.now-playing-view-cinema.label'],
+    'connectDevice': ['playback-control.connect-picker'],
+    'playingOn': ['web-player.connect.bar.connected-state'],
+    'friendActivity': ['buddy-feed.listening-activity', 'web-player.social-connect.listening-activity.label'],
+    'recentSearches': ['search.title.recent-searches', 'web-player.assisted-curation.recent-searches.title'],
+    'yourLibrary': ['navbar.your-library', X + 'your-library'],
+    'recents': ['web-player.recents.title', 'view.recently-played'],
+    'goTo': ['contextmenu.go-to-artist', 'contextmenu.go-to-album', 'contextmenu.go-to-artist-radio', 'contextmenu.go-to-song-radio'],
+    'moreTips': ['web-player.onboarding-checklist.card.open-checklist-button', 'web-player.onboarding-checklist.menu.text'],
+    'followers': ['followers'],
+    'installApp': ['navbar.install-app', 'download.download'],
 }
 # A name that means both of these somewhere cannot tell them apart.
 OPPOSITES = [('libraryOpen', 'libraryClose'), ('pause', 'play'), ('shuffleOff', 'shuffleOn'), ('shuffleOff', 'shuffleSmart'),
              ('shuffleOn', 'shuffleSmart'), ('repeatOff', 'repeatAll'), ('repeatOff', 'repeatOne'), ('repeatAll', 'repeatOne'),
-             ('cancel', 'clearQueue'), ('dontAdd', 'addAnyway'),
+             ('cancel', 'clearQueue'), ('cancel', 'done'), ('previous', 'next'), ('addToPlaylist', 'removeFromPlaylist'),
+             ('dontAdd', 'addAnyway'),
              ('playlist', 'artist'), ('playlist', 'album'), ('artist', 'album'), ('playlists', 'artists'),
              ('playlists', 'albums'), ('artists', 'albums'), ('songs', 'playlists'), ('songs', 'artists'), ('songs', 'albums')]
 
@@ -79,7 +111,8 @@ def main():
     for name, keys in KEYS.items():
         for key in keys:
             assert key in languages['en'], f'Spotify no longer has {key}'
-        found = {re.sub(r'\s+', ' ', re.sub(r'%\w+%', '{0}', labels[key])).strip()
+        # Spaces stay as they are: a selector has to have the same ones as the page.
+        found = {re.sub(r'%\w+%', '{0}', labels[key]).strip()
                  for labels in languages.values() for key in keys if isinstance(labels.get(key), str)}
         # "{0}" alone, or nearly so, would match any text at all.
         names[name] = sorted(text for text in found if re.sub(r'\{\d\}|\W', '', text))
@@ -111,7 +144,25 @@ def main():
     }}
     return ready.get(name);
   }}
+  const selectors = new Map();
   globalThis.onlyfySpotify = {{
+    /** A selector for the controls Spotify gives one of these names, in any language: named("button","queue"). */
+    named(element, ...names) {{
+      const key = element + "|" + names;
+      if (!selectors.has(key)) {{
+        const quoted = text => '"' + text.replace(/["\\\\]/g,"\\\\$&") + '"';
+        // The name can have a song or an artist in it: go by the words before and after that.
+        const has = attribute => label => {{
+          const parts = label.split(/\\{{\\d\\}}/), first = parts[0], last = parts.at(-1);
+          if (parts.length === 1) return `[${{attribute}}=${{quoted(label)}} i]`;
+          return (first ? `[${{attribute}}^=${{quoted(first)}} i]` : "") + (last ? `[${{attribute}}$=${{quoted(last)}} i]` : "");
+        }};
+        const labels = names.flatMap(name=>LABELS[name]);
+        const attributes = element === "input" ? ["placeholder","aria-label"] : ["aria-label"];
+        selectors.set(key,`${{element}}:is(${{attributes.flatMap(attribute=>labels.map(has(attribute))).filter(Boolean).join(",")}})`);
+      }}
+      return selectors.get(key);
+    }},
     /** Whether Spotify uses this text for that control, in any language. */
     says(name, text) {{
       const value = plain(text);
@@ -132,6 +183,12 @@ def main():
   }};
 }})();
 ''', encoding='utf-8', newline='\r\n')
+    # What each language really calls them, for the tests. Spotify shows English for what it has not translated.
+    shown = {language: {name: [re.sub(r'%\w+%', '{0}', labels.get(key) or languages['en'][key]).strip() for key in KEYS[name]]
+                        for name in TESTED}
+             for language, labels in languages.items()}
+    TEST_NAMES.write_text('{\n' + ',\n'.join(f'{json.dumps(language)}: {json.dumps(texts, ensure_ascii=False)}'
+                                             for language, texts in shown.items()) + '\n}\n', encoding='utf-8', newline='\n')
     print(f'{OUTPUT.name}: {sum(map(len, names.values()))} names, {OUTPUT.stat().st_size} bytes')
 
 

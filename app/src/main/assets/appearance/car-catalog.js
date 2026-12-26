@@ -5,11 +5,13 @@
   let currentToken, previousSurface=null, nextCursor=null, listComplete=false;
   // Spotify's names for its buttons, in every language we know them in.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
+  // A selector for a control by the name Spotify gives it, in every language.
+  const named = (element,...names) => globalThis.onlyfySpotify?.named?.(element,...names) || ":not(*)";
   const main = () => document.querySelector("#main-view") || document.querySelector("[data-testid=main-view],[data-testid=main-view-container],main,.Root__main-view");
   const libraryRoots = () => {
     const control=document.querySelector("#onlyfy-library")?.getAttribute?.("aria-controls");
     const selectors=['#Desktop_LeftSidebar_Id','[data-testid="your-library"]','[data-testid="left-sidebar"]','[data-testid="library-sidebar"]','.Root__nav-bar','#Desktop_Sidebar_Id','[data-testid="library"]',
-      '[data-testid="your-library-items"]','[data-testid="library-item-list"]','[data-testid="library-list"]','[role="grid"][aria-label*="library" i]','[role="grid"][aria-label*="biblioteca" i]','[role="list"][aria-label*="library" i]','[data-testid="library-content"]','[data-testid="library-items"]','[data-testid="your-library-content"]','[aria-label="Your Library" i]:not(button)','[aria-label="A tua biblioteca" i]:not(button)'];
+      '[data-testid="your-library-items"]','[data-testid="library-item-list"]','[data-testid="library-list"]','[role="grid"][aria-label*="library" i]','[role="grid"][aria-label*="biblioteca" i]','[role="list"][aria-label*="library" i]','[data-testid="library-content"]','[data-testid="library-items"]','[data-testid="your-library-content"]','[aria-label="Your Library" i]:not(button)',named(":not(button)","yourLibrary")];
     const mounted=[...document.querySelectorAll(selectors.join(","))];
     return [...new Set([control && document.getElementById?.(control),...mounted].filter(Boolean))];
   };
@@ -74,7 +76,7 @@
   const cards='[data-testid=card],[data-encore-id=card],[data-testid=entity-card],'+topResultCards;
   const titleSelector='[data-testid=primary-text],[data-testid=internal-track-link],[data-testid=tracklist-row-title],[data-testid=card-title],[data-testid=your-library-item-title],[data-testid=list-row-title],[data-testid=library-item-title],[data-testid=queue-track-title],[data-testid=track-title],[data-encore-id=text]';
   const playSelector='[data-testid=play-button],[data-testid=play-track-button],button[aria-label^="Play " i],button[aria-label^="Reproduzir " i],button[aria-label^="Pause " i],button[aria-label^="Pausar " i]';
-  const actionPlay='[data-testid=action-bar] [data-testid=play-button],[data-testid=action-bar] button[aria-label^="Play" i],[data-testid=action-bar] button[aria-label^="Reproduzir" i],[data-testid=action-bar] button[aria-label^="Pause" i],[data-testid=action-bar] button[aria-label^="Pausar" i]';
+  const actionPlay='[data-testid=action-bar] [data-testid=play-button],[data-testid=action-bar] button[aria-label^="Play" i],[data-testid=action-bar] button[aria-label^="Reproduzir" i],[data-testid=action-bar] button[aria-label^="Pause" i],[data-testid=action-bar] button[aria-label^="Pausar" i],[data-testid=action-bar] '+named("button","play","pause");
   const listPlaying = b => !!b && (/^(pause|pausar|pausa|mettre en pause|anhalten|pausieren)\b/i.test(b.getAttribute("aria-label")||"") || says("pause",b.getAttribute("aria-label")));
   // Song rows give their play button only a name, in Spotify's own language.
   const playNamed=b=>{const name=b?.getAttribute?.("aria-label");return !!name&&(says("play",name)||says("pause",name));};
@@ -96,7 +98,7 @@
     const explicit=asButton(root.querySelector(actionPlay));
     if(explicit&&!explicit.disabled&&explicit.getAttribute("aria-disabled")!=="true")return explicit;
     // Some artist/album/playlist pages no longer use an action-bar wrapper.
-    return [...root.querySelectorAll('[data-testid="play-button"],[data-testid="play-pause-button"],button[aria-label^="Play" i],button[aria-label^="Reproduzir" i],button[aria-label^="Pause" i],button[aria-label^="Pausar" i]')].map(asButton).filter(Boolean).find(b=>
+    return [...root.querySelectorAll('[data-testid="play-button"],[data-testid="play-pause-button"],button[aria-label^="Play" i],button[aria-label^="Reproduzir" i],button[aria-label^="Pause" i],button[aria-label^="Pausar" i],'+named("button","play","pause"))].map(asButton).filter(Boolean).find(b=>
       !b.closest?.(trackRows+","+cards+",[role=row],[role=listitem]")&&!/shuffle|aleat/i.test(b.getAttribute("aria-label")||"")&&
       !["shuffleOff","shuffleOn","shuffleSmart"].some(name=>says(name,b.getAttribute("aria-label")))&&!b.disabled&&b.getAttribute("aria-disabled")!=="true")||null;
   }
@@ -293,7 +295,7 @@
     if(heading)return heading;
     const metadata=libraryMetadata(row);
     if(metadata){
-      const title=leafTexts(row).find(x=>x.text!==metadata&&!x.el.closest?.('button[aria-label*="more" i]'));
+      const title=leafTexts(row).find(x=>x.text!==metadata&&!x.el.closest?.('button[aria-label*="more" i],'+named("button","moreOptions","moreFor")));
       if(title)return title.text;
     }
     return label(row.querySelector?.(titleSelector)) || label(row.querySelector?.('p,[role="heading"]')) || clean(row.querySelector?.("img")?.alt) ||
@@ -371,7 +373,7 @@
     return !!(title && (artist||play) || artist&&play&&rowTitle(row,"track"));
   }
   // Buttons and headings of the library itself are not music.
-  const controlTitle=title=>["playlists","artists","albums","podcasts","audiobooks","likedSongs","create","libraryOpen","libraryClose"].some(name=>says(name,title));
+  const controlTitle=title=>["playlists","artists","albums","podcasts","audiobooks","likedSongs","create","libraryOpen","libraryClose","yourLibrary","search","recents"].some(name=>says(name,title));
   function searchSectionKind(row) {
     const section=row?.closest?.('section,[data-testid="search-results"],[role="region"]');
     const heading=label(section?.querySelector?.('h2,h3,[data-testid="section-title"],[role="heading"]')).toLowerCase();
@@ -582,7 +584,7 @@
       };
       let searchBox=document.querySelector(searchInput);
       if(!searchBox){
-        document.querySelector('[data-testid="search-icon"],[data-testid="search-button"],button[aria-label="Search" i],a[href="/search"]')?.click();
+        document.querySelector('[data-testid="search-icon"],[data-testid="search-button"],button[aria-label="Search" i],a[href="/search"],'+named("button","search"))?.click();
         searchBox=await waitFor(()=>document.querySelector(searchInput),1200);
       }
       if(searchBox && typeof HTMLInputElement!=="undefined"){
@@ -1057,7 +1059,7 @@
     const titleNode=leafTexts(row).find(x=>x.text===saved.title)?.el;
     const clickable=el=>{
       if(!el||isPlay(el)||/^(?:play|pause|more options|menu|reproduzir|pausar)\b/i.test(el.getAttribute?.("aria-label")||"")||
-          says("moreOptions",el.getAttribute?.("aria-label"))||el.matches?.('[data-testid="more-button"]'))return false;
+          ["moreOptions","moreFor"].some(name=>says(name,el.getAttribute?.("aria-label")))||el.matches?.('[data-testid="more-button"]'))return false;
       const link=itemPath(el);
       return !link||link.startsWith("/"+kind+"/");
     };

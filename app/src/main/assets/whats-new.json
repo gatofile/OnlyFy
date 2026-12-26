@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261226.001b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-26T14:52:04Z",
+  "body": "• Adding a song to playlists works in every language: the list no longer covers Done and Cancel\n• The phone layout and Android Auto now find Spotify's buttons in all 32 languages OnlyFy supports: the player's buttons, Shuffle and Repeat, Queue, Lyrics, Search, the three-dot menus and the library"
+ },
+ {
   "tag_name": "v1.6.20261225.011",
   "draft": false,
   "prerelease": false,

@@ -1,0 +1,2 @@
+• Adding a song to playlists works in every language: the list no longer covers Done and Cancel
+• The phone layout and Android Auto now find Spotify's buttons in all 32 languages OnlyFy supports: the player's buttons, Shuffle and Repeat, Queue, Lyrics, Search, the three-dot menus and the library

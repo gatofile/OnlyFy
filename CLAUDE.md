@@ -63,9 +63,11 @@ Run what the change touches before pushing. GitHub runs everything again, includ
 
 - Page tests: install `playwright-core` with `npm install --no-save --no-package-lock playwright-core`, then
   `CHROME=<path to Chrome> node tests/mobile-layout.cjs`. The same way: `languages.cjs`, `car-player.cjs`, `car-shuffle.cjs`, `car-catalog.cjs`,
-  `car-catalog-dom.cjs`, `phone-performance.cjs`.
+  `car-catalog-dom.cjs`, `phone-performance.cjs`, `all-languages.cjs`.
 - Version and Android Auto rules: `python3 tests/catalog-car.py`.
 - Java tests (`tests/*Test.java`): compiled with plain `javac`; copy the commands from the newest release workflow.
 - App tests on an emulator: `scripts/ci-app-tests.sh` and `scripts/ci-upgrade.sh`.
 - The tests use imitation Spotify pages, not a signed-in account. Say so when something could only be confirmed in the real app or a real car.
 - Every text shown in the app needs its translations; `tests/languages.cjs` checks this.
+- Never look for Spotify's controls by English words alone: use `named(...)`, `says(...)` or `mentions(...)` from `spotify-labels.js`,
+  which is written by `scripts/spotify-labels.py`. `tests/all-languages.cjs` checks them in every language.

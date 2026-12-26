@@ -15,6 +15,8 @@
   const enabled = b => b && !b.disabled && b.getAttribute("aria-disabled") !== "true" && b.getClientRects().length;
   // Spotify's names for its buttons, in every language we know them in.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
+  // A selector for a control by the name Spotify gives it, in every language.
+  const named = (element,...names) => globalThis.onlyfySpotify?.named?.(element,...names) || ":not(*)";
   const pauseLabel = b => /^(pause|pausar|pausa|mettre en pause|anhalten|pausieren)\b/i.test(b?.getAttribute("aria-label") || "") ||
     says("pause",b?.getAttribute("aria-label"));
   const globalButton = () => document.querySelector('[data-testid="control-button-playpause"], [data-testid="play-pause-button"]');
@@ -132,8 +134,8 @@
       '[data-testid="control-button-shuffle"], [data-testid="shuffle-button"], [data-testid="shuffle-control"]' :
       '[data-testid="control-button-repeat"], [data-testid="repeat-button"], [data-testid="repeat-control"]';
     const fallback=name==="shuffle" ?
-      'button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[title*="aleat" i],button[aria-label*="baralh" i]' :
-      'button[aria-label*="repeat" i],button[title*="repeat" i],button[aria-label*="repet" i],button[title*="repet" i]';
+      'button[aria-label*="shuffle" i],button[title*="shuffle" i],button[aria-label*="aleat" i],button[title*="aleat" i],button[aria-label*="baralh" i],'+named("button","shuffle") :
+      'button[aria-label*="repeat" i],button[title*="repeat" i],button[aria-label*="repet" i],button[title*="repet" i],'+named("button","repeat");
     const playerSelector='[data-testid="now-playing-bar"],[data-testid="player-controls"],.Root__now-playing-bar';
     const player=document.querySelector?.(playerSelector);
     const primary=name==="shuffle"?'[data-testid="control-button-shuffle"]':'[data-testid="control-button-repeat"]';

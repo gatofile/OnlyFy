@@ -6,7 +6,9 @@
   // Many of Spotify's buttons can only be told apart by a name in Spotify's own language.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
-  const APP_VERSION = "1.6.20261225.011";
+  // A selector for a control by the name Spotify gives it, in every language.
+  const named = (element,...names) => globalThis.onlyfySpotify?.named(element,...names) || ":not(*)";
+  const APP_VERSION = "1.6.20261226.001b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -53,10 +55,10 @@
     '<path d="M14.5 2.134a1 1 0 0 1 1 0l6 3.464a1 1 0 0 1 .5.866V21a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V3a1 1 0 0 1 .5-.866M16 4.732V20h4V7.041zM3 22a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1m6 0a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1"/></svg>';
   const NAV = '#global-nav-bar,[data-testid="global-nav-bar"]';
   const HOME_BUTTON = '[data-testid="home-button"]';
-  const NAV_SEARCH_BUTTON = '[data-testid="search-icon"],[data-testid="search-button"],button[aria-label="Search" i]';
+  const NAV_SEARCH_BUTTON = '[data-testid="search-icon"],[data-testid="search-button"],' + named("button","search");
   const PLAYER = '[data-testid="now-playing-bar"]';
-  const NATIVE_NOW_PLAYING_BUTTON = '[data-testid="control-button-npv"],button[aria-label="Now playing view" i]';
-  const NATIVE_NOW_PLAYING_VIEW = '[data-testid="NPV_Panel_OpenDiv"],[data-testid="now-playing-view"],aside[aria-label="Now playing view" i]';
+  const NATIVE_NOW_PLAYING_BUTTON = '[data-testid="control-button-npv"],' + named("button","nowPlayingView");
+  const NATIVE_NOW_PLAYING_VIEW = '[data-testid="NPV_Panel_OpenDiv"],[data-testid="now-playing-view"],' + named("aside","nowPlayingView");
   const SEARCH_INPUT = '[data-testid="search-input"]';
   const SEARCH_DROPDOWN = '#search-dropdown,[data-testid="search-dropdown"]';
   const SEARCH_TRACK = '#main-view [data-testid="tracklist-row"]';
@@ -64,7 +66,7 @@
   const isPlay = el => !!el && (el.matches(SEARCH_PLAY) || el.matches("button") && says("play",el.getAttribute("aria-label")));
   const findPlay = row => row.querySelector(SEARCH_PLAY) || [...row.querySelectorAll("button[aria-label]")].find(isPlay);
   const CONNECT_BAR = '[data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar,.EgAo7_ZXuNWqXBv5I4ag';
-  const CONNECT_BUTTON = '[data-testid=connect-device-button],[data-testid=device-picker-button],button[aria-label*="Connect to a device" i],button[aria-label*="Ligar a um dispositivo" i]';
+  const CONNECT_BUTTON = '[data-testid=connect-device-button],[data-testid=device-picker-button],button[aria-label*="Connect to a device" i],' + named("button","connectDevice");
   let libraryOpen = false;
   let libraryWanted = false;
   let libraryResizeButton = null;
@@ -80,8 +82,8 @@
     'button[title*="Your Library" i]'
   ].join(",");
   const PLAYER_BUTTONS = {
-    lyrics: '[data-testid="lyrics-button"],[data-testid="control-button-lyrics"],button[aria-label="Lyrics" i]',
-    queue: '[data-testid="queue-button"],[data-testid="control-button-queue"],button[aria-label="Queue" i]'
+    lyrics: '[data-testid="lyrics-button"],[data-testid="control-button-lyrics"],' + named("button","lyrics"),
+    queue: '[data-testid="queue-button"],[data-testid="control-button-queue"],' + named("button","queue")
   };
   const PLAYER_PANES = {
     lyrics: '[style*="--lyrics-color-background"],[data-testid="lyrics-page"],[data-testid="lyrics-container"],.lyrics-lyrics-background,#lyrics-cinema,.Root__lyrics-cinema',
@@ -136,7 +138,7 @@
   // Never reparent the React DOM or intercept the native menu action.
   const positionedMenus = new Map();
   const MENU_ITEM = '[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]';
-  const PLAYLIST_SEARCH = 'input[data-testid*="playlist" i],input[placeholder*="find a playlist" i],input[aria-label*="find a playlist" i],input[placeholder*="procurar uma playlist" i],input[placeholder*="encontrar uma playlist" i]';
+  const PLAYLIST_SEARCH = 'input[data-testid*="playlist" i],input[placeholder*="find a playlist" i],input[aria-label*="find a playlist" i],' + named("input","findPlaylist");
   let menuTrigger = null;
   let playlistPicker = null;
 
@@ -1004,7 +1006,7 @@
   const SONG_ROW='[data-testid="tracklist-row"],[data-testid="queue-track"],[data-testid="queue-track-row"],[data-testid="track-row"],.main-trackList-trackListRow,[data-testid="search-track-row"]';
   const SONG_CARD='[data-encore-id="card"],[data-testid="card"],.main-card-card';
   const SONG_LINK='a[href*="/track/"],a[href^="spotify:track:"],a[href*="/episode/"],[data-uri^="spotify:track:"],[data-track-uri^="spotify:track:"]';
-  const SONG_MORE='button[data-testid="more-button"],button[data-testid="context-menu-button"],[data-testid="context-menu-button"] button,button[aria-label^="More options" i],button[aria-label^="Mais opções" i],button[aria-label^="Weitere Optionen" i],[role="button"][data-testid="more-button"]';
+  const SONG_MORE='button[data-testid="more-button"],button[data-testid="context-menu-button"],[data-testid="context-menu-button"] button,button[aria-label^="More options" i],[role="button"][data-testid="more-button"],' + named("button","moreOptions","moreFor");
   const MORE_BUTTON=SONG_MORE + ',button[aria-haspopup="menu"]';
   const songRows=new Set(), songMenuNodes=new Set();
   function findNativeSongMenu(row, selector = MORE_BUTTON) {
@@ -1452,7 +1454,7 @@
 
   function showPlayerSongFallback(player) {
     const add = player.querySelector('[data-testid="add-button"],[data-testid="add-to-playlist-button"],' +
-      'button[aria-label^="Add to playlist" i],button[aria-label^="Remove from playlist" i],button[aria-label^="Add to Liked Songs" i]');
+      named("button","addToPlaylist","removeFromPlaylist","addToLikedSongs"));
     const artists = playerMetadata.artist?.matches("a[href]") ? [playerMetadata.artist] :
       [...(playerMetadata.artist?.querySelectorAll('a[href*="/artist/"]') || [])];
     const actions = [
@@ -1706,11 +1708,11 @@
   }
 
   const TRANSPORT_CONTROLS = [
-    '[data-testid="control-button-shuffle"],[data-testid="shuffle-button"],[aria-label*="shuffle" i]',
-    '[data-testid="control-button-skip-back"],[data-testid="control-button-previous"],[aria-label^="previous" i]',
-    '[data-testid="control-button-playpause"],[data-testid="play-pause-button"],button[aria-label="Play" i],button[aria-label="Pause" i]',
-    '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],[aria-label^="next" i]',
-    '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i]'
+    '[data-testid="control-button-shuffle"],[data-testid="shuffle-button"],[aria-label*="shuffle" i],' + named("button","shuffle"),
+    '[data-testid="control-button-skip-back"],[data-testid="control-button-previous"],' + named("button","previous"),
+    '[data-testid="control-button-playpause"],[data-testid="play-pause-button"],' + named("button","play","pause"),
+    '[data-testid="control-button-skip-forward"],[data-testid="control-button-next"],' + named("button","next"),
+    '[data-testid="control-button-repeat"],[data-testid="repeat-button"],[aria-label*="repeat" i],' + named("button","repeat")
   ];
   let lastShuffleTap = null;
   function guardShuffleTap(event) {
@@ -2291,7 +2293,7 @@
         mark(feed,"data-onlyfy-profile-updates");
         for (let tail=feed.nextElementSibling; tail; tail=tail.nextElementSibling) {
           if (tail.contains(settings) || tail.matches(MENU_ITEM) || tail.querySelector(MENU_ITEM)) break;
-          if (/your updates|followers|seguidores/i.test(tail.textContent)) mark(tail,"data-onlyfy-profile-updates");
+          if (mentions("updates",tail.textContent) || mentions("followers",tail.textContent)) mark(tail,"data-onlyfy-profile-updates");
         }
       }
     }
@@ -2310,7 +2312,7 @@
         const names = [action.getAttribute("aria-label"),action.title,action.textContent].map(normalized);
         const hidden = action.matches('[data-testid*="open-in-desktop" i]') || names.some(text=>label.test(text) || says("desktopApp",text)) ||
           profile && action.id !== ITEM_ID &&
-            (/\/download\/?(?:[?#]|$)/i.test(action.getAttribute("href") || "") || names.some(text=>download.test(text)));
+            (/\/download\/?(?:[?#]|$)/i.test(action.getAttribute("href") || "") || names.some(text=>download.test(text) || says("installApp",text)));
         const row = action.closest("li");
         const target = row && surface.contains(row) && row.querySelectorAll(actions).length === 1 ? row : action;
         target.toggleAttribute("data-onlyfy-open-in-desktop",hidden);
@@ -2354,6 +2356,22 @@
     }
   }
 
+  // The style sheet cannot know Spotify's names in every language, so what it hides by name is marked.
+  const NAMED = {
+    "data-onlyfy-friends":`:is(${NAV}) ` + named("button","friendActivity"),
+    "data-onlyfy-now-playing-view":named("aside","nowPlayingView"),
+    "data-onlyfy-connect":PLAYER + " " + named("button","connectDevice"),
+    "data-onlyfy-pane-button":PLAYER + " " + named("button","queue","lyrics"),
+    "data-onlyfy-recent-searches":`:is(${SEARCH_DROPDOWN},#main-view,.Root__main-view) ` + named("[aria-label]","recentSearches")
+  };
+  function markNamed() {
+    for (const [attribute,selector] of Object.entries(NAMED)) {
+      // Spotify can use the same element again under another name.
+      for (const el of document.querySelectorAll(`[${attribute}]`)) if (!el.matches(selector)) el.removeAttribute(attribute);
+      for (const el of document.querySelectorAll(selector)) mark(el,attribute);
+    }
+  }
+
   function hidePageFooter() {
     const main = document.querySelector("#main-view");
     if (!main) return;
@@ -2385,7 +2403,9 @@
   const PROFILE_CONTROL = 'button,a[href],[role="button"],[aria-haspopup="menu"]';
   const PROFILE_PROGRESS = '[role="progressbar"],progress,[data-testid*="progress-ring" i],[data-testid*="profile-progress" i],[data-testid*="onboarding" i],[data-testid*="getting-started" i],svg:has(circle[stroke-dasharray]),svg:has(circle[stroke-dashoffset]),svg:has(path[stroke-dasharray])';
   function profileEducationText(el) {
-    return PROFILE_TIP.test([el.getAttribute("aria-label"),el.getAttribute("title"),el.getAttribute("data-testid"),el.textContent].filter(Boolean).join(" ").replace(/[-_]/g," "));
+    const names = [el.getAttribute("aria-label"),el.getAttribute("title"),el.textContent];
+    return PROFILE_TIP.test([...names,el.getAttribute("data-testid")].filter(Boolean).join(" ").replace(/[-_]/g," ")) ||
+      names.some(name=>says("gettingStarted",name) || mentions("moreTips",name));
   }
 
   // Spotify's new-account checklist sits behind the avatar as its own button:
@@ -2506,7 +2526,7 @@
       if (heading.closest(mediaLink) || heading.querySelector(mediaLink)) continue;
       const shelf = heading.closest('[data-testid="component-shelf"],section,[role="region"]');
       if (!shelf || shelf === home || shelf.querySelector('[data-testid="tracklist-row"]')) continue;
-      if (TIP_COPY.test(shelf.textContent) || !shelf.querySelector('a[href*="/playlist/"],a[href*="/album/"],a[href*="/track/"],a[href*="/artist/"]')) hidden.add(shelf);
+      if (TIP_COPY.test(shelf.textContent) || mentions("moreTips",shelf.textContent) || !shelf.querySelector('a[href*="/playlist/"],a[href*="/album/"],a[href*="/track/"],a[href*="/artist/"]')) hidden.add(shelf);
     }
     cleanProfileDecorations(ring, gradient, frames, before, after, hidden, pill, backing);
     for (const [attribute, targets] of [
@@ -2554,7 +2574,7 @@
       syncSearch();
       syncOnboardingClutter();
       if (enabled) for (const bar of document.querySelectorAll(CONNECT_BAR)) {
-        const remote = !!bar.textContent.trim() && (!bar.matches(".EgAo7_ZXuNWqXBv5I4ag") || !!bar.querySelector(".Di786CSUVvZf8FY_rEXk") || /playing on|a tocar em|a reproduzir em/i.test(bar.textContent));
+        const remote = !!bar.textContent.trim() && (!bar.matches(".EgAo7_ZXuNWqXBv5I4ag") || !!bar.querySelector(".Di786CSUVvZf8FY_rEXk") || /playing on|a tocar em|a reproduzir em/i.test(bar.textContent) || says("playingOn",bar.textContent));
         bar.toggleAttribute("data-onlyfy-remote-playback", remote);
         if (remote && !bar.matches("button,a,[role=button]") && !bar.querySelector("button,a,[role=button]")) {
           bar.setAttribute("role","button"); bar.tabIndex = 0;
@@ -2571,6 +2591,7 @@
       addToActiveMenu();
       hideProfileUpdates();
       hideDesktopAppActions();
+      markNamed();
       hidePageFooter();
       syncScrollOwner(pane, passive !== true);
       const confirmation = fitConfirmations();
@@ -2855,7 +2876,7 @@
     // The latest first: a submenu, then the menu it came from.
     for (const [el,state] of [...positionedMenus].reverse()) {
       if (!open.has(el) || !el.isConnected || state.dismissed || !isMenu(el) || !menuVisible(el)) continue;
-      const devices = el.matches(DEVICE_PICKER) && document.querySelector(PLAYER + " " + CONNECT_BUTTON.split(",").join("," + PLAYER + " "));
+      const devices = el.matches(DEVICE_PICKER) && document.querySelector(PLAYER)?.querySelector(CONNECT_BUTTON);
       if (devices) devices.click();
       else dismissNativePopup(el);
       if (!devices && menuVisible(el)) {
@@ -3214,7 +3235,7 @@
       const bar = event.target.closest?.("[data-onlyfy-connect-proxy]");
       if (!bar || !bar.hasAttribute("data-onlyfy-remote-playback")) return;
       if (event.type === "keydown" && !["Enter"," "].includes(event.key)) return;
-      const control = document.querySelector(PLAYER + " " + CONNECT_BUTTON.split(",").join("," + PLAYER + " "));
+      const control = document.querySelector(PLAYER)?.querySelector(CONNECT_BUTTON);
       if (control && !bar.contains(control)) { event.preventDefault(); control.click(); }
     }
     document.addEventListener("click", openDevices);
@@ -3345,7 +3366,7 @@
       if (enabled && menuAction?.closest(MENU_SELECTOR)) {
         const label = (menuAction.getAttribute("aria-label") || menuAction.textContent || "").trim();
         const href = menuAction.getAttribute("href") || "";
-        if (/^(?:go to (?:artist|album|song|playlist|radio)|(?:ir para|ir ao|ir à|ver) (?:o |a )?(?:artista|álbum|album|música|playlist|rádio))/i.test(label) ||
+        if (/^(?:go to (?:artist|album|song|playlist|radio)|(?:ir para|ir ao|ir à|ver) (?:o |a )?(?:artista|álbum|album|música|playlist|rádio))/i.test(label) || says("goTo",label) ||
             /^\/(?:artist|album|track|playlist)\//.test(href)) {
           // Let Spotify process the action first; never interfere with menu events.
           setTimeout(dismissPlayerPanesForSearch, 0);
