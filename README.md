@@ -23,7 +23,7 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 - **Swipes**: left or right on the big cover in the expanded player changes the song. Down closes the expanded player, Lyrics or Queue.
 - **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**. They take their color from the song’s cover. If OnlyFy is closed, play starts the music in the background without opening the app.
 - **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
-- **Language** follows Spotify, or the one you choose in **More settings**. It applies to the phone, the car and the widgets. The notes in What’s new are in English.
+- **Language** follows Spotify, or the one you choose in **More settings**. It applies to the phone, the car and the widgets. The phone layout, the menus and Android Auto recognize Spotify’s buttons in all 32 languages. The notes in What’s new are in English.
 - **Equalizer** in **More settings** has ten bars and 21 presets. It changes only the sound of OnlyFy; on Android 8 it switches off while another app plays.
 - **Black theme** and **Accent color** in **More settings** change the look of Spotify’s page, its pop-up messages and OnlyFy’s menus.
 - **App icon shortcuts**: hold the OnlyFy icon for Continue playing, Search, Liked Songs, Library, Home and Settings. Many phones show only the first four.
@@ -37,7 +37,7 @@ To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure lin
 
 1. While parked, sign in to Spotify in OnlyFy on your phone.
 2. Connect your phone to Android Auto and select **OnlyFy** from the car’s media apps.
-3. Use **Home** for recommendations, **Library** for your saved items in one list, and **Queue** for upcoming tracks. The search icon opens the car's keyboard to find anything. Long lists have Android Auto’s own letters to jump to, in cars that support them. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported. **For you**, beside the map, shows playlists, albums and artists from your Home page and Library.
+3. Use **Home** for recommendations, **Library** for your saved items in one list, and **Queue** for upcoming tracks, which stays empty when nothing is queued. The search icon opens the car's keyboard to find anything. Long lists have Android Auto’s own letters to jump to, in cars that support them. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported. **For you**, beside the map, shows playlists, albums and artists from your Home page and Library.
 
 OnlyFy uses Android Auto’s own screens, so it has the same tabs and lists in every car. The car still decides colors, sizes and where its buttons and artwork go. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
 
@@ -64,15 +64,15 @@ Updates use the standard APK; the smaller ARM64 file stays on the release page f
 
 ### Version numbers
 
-A version such as `1.6.20261225.011` has three parts:
+A version such as `1.6.20261226.002` has three parts:
 
 | Part | Meaning |
 | --- | --- |
 | `1.6` | The version of OnlyFy |
-| `20261225` | The date: year, month, day |
-| `011` | The number of the release on that day, starting at `000` |
+| `20261226` | The date: year, month, day |
+| `002` | The number of the release on that day, starting at `000` |
 
-A `b` at the end, as in `1.6.20261225.011b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
+A `b` at the end, as in `1.6.20261226.002b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
 
 ## Report a problem
 
