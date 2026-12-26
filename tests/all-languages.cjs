@@ -89,6 +89,181 @@ async function phone(browser,language,name) {
   } finally { await page.close(); }
 }
 
+// What OnlyFy hides or reacts to in Spotify's menus, tips and messages. Beside each stands something that has to stay.
+async function extras(browser,language,name) {
+  const page=await open(browser,'https://open.spotify.com/',`<!doctype html><html lang="${language}"><meta name="viewport" content="width=device-width">
+    <style>body{margin:0;background:#121212;color:white}button{height:44px;min-width:44px}[role=menu]{position:fixed;top:60px;left:10px;width:300px}</style>
+    <nav id="global-nav-bar"><button data-testid="home-button">H</button><button data-testid="user-widget-link"><span data-testid="user-widget-avatar">T</span></button></nav>
+    <main id="main-view"><div data-testid="home-page">
+      <section id="tips-1" data-testid="component-shelf"><h2></h2><a href="/playlist/a">A</a><button></button></section>
+      <section id="tips-2" data-testid="component-shelf"><h2></h2><a href="/playlist/a">A</a><button></button></section>
+      <section id="music" data-testid="component-shelf"><h2>New music</h2><a href="/playlist/b">B</a></section></div></main>
+    <div id="tooltip" role="tooltip"><button></button></div><div id="other-tooltip" role="tooltip"><button>Volume</button></div>
+    <footer><aside data-testid="now-playing-bar"><div data-testid="now-playing-widget"><a href="/track/lucid">Lucid Dreams</a></div>
+      <button id="queue" aria-pressed="false">q</button></aside></footer>
+    <div id="remote" class="EgAo7_ZXuNWqXBv5I4ag"></div><div id="not-remote" class="EgAo7_ZXuNWqXBv5I4ag">Lucid Dreams</div>`,
+    ['accent.js','spotify-labels.js','mobile-layout.js'],read('dark.css'));
+  const hidden=(ids,what)=>page.waitForFunction(ids=>ids.every(id=>!document.getElementById(id).getClientRects().length),ids)
+    .catch(async()=>assert.deepEqual(await page.evaluate(ids=>ids.filter(id=>document.getElementById(id).getClientRects().length),ids),[],what+' still shown'));
+  const shown=async(ids,what)=>assert.deepEqual(await page.evaluate(ids=>ids.filter(id=>!document.getElementById(id).getClientRects().length),ids),[],what+' hidden by mistake');
+  const menu=rows=>page.evaluate(rows=>{
+    document.querySelector('#menu')?.remove();
+    const menu=document.createElement('div');menu.id='menu';menu.setAttribute('role','menu');
+    for (const [id,text,tag='button'] of rows) {
+      const row=document.createElement(tag);row.id=id;row.textContent=text;
+      if (tag==='button') row.setAttribute('role','menuitem'); else if (tag==='a') row.href='/account/overview';
+      menu.append(row);
+    }
+    document.body.append(menu);
+  },rows);
+  try {
+    // Tips for new accounts.
+    await page.evaluate(([started,tips])=>{
+      for (const [i,id] of ['tips-1','tips-2'].entries()) {
+        document.querySelector('#'+id+' h2').textContent=started[i];document.querySelector('#'+id+' button').textContent=tips[i];
+      }
+      document.querySelector('#tooltip button').textContent=tips[0];
+    },[name.gettingStarted,name.moreTips]);
+    await hidden(['tips-1','tips-2','tooltip'],'tips');
+    await shown(['music','other-tooltip'],'other parts of the page');
+
+    // The profile menu: no offers of Spotify's own app, no news.
+    await menu([['account','Account','a'],['install',name.installApp[0]],['download',name.installApp[1]],['desktop',name.desktopApp[0]],['news-item',name.updates[0]+' 3'],['keep','Lucid Dreams']]);
+    await page.waitForSelector('#onlyfy-settings-button');
+    await hidden(['install','download','desktop','news-item'],'profile menu items');
+    await shown(['account','keep','onlyfy-settings-button'],'profile menu items');
+    await menu([['account','Account','a'],['news-title',name.updates[0],'h2'],['news-followers','12 '+name.followers[0],'div'],['keep','Lucid Dreams','div']]);
+    await page.waitForSelector('#onlyfy-settings-button');
+    await hidden(['news-title','news-followers'],'news in the profile menu');
+    await shown(['account','keep'],'the rest of the profile menu');
+
+    // A song's menu keeps its own Download, and "Go to ..." closes the open queue.
+    await menu([['desktop',name.desktopApp[0]],['download',name.installApp[1]],['stay','Lucid Dreams'],...name.goTo.map((text,i)=>['go-'+i,text])]);
+    await hidden(['desktop'],'"open in the desktop app"');
+    await shown(['download','stay',...name.goTo.map((_,i)=>'go-'+i)],'song menu items');
+    await page.evaluate(label=>{
+      const queue=document.querySelector('#queue');queue.setAttribute('aria-label',label);
+      queue.onclick=()=>queue.setAttribute('aria-pressed',String(queue.getAttribute('aria-pressed')!=='true'));
+    },name.queue[0]);
+    for (const id of ['stay',...name.goTo.map((_,i)=>'go-'+i)]) {
+      const open=await page.evaluate(async id=>{
+        const queue=document.querySelector('#queue');queue.setAttribute('aria-pressed','true');
+        document.getElementById(id).click();
+        for (let n=0;n<(id==='stay'?20:200)&&queue.getAttribute('aria-pressed')==='true';n++) await new Promise(done=>setTimeout(done,20));
+        return queue.getAttribute('aria-pressed')==='true';
+      },id);
+      assert.equal(open,id==='stay',`the queue after "${id==='stay'?'another item':name.goTo[Number(id.slice(3))]}"`);
+    }
+    await page.evaluate(()=>document.querySelector('#menu').remove());
+
+    // The bar that says another device plays.
+    await page.evaluate(text=>{document.querySelector('#remote').textContent=text;},name.playingOn[0].replace('{0}','Living room'));
+    await page.waitForFunction(()=>document.querySelector('#remote').hasAttribute('data-onlyfy-remote-playback')).catch(()=>assert.fail('the bar of another device was not found'));
+    assert.equal(await page.evaluate(()=>document.querySelector('#not-remote').hasAttribute('data-onlyfy-remote-playback')),false,'another bar was taken for the one of another device');
+  } finally { await page.close(); }
+}
+
+// Spotify's questions and messages, and the title of the open queue.
+async function messages(browser,language,name) {
+  const page=await open(browser,'https://open.spotify.com/',`<!doctype html><html lang="${language}"><meta name="viewport" content="width=device-width">
+    <style>body{margin:0;background:#121212;color:white}button{height:44px;min-width:44px}</style>
+    <div id="main"><div data-testid="root"><div id="shell"><div id="main-view"><main><h1>Home</h1></main></div>
+    <aside id="side" hidden><div id="queue-top"><div id="queue-head"><h2>${esc(name.queue[0])}</h2><button>x</button></div>
+      <h3>${esc(name.queueSection[0])}</h3></div><ul><li><a href="/track/lucid">Lucid Dreams</a></li></ul></aside>
+    <footer class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div data-testid="now-playing-widget"><a href="/track/lucid">Lucid Dreams</a></div>
+      <button id="queue" aria-label="${esc(name.queue[0])}" aria-pressed="false">q</button></aside></footer></div></div></div>`,
+    ['accent.js','spotify-labels.js','mobile-layout.js'],read('dark.css'));
+  try {
+    // "Clear queue?" and "Already added" become a card with both of their buttons.
+    for (const [type,title,no,yes] of [...name.clearQueue.map(yes=>['queue',name.clearQueueQuestion[0],name.cancel[0],yes]),['duplicate',name.alreadyAdded[0],name.dontAdd[0],name.addAnyway[0]]]) {
+      await page.evaluate(([title,no,yes])=>{
+        document.querySelector('#question')?.remove();
+        document.body.insertAdjacentHTML('beforeend','<div id="question"><div><h2></h2><p>Lucid Dreams</p></div><div><button id="no"></button><button id="yes"></button></div></div>');
+        document.querySelector('#question h2').textContent=title;document.querySelector('#no').textContent=no;document.querySelector('#yes').textContent=yes;
+      },[title,no,yes]);
+      await page.waitForFunction(type=>document.querySelector('#question').getAttribute('data-onlyfy-confirmation')===type&&
+        document.querySelector('#no').hasAttribute('data-onlyfy-confirm-cancel')&&document.querySelector('#yes').hasAttribute('data-onlyfy-confirm-action'),type)
+        .catch(()=>assert.fail(`the question "${title}" with "${no}" and "${yes}" was not recognised`));
+    }
+    await page.evaluate(()=>document.querySelector('#question').remove());
+
+    // Messages about smart shuffle stay away, others are shown.
+    for (const [i,text] of name.shuffleNotice.entries()) {
+      await page.evaluate(([i,text])=>{
+        for (const [id,words] of [['notice-'+i,text],['other-'+i,'Lucid Dreams']]) {
+          const box=document.createElement('div');box.id=id;box.setAttribute('role','status');box.innerHTML='<span></span>';box.firstChild.textContent=words;document.body.append(box);
+        }
+      },[i,text]);
+      await page.waitForFunction(i=>!document.querySelector('#notice-'+i).getClientRects().length,i).catch(()=>assert.fail(`the message "${text}" is shown`));
+      assert.equal(await page.evaluate(i=>document.querySelector('#other-'+i).getClientRects().length>0,i),true,'another message is hidden');
+    }
+
+    // The queue opens as a page of its own, with its title above the songs.
+    await page.evaluate(()=>{document.querySelector('#side').hidden=false;document.querySelector('#queue').setAttribute('aria-pressed','true');});
+    await page.waitForFunction(()=>document.querySelector('#side').getAttribute('data-onlyfy-player-pane')==='queue').catch(()=>assert.fail('the open queue was not found'));
+    await page.waitForFunction(()=>document.querySelector('#queue-head').hasAttribute('data-onlyfy-queue-header'))
+      .catch(async()=>assert.fail('the title of the queue was not found: '+await page.evaluate(()=>document.querySelector('[data-onlyfy-queue-header]')?.id||'nothing')));
+  } finally { await page.close(); }
+}
+
+// Android Auto's Library filters, search and empty queue.
+async function carPages(browser,language,name) {
+  const page=await open(browser,'https://open.spotify.com/search/nothing',`<!doctype html><html lang="${language}"><main id="main-view"></main>
+    <aside id="Desktop_LeftSidebar_Id"><div id="filters"></div><div role="grid" id="lib"></div></aside><aside id="side" hidden></aside>
+    <footer data-testid="now-playing-bar"><button id="queue" aria-pressed="false" aria-label="${esc(name.queue[0])}">q</button></footer>`,
+    ['spotify-labels.js','car-catalog.js']);
+  const catalog=async(action,target)=>{
+    const started=Date.now(),answer=await page.evaluate(request=>onlyfyCatalog(request,{cancelled:false}),{action,target,allowScroll:true});
+    return {...answer,ms:Date.now()-started};
+  };
+  const titles=answer=>answer.items?.map(row=>row.title);
+  try {
+    // Nothing found is an answer, not a page that has yet to load.
+    await page.evaluate(text=>{const p=document.createElement('h1');p.textContent=text;document.querySelector('main').append(p);},name.noResults[0].replace('{0}','nothing'));
+    const none=await catalog('searchBrowse','nothing');
+    assert.deepEqual([none.ok,none.items],[true,[]],'a search without results');
+
+    // Results without a link are told apart by the title of their section.
+    await page.evaluate(sections=>{
+      document.querySelector('main').innerHTML='';
+      for (const [title,heading] of sections) {
+        const section=document.createElement('section');section.innerHTML='<h2></h2><div data-encore-id="card"><img width="80" height="80" src="https://i.scdn.co/image/a"><span data-encore-id="text"></span></div>';
+        section.firstChild.textContent=heading;section.querySelector('span').textContent=title;document.querySelector('main').append(section);
+      }
+    },[['One',name.playlists[2]],['Two',name.artists[1]],['Three',name.albums[1]]]);
+    const found=await catalog('searchBrowse','nothing');
+    assert.deepEqual(found.items?.map(row=>[row.title,row.path.split('/').at(-2)]),[['One','playlist'],['Two','artist'],['Three','album']],'sections of a search');
+
+    // The Library is shown whole, also when a filter was left on.
+    await page.evaluate(name=>{
+      const all=[['My mix',name.playlist[0],'playlists'],['ABBA',name.artist[0],'artists'],['Arrival',name.album[0],'albums']];
+      window.draw=chosen=>{
+        const filters=document.querySelector('#filters'),lib=document.querySelector('#lib');filters.innerHTML=lib.innerHTML='';
+        const add=(text,label,next)=>{const b=document.createElement('button');b.textContent=text;if(label)b.setAttribute('aria-label',label);b.onclick=()=>draw(next);filters.append(b);};
+        if (chosen) { add('x',name.clearFilters[0],''); add(name[chosen][0],'',''); }
+        else for (const kind of ['playlists','artists','albums']) add(name[kind][0],'',kind);
+        for (const [title,type,kind] of all) if (!chosen||kind===chosen) lib.insertAdjacentHTML('beforeend','<div role="row"><div role="gridcell"><div data-encore-id="listRow"><img width="40" height="40" src="https://i.scdn.co/image/l'+title.length+'"><span data-encore-id="text">'+title+'</span><small>'+type+'</small></div></div></div>');
+      };
+      draw('artists');
+    },name);
+    assert.deepEqual(titles(await catalog('browse','library')),['My mix','ABBA','Arrival'],'the Library with a filter left on');
+    for (const [kind,title] of [['playlists','My mix'],['artists','ABBA'],['albums','Arrival']])
+      assert.deepEqual(titles(await catalog('browse',kind)),[title],kind+' in the Library');
+
+    // The queue opens by its button, and an empty one is not waited for.
+    for (const text of name.queueEmpty) {
+      await page.evaluate(([title,text])=>{
+        const side=document.querySelector('#side'),queue=document.querySelector('#queue');side.className='Root__right-sidebar';side.hidden=true;
+        side.innerHTML='<h2></h2><div><p></p></div>';side.querySelector('h2').textContent=title;side.querySelector('p').textContent=text;
+        queue.setAttribute('aria-pressed','false');queue.onclick=()=>{queue.setAttribute('aria-pressed','true');side.hidden=false;};
+      },[name.queue[0],text]);
+      const empty=await catalog('browse','queue');
+      assert.deepEqual([empty.ok,empty.items],[true,[]],'the empty queue');
+      assert.ok(empty.ms<7000,`an empty queue ("${text}") is waited for: ${empty.ms} ms`);
+    }
+  } finally { await page.close(); }
+}
+
 async function car(browser,language,name) {
   const page=await open(browser,'https://open.spotify.com/playlist/music',`<!doctype html><html lang="${language}"><main id="main-view"></main>
     <div id="lists"><div role="grid" id="lib"></div></div>
@@ -149,19 +324,19 @@ async function car(browser,language,name) {
   const supported=fs.readdirSync('app/src/main/assets/languages').map(file=>file.replace('.json','')).concat('en').sort();
   assert.deepEqual(Object.keys(all).map(language=>files[language]||language).sort(),supported,'Spotify\'s names are missing for a language of the app');
   const only=process.env.ONLY?.split(',');
-  const work=Object.keys(all).filter(language=>!only||only.includes(language)).flatMap(language=>[[phone,language],[car,language]]);
+  const work=Object.keys(all).filter(language=>!only||only.includes(language)).flatMap(language=>[[phone,language],[extras,language],[messages,language],[car,language],[carPages,language]]);
   const browser=await chromium.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox']});
   const failed=[];
   try {
-    await Promise.all(Array.from({length:4},async()=>{
+    await Promise.all(Array.from({length:8},async()=>{
       for (let next;(next=work.shift());) {
         const [test,language]=next;
-        await test(browser,language,all[language]).catch(error=>failed.push(`${test===phone?'phone':'Android Auto'} ${language}: ${error.message}`));
+        await test(browser,language,all[language]).catch(error=>failed.push(`${[car,carPages].includes(test)?'Android Auto':'phone'} ${language}: ${error.message}`));
       }
     }));
   } finally { await browser.close(); }
   // GitHub shows these on the page of the build.
   if (process.env.GITHUB_ACTIONS) for (const text of failed.slice(0,8)) console.log('::error::'+text.replace(/\s+/g,' ').slice(0,300));
   if (failed.length) { console.error(failed.sort().join('\n\n')); process.exit(1); }
-  console.log(`PASS: the phone layout, the playlist window and Android Auto find Spotify's controls in ${only?only.join():supported.length+' languages'}.`);
+  console.log(`PASS: the phone layout, the playlist window, Spotify's menus, tips and messages, and Android Auto find Spotify's controls in ${only?only.join():supported.length+' languages'}.`);
 })();

@@ -15,7 +15,8 @@ TEST_NAMES = OUTPUT.parents[5] / 'tests/spotify-names.json'
 TESTED = ('pause play shuffleOff shuffleOn shuffleSmart repeatOff repeatAll repeatOne queue lyrics previous next cancel done '
           'newPlaylist moreFor findPlaylist addToPlaylist search nowPlayingView connectDevice friendActivity recentSearches '
           'yourLibrary libraryOpen libraryClose create playlist artist album artists clearFilters likedSongs installApp '
-          'gettingStarted').split()
+          'gettingStarted moreTips updates followers desktopApp playingOn goTo clearQueueQuestion clearQueue '
+          'alreadyAdded dontAdd addAnyway shuffleNotice queueSection queueEmpty noResults playlists artists albums songs').split()
 X = 'web-player.your-library-x.'
 SHUFFLE = 'web-player.smart-shuffle.button-'
 KEYS = {
@@ -39,7 +40,7 @@ KEYS = {
     'repeat': ['playback-control.enable-repeat', 'playback-control.enable-repeat-one', 'playback-control.disable-repeat'],
     'queue': ['playback-control.queue'],
     'queueSection': ['queue.now-playing', 'queue.next-in-queue', 'queue.next-from'],
-    'queueEmpty': ['web-player.now-playing-view.empty-queue'],
+    'queueEmpty': ['web-player.now-playing-view.empty-queue', 'queue.empty-title'],
     'clearQueueQuestion': ['queue.confirm-title-v2'],
     'clearQueue': ['queue.confirm-button-v2', 'queue.clear-queue'],
     'cancel': ['queue.cancel-button', 'web-player.aligned-curation.button.cancel', 'desktop.settings.storage.cancel', 'explicit-content.dialog.cancel'],

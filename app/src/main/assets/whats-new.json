@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261226.002b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-26T15:54:59Z",
+  "body": "• Android Auto: an empty Queue no longer keeps loading and then asks to try again. This happened in every language, when Spotify shows \"Add to your queue\""
+ },
+ {
   "tag_name": "v1.6.20261226.001b",
   "draft": false,
   "prerelease": true,

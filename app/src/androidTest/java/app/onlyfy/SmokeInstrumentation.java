@@ -2043,8 +2043,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             AtomicBoolean loaded = new AtomicBoolean();
             java.util.concurrent.atomic.AtomicReference<String> fixtureTitle = new java.util.concurrent.atomic.AtomicReference<>("");
             runOnMainSync(() -> {
+                if (activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing()) activity.linkSetupDialog.dismiss();
                 if (carMediaTest || phoneMediaTest) {
-                    if (activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing()) activity.linkSetupDialog.dismiss();
                     app.session.setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate() {
                         @Override public void onTitleChange(org.mozilla.geckoview.GeckoSession s, String title) { fixtureTitle.set(title == null ? "" : title); }
                         @Override public void onFirstContentfulPaint(org.mozilla.geckoview.GeckoSession s) {
