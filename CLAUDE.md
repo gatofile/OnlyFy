@@ -47,7 +47,7 @@ For the workflow:
 - Copy the newest one of the same kind: `build-release-1.6.20261225.011b.yml` or later for a beta, `build-release-1.6.20261225.011.yml` or later for a stable release.
 - Replace every form of the old version: the name, `versionCode N`, the paths and the group.
 - In the upgrade matrix (`previous`), use only releases that still exist: the last stable, and the last beta if there is one.
-  All releases before 1.6.20261225.011 were deleted; their tags remain.
+  All releases before 1.6.20261226.002 were deleted; their tags remain.
 - A beta's last step checks that `releases/latest` is still the last stable. Update that tag.
 - `1.6.20261225.011` and `1.6.20261226.002` have the number of their beta, so they add the `0` to the extension version (`.\10/` in the upgrade job, and a case in `tests/catalog-car.py`).
   A release with a new number uses the normal rule, `.\1/`, as in the `011b` workflow.
