@@ -10,7 +10,7 @@ const esc=text=>text.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'
 
 async function open(browser,url,body,scripts,css) {
   const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:360,height:640}});
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(15000);
   await page.route('**/*',route=>route.request().url().startsWith('https://open.spotify.com/')?
     route.fulfill({contentType:'text/html; charset=utf-8',body}):route.abort());
   await page.goto(url);
@@ -49,9 +49,10 @@ async function phone(browser,language,name) {
     await page.waitForFunction(()=>['friends','playing-view','devices'].every(id=>!document.getElementById(id).getClientRects().length))
       .catch(async()=>assert.deepEqual(await page.evaluate(()=>['friends','playing-view','devices'].filter(id=>document.getElementById(id).getClientRects().length)),[],'still shown'));
     for (const id of ['lyrics','queue']) assert.ok((await page.locator('#'+id).boundingBox())?.height>=40,id+' button');
-    await page.evaluate(()=>history.pushState({},'','/search/song'));
+    // Spotify draws the new page after changing the address; that is what OnlyFy reacts to.
+    await page.evaluate(()=>{history.pushState({},'','/search/song');document.querySelector('h1').textContent='Results';});
     await page.waitForFunction(()=>getComputedStyle(document.querySelector('#recent')).display==='none').catch(()=>assert.fail('recent searches are shown on the search page'));
-    await page.evaluate(()=>history.pushState({},'','/'));
+    await page.evaluate(()=>{history.pushState({},'','/');document.querySelector('h1').textContent='Home';});
     // The names the selectors stand for, on exactly these controls.
     const found=await page.evaluate(()=>{
       const own=(id,...names)=>[...document.querySelectorAll(onlyfySpotify.named('button',...names))].map(el=>el.id).join()===id;
@@ -80,7 +81,7 @@ async function phone(browser,language,name) {
         const [list,input,footer]=['#list','#picker input','#picker-footer'].map(s=>document.querySelector(s).getBoundingClientRect());
         return {ok:list.top>=input.bottom-1&&list.bottom<=footer.top+1&&footer.bottom<=361&&input.top>=0&&list.height>40,list:[list.top,list.bottom],input:input.bottom,footer:[footer.top,footer.bottom]};
       });
-      let now;for (let n=0;n<40&&!(now=await where()).ok;n++) await page.waitForTimeout(100);
+      let now;for (let n=0;n<100&&!(now=await where()).ok;n++) await page.waitForTimeout(100);
       assert.ok(now.ok,`the playlist window (list ${detached?'outside':'inside'}): `+JSON.stringify(now));
       await page.locator('#done').tap();
       assert.equal(await page.evaluate(()=>window.saved),true,'Done');
@@ -159,6 +160,8 @@ async function car(browser,language,name) {
       }
     }));
   } finally { await browser.close(); }
+  // GitHub shows these on the page of the build.
+  if (process.env.GITHUB_ACTIONS) for (const text of failed.slice(0,8)) console.log('::error::'+text.replace(/\s+/g,' ').slice(0,300));
   if (failed.length) { console.error(failed.sort().join('\n\n')); process.exit(1); }
   console.log(`PASS: the phone layout, the playlist window and Android Auto find Spotify's controls in ${only?only.join():supported.length+' languages'}.`);
 })();

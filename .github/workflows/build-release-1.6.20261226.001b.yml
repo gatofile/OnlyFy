@@ -40,6 +40,9 @@ jobs:
             exit 1
           }
           cat "$RUNNER_TEMP/layout.log"
+      - name: Test Spotify's names in every language
+        if: matrix.part == 'rest'
+        run: CHROME="$(command -v google-chrome)" node tests/all-languages.cjs
       - name: Test the car catalog in the page
         if: matrix.part == 'catalog'
         run: CHROME="$(command -v google-chrome)" node tests/car-catalog-dom.cjs
@@ -55,7 +58,6 @@ jobs:
           java -cp "$RUNNER_TEMP" app.onlyfy.CarSessionEndTest
           node --check app/src/main/assets/appearance/car-background.js
           node tests/languages.cjs
-          CHROME="$(command -v google-chrome)" node tests/all-languages.cjs
           node tests/car-player.cjs
           node tests/car-shuffle.cjs
           node tests/car-catalog.cjs
