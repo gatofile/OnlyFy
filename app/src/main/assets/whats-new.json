@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261228.002",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-28T17:41:59Z",
+  "body": "Everything new since 1.6.20261226.002:\n\n• Android Auto: OnlyFy should no longer get stuck on the loading circle when it starts. It answers the car first and loads Spotify after that\n• When Spotify misses the first Play at the start, OnlyFy presses Play again by itself after a few seconds. It keeps the same song, and stops trying when you pause or pick something else\n• If there is no internet yet when the car connects, OnlyFy tries again by itself as soon as there is\n• If Spotify takes long to load, Home shows the lists from last time and changes to the new ones when they are ready"
+ },
+ {
   "tag_name": "v1.6.20261228.002b",
   "draft": false,
   "prerelease": true,

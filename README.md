@@ -39,7 +39,9 @@ To use OnlyFy for shared Spotify links, open **OnlyFy settings → Configure lin
 2. Connect your phone to Android Auto and select **OnlyFy** from the car’s media apps.
 3. Use **Home** for recommendations, **Library** for your saved items in one list, and **Queue** for upcoming tracks, which stays empty when nothing is queued. The search icon opens the car's keyboard to find anything. Long lists have Android Auto’s own letters to jump to, in cars that support them. Open **Now Playing** for the current song, artwork, and playback controls, including **Shuffle** and **Loop** where supported. **For you**, beside the map, shows playlists, albums and artists from your Home page and Library.
 
-OnlyFy uses Android Auto’s own screens, so it has the same tabs and lists in every car. The car still decides colors, sizes and where its buttons and artwork go. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer. If a page fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
+OnlyFy uses Android Auto’s own screens, so it has the same tabs and lists in every car. The car still decides colors, sizes and where its buttons and artwork go. Once you’re signed in, the phone app can stay closed while you browse and control playback from the car. A cold start can take longer: if Spotify is slow, Home first shows its lists from last time. If there is no internet yet, or Spotify misses the first Play, OnlyFy tries again by itself. If a page still fails to load, reopen OnlyFy on the phone and check that Spotify is still signed in.
+
+The **Safety pause** message comes from Android Auto itself, after a lot of scrolling or tapping while driving. OnlyFy cannot turn it off; the letters and the search icon need less scrolling.
 
 **OnlyFy settings → Android Auto** has two options:
 
@@ -64,15 +66,15 @@ Updates use the standard APK; the smaller ARM64 file stays on the release page f
 
 ### Version numbers
 
-A version such as `1.6.20261226.002` has three parts:
+A version such as `1.6.20261228.002` has three parts:
 
 | Part | Meaning |
 | --- | --- |
 | `1.6` | The version of OnlyFy |
-| `20261226` | The date: year, month, day |
+| `20261228` | The date: year, month, day |
 | `002` | The number of the release on that day, starting at `000` |
 
-A `b` at the end, as in `1.6.20261226.002b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
+A `b` at the end, as in `1.6.20261228.002b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
 
 ## Report a problem
 

@@ -8,7 +8,7 @@
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
   // A selector for a control by the name Spotify gives it, in every language.
   const named = (element,...names) => globalThis.onlyfySpotify?.named(element,...names) || ":not(*)";
-  const APP_VERSION = "1.6.20261228.002b";
+  const APP_VERSION = "1.6.20261228.002";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
