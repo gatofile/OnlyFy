@@ -215,7 +215,13 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             EventLog.w("OnlyFyCar", "The page did not take "+kind(request)+", loading it again");
             ready=false;
             request.previousDocument=request.document.isEmpty()?portDocument:request.document;
-            try{app.recoverCarBrowser(expected);}catch(RuntimeException error){cancel("ERROR "+error);}
+            try{
+                // The browser itself is still starting: look again, or nothing would help this request later.
+                if(!app.recoverCarBrowser(expected)&&!app.navigationStarted&&!app.closing){
+                    request.recovered=false;
+                    watchForStalledLoad(request,8_000L);
+                }
+            }catch(RuntimeException error){cancel("ERROR "+error);}
         },delay);
     }
     private void markSent(Pending request,String document) {

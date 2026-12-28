@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Device integration check: real Gecko video playback and Android lock-screen media controls. */
 public final class SmokeInstrumentation extends Instrumentation {
-    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest, widgetStartTest, failedPageTest, adBlockerTest;
+    private boolean updatePromptTest, spotifyLinkTest, dialogLayoutTest, carMediaTest, carBrowseTest, phoneMediaTest, carEndTest, widgetStartTest, failedPageTest, adBlockerTest, carStartTest;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
@@ -28,6 +28,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         carBrowseTest = arguments != null && "true".equals(arguments.getString("carBrowse"));
         adBlockerTest = arguments != null && "true".equals(arguments.getString("adBlocker"));
         failedPageTest = arguments != null && "true".equals(arguments.getString("failedPage"));
+        carStartTest = arguments != null && "true".equals(arguments.getString("carStart"));
         widgetStartTest = arguments != null && "true".equals(arguments.getString("widgetStart"));
         start();
     }
@@ -933,7 +934,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(getTargetContext().getSystemService(android.app.NotificationManager.class).getActiveNotifications().length == 0,
             "Cold car connection must not post a notification");
         check(carBrowser.getRoot().equals(CarMediaService.ROOT), "Unexpected media browser root");
-        if (carBrowseTest) return;
+        if (carBrowseTest || carStartTest) return;
         // An explicit car browse starts a real browser without opening an activity.
         android.util.Log.i("OnlyFyCarTest","Start private viewport from cold car");
         runOnMainSync(app::ensureCarDisplay);
@@ -952,6 +953,29 @@ public final class SmokeInstrumentation extends Instrumentation {
     private boolean hasCarItem(java.util.List<android.media.browse.MediaBrowser.MediaItem> items,String id,String title,boolean playable) {
         return items!=null && items.stream().anyMatch(item->id.equals(item.getMediaId()) && title.contentEquals(item.getDescription().getTitle()) &&
             (playable?item.isPlayable():item.isBrowsable()));
+    }
+    /** Android Auto starts before there is internet: Home shows its last lists, and the page loads by itself later. */
+    private void checkCarStart() throws Exception {
+        FyApp app = (FyApp)getTargetContext().getApplicationContext();
+        try (CarFixtureServer server = new CarFixtureServer()) {
+            server.down = true;
+            CarForYou.save(app, "home", new org.json.JSONArray().put(new org.json.JSONObject()
+                .put("path", "/playlist/lasthome").put("title", "Last playlist").put("artwork", "https://i.scdn.co/image/fixture-art")));
+            runOnMainSync(() -> app.carFixtureOrigin = server.origin());
+            connectCarBeforeActivity();
+            var home = subscribeCar(CarBrowseBridge.SECTION + "home");
+            await(() -> home.get() != null, "Home shows only the circle while the page cannot load", 45_000L);
+            check(home.get().size() == 1 && hasCarItem(home.get(), CarBrowseBridge.PREFIX + "/playlist/lasthome", "Last playlist", false),
+                "Home does not show its last lists: " + home.get());
+            await(() -> app.pageFailed, "The page that did not load was not noticed");
+            check(app.activity.get() == null && !app.playing, "The start in the car opened the phone or played music");
+            server.down = false;
+            // Nobody touches the car screen.
+            await(() -> hasCarItem(home.get(), CarBrowseBridge.PREFIX + "/playlist/testplaylist", "Car playlist", false),
+                "Home was not read after the connection came back", 90_000L);
+            check(!app.pageFailed && !app.playing, "The page still counts as failed, or music started");
+            runOnMainSync(() -> carBrowser.disconnect());
+        }
     }
     private void checkCarBrowse() throws Exception {
         FyApp app=(FyApp)getTargetContext().getApplicationContext();
@@ -1905,6 +1929,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             if (carBrowseTest) {
                 checkCarBrowse();
                 result.putString("stream","PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
+                finish(Activity.RESULT_OK,result);return;
+            }
+            if (carStartTest) {
+                checkCarStart();
+                result.putString("stream","PASS: Android Auto starts without internet and gets there by itself.\n");
                 finish(Activity.RESULT_OK,result);return;
             }
             if (adBlockerTest) {

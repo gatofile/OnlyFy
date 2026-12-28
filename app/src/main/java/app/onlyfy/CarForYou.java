@@ -73,6 +73,13 @@ final class CarForYou {
     static boolean saved(Context context) { return count(context) > 0; }
     static int count(Context context) { return own(context, new HashSet<>()).size(); }
 
+    /** Home as it was read last, to open and not to play. Empty before the first time. */
+    static List<MediaBrowser.MediaItem> lastHome(Context context) {
+        try {
+            return CarBrowseBridge.items(new JSONObject().put("items", new JSONArray(prefs(context).getString("home", "[]"))));
+        } catch (JSONException broken) { return new ArrayList<>(); }
+    }
+
     /** Never empty: the user's own lists, with playlists of Spotify behind them while there are only a few. */
     static List<MediaBrowser.MediaItem> rows(Context context) {
         Set<String> seen = new HashSet<>();

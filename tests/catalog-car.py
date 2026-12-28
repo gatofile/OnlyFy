@@ -21,6 +21,10 @@ services = [item for item in app.findall('service')
 assert [item.get(ns+'name') for item in services] == ['.CarMediaService']
 assert services[0].get(ns+'label') == 'OnlyFy' and services[0].get(ns+'icon') == '@mipmap/ic_launcher'
 service = Path('app/src/main/java/app/onlyfy/CarMediaService.java').read_text()
+# Android Auto shows only its circle until it has the session, and starting the browser holds that up.
+connected = service.split('onServiceConnected(', 1)[1].split('onServiceDisconnected(', 1)[0]
+assert connected.index('setSessionToken(') < connected.index('handler.post(prewarm)')
+assert 'if(getSessionToken()!=null)handler.post(prewarm);else handler.postDelayed(prewarm,3000L);' in service
 # Three tabs. A fifth one would become "More".
 root = service.split('if (ROOT.equals(parentId)) {')[1].split('result.sendResult(')[0]
 assert re.findall(r'items\.add\(tab\("(\w+)"', root) == ['home', 'library', 'queue'] and root.count('items.add(') == 3

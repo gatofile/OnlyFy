@@ -161,6 +161,7 @@ public final class MainActivity extends Activity {
                     showStartupState();
                     if(!app.playing&&!startupRetried) watchStartup(900L);
                 });
+                else app.pageNotLoaded(uri,error);
                 return null;
             }
         });

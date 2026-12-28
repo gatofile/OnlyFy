@@ -12,6 +12,9 @@ case "$part" in
     grep -F 'PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.' car-browse.txt || { echo "::error::Car test: $(head -c 600 car-browse.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d | grep -Ei 'OnlyFy|GeckoConsole|GeckoView|geckoview|androidruntime|native messag|extension|127.0.0.1' | tail -250; exit 1; }
     ;;
   start)
+    adb shell am instrument -w -e carStart true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-start.txt
+    grep -F 'PASS: Android Auto starts without internet and gets there by itself.' car-start.txt || { echo "::error::Car start test: $(head -c 600 car-start.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d -s OnlyFy:V OnlyFyCar:V OnlyFyCarTest:V AndroidRuntime:E; exit 1; }
+    adb shell am force-stop app.onlyfi
     adb shell am instrument -w -e adBlocker true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee ad-blocker-1.txt
     grep -F 'PASS: the ad blocker turns off, stays off for the next start and turns on again.' ad-blocker-1.txt || { echo "::error::Ad blocker test: $(head -c 600 ad-blocker-1.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d -s OnlyFy:V OnlyFyCarTest:V AndroidRuntime:E; exit 1; }
     adb shell am force-stop app.onlyfi

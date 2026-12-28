@@ -1,0 +1,3 @@
+• Android Auto: OnlyFy should no longer get stuck on the loading circle when it starts. It answers the car first and loads Spotify after that
+• If there is no internet yet when the car connects, OnlyFy tries again by itself as soon as there is
+• If Spotify takes long to load, Home shows the lists from last time and changes to the new ones when they are ready

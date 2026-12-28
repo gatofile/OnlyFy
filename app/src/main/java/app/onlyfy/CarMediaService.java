@@ -38,6 +38,9 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     /** Android Auto shows its loading circle until a page is answered. Without internet that must end. */
     private static final long RESPONSE_BUDGET_MS=75_000L;
     private static final int MAX_TRIES=3;
+    /** How long the first page may show only the circle while an earlier Home is known. */
+    private static final long LAST_HOME_MS=8_000L;
+    private static final String HOME=CarBrowseBridge.SECTION+"home";
     private static final String QUEUE=CarBrowseBridge.SECTION+"queue";
     static final String SHUFFLE="onlyfy:shuffle:";
     // Android Auto's letters only know the open page, so a page holds nearly every list whole.
@@ -77,6 +80,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             if (getSessionToken() == null && binder instanceof PlaybackService.LocalBinder) {
                 setSessionToken(((PlaybackService.LocalBinder) binder).token());
                 PlaybackService.refresh();
+                if(startBrowser){handler.removeCallbacks(prewarm);handler.post(prewarm);}
             }
         }
         @Override public void onServiceDisconnected(ComponentName name) {}
@@ -97,8 +101,13 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         String root=rootFor(clientPackageName);
         // Prewarm on Android Auto connection, even if the phone UI is closed.
         // Do not start playback or acquire audio focus; only load the browser.
-        if("com.google.android.projection.gearhead".equals(clientPackageName))handler.post(()->{if(instance==this&&!app.closing)try{app.ensureCarDisplay();}catch(RuntimeException error){EventLog.w("OnlyFyCar", "Browser prewarm",error);}
-            handler.removeCallbacks(fillForYou);handler.postDelayed(fillForYou,FILL_FOR_YOU_MS);});
+        if("com.google.android.projection.gearhead".equals(clientPackageName)){
+            startBrowser=true;
+            handler.removeCallbacks(prewarm);
+            // Starting the browser keeps this thread busy, and Android Auto shows only
+            // its circle until it has the session. So the session goes first.
+            if(getSessionToken()!=null)handler.post(prewarm);else handler.postDelayed(prewarm,3000L);
+        }
         Bundle hints=new Bundle();
         hints.putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED",true);
         // The search icon with Android Auto's own keyboard. It is on every page or on none.
@@ -107,6 +116,15 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         hints.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_CONTENT_STYLE_PLAYABLE,MediaConstants.DESCRIPTION_EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM);
         if(FOR_YOU.equals(root))hints.putBoolean(BrowserRoot.EXTRA_SUGGESTED,true);
         return new BrowserRoot(root,hints);
+    }
+
+    private boolean startBrowser;
+    private final Runnable prewarm=this::prewarm;
+    private void prewarm() {
+        startBrowser=false;
+        if(instance!=this)return;
+        if(!app.closing)try{app.ensureCarDisplay();}catch(RuntimeException error){EventLog.w("OnlyFyCar", "Browser prewarm",error);}
+        handler.removeCallbacks(fillForYou);handler.postDelayed(fillForYou,FILL_FOR_YOU_MS);
     }
 
     /**
@@ -216,6 +234,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         BrowseReply reply=new BrowseReply(parentId,result);
         waitingReplies.computeIfAbsent(actual,key->new java.util.ArrayList<>()).add(reply);
         handler.postDelayed(reply.timeout,RESPONSE_BUDGET_MS);
+        if(HOME.equals(parentId))handler.postDelayed(()->showLastHome(reply),LAST_HOME_MS);
         fetch(actual,target);
         // The page on the screen goes before the ones that were left.
         if(!behind)app.carBrowse.prefer(target);
@@ -273,6 +292,16 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         SongList list=CarBrowseBridge.isSongList(target)?songLists.get(target):null;
         finishReply(reply,displayRows(actual,list!=null?songRows(target,list,MAX_ROWS):
             QUEUE.equals(actual)&&queueRefresh?queueRows:Collections.emptyList()));
+    }
+
+    /** The browser is still starting: Home as it was last time, and the new one as soon as it is read. */
+    private void showLastHome(BrowseReply reply) {
+        if(instance!=this||reply.sent)return;
+        List<MediaBrowser.MediaItem> rows=CarForYou.lastHome(this);
+        if(rows.isEmpty())return;
+        EventLog.i("OnlyFyCar", "Home is not read yet, showing the last one");
+        awaitingLateReply.add(reply.parent);
+        finishReply(reply,rows);
     }
 
     private void finishReply(BrowseReply reply,List<MediaBrowser.MediaItem> items) {

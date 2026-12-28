@@ -145,6 +145,7 @@ public final class FyApp extends Application {
                     if (state.equals(network)) return;
                     network = state;
                     EventLog.add("Network", state);
+                    if (!state.contains("no ")) ui.post(FyApp.this::connectionBack);
                 }
             });
         } catch (RuntimeException error) { EventLog.w("OnlyFy", "Cannot follow the connection", error); }
@@ -328,6 +329,12 @@ public final class FyApp extends Application {
         });
         if (phone!=null) return;
         watchPageWithoutPhone();
+        session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
+            @Override public GeckoResult<String> onLoadError(GeckoSession session,String uri,org.mozilla.geckoview.WebRequestError error) {
+                pageNotLoaded(uri,error);
+                return null;
+            }
+        });
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override public void onPageStart(GeckoSession session,String url) {
                 pageStarted();
@@ -357,6 +364,8 @@ public final class FyApp extends Application {
         }
     };
     boolean pageFailed;
+    /** Nothing came at all, so there is no page that could be reloaded. */
+    private boolean notLoaded;
     private int failedLoads;
     private long lastFailedLoad;
     private final Runnable failedPageRetry = this::retryFailedPage;
@@ -380,8 +389,26 @@ public final class FyApp extends Application {
         if (phone != null) phone.showStartupState();
     }
 
+    /** No connection, as while the phone changes to the car's Wi-Fi. A phone screen has its own way to try again. */
+    void pageNotLoaded(String uri, org.mozilla.geckoview.WebRequestError why) {
+        // Only the page itself, not something inside it.
+        if (uri == null || !uri.equals(lastSpotifyNavigation)) return;
+        ui.post(() -> {
+            if (closing || playing || pageFailed || phoneVisible() || !carRequested && !backgroundRequested) return;
+            EventLog.w("OnlyFy", "The page did not load, error " + (why == null ? "unknown" : why.code));
+            pageFailed(false);
+            notLoaded = true;
+        });
+    }
+
+    private void connectionBack() {
+        if (!pageFailed || !notLoaded || phoneVisible()) return;
+        ui.removeCallbacks(failedPageRetry);
+        retryFailedPage();
+    }
+
     void pageStarted() {
-        pageFailed = false;
+        pageFailed = notLoaded = false;
         ui.removeCallbacks(failedPageRetry);
     }
 
@@ -390,7 +417,12 @@ public final class FyApp extends Application {
         MainActivity phone = activity.get();
         // A phone screen that is not in front loads the page again when it comes back.
         if (phone != null && phone.retryFailedPage()) return;
-        if (carRequested || backgroundRequested) { EventLog.i("OnlyFy", "Reload: the page failed to load"); session.reload(); }
+        if (!carRequested && !backgroundRequested) return;
+        EventLog.i("OnlyFy", "Reload: the page failed to load");
+        if (notLoaded && lastSpotifyNavigation != null) {
+            pageFailed = notLoaded = false;
+            navigateSpotify(lastSpotifyNavigation);
+        } else session.reload();
     }
 
     private void recoverHeadlessBrowser() {
@@ -518,9 +550,20 @@ public final class FyApp extends Application {
             if(!startupRetried){startupRetried=true;installExtensions();return;}
             error="Startup is taking longer than expected.";
             MainActivity a=activity.get();if(a!=null)a.showStartupState();
+            startAgainWithoutPhone();
         },18_000L);
         runtime.getWebExtensionController().list().accept(installed -> ui.post(() -> {if(extensionAttempt==attempt)useInstalled(installed);}),
             exception -> ui.post(() -> {if(extensionAttempt==attempt)useInstalled(java.util.Collections.emptyList());}));
+    }
+
+    /** The phone has a button for this. In the car nobody can press it. */
+    private int startsAgain;
+    private void startAgainWithoutPhone() {
+        ui.postDelayed(() -> {
+            if (closing || loading || navigationStarted || error == null || phoneVisible() || !carRequested && !backgroundRequested) return;
+            EventLog.i("OnlyFy", "Starting the extensions again");
+            installExtensions();
+        }, Math.min(60_000L, 3_000L << Math.min(startsAgain++, 5)));
     }
 
     private void useInstalled(List<WebExtension> installed) {
@@ -635,7 +678,7 @@ public final class FyApp extends Application {
         if (error == null) {
             ready = true;
             startPageWhenProtected();
-        }
+        } else startAgainWithoutPhone();
         MainActivity a = activity.get(); if (a != null) a.showStartupState();
     }
 

@@ -14,6 +14,8 @@ final class CarFixtureServer implements AutoCloseable {
     final java.util.concurrent.atomic.AtomicInteger pages=new java.util.concurrent.atomic.AtomicInteger(), ads=new java.util.concurrent.atomic.AtomicInteger();
     /** Pages that fail before the server works: "text" as from Spotify's servers, "dialog" as from Spotify itself. */
     final java.util.Queue<String> failures=new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /** As without internet: every connection ends before an answer. */
+    volatile boolean down;
     CarFixtureServer() throws IOException { this(false); }
     /** Like Spotify after a cold start: the page comes first, then its Play button works, and only later its player. */
     CarFixtureServer(boolean slow) throws IOException {
@@ -27,6 +29,7 @@ final class CarFixtureServer implements AutoCloseable {
             int searchLoads=0;
             while(!server.isClosed()) {
                 try(Socket socket=server.accept()) {
+                    if(down) continue;
                     socket.setSoTimeout(3000);
                     BufferedReader in=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8));
                     String request=in.readLine();
