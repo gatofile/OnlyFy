@@ -128,10 +128,10 @@ async function fixture(path,kind) {
 }
 // A widget's start: the player comes late, was never used, is stuck, or nobody is signed in.
 async function patient(kind) {
-  let receiver,clock=0,clicks=0,pauses=0,audible=false,path='/',label=kind==='stuck'?'Pause':'Play';
+  let receiver,clock=0,clicks=0,pauses=0,audible=false,path='/',label=kind.startsWith('stuck')?'Pause':'Play';
   const results=[],seen=()=>[1];
   const bar={getAttribute:n=>n==='aria-label'?label:null,getClientRects:seen,get disabled(){return kind==='unused'||clock<5000},
-    click(){if(label==='Pause'){pauses++;label='Play';return;}clicks++;if(clock>12000||kind==='stuck'){label='Pause';audible=true;}}};
+    click(){if(label==='Pause'){pauses++;label='Play';return;}clicks++;if(clock>12000||kind.startsWith('stuck')){label='Pause';audible=true;}}};
   const listed={getAttribute:()=>null,getClientRects:seen,click(){clicks++;audible=true;}};
   const link={getAttribute:n=>n==='href'?'/playlist/real123':null,getClientRects:seen,click(){path='/playlist/real123';}};
   const main={querySelector:()=>path==='/'?null:listed,querySelectorAll:()=>[link]};
@@ -143,15 +143,15 @@ async function patient(kind) {
     get location(){return {pathname:path,origin:'https://open.spotify.com'}},Date:{now:()=>clock},
     setTimeout:(f,ms)=>{if(f.name!=='poll')setImmediate(()=>{clock+=ms>=3000?0:ms;f();});},browser:{runtime:{connectNative:()=>port,sendMessage:async()=>null}}});
   await new Promise(setImmediate);
-  await receiver({id:1,action:'resume',patient:true,restart:kind==='stuck'});
+  await receiver({id:1,action:'resume',patient:kind!=='stuckCar',restart:kind.startsWith('stuck')});
   const result=results.at(-1);
   assert.equal(result.redirect,undefined,'the page must not load again');
   if(kind==='signedOut'){assert.equal(result.ok,false);assert.equal(result.signedOut,true);assert.equal(clicks,0);assert.ok(clock<10000);return;}
   assert.equal(result.ok,true,kind);assert.equal(audible,true);
   if(kind==='late')assert.ok(clicks>1,'a press that came too early is repeated');
   if(kind==='unused')assert.equal(path,'/playlist/real123');
-  if(kind==='stuck')assert.equal(pauses,1);
+  if(kind.startsWith('stuck')){assert.equal(pauses,1);assert.equal(clicks,1);}
 }
-(async()=>{for(const kind of ['late','unused','stuck','signedOut'])await patient(kind);for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/playlist/real123','list'],['/playlist/real123','coldList'],['/playlist/real123','noMode'],['/playlist/real123','stalledList'],['/playlist/real123','contextList'],['/playlist/real123','wire'],['/playlist/real123','shuffleBefore'],['/playlist/real123','shuffleAlreadyOn'],['/playlist/real123','smartAlreadyOn'],['/playlist/real123','smartPlainPlay'],['/playlist/real123','noHeaderShuffle'],['/playlist/real123','noModeShuffle'],['/','phoneRestore']])await fixture(p,k);console.log('PASS: playback controls, duplicate commands and one-time phone layout restoration');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const kind of ['late','unused','stuck','stuckCar','signedOut'])await patient(kind);for(const [p,k] of [['/','resume'],['/','home'],['/playlist/real123','album'],['/','cancel'],['/collection/tracks','empty'],['/','modes'],['/playlist/real123','list'],['/playlist/real123','coldList'],['/playlist/real123','noMode'],['/playlist/real123','stalledList'],['/playlist/real123','contextList'],['/playlist/real123','wire'],['/playlist/real123','shuffleBefore'],['/playlist/real123','shuffleAlreadyOn'],['/playlist/real123','smartAlreadyOn'],['/playlist/real123','smartPlainPlay'],['/playlist/real123','noHeaderShuffle'],['/playlist/real123','noModeShuffle'],['/','phoneRestore']])await fixture(p,k);console.log('PASS: playback controls, duplicate commands and one-time phone layout restoration');})().catch(e=>{console.error(e);process.exitCode=1;});
 
 

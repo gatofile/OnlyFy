@@ -28,8 +28,11 @@ public final class PlaybackService extends Service {
     private final Runnable resumeFallback = () -> { resuming = false; if (!app.playing && (CarMediaService.connected() || !app.phoneVisible())) startMusic(); else update(false); };
     // A closed app has to load everything first, and Spotify's player is the last to be ready.
     private static final long START_MS = 90_000L;
+    /** In the car the circle must end: a press that Spotify's player missed is repeated only a few times. */
+    private static final long CAR_START_MS = 40_000L;
+    private static final int CAR_TRIES = 3;
     private long startUntil;
-    private int startTries;
+    private int startTries, startTurn;
     private PowerManager.WakeLock startLock;
     private final Runnable askPage = this::askPage;
     private final Runnable startTimeout = () -> {
@@ -43,6 +46,8 @@ public final class PlaybackService extends Service {
         app.equalizer.update();
         if (current != null) {
             current.starting = current.resuming = false; current.ui.removeCallbacks(current.resumeFallback); current.stopWaiting();
+            // A press that still waits its turn would stop the song that plays now.
+            app.carBrowse.dropWaitingResume();
             current.waitingForNext = false; current.ui.removeCallbacks(current.endSession);
             current.stopped = false;
             if (current.skipAfterStart) {
@@ -140,7 +145,7 @@ public final class PlaybackService extends Service {
                 String wanted = query == null ? "" : query.trim();
                 note(wanted.isEmpty() ? "asked for any music" : "asked for music by name");
                 if (wanted.isEmpty() || (hasTrack() && wanted.equalsIgnoreCase(app.title))) requestResume();
-                else if(CarMediaService.connected())app.carBrowse.request("search",wanted.substring(0,Math.min(200,wanted.length())),response->update(false));
+                else if(CarMediaService.connected()){carStart++;app.carBrowse.request("search",wanted.substring(0,Math.min(200,wanted.length())),response->update(false));}
             }
             @Override public void onPause() { note("pressed pause"); carStart++; cancelCarStart(); app.cancelFocusResume(); if (app.media != null) app.media.pause(); update(false); }
             @Override public void onStop() { note("pressed stop"); stopPlayback(); }
@@ -194,7 +199,8 @@ public final class PlaybackService extends Service {
         if (starting || app.closing || app.playing) return;
         if (!app.carRequested) app.backgroundRequested=true;
         EventLog.add("Player", "starting music without a song loaded");
-        starting=true; startTries=0; startUntil=SystemClock.elapsedRealtime()+START_MS;
+        starting=true; startTries=0; startTurn=carStart;
+        startUntil=SystemClock.elapsedRealtime()+(CarMediaService.connected()?CAR_START_MS:START_MS);
         update(false); PlayerWidget.refresh(app);
         if (app.backgroundRequested) {
             // The phone may be locked again before the song begins.
@@ -207,18 +213,22 @@ public final class PlaybackService extends Service {
         askPage();
     }
     private boolean canAskAgain() {
-        return app.backgroundRequested && !CarMediaService.connected() && SystemClock.elapsedRealtime() < startUntil;
+        if (SystemClock.elapsedRealtime() >= startUntil) return false;
+        // Something else tapped in the car since then goes first.
+        if (CarMediaService.connected()) return startTries < CAR_TRIES && startTurn == carStart;
+        return app.backgroundRequested;
     }
     private void askPage() {
         if (!starting || app.playing || app.closing) return;
         boolean patient = !app.carRequested && !CarMediaService.connected();
         int attempt = ++startTries;
-        app.carBrowse.resume(patient, attempt > 2, response -> {
+        // The car's page answers as soon as Play turned into Pause, also when the player was not ready to play.
+        app.carBrowse.resume(patient, attempt > (patient ? 2 : 1), response -> {
             if (!starting || app.playing || attempt != startTries) return;
             boolean ok = response != null && response.optBoolean("ok");
             EventLog.i("OnlyFy", "Start " + attempt + ": pressed=" + ok);
-            if (ok) ui.postDelayed(startTimeout, patient ? 10_000L : 15_000L);
-            else if (canAskAgain() && (response == null || !response.optBoolean("signedOut"))) ui.postDelayed(askPage, 1_000L);
+            if (ok) ui.postDelayed(startTimeout, patient || attempt > 1 ? 10_000L : 6_000L);
+            else if (patient && canAskAgain() && (response == null || !response.optBoolean("signedOut"))) ui.postDelayed(askPage, 1_000L);
             else startFailed();
         });
     }

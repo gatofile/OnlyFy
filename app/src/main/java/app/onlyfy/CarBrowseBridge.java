@@ -385,11 +385,14 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         catch(Exception impossible){return null;}
     }
     void cancelResume() {
+        dropWaitingResume();
+        if(pending!=null&&"resume".equals(pending.message.optString("action")))cancel();
+    }
+    void dropWaitingResume() {
         for(Pending request:new ArrayList<>(waiting)){
             if("resume".equals(request.message.optString("action"))&&waiting.remove(request))
                 ui.post(()->request.callback.accept(null));
         }
-        if(pending!=null&&"resume".equals(pending.message.optString("action")))cancel();
     }
 
     void cancel() { cancel("stopped for something newer"); }

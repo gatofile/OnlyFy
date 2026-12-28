@@ -959,6 +959,11 @@ public final class SmokeInstrumentation extends Instrumentation {
         FyApp app = (FyApp)getTargetContext().getApplicationContext();
         try (CarFixtureServer server = new CarFixtureServer()) {
             server.down = true;
+            // Like Spotify when its player is not ready: the first press turns Play into Pause, and nothing is heard.
+            server.extra = "<button data-testid=\"control-button-playpause\" aria-label=\"Play\">Play</button><script>{" +
+                "const bar=document.querySelector('[data-testid=control-button-playpause]');let presses=0;bar.onclick=()=>{" +
+                "const start=bar.getAttribute('aria-label')==='Play';bar.setAttribute('aria-label',start?'Pause':'Play');" +
+                "if(!start)audio.pause();else if(++presses>1)play('Car song');};}</script>";
             CarForYou.save(app, "home", new org.json.JSONArray().put(new org.json.JSONObject()
                 .put("path", "/playlist/lasthome").put("title", "Last playlist").put("artwork", "https://i.scdn.co/image/fixture-art")));
             runOnMainSync(() -> app.carFixtureOrigin = server.origin());
@@ -974,6 +979,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> hasCarItem(home.get(), CarBrowseBridge.PREFIX + "/playlist/testplaylist", "Car playlist", false),
                 "Home was not read after the connection came back", 90_000L);
             check(!app.pageFailed && !app.playing, "The page still counts as failed, or music started");
+            carController.getTransportControls().play();
+            await(() -> PlaybackService.starting(), "Play in the car did not start anything");
+            await(() -> app.playing && carHasTitle("Car song"), "A press that Spotify's player missed was not repeated", 30_000L);
+            SystemClock.sleep(3_000L);
+            check(app.playing && !PlaybackService.starting() && app.activity.get() == null, "The music did not stay on after the start");
             runOnMainSync(() -> carBrowser.disconnect());
         }
     }

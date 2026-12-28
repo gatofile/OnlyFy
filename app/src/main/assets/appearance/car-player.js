@@ -56,9 +56,17 @@
     button.click();
     return waitPlaying(token, 4000);
   }
-  async function resume(token) {
+  // Restart: Play turned into Pause before Spotify's player was ready, so nothing is heard.
+  async function unstick(token) {
+    if (!pauseLabel(globalButton())) return;
+    token.clicked = true;
+    globalButton().click();
+    await sleep(600);
+  }
+  async function resume(token, restart) {
     const deadline = Date.now()+10000;
     let triedGlobal = false;
+    if (restart) await unstick(token);
     while (!token.cancelled && Date.now()<deadline) {
       if (playing()) return {ok:true};
       const current = globalButton();
@@ -67,6 +75,8 @@
         if (await clickPlay(current,token)) return {ok:true};
         if (token.cancelled) break;
       }
+      // The song in the player is wanted again, not another list.
+      if (restart) { triedGlobal = false; await sleep(250); continue; }
       const main = document.querySelector('main, [data-testid="main-view-container"], #main-view');
       if (main) {
         const path = route();
@@ -83,6 +93,7 @@
       }
       await sleep(250);
     }
+    if (restart) return {ok:false};
     if (!token.cancelled && route()!=="/" && route()!=="/collection/tracks" && !musicPath(route())) return {ok:false,redirect:"/"};
     if (!token.cancelled && route()==="/") return {ok:false,redirect:"/collection/tracks"};
     return {ok:false};
@@ -92,7 +103,7 @@
   async function patientResume(token, restart) {
     const deadline = Date.now()+40000;
     let shownSince = 0, signedOutSince = 0;
-    if (restart && pauseLabel(globalButton())) { globalButton().click(); await sleep(600); }
+    if (restart) await unstick(token);
     while (!token.cancelled && Date.now()<deadline) {
       if (playing()) return {ok:true};
       const current = globalButton();
@@ -339,7 +350,7 @@
     if (lastResult && data.id<lastResult.id) return;
     const token=active={id:data.id,cancelled:false,clicked:false,preservePlayback:playing()};
     let result={ok:false};
-    try { result=await (data.action==="resume" ? (data.patient===true?patientResume(token,data.restart===true):resume(token)):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):data.action==="playList"?playList(data,token):data.action==="play"?playSong(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
+    try { result=await (data.action==="resume" ? (data.patient===true?patientResume(token,data.restart===true):resume(token,data.restart===true)):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):data.action==="playList"?playList(data,token):data.action==="play"?playSong(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
     if (token.cancelled) {
       if (token.clicked && !token.preservePlayback && playing()) {
         const b=globalButton(); if (enabled(b) && pauseLabel(b)) b.click();
