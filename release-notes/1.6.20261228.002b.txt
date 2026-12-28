@@ -1,0 +1,2 @@
+• Android Auto: when Spotify misses the first Play at the start, OnlyFy presses Play again by itself after a few seconds. Before, the car showed the loading circle for a while and no music started
+• It keeps the same song, and stops trying when you pause or pick something else
