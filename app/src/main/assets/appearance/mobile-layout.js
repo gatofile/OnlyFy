@@ -8,14 +8,17 @@
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
   // A selector for a control by the name Spotify gives it, in every language.
   const named = (element,...names) => globalThis.onlyfySpotify?.named(element,...names) || ":not(*)";
-  const APP_VERSION = "1.6.20261230.004b";
+  const APP_VERSION = "1.6.20261230.005b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
   const INTERACTIVE_TIP = '[role="tooltip"]:has(button,a[href],input,select,textarea,[role="button"],[role="menuitem"])';
   const MENU_SELECTOR = '[role="menu"], [data-testid="context-menu"], #context-menu';
   const OPTION_POPUP = '[role="listbox"]:not(#search-dropdown,[data-testid="search-dropdown"],[data-orientation="horizontal"],[data-testid="carousel-scroller"] *)';
-  const DEVICE_PICKER = '[data-testid=connect-device-picker],[data-testid=device-picker-popover],[data-testid=device-picker]';
+  // Spotify opens its list of devices in the panel on the right, or in a pop-up above a button the phone layout hides.
+  const DEVICE_PANEL = '#Desktop_PanelContainer_Id:has([data-testid^="device-picker"]),' + named("aside","connectDevice");
+  const DEVICE_PICKER = '[data-testid=connect-device-picker],[data-testid=device-picker-popover],[data-testid=device-picker],' +
+    '[data-encore-id="popover"]:has([data-testid^="device-picker"]),' + DEVICE_PANEL;
   const FLOAT_SELECTOR = [MENU_SELECTOR,INTERACTIVE_TIP,DEVICE_PICKER,OPTION_POPUP].join(",");
   let enabled = false;
   let scanQueued = false;
@@ -218,7 +221,7 @@
     stopOpening(el);
     lowerMenu(el, state);
     state.back?.remove();
-    for (const name of ["floating-menu","menu-sheet","menu-covered","playlist-list"])
+    for (const name of ["floating-menu","menu-sheet","menu-covered","playlist-list","devices"])
       el.removeAttribute("data-onlyfy-" + name);
     for (const key of ["left","top","width","height","bottom"]) el.style.removeProperty("--of-menu-" + key);
     positionedMenus.delete(el);
@@ -354,7 +357,8 @@
         added.add(el);
       }
       const inline = el === playlistList && picker.panel.contains(el);
-      const sheet = el.matches(MENU_SELECTOR + "," + OPTION_POPUP) && el !== playlistList;
+      const sheet = el.matches([MENU_SELECTOR,OPTION_POPUP,DEVICE_PICKER].join(",")) && el !== playlistList;
+      el.toggleAttribute("data-onlyfy-devices", el.matches(DEVICE_PICKER));
       el.toggleAttribute("data-onlyfy-floating-menu", !inline);
       el.toggleAttribute("data-onlyfy-menu-sheet", sheet);
       el.toggleAttribute("data-onlyfy-playlist-list", el === playlistList);
@@ -572,6 +576,7 @@
       if (playlistPicker && root.contains(playlistPicker.panel)) continue;
       if (root.closest("[data-onlyfy-confirmation]") || root.querySelector("[data-onlyfy-confirmation]")) continue;
       if (root.parentElement?.closest(DIALOG_SELECTOR)) continue;
+      if (root.closest(DEVICE_PICKER)) continue; // a sheet of its own
       let panel = [...fittedDialogs].find(([,state]) => state.root === root)?.[0];
       if (!panel?.isConnected || !root.contains(panel) || !visible(panel))
         panel = dialogPanel(root, vw, vh);
@@ -896,6 +901,33 @@
     for (const [el,top] of scrolled) el.scrollTop = top;
     paneCover = cover;
     paneCoverTimer = setTimeout(()=>{ removePaneCover(); scheduleScan(); },1800);
+  }
+
+  let touched = false, devicePanel = null, devicePath = [], devicesClosedAt = -Infinity;
+  function closeDevices(el) {
+    const button = document.querySelector(PLAYER)?.querySelector(CONNECT_BUTTON);
+    if (!button) return false;
+    // The button also opens the list: never press it twice for one closing.
+    if (el.isConnected && !el.matches("[data-exiting]") && performance.now()-devicesClosedAt > 600) {
+      devicesClosedAt = performance.now();
+      button.click();
+    }
+    return true;
+  }
+  /** The panel on the right stays hidden on a phone, except for the list of devices, which fitMenus shows as a sheet. */
+  function syncDevicePanel() {
+    const panel = enabled ? document.querySelector(DEVICE_PANEL) : null;
+    // Spotify can go back to its own player view behind the list; that must not open the full player.
+    if (devicePanel && !panel) paneClosedAt = performance.now();
+    devicePanel = panel;
+    const path = [], layout = document.getElementById("main-view")?.parentElement;
+    // Spotify remembers an open list for the next start. Nobody asked for it then.
+    if (panel && !touched) closeDevices(panel);
+    else if (panel && layout?.contains(panel))
+      for (let node = panel.parentElement; node && node !== layout; node = node.parentElement) path.push(node);
+    for (const node of devicePath) if (!path.includes(node)) node.removeAttribute("data-onlyfy-devices-path");
+    for (const node of path) mark(node,"data-onlyfy-devices-path");
+    devicePath = path;
   }
 
   function syncPlayerPane() {
@@ -2594,6 +2626,7 @@
           bar.dataset.onlyfyConnectProxy = "";
         }
       }
+      syncDevicePanel();
       const pane=syncPlayerPane();
       const nativeNowPlaying = hasNativeNowPlaying();
       syncSongMenus(nativeNowPlaying);
@@ -2857,6 +2890,7 @@
   }
 
   function dismissNativePopup(el) {
+    if (el.matches(DEVICE_PICKER) && closeDevices(el)) return;
     const cancel = [...el.querySelectorAll(buttonSelector)].find(button => visible(button) &&
       (cancelLabel.test(normalized(button.getAttribute("aria-label") || button.textContent)) ||
       says("cancel",button.getAttribute("aria-label") || button.textContent)));
@@ -2914,9 +2948,8 @@
     // The latest first: a submenu, then the menu it came from.
     for (const [el,state] of [...positionedMenus].reverse()) {
       if (!open.has(el) || !el.isConnected || state.dismissed || !isMenu(el) || !menuVisible(el)) continue;
-      const devices = el.matches(DEVICE_PICKER) && document.querySelector(PLAYER)?.querySelector(CONNECT_BUTTON);
-      if (devices) devices.click();
-      else dismissNativePopup(el);
+      const devices = el.matches(DEVICE_PICKER) && closeDevices(el);
+      if (!devices) dismissNativePopup(el);
       if (!devices && menuVisible(el)) {
         state.dismissed = true;
         el.setAttribute("data-onlyfy-menu-covered","");
@@ -3300,8 +3333,14 @@
     document.addEventListener("click", guardShuffleTap, true);
     function openDevices(event) {
       if (!enabled) return;
-      const bar = event.target.closest?.("[data-onlyfy-connect-proxy]");
-      if (!bar || !bar.hasAttribute("data-onlyfy-remote-playback")) return;
+      const bar = event.target.closest?.("[data-onlyfy-remote-playback]");
+      if (!bar) return;
+      if (!bar.hasAttribute("data-onlyfy-connect-proxy")) {
+        // Only the words are Spotify's button; the rest of the bar does the same.
+        if (event.type === "click" && !event.target.closest("button,a,[role=button]"))
+          (bar.querySelector(".Di786CSUVvZf8FY_rEXk") || bar.querySelector("button,[role=button]"))?.click();
+        return;
+      }
       if (event.type === "keydown" && !["Enter"," "].includes(event.key)) return;
       const control = document.querySelector(PLAYER)?.querySelector(CONNECT_BUTTON);
       if (control && !bar.contains(control)) { event.preventDefault(); control.click(); }
@@ -3357,7 +3396,7 @@
         scheduleScan();
       }
     }, true);
-    window.addEventListener("pointerdown", event => { if (event.isTrusted) { left = []; exitUntil = 0; searchWantedUntil = 0; } },true);
+    window.addEventListener("pointerdown", event => { if (event.isTrusted) { touched = true; left = []; exitUntil = 0; searchWantedUntil = 0; } },true);
     document.addEventListener("click", event => {
       if (event.isTrusted) resumeAfterReload = null;
       if (event.isTrusted && phoneSurface) phoneInteracted = true;

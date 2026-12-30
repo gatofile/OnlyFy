@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261230.005b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-30T17:48:54Z",
+  "body": "• Tap the blue “Playing on …” bar to choose the device your music plays on. It works under the small player and in the full player. Back, or a tap beside the list, closes it"
+ },
+ {
   "tag_name": "v1.6.20261230.004b",
   "draft": false,
   "prerelease": true,

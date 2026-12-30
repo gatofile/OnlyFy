@@ -15,7 +15,7 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 ## Phone player
 
 - **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. A page that is already visible opens even if it is slow to finish. If loading stalls, the screen offers **Tap to retry**, and OnlyFy tries again by itself when a lost connection returns.
-- **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. It cannot be zoomed, so the page never shifts by accident. Turn it off in **OnlyFy settings** to use the desktop layout, where you can zoom.
+- **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. It cannot be zoomed, so the page never shifts by accident. Turn it off in **OnlyFy settings** to use the desktop layout, where you can zoom. While music plays on another device, tap the blue **Playing on …** bar to choose where it plays.
 - **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer**.
 - **Sleep timer** has a wheel for hours and one for minutes, up to 24 hours, and can also stop at the end of the song. It fades the music out over the last 30 seconds and remembers the last time you used. Closing OnlyFy from Recents turns it off.
 - **Back** closes an open menu first, then returns to the screen or page you came from.
