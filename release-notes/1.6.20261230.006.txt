@@ -1,0 +1,12 @@
+Everything new since 1.6.20261228.002:
+
+• Tap the “Playing on …” bar to choose the device your music plays on, under the small player or in the full player, where the button has a new look
+• Music goes on after a phone call. Before, it could stay silent until you closed OnlyFy and opened it again. Music that you pause during a call stays paused
+• During a call and between two songs, Android is less likely to freeze or close the player
+• OnlyFy saves battery: after about half a minute in the background without music, Spotify's page goes to sleep. Play wakes it again
+• Icon shortcuts and Spotify links no longer stop the music, and they close menus and windows that were still open
+• The Search shortcut opens search ready to type, with the keyboard open
+• The mobile layout can no longer be zoomed by accident. With Mobile layout off you can still zoom
+• The message that playback didn't start no longer shows for music that did start and was paused since
+• With YeatiFy on, the widgets also say YeatiFy
+• The update message reads from right to left in Arabic and Hebrew

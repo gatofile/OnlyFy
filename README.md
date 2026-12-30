@@ -15,14 +15,15 @@ OnlyFy is an independent Android app that runs Spotify’s desktop web player in
 ## Phone player
 
 - **Startup progress** shows Spotify page loading and when OnlyFy is preparing the player. A page that is already visible opens even if it is slow to finish. If loading stalls, the screen offers **Tap to retry**, and OnlyFy tries again by itself when a lost connection returns.
-- **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. It cannot be zoomed, so the page never shifts by accident. Turn it off in **OnlyFy settings** to use the desktop layout, where you can zoom. While music plays on another device, tap the blue **Playing on …** bar to choose where it plays.
+- **Mobile layout** is on by default. It fits Spotify’s desktop web controls to a phone and keeps Home, Library, Search, Lyrics, and Queue accessible. It cannot be zoomed, so the page never shifts by accident. Turn it off in **OnlyFy settings** to use the desktop layout, where you can zoom.
 - **Expanded player** opens when you tap the artwork, song title, or artist in the bottom player. It includes the larger cover, playback controls, progress bar, a song-options menu, and a **sleep timer**.
+- **Choose a device**: when Spotify shows the **Playing on …** bar, tap it to pick where the music plays. It is under the small player and in the expanded player.
 - **Sleep timer** has a wheel for hours and one for minutes, up to 24 hours, and can also stop at the end of the song. It fades the music out over the last 30 seconds and remembers the last time you used. Closing OnlyFy from Recents turns it off.
 - **Back** closes an open menu first, then returns to the screen or page you came from.
 - **Library menus**: every playlist, artist, album and folder in the library has a three-dot button with Spotify’s own menu for it.
 - **Swipes**: left or right on the big cover in the expanded player changes the song. Down closes the expanded player, Lyrics or Queue.
 - **Home screen widgets** show and control the current song. Your phone’s widget list has five: **OnlyFy player**, **OnlyFy large player**, **OnlyFy cover**, **OnlyFy buttons** and **OnlyFy play button**. They take their color from the song’s cover. If OnlyFy is closed, play starts the music in the background without opening the app. With **YeatiFy** on, the widgets themselves say YeatiFy.
-- **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Without music, the page goes to sleep after about half a minute in the background to save battery; Play wakes it. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
+- **Background playback** works with the screen off or while using another app. Use Android’s lock-screen media controls or notification shade to control playback. Without music, the page goes to sleep after about half a minute in the background to save battery; Play wakes it. After a phone call the music goes on, unless you paused it yourself. Swiping OnlyFy away from Recents ends phone playback when Android Auto is disconnected.
 - **Language** follows Spotify, or the one you choose in **More settings**. It applies to the phone, the car and the widgets. The phone layout, the menus and Android Auto recognize Spotify’s buttons in all 32 languages. The notes in What’s new are in English.
 - **Equalizer** in **More settings** has ten bars and 21 presets. It changes only the sound of OnlyFy; on Android 8 it switches off while another app plays.
 - **Black theme** and **Accent color** in **More settings** change the look of Spotify’s page, its pop-up messages and OnlyFy’s menus.
@@ -66,15 +67,15 @@ Updates use the standard APK; the smaller ARM64 file stays on the release page f
 
 ### Version numbers
 
-A version such as `1.6.20261228.002` has three parts:
+A version such as `1.6.20261230.006` has three parts:
 
 | Part | Meaning |
 | --- | --- |
 | `1.6` | The version of OnlyFy |
-| `20261228` | The date: year, month, day |
-| `002` | The number of the release on that day, starting at `000` |
+| `20261230` | The date: year, month, day |
+| `006` | The number of the release on that day, starting at `000` |
 
-A `b` at the end, as in `1.6.20261228.002b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
+A `b` at the end, as in `1.6.20261230.006b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
 
 ## Report a problem
 
