@@ -234,6 +234,10 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
         }
     }
     void request(String action,String target,Consumer<JSONObject> callback){requestInternal(action,target,callback,false);}
+    /** The first songs of a list: no more than it opens with. */
+    void requestList(String target,int tracks,Consumer<JSONObject> callback){
+        requestInternal("browse",target,callback,false,null,null,false,tracks);
+    }
     void requestFromList(String action,String target,String source,boolean shuffle,Consumer<JSONObject> callback){
         requestInternal(action,target,callback,false,source,null,shuffle);
     }
@@ -281,11 +285,9 @@ final class CarBrowseBridge implements WebExtension.MessageDelegate, WebExtensio
             }
             MainActivity phone=app.activity.get();
             message.put("allowScroll",phone==null || !phone.isPhoneVisible());
-            if(interactiveBrowse){
-                message.put("refresh",true);
-                if("browse".equals(action)||"browsePage".equals(action))
-                    message.put("trackBatchSize",Math.max(1,Math.min(tracks,CatalogPagination.MAX_BATCH)));
-            }
+            if(interactiveBrowse)message.put("refresh",true);
+            if("browse".equals(action)||"browsePage".equals(action))
+                message.put("trackBatchSize",Math.max(1,Math.min(tracks,CatalogPagination.MAX_BATCH)));
             Pending request=new Pending(message,callback);request.interactiveBrowse=interactiveBrowse;
             if("play".equals(action)||"playList".equals(action)||"search".equals(action)||"shuffle".equals(action)||"repeat".equals(action)){
                 if(startsMusic(request)){

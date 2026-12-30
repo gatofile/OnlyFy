@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261230.010b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-30T23:59:00Z",
+  "body": "• Playlists, albums and artists from your Library should open much faster in Android Auto: OnlyFy now goes straight to the list instead of trying to tap its row\n• List size now also sets how many songs are read first. Before, up to 50 were always read, so a small size hardly helped\n• Long lists show their songs sooner, without first waiting to see whether more songs come"
+ },
+ {
   "tag_name": "v1.6.20261230.009b",
   "draft": false,
   "prerelease": true,

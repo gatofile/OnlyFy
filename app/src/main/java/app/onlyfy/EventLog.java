@@ -65,6 +65,28 @@ final class EventLog {
         add("App", previous == null || previous.equals(started) ? "started, version " + started
             : "started, updated from " + previous + " to " + started);
         saved.edit().putString("version", started).apply();
+        startedBy(context);
+    }
+
+    /** Whether the car, Bluetooth or the phone's user started this process, and whether it was held back after it was made. */
+    private static void startedBy(Context context) {
+        long waited = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime();
+        String by = "";
+        if (Build.VERSION.SDK_INT >= 35) try {
+            for (android.app.ApplicationStartInfo start : context.getSystemService(ActivityManager.class).getHistoricalProcessStartReasons(4))
+                if (start.getPid() == android.os.Process.myPid()) { by = "by " + startReason(start.getReason()) + ", "; break; }
+        } catch (RuntimeException unavailable) { Log.w("OnlyFy", "No start reason", unavailable); }
+        add("App", "started " + by + String.format(Locale.ROOT, "%.1f s after its process was made", waited / 1000.0));
+    }
+    private static String startReason(int reason) {
+        return switch (reason) {
+            case android.app.ApplicationStartInfo.START_REASON_BROADCAST -> "a broadcast";
+            case android.app.ApplicationStartInfo.START_REASON_SERVICE -> "a service, as Android Auto does";
+            case android.app.ApplicationStartInfo.START_REASON_CONTENT_PROVIDER -> "a cover request";
+            case android.app.ApplicationStartInfo.START_REASON_LAUNCHER, android.app.ApplicationStartInfo.START_REASON_LAUNCHER_RECENTS,
+                android.app.ApplicationStartInfo.START_REASON_START_ACTIVITY -> "opening its screen";
+            default -> "reason " + reason;
+        };
     }
 
     static void i(String tag, String message) { Log.i(tag, message); add(area(tag), message); }

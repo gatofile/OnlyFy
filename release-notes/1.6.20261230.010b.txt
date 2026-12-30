@@ -1,0 +1,3 @@
+• Playlists, albums and artists from your Library should open much faster in Android Auto: OnlyFy now goes straight to the list instead of trying to tap its row
+• List size now also sets how many songs are read first. Before, up to 50 were always read, so a small size hardly helped
+• Long lists show their songs sooner, without first waiting to see whether more songs come

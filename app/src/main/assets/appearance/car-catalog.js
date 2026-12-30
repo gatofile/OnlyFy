@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   if(window!==window.top)return;
-  let currentToken, previousSurface=null, nextCursor=null, listComplete=false;
+  let currentToken, previousSurface=null, nextCursor=null, listComplete=false, listTail=false;
   // Spotify's names for its buttons, in every language we know them in.
   const says = (name,text) => !!globalThis.onlyfySpotify?.says(name,text);
   // A selector for a control by the name Spotify gives it, in every language.
@@ -119,6 +119,8 @@
   },true);
   const itemPath = el => languageLink(el) ? "" : path(el?.getAttribute("href")) || path(el?.getAttribute("data-uri")) || path(el?.getAttribute("data-context-uri")) || path(el?.getAttribute("data-spotify-uri")) || path(el?.getAttribute("data-entity-uri"));
   const candidates = root => root ? [...root.querySelectorAll("a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]")] : [];
+  // Library rows have no link, but the id of the title holds Spotify's address of the list.
+  const titleAddress = row => path((row?.id?.startsWith?.("listrow-title-spotify:")?row:row?.querySelector?.('[id^="listrow-title-spotify:"]'))?.id.slice(14));
   const localRows = new Map();
   const queueRowIds = new WeakMap();
   const queueIdPrefix = Date.now().toString(36)+Math.random().toString(36).slice(2,10);
@@ -458,7 +460,7 @@
       if(!title || (librarySource && (controlTitle(title)||/^(?:playlists|artists|albums|liked songs|your library|create|search|recently played|recents|preferences|expand|collapse)$/i.test(title)) && !row.querySelector?.("img"))) continue;
       const idPath="/onlyfy-local/"+realKind+"/";
       const subtitle=subtitleFor(row,idPath,title);
-      const ancestor=[row,...candidates(row),row.closest?.("a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]")].map(itemPath).find(p=>p.startsWith("/"+realKind+"/"));
+      const ancestor=[row,...candidates(row),row.closest?.("a[href],[data-uri],[data-context-uri],[data-spotify-uri],[data-entity-uri]")].map(itemPath).concat(librarySource?titleAddress(row):"").find(p=>p.startsWith("/"+realKind+"/"));
       const id=source==="queue"?queueRowId(row,title,subtitle,ancestor):localId(realKind,title,subtitle,source);
       if(out.has(id))continue;
       const resolved=ancestor||localRows.get(id)?.resolved;
@@ -791,8 +793,13 @@
             listComplete=declared>1&&rows.length>=declared-1;
             break;
           }
-          if(!tailSince||out.size>oldSize)tailSince=Date.now();
           const waitingForRows=indexed&&indexed.expected>indexed.last;
+          // More rows may still come, or not: the car shows these songs while the next request waits for that.
+          if(!tailSince&&scroll&&out.size&&(waitingForRows||playlist&&!indexed)){
+            nextCursor={scroll:top,skip:rows.length};listTail=true;
+            break;
+          }
+          if(!tailSince||out.size>oldSize)tailSince=Date.now();
           if(!scroll&&out.size&&!waitingForRows)break;
           if(Date.now()-tailSince>=(waitingForRows?6500:indexed?700:playlist?3500:1750))break;
           if(Date.now()>deadline){if(scroll)nextCursor={scroll:top,skip};break;}
@@ -1037,12 +1044,15 @@
     if(!saved)return "";
     const kind=target.split("/")[2];
     const resolved=saved.resolved;
+    let failed=null;
     if(resolved&&path(resolved)){
       if(sameRoute(route(),resolved))return resolved;
-      if(!currentToken?.preservePlayback||kind!=="artist")if(await navigate(resolved))return resolved;
+      // When the address alone does not open the list, its row is clicked below.
+      if(!currentToken?.preservePlayback||kind!=="artist")try{if(await navigate(resolved))return resolved;}
+      catch(error){if(!(error instanceof NavigationNeeded))throw error;failed=error;}
     }
     const row=await getLocal(target);
-    if(!row?.isConnected)return "";
+    if(!row?.isConnected){if(failed)throw failed;return "";}
     const heading=main()?.querySelector?.('h1,[data-testid="entity-title"]');
     if(route().startsWith("/"+kind+"/")&&label(heading)===saved.title){saved.resolved=path(route());return saved.resolved;}
     // A row can expose a destination on its parent, an image wrapper, or
@@ -1050,7 +1060,7 @@
     const parents=[];for(let n=row;n&&parents.length<6;n=n.parentElement)parents.push(n);
     const links=[...parents,...candidates(row)].filter(Boolean);
     const direct=links.map(itemPath).find(p=>p.startsWith("/"+kind+"/"));
-    if(direct){
+    if(direct&&!(failed&&direct===resolved)){
       saved.resolved=direct;
       if(sameRoute(route(),direct))return direct;
       if(!currentToken?.preservePlayback||kind!=="artist")if(await navigate(direct))return direct;
@@ -1073,6 +1083,7 @@
       const opened=await waitFor(()=>{const p=path(route());return p.startsWith("/"+kind+"/")&&p!==before?p:null;},2300);
       if(opened){previousSurface={target:opened,root:oldRoot,text:oldText};saved.resolved=opened;const current=localRows.get(target);if(current)current.resolved=opened;return opened;}
     }
+    if(failed&&!currentToken?.cancelled)throw failed;
     return "";
   }
   async function browse(target,progress=null,allowScroll=true,refresh=false,cursor=null,batchSize=50) {
@@ -1386,12 +1397,12 @@
             await libraryBrowse(source,null,false);
           }
         }
-        nextCursor=null;listComplete=false;
+        nextCursor=null;listComplete=false;listTail=false;
         const cursor=request.action==="browsePage"&&Number.isInteger(request.cursorSkip)
           ?{scroll:request.cursorScroll,skip:request.cursorSkip}:request.cursor;
         const batchSize=Number.isInteger(request.trackBatchSize)?Math.max(1,Math.min(200,request.trackBatchSize)):50;
         const items=await browse(target,null,request.allowScroll===true,request.refresh===true,cursor,batchSize);
-        return {ok:items.length>0 || (["library","playlists","artists","albums"].includes(target) && emptyLibrary()) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(listComplete?{complete:true}:{})};
+        return {ok:items.length>0 || (["library","playlists","artists","albums"].includes(target) && emptyLibrary()) || (target==="queue" && queueEmpty(queuePanel())),items,...(nextCursor?{nextCursor}:{}),...(listComplete?{complete:true}:{}),...(listTail?{tail:true}:{})};
       }
       if(request.action==="searchBrowse"){
         const items=await searchBrowse(target);

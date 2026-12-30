@@ -441,9 +441,10 @@ const {chromium}=require("playwright-core");
  assert.equal(virtual.items.length,51);assert.ok(virtual.nextCursor);
  assert.equal(await page.evaluate(()=>window.requestedVirtualTail),false,"Opening should not reach Spotify's list end");
  const virtualSongs=new Map(virtual.items.slice(1).map(row=>[row.path,row]));
- batch=virtual;
+ batch=virtual;let tails=0;
  for(let i=0;batch.nextCursor&&i<5;i++){
    batch=await req("browsePage","/playlist/virtual",{cursor:batch.nextCursor});
+   if(batch.tail){tails++;assert.ok(batch.items.length>1&&batch.nextCursor);}
    assert.ok(batch.ok&&batch.items.length<=51);
    for(const row of batch.items.slice(1))virtualSongs.set(row.path,row);
  }
@@ -452,6 +453,7 @@ const {chromium}=require("playwright-core");
  const far=[...virtualSongs.values()].find(x=>x.title==="Virtual 74");assert.ok(far.scrollTop>0);
  assert.equal((await req("play",far.path,{entry:far})).ok,true);
  assert.equal(await page.evaluate(()=>window.lastPlayed),73);
+ assert.ok(tails>=1,"The songs before a possible late tail are handed over first");
  console.log("PASS: 420 ordered tracks in batches of 50, deferred virtual loading and late-track playback");
  // Rows that render late after each scroll must neither be skipped nor slow paging down.
  await page.evaluate(()=>{
@@ -692,6 +694,30 @@ const {chromium}=require("playwright-core");
    await other.evaluate(()=>{mode="dead";});
    assert.equal((await ask("play","/track/two",{entry:found.items[2]})).ok,false);
    assert.deepEqual((await plays()).slice(0,2),["Play One More by Duo",true],"The song from before goes on when nothing works");
+   await other.close();
+ }
+ // A library row without a link opens by the address in its title's id. Where that does nothing, it is clicked.
+ for(const routed of [true,false]){
+   const other=await browser.newPage({viewport:{width:1080,height:900}});
+   await other.route("https://open.spotify.com/**",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html><html><body>
+     <aside id="Desktop_LeftSidebar_Id"><div role="grid"><div role="row"><div role="gridcell"><div role="group" data-encore-id="listRow" aria-labelledby="listrow-title-spotify:playlist:roadtrip"><div class="layer"></div>
+       <img src="https://i.scdn.co/image/road" width="48" height="48"><div><p data-encore-id="text" id="listrow-title-spotify:playlist:roadtrip">Road trip</p><p id="listrow-subtitle-spotify:playlist:roadtrip">Playlist • me</p></div></div></div></div></div></aside>
+     <main id="main-view">Home</main>
+     <script>window.clicks=0;const open=()=>{document.querySelector("main").innerHTML='<h1>Road trip</h1><div role="grid" aria-rowcount="4" data-testid="playlist-tracklist">'+
+         [1,2,3].map(i=>'<div role="row" aria-rowindex="'+(i+1)+'" data-testid="tracklist-row"><a href="/track/road'+i+'">Road '+i+'</a></div>').join("")+'</div>';};
+       ${routed?'addEventListener("popstate",()=>{if(location.pathname==="/playlist/roadtrip")open();});':""}
+       document.querySelector("aside").addEventListener("click",e=>{clicks++;if(e.target.className==="layer"||e.target.id.startsWith("listrow-title")){history.pushState({},"","/playlist/roadtrip");open();}});</script></body></html>`}));
+   await other.route(/scdn\.co/,r=>r.abort());
+   await other.goto("https://open.spotify.com/");
+   await other.addScriptTag({content:fs.readFileSync("app/src/main/assets/appearance/car-catalog.js","utf8")});
+   const ask=(action,target,extra={})=>other.evaluate(x=>onlyfyCatalog({allowScroll:true,...x},{cancelled:false,preservePlayback:true}),{action,target,...extra});
+   const library=await ask("browse","library"),item=library.items.find(x=>x.title==="Road trip");
+   assert.match(item.path,/^\/onlyfy-local\/playlist\//);assert.equal(item.resolvedRoute,"/playlist/roadtrip");
+   const started=Date.now(),opened=await ask("browse",item.path,{entry:item,trackBatchSize:10}),took=Date.now()-started;
+   assert.deepEqual(opened.items.map(x=>x.title),["Play all","Road 1","Road 2","Road 3"]);
+   assert.equal(await other.evaluate(()=>clicks>0),!routed);
+   if(routed)assert.ok(took<2300,"Opening by address took "+took+" ms");
+   console.log("PASS: linkless library list "+(routed?"opened by its address":"clicked when its address did nothing")+", "+took+" ms");
    await other.close();
  }
  {

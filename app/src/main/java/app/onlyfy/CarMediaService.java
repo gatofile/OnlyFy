@@ -404,12 +404,18 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         final java.util.LinkedHashMap<String,MediaBrowser.MediaItem> songs=new java.util.LinkedHashMap<>();
         final long read=android.os.SystemClock.elapsedRealtime();
         boolean playable;
+        /** Probably all of it: the page only waits whether more songs come. */
+        boolean tail;
+        /** Who was shown the list at its tail, and with how many songs. */
+        List<String> shownTo=Collections.emptyList();
+        int shownSongs;
         JSONObject cursor;
         void add(JSONObject response) {
             for(MediaBrowser.MediaItem item:CarBrowseBridge.items(response)){
                 if(item.getMediaId().startsWith(CarBrowseBridge.PLAY))playable=true;
                 else songs.putIfAbsent(item.getMediaId(),item);
             }
+            tail=response.optBoolean("tail");
             JSONObject next=response.optBoolean("complete")?null:response.optJSONObject("nextCursor");
             // The same place again means that nothing more is coming.
             cursor=next!=null&&!next.toString().equals(String.valueOf(cursor))?next:null;
@@ -430,7 +436,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         // Opening a list reads it again after a while, so a changed playlist shows. Songs
         // the bridge no longer knows could be seen but not played.
         if(known==null||!reread.contains(parent)&&!usable(known)){
-            app.carBrowse.request("browse",target,response->{
+            app.carBrowse.requestList(target,Math.min(listSize(),CatalogPagination.DEFAULT_BATCH),response->{
                 if(response!=null&&response.optBoolean("partial")||instance!=this)return;
                 if(response==null||!response.optBoolean("ok")){
                     deliver(parent,target,false,Collections.emptyList());
@@ -448,11 +454,18 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         }
         if(known.cursor==null||known.songs.size()>=MAX_ROWS){
             reread.remove(parent);
+            // Nothing more came: the page on the screen is complete and stays as it is.
+            if(known.shownSongs==known.songs.size())awaitingLateReply.removeAll(known.shownTo);
+            known.shownTo=Collections.emptyList();
             deliver(parent,target,true,songRows(target,known,MAX_ROWS));
             return;
         }
         // A smaller list size opens the page early. The other songs then join that same page.
-        if(known.songs.size()>=listSize())showFirst(parent,songRows(target,known,listSize()));
+        if(known.tail){
+            List<String> shown=showFirst(parent,songRows(target,known,MAX_ROWS));
+            if(!shown.isEmpty()){known.shownTo=shown;known.shownSongs=known.songs.size();}
+        }
+        else if(known.songs.size()>=listSize())showFirst(parent,songRows(target,known,listSize()));
         if(!parent.equals(openList)){
             // Another list was opened meanwhile. Goes on from here once that one is read.
             reread.remove(parent);
@@ -477,12 +490,15 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         });
     }
 
-    /** Shows these rows now, and all of them once the list is read. */
-    private void showFirst(String parent,List<MediaBrowser.MediaItem> rows) {
+    /** Shows these rows now, and all of them once the list is read. Returns the pages that got them. */
+    private List<String> showFirst(String parent,List<MediaBrowser.MediaItem> rows) {
         java.util.List<BrowseReply> open=waitingReplies.get(parent);
-        if(open==null)return;
-        for(BrowseReply reply:open)awaitingLateReply.add(reply.parent);
+        if(open==null)return Collections.emptyList();
+        List<String> shown=new java.util.ArrayList<>();
+        for(BrowseReply reply:open)shown.add(reply.parent);
+        awaitingLateReply.addAll(shown);
         finishReplies(parent,rows);
+        return shown;
     }
 
     private List<MediaBrowser.MediaItem> songRows(String target,SongList list,int size) {
