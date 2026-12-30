@@ -206,7 +206,7 @@ public final class FyApp extends Application {
             @Override public void onPlay(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (closing) return;
                 ui.removeCallbacks(transitionEnd);
-                betweenSongs = silentAfterCall = false;
+                betweenSongs = silentAfterCall = false; pauseAskedAt = 0;
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 startFailed = false;
                 EventLog.add("Music", "playing" + (phoneVisible() ? "" : ", OnlyFy not on screen"));
@@ -224,7 +224,7 @@ public final class FyApp extends Application {
                 playing = false;
                 // Spotify's player also reports a pause at the end of every song.
                 betweenSongs = Double.isFinite(duration) && duration > 0 && duration - position < 2 && !interrupted() &&
-                    SystemClock.elapsedRealtime() - pauseAskedAt > 2_000L;
+                    (pauseAskedAt == 0 || SystemClock.elapsedRealtime() - pauseAskedAt > 2_000L);
                 ui.removeCallbacks(transitionEnd);
                 if (betweenSongs) ui.postDelayed(transitionEnd, 30_000L);
                 else if (playback != null) playback.pause();
