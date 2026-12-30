@@ -47,6 +47,17 @@ final class SpotifyLink {
             + (uri.getRawFragment() == null ? "" : "#" + uri.getRawFragment());
     }
 
+    /** The place inside Spotify's page that a link leads to, or null when the page has to load for it. */
+    static String pagePath(String webUrl) {
+        if (webUrl == null) return null;
+        java.util.regex.Matcher link = PAGE.matcher(webUrl);
+        return link.matches() && CONTENT_TYPES.contains(link.group(2)) && validId(link.group(3)) ?
+            link.group(1) + (link.group(4) == null ? "" : link.group(4)) : null;
+    }
+    // Without the language that a shared link can begin with, and without what follows a #.
+    private static final java.util.regex.Pattern PAGE = java.util.regex.Pattern.compile(
+        "https://open\\.spotify\\.com(?:/intl-[A-Za-z-]+)?(/([a-z]+)/([^/?#]+))/?(\\?[^#]*)?(?:#.*)?");
+
     private static boolean validId(String value) {
         return value.matches("[A-Za-z0-9._-]{1,128}") && !".".equals(value) && !"..".equals(value);
     }

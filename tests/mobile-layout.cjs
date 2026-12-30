@@ -1310,6 +1310,18 @@ async function testNativeNowPlaying(browser) {
         document.querySelector('[data-testid="context-item-link"]').pathname,{},{timeout:8000});
       await page.evaluate(()=>window.phoneMessage({phoneSurface:true,resumeTrack:window.stalledPlayback.resumeTrack,path:'/'}));
       await page.waitForFunction(()=>window.playAttempts===3);
+      // Music that did start and was paused again elsewhere is no failed start.
+      await page.evaluate(()=>{
+        window.stalledPlayback = null;
+        document.querySelector('#play').onclick = () => {
+          const sound = new Audio();
+          sound.play().catch(()=>{});
+          sound.dispatchEvent(new Event('playing'));
+        };
+      });
+      await page.locator('#play').click();
+      await page.waitForTimeout(8000);
+      assert.equal(await page.evaluate(()=>window.stalledPlayback),null,'Music that was paused again counted as a failed start');
       // After a call Spotify can show Pause without any sound. Only the app knows, so it is asked.
       await page.evaluate(()=>{
         const play = document.querySelector('#play');
@@ -2148,7 +2160,7 @@ async function testFadeAndLanguage(browser) {
     window.languages = [];
     window.browser = {storage:{local:{get:async()=>({onlyfyMobileLayout:true})}},
       runtime:{connectNative:()=>({onMessage:{addListener:callback=>window.phoneMessage=callback},onDisconnect:{addListener:()=>{}},
-        postMessage:message=>{ if (message.language) window.languages.push(message.language); }})}};
+        postMessage:message=>{ if (message.language) window.languages.push(message.language); if (message.searchFocused) window.searchFocused = (window.searchFocused || 0)+1; }})}};
     window.prompt = ()=>null;
   });
   await page.addStyleTag({path:dir+'dark.css'});
@@ -2162,6 +2174,23 @@ async function testFadeAndLanguage(browser) {
   await page.waitForFunction(()=>document.documentElement.classList.contains('onlyfy-library-open'));
   await page.evaluate(()=>{ window.addEventListener('popstate',()=>{ window.moved = location.pathname; }); window.phoneMessage({openPage:'/search'}); });
   await page.waitForFunction(()=>window.stays && window.moved === '/search' && !document.documentElement.classList.contains('onlyfy-library-open'));
+
+  // The Search shortcut also puts the cursor in the field, once, and the app then opens the keyboard.
+  const field = ()=>page.evaluate(()=>document.activeElement?.matches('[data-testid="search-input"]') === true);
+  assert.equal(await field(),false,'A page that is opened must not take the cursor');
+  await page.evaluate(()=>{
+    window.phoneMessage({phoneSurface:true,openSearch:true});
+    // Spotify shows the field a little later.
+    setTimeout(()=>document.querySelector('#global-nav-bar').insertAdjacentHTML('beforeend','<form role="search"><input data-testid="search-input" placeholder="Search"></form>'),500);
+  });
+  await page.waitForFunction(()=>window.stays && window.searchFocused === 1);
+  assert.equal(await field(),true,'Search is not ready to type');
+  await page.waitForTimeout(2300);
+  await page.evaluate(()=>{ document.activeElement.blur(); document.body.append(document.createElement('i')); });
+  await page.waitForTimeout(400);
+  assert.equal(await field(),false,'Search took the cursor back');
+  assert.equal(await page.evaluate(()=>window.searchFocused),1);
+  await page.evaluate(()=>document.querySelector('form[role="search"]:has([data-testid="search-input"])').remove());
 
   // The black theme and the accent color.
   const colors = theme=>page.evaluate(theme=>{

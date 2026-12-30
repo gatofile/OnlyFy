@@ -1,0 +1,7 @@
+• OnlyFy saves battery in the background: after about half a minute without music and off the screen, Spotify's page goes to sleep. The app stays open, and Play wakes the page again
+• Icon shortcuts and Spotify links no longer stop the music: they open inside the page that is already loaded
+• The Search shortcut opens search ready to type, with the keyboard open
+• A link or shortcut closes the menu that was still open
+• The message that playback didn't start no longer shows for music that did start and was paused since
+• With YeatiFy on, the widgets also say YeatiFy
+• The update message reads from right to left in Arabic and Hebrew

@@ -39,6 +39,8 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         sendSleepTimer();
         sendUpdate();
         if (app.sleepTimer.volume() < 1) sendVolume();
+        if (searchUntil != 0 && android.os.SystemClock.elapsedRealtime() < searchUntil) sendSearch();
+        searchUntil = 0;
         if (pendingResume != null && android.os.SystemClock.elapsedRealtime() < resumeDeadline) {
             try {
                 incoming.postMessage(pendingResume);
@@ -58,6 +60,11 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
                 if (phone != null) phone.homeOpened();
                 return;
             }
+            if (state.optBoolean("searchFocused")) {
+                MainActivity phone = app.activity.get();
+                if (phone != null) phone.showKeyboard();
+                return;
+            }
             if (state.has("pong")) {
                 lastPong = state.optInt("pong");
                 return;
@@ -74,6 +81,9 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
             // Spotify shows that it plays. After a call that can be wrong, and only a new page helps.
             boolean silent = state.optBoolean("playbackShown");
             if (silent && (app.playing || !app.silentAfterCall)) return;
+            // Music that began since Play was pressed did start, whatever the page shows now.
+            if (!silent && state.optLong("waited") > 0 && app.playedAt != 0 &&
+                android.os.SystemClock.elapsedRealtime() - app.playedAt < state.optLong("waited")) return;
             if (silent || state.optBoolean("playbackStalled")) {
                 EventLog.w("OnlyFy", "Spotify's player does not go on");
                 String track = state.optString("resumeTrack");
@@ -251,6 +261,25 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
         homeRequested = false;
         try {
             port.postMessage(new JSONObject().put("openPage", path));
+            return true;
+        } catch (JSONException | RuntimeException error) {
+            return false;
+        }
+    }
+
+    private long searchUntil;
+    /** The search page with the cursor in its field. False when a page that loads now does it once it connects. */
+    boolean openSearch(boolean pageReady) {
+        homeRequested = false;
+        searchUntil = 0;
+        if (pageReady && port != null && sendSearch()) return true;
+        searchUntil = android.os.SystemClock.elapsedRealtime() + 60_000L;
+        return false;
+    }
+
+    private boolean sendSearch() {
+        try {
+            port.postMessage(new JSONObject().put("openSearch", true));
             return true;
         } catch (JSONException | RuntimeException error) {
             return false;

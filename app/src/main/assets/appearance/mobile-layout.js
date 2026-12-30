@@ -8,7 +8,7 @@
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
   // A selector for a control by the name Spotify gives it, in every language.
   const named = (element,...names) => globalThis.onlyfySpotify?.named(element,...names) || ":not(*)";
-  const APP_VERSION = "1.6.20261230.001b";
+  const APP_VERSION = "1.6.20261230.002b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2162,7 +2162,17 @@
       });
     } catch (_) {}
   }
+  /** When sound last began, whatever Spotify's buttons say. Looping covers are muted. */
+  let soundStartedAt = -1;
+  const followedMedia = new WeakSet();
+  function followMedia(media) {
+    if (followedMedia.has(media)) return;
+    followedMedia.add(media);
+    media.addEventListener("pause", ()=>{pausedAt = performance.now();});
+    media.addEventListener("playing", ()=>{if (!media.muted) soundStartedAt = performance.now();});
+  }
   function remember(media) {
+    followMedia(media);
     if (!playedMedia.includes(media)) playedMedia.unshift(media);
     playedMedia.length = Math.min(playedMedia.length,4);
     if (fadeLevel < 1) fadeMedia();
@@ -2187,7 +2197,7 @@
     document.querySelectorAll("audio, video").forEach(media => {
       if (!watchedMedia.has(media)) {
         watchedMedia.add(media);
-        media.addEventListener("pause", ()=>{pausedAt = performance.now();});
+        followMedia(media);
         media.addEventListener("volumechange", () => {
           if (fadeLevel === 1 && media.volume !== 1) media.volume = 1;
         });
@@ -2627,12 +2637,37 @@
     root.toggleAttribute("data-onlyfy-search-empty", searchPage && !hasQuery);
   }
 
+  /** The app's Search shortcut: the field gets the cursor as soon as Spotify shows it, and the app opens the keyboard. */
+  let searchWantedUntil = 0;
+  let searchFocused = false;
+  function openSearch() {
+    searchWantedUntil = Date.now()+30_000;
+    searchFocused = false;
+    goToPage("/search");
+    scheduleScan();
+  }
+  function focusSearch() {
+    if (!searchWantedUntil || !phoneSurface || document.hidden) return;
+    if (Date.now() > searchWantedUntil) { searchWantedUntil = 0; return; }
+    const input = isSearchPage() && document.querySelector(SEARCH_INPUT);
+    if (!input || document.activeElement === input && searchFocused) return;
+    input.focus({preventScroll:true});
+    if (document.activeElement !== input) return;
+    if (searchFocused) return;
+    searchFocused = true;
+    input.select?.();
+    // Spotify can still replace the field while the page opens.
+    searchWantedUntil = Math.min(searchWantedUntil,Date.now()+2000);
+    try { phonePort?.postMessage({searchFocused:true}); } catch (_) {}
+  }
+
   function syncSearch() {
     syncSearchVisibility();
     const root = document.documentElement;
     const searchPage = enabled && isSearchPage();
     if (searchPage && !root.classList.contains("onlyfy-search-page")) dismissPlayerPanesForSearch();
     root.classList.toggle("onlyfy-search-page", searchPage);
+    focusSearch();
     const input = enabled && document.querySelector(SEARCH_INPUT);
     if (!input || input.getAttribute("aria-expanded") !== "true") return;
     const top = Math.ceil(input.getBoundingClientRect().bottom) + 6;
@@ -3023,6 +3058,18 @@
     try { phonePort.postMessage({language}); } catch (_) {}
   }
 
+  function goToPage(path) {
+    requestedHome = false;
+    expandRequest = null;
+    closeExpandedPlayer(false);
+    dismissPlayerPanesForSearch();
+    showLibrary(false);
+    if (location.pathname+location.search === path) return;
+    // Spotify follows the address, as with the browser's back button.
+    window.history.pushState(null,"",path);
+    window.dispatchEvent(new PopStateEvent("popstate",{state:null}));
+  }
+
   function connectPhoneUi() {
     if (phonePort) return;
     try {
@@ -3040,14 +3087,10 @@
           scheduleScan();
         }
         if (typeof message?.openPage === "string") {
-          requestedHome = false;
-          expandRequest = null;
-          closeExpandedPlayer(false);
-          dismissPlayerPanesForSearch();
-          // Spotify follows the address, as with the browser's back button.
-          window.history.pushState(null,"",message.openPage);
-          window.dispatchEvent(new PopStateEvent("popstate",{state:null}));
+          searchWantedUntil = 0;
+          goToPage(message.openPage);
         }
+        if (message?.openSearch) openSearch();
         if (message?.openLibrary) {
           libraryWanted = true;
           scheduleScan();
@@ -3159,6 +3202,7 @@
     const path = location.pathname;
     const track = transportTap && songPath(currentSong(control.closest(PLAYER)));
     const idleResume = allowIdleRecovery && phoneSurface && track && performance.now() - pausedAt >= 60_000;
+    const asked = performance.now();
     const check = (retry)=>{
       if (document.hidden || location.pathname !== path) return;
       const transport = document.querySelector(PLAY_PAUSE);
@@ -3170,6 +3214,8 @@
         },6000);
         return;
       }
+      // It did start, and was paused since, as from the notification.
+      if (soundStartedAt >= asked) return;
       if (idleResume && (!transport || !transport.closest(PLAYER) ||
           songPath(currentSong(transport.closest(PLAYER))) !== track)) return;
       if (retry && transport && !transport.disabled && transport.getAttribute("aria-disabled") !== "true") {
@@ -3179,7 +3225,7 @@
       }
       try {
         if (phonePort) {
-          phonePort.postMessage({playbackStalled:true,resumeTrack:idleResume ? track : null,path});
+          phonePort.postMessage({playbackStalled:true,resumeTrack:idleResume ? track : null,path,waited:Math.round(performance.now()-asked)});
           return;
         }
       } catch (_) {}
@@ -3296,7 +3342,7 @@
         scheduleScan();
       }
     }, true);
-    window.addEventListener("pointerdown", event => { if (event.isTrusted) { left = []; exitUntil = 0; } },true);
+    window.addEventListener("pointerdown", event => { if (event.isTrusted) { left = []; exitUntil = 0; searchWantedUntil = 0; } },true);
     document.addEventListener("click", event => {
       if (event.isTrusted) resumeAfterReload = null;
       if (event.isTrusted && phoneSurface) phoneInteracted = true;

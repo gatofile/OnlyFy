@@ -26,7 +26,7 @@ public final class FyApp extends Application {
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
     final PhoneUiBridge phoneUi = new PhoneUiBridge(this);
     final SleepTimer sleepTimer = new SleepTimer(this);
-    private final Runnable transitionEnd = () -> { this.betweenSongs = false; if (!this.playing && !interrupted()) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); PlaybackService.refresh(); } };
+    private final Runnable transitionEnd = () -> { this.betweenSongs = false; if (!this.playing && !interrupted()) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); PlaybackService.refresh(); } watchIdle(); };
     /** A song ended by itself and the next one has not started yet. */
     boolean betweenSongs;
     /** The music was paused for a call or another app, and has not played since. */
@@ -37,6 +37,18 @@ public final class FyApp extends Application {
     // A page kept after the app was swiped away opens at once, unless it is old.
     private static final long KEEP_PAGE_MS = 2 * 60 * 60_000L;
     private long dismissedAt;
+    static final String YEAT_FY = "yeat_fy";
+    boolean yeatFy(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean(YEAT_FY,false);}
+    /** The name the owner of the phone chose for the app. */
+    String shownName(){return yeatFy()?getString(R.string.yeatify_name):"OnlyFy";}
+    /** Not on screen and without music for this long, Spotify's page goes to sleep. */
+    private static final long SLEEP_AFTER_MS = 30_000L;
+    private final Runnable idleCheck = this::checkIdle, sleep = this::sleepPage;
+    boolean asleep;
+    private boolean sleepPlanned;
+    private final Runnable phoneClosed = () -> { if (this.activity.get() == null) dismissPhoneTask(); };
+    /** When the music last began to sound, or 0. */
+    long playedAt;
     boolean canKeepPage() {
         return session.isOpen() && phonePageReady && pagePainted && error == null &&
             (dismissedAt == 0 || SystemClock.elapsedRealtime() - dismissedAt < KEEP_PAGE_MS);
@@ -201,17 +213,20 @@ public final class FyApp extends Application {
                 playing = false; media = null; mediaFeatures = 0; artworkGeneration++;
                 ui.removeCallbacks(transitionEnd); ui.postDelayed(transitionEnd, 15_000L);
                 PlaybackService.refresh(); PlaybackService.ended();
+                watchIdle();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
             }
             @Override public void onPlay(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (closing) return;
                 ui.removeCallbacks(transitionEnd);
                 betweenSongs = silentAfterCall = false; pauseAskedAt = 0;
+                playedAt = SystemClock.elapsedRealtime();
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 startFailed = false;
                 EventLog.add("Music", "playing" + (phoneVisible() ? "" : ", OnlyFy not on screen"));
                 if (backgroundRequested) { ui.removeCallbacks(backgroundDone); ui.postDelayed(backgroundDone, 10_000L); }
                 PlaybackService.playing(FyApp.this);
+                watchIdle();
                 sleepTimer.playbackChanged();
                 PlayerWidget.refresh(FyApp.this);
                 session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
@@ -230,6 +245,7 @@ public final class FyApp extends Application {
                 else if (playback != null) playback.pause();
                 EventLog.add("Music", "paused at " + minutes(position) + " of " + minutes(duration));
                 PlaybackService.refresh();
+                watchIdle();
                 sleepTimer.playbackChanged();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 session.setPriorityHint(carRequested||betweenSongs||interrupted()?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT);
@@ -241,6 +257,7 @@ public final class FyApp extends Application {
                 ui.removeCallbacks(transitionEnd); ui.postDelayed(transitionEnd, 15_000L);
                 PlaybackService.ended();
                 PlaybackService.refresh();
+                watchIdle();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
                 // Keep priority through an album/track transition.
             }
@@ -310,6 +327,7 @@ public final class FyApp extends Application {
         ui.removeCallbacks(backgroundDone);
         if (!backgroundRequested) return;
         backgroundRequested = false;
+        watchIdle();
         if (carRequested || carDisplay == null) return;
         releaseCarDisplay();
         if (session != null && session.isOpen()) session.setActive(true);
@@ -317,6 +335,7 @@ public final class FyApp extends Application {
 
     private void showHeadless() {
         dismissedAt = 0;
+        keepPlaying();
         initialize();
         if(!session.isOpen())recoverCarBrowser(null);
         MainActivity phone = activity.get();
@@ -531,6 +550,44 @@ public final class FyApp extends Application {
             task.finishAndRemoveTask();
     }
 
+    /** Called on everything that can begin or end a time in which nobody uses the app. */
+    void watchIdle() {
+        ui.removeCallbacks(idleCheck);
+        ui.post(idleCheck);
+    }
+
+    private boolean inUse() {
+        return phoneVisible() || playing || betweenSongs || interrupted() || carRequested || backgroundRequested ||
+            CarMediaService.connected() || PlaybackService.startingAgain();
+    }
+
+    private void checkIdle() {
+        if (session == null || closing) return;
+        if (inUse()) wakePage();
+        else if (!asleep && !sleepPlanned) { sleepPlanned = true; ui.postDelayed(sleep, SLEEP_AFTER_MS); }
+    }
+
+    /** The page stays as it is, but the browser no longer treats it as one that somebody looks at:
+        it draws nothing and its timers slow down. Android can then put the whole app on hold. */
+    private void sleepPage() {
+        sleepPlanned = false;
+        if (closing || inUse() || !session.isOpen()) return;
+        asleep = true;
+        EventLog.i("OnlyFy", "Not in use: the page sleeps");
+        session.setFocused(false);
+        session.setActive(false);
+        session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+    }
+
+    private void wakePage() {
+        ui.removeCallbacks(sleep);
+        sleepPlanned = false;
+        if (!asleep) return;
+        asleep = false;
+        EventLog.i("OnlyFy", "The page is awake again");
+        if (session.isOpen()) session.setActive(true);
+    }
+
     boolean hasCarDisplay() { return carDisplay != null; }
 
     void releaseCarDisplay() {
@@ -549,6 +606,7 @@ public final class FyApp extends Application {
         if(phone!=null)phone.restorePhoneViewport();
         if (!playing && session != null) session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
         scheduleCarEnd();
+        watchIdle();
     }
 
     void installExtensions() {
@@ -654,10 +712,39 @@ public final class FyApp extends Application {
         navigateSpotify(target);
     }
 
+    private int linkTurn;
+    /** A link that was tapped. It opens inside the page where that is possible, so that the music goes on. */
+    void followLink(String target) {
+        int turn = ++linkTurn;
+        if (openInPage(target)) return;
+        String host = android.net.Uri.parse(target).getHost();
+        if (!phonePageReady || !SpotifyLink.isShortHost(host)) { openSpotifyLink(target); return; }
+        new Thread(() -> {
+            String full = ShortLink.resolve(target);
+            ui.post(() -> {
+                // A link tapped since then goes first.
+                if (closing || turn != linkTurn || full != null && openInPage(full)) return;
+                openSpotifyLink(target);
+            });
+        }, "OnlyFy short link").start();
+    }
+
+    private boolean openInPage(String target) {
+        String path = SpotifyLink.pagePath(target);
+        if (path == null || closing || !phonePageReady || !phoneUi.openPage(path)) return false;
+        lastSpotifyNavigation = pageAddress(target);
+        return true;
+    }
+
+    /** A test has its own page in place of Spotify's. */
+    private String pageAddress(String target) {
+        return carFixtureOrigin!=null && isCarFixture(android.net.Uri.parse(carFixtureOrigin)) &&
+            target.startsWith("https://open.spotify.com/") ?
+            carFixtureOrigin+target.substring("https://open.spotify.com".length()) : target;
+    }
+
     private void navigateSpotify(String target) {
-        if (carFixtureOrigin!=null && isCarFixture(android.net.Uri.parse(carFixtureOrigin)) &&
-            target.startsWith("https://open.spotify.com/"))
-            target=carFixtureOrigin+target.substring("https://open.spotify.com".length());
+        target=pageAddress(target);
         if(carRequested) EventLog.i("OnlyFyCar", "Navigation requested host="+android.net.Uri.parse(target).getHost());
         session.loadUri(target);
         lastSpotifyNavigation = target;
@@ -703,6 +790,7 @@ public final class FyApp extends Application {
         if (playback!=null && !interrupted()) playback.stop();
         PlaybackService.refresh();
         PlaybackService.ended();
+        watchIdle();
     }
 
     boolean interrupted() { return playback != null && playback.interrupted(); }
@@ -723,9 +811,24 @@ public final class FyApp extends Application {
         return Double.isFinite(duration) && duration > 0 ? Math.min(duration, value) : value;
     }
 
+    /** The phone's screen is gone. Android's own shortcuts replace it with a new one, and the music goes on then. */
+    void phoneScreenClosed() {
+        ui.removeCallbacks(phoneClosed);
+        if (!closing && activity.get() == null) ui.postDelayed(phoneClosed, 2_000L);
+    }
+    /** Something wants music, also after the screen was closed or while the page sleeps. */
+    void keepPlaying() {
+        ui.removeCallbacks(phoneClosed);
+        if (session == null || closing) return;
+        wakePage();
+        // Back to sleep when no music came of it.
+        watchIdle();
+    }
+
     /** Swiping away the phone activity need not destroy a connected car's browser.
      * With no car, stop audio and services and let Android reclaim the idle process. */
     void dismissPhoneTask() {
+        ui.removeCallbacks(phoneClosed);
         if (closing) return;
         if (carRequested) { sleepTimer.cancel(); return; }
         dismissedAt = SystemClock.elapsedRealtime();
@@ -737,6 +840,7 @@ public final class FyApp extends Application {
         if(playback!=null)playback.stop();
         if(session!=null)session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
         stopService(new Intent(this,PlaybackService.class));
+        watchIdle();
     }
 
     void closeApp() {

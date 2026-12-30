@@ -66,7 +66,7 @@ public final class PlaybackService extends Service {
         }
     }
     static void refresh() {
-        if (current != null) { current.update(false); PlayerWidget.refresh(current.app); }
+        if (current != null) { current.update(false); PlayerWidget.refresh(current.app); current.app.watchIdle(); }
     }
     static void ended() {
         if (current == null) return;
@@ -77,6 +77,7 @@ public final class PlaybackService extends Service {
     static MediaSession.Token sessionToken() { return current == null ? null : (MediaSession.Token) current.session.getSessionToken().getToken(); }
     /** A call or another short sound ended. When the page does not play by itself, Play is pressed in it. */
     static void resumeAfterInterruption(FyApp app) {
+        app.keepPlaying();
         if (app.media != null) app.media.play();
         PlaybackService service = current;
         if (service == null) return;
@@ -171,8 +172,8 @@ public final class PlaybackService extends Service {
                 note("pressed "+mode);
                 if(mode!=null)app.carBrowse.toggleMode(mode,response->update(false));
             }
-            @Override public void onSkipToNext() { note("pressed next" + (supports(Feature.NEXT_TRACK) ? "" : ", not possible now")); if (supports(Feature.NEXT_TRACK)) app.media.nextTrack(); }
-            @Override public void onSkipToPrevious() { note("pressed previous" + (supports(Feature.PREVIOUS_TRACK) ? "" : ", not possible now")); if (supports(Feature.PREVIOUS_TRACK)) app.media.previousTrack(); }
+            @Override public void onSkipToNext() { note("pressed next" + (supports(Feature.NEXT_TRACK) ? "" : ", not possible now")); if (supports(Feature.NEXT_TRACK)) { app.keepPlaying(); app.media.nextTrack(); } }
+            @Override public void onSkipToPrevious() { note("pressed previous" + (supports(Feature.PREVIOUS_TRACK) ? "" : ", not possible now")); if (supports(Feature.PREVIOUS_TRACK)) { app.keepPlaying(); app.media.previousTrack(); } }
         });
         session.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS | MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
         // Leave unoccupied transport slots available for the host to display shuffle and repeat.
@@ -297,6 +298,7 @@ public final class PlaybackService extends Service {
         String action = intent == null ? null : intent.getAction();
         if (action != null) EventLog.add("Player", "widget or notification: " + action);
         boolean wanted = "play".equals(action) || "next".equals(action) || "previous".equals(action);
+        if (wanted) app.keepPlaying();
         if (app.closing || app.media == null && !wanted) { finishPlayback(); PlayerWidget.refresh(app); return START_NOT_STICKY; }
         stopped = false;
         if (wanted && !hasTrack()) {
@@ -443,7 +445,7 @@ public final class PlaybackService extends Service {
     private Notification notification() {
         boolean loading = starting && !hasTrack();
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_play).setContentTitle(loading ? "OnlyFy" : app.title).setContentText(loading ? Texts.t("Starting music…") : app.artist)
+            .setSmallIcon(R.drawable.ic_play).setContentTitle(loading ? app.shownName() : app.title).setContentText(loading ? Texts.t("Starting music…") : app.artist)
             .setCategory(Notification.CATEGORY_TRANSPORT).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openApp()).setOnlyAlertOnce(true).setShowWhen(false)
             .setOngoing(app.playing || waitingForNext || starting).setColor(Theme.ONLYFY_BLUE);
@@ -477,6 +479,7 @@ public final class PlaybackService extends Service {
         getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);
         update(false);
         app.releaseBackground();
+        app.watchIdle();
         stopSelf(); // A car browser can keep the session bound, but not foreground.
     }
 

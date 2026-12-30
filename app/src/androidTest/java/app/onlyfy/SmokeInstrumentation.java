@@ -262,9 +262,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             runOnMainSync(() -> yeat.setChecked(true));
             checkLauncherBrand(activity, "YeatiFy", ".YeatFyLauncher");
             checkOnlyFyCarServices(activity);
+            checkWidgetName((FyApp)activity.getApplication(), "YeatiFy");
         } finally {
             runOnMainSync(() -> { yeat.setChecked(false); more[0].dismiss(); });
         }
+        checkWidgetName((FyApp)activity.getApplication(), "OnlyFy");
         checkLauncherBrand(activity, "OnlyFy", ".OnlyFyLauncher");
         checkOnlyFyCarServices(activity);
         runOnMainSync(() -> dialog[0] = activity.showOnlyFySettings(true,layout::set));
@@ -434,6 +436,13 @@ public final class SmokeInstrumentation extends Instrumentation {
                 checkSettled("More settings " + language, activity::settings);
                 checkSettled("OnlyFy settings " + language, () -> activity.showOnlyFySettings(true, mobile -> {}));
                 checkSettled("Android Auto " + language, activity::androidAutoSettings);
+                runOnMainSync(() -> {
+                    UpdatePrompt prompt = new UpdatePrompt(activity, UpdatePrompt.Stage.AVAILABLE, "1.3.2", "A new thing", () -> {}, null);
+                    prompt.show();
+                    int direction = prompt.findViewById(R.id.update_card).getLayoutDirection();
+                    prompt.dismiss();
+                    check(direction == ("ar".equals(language) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR), "The update message has the wrong direction in " + language);
+                });
             }
         } finally {
             runOnMainSync(() -> {
@@ -451,6 +460,16 @@ public final class SmokeInstrumentation extends Instrumentation {
         dialog.getWindow().getDecorView().findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT);
         found.removeIf(view -> !text.contentEquals(((TextView)view).getText()));
         return found;
+    }
+
+    /** Without a song, the widgets show the name that the app has on the phone. */
+    private void checkWidgetName(FyApp app, String name) {
+        check(app.media == null, "A song hides the name on the widgets");
+        for (PlayerWidget kind : PlayerWidget.KINDS) {
+            if (kind.layout() == R.layout.player_widget_buttons) continue;
+            TextView title = widget(app, kind.layout()).findViewById(R.id.widget_title);
+            check(title == null || name.contentEquals(title.getText()), kind.getClass().getSimpleName() + " is not named " + name);
+        }
     }
 
     private void checkLauncherBrand(MainActivity activity, String label, String alias) {
@@ -1854,16 +1873,52 @@ public final class SmokeInstrumentation extends Instrumentation {
             pressWidget(app, R.id.widget_next);
             await(() -> "Car next".equals(app.title), "The widget did not go to the next song");
             check(app.activity.get() == null, "A widget button opened OnlyFy");
-            Activity phone = startActivitySync(new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Activity first = startActivitySync(new Intent(getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             SystemClock.sleep(2_000L);
             check(app.playing && !app.hasCarDisplay(), "Opening OnlyFy after a widget stopped the music");
             // Icon shortcuts move within the page, so the music goes on.
             await(() -> app.phonePageReady, "The page did not take the phone's screen");
             for (String action : new String[]{"SEARCH", "LIKED"}) {
-                runOnMainSync(() -> phone.startActivity(new Intent("app.onlyfy." + action).setClass(phone, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)));
+                runOnMainSync(() -> first.startActivity(new Intent("app.onlyfy." + action).setClass(first, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)));
                 SystemClock.sleep(1_500L);
                 check(app.playing, "The shortcut " + action + " stopped the music");
             }
+            // From the home screen, Android puts a new screen in place of the one before.
+            shell("settings put secure show_ime_with_hard_keyboard 1");
+            int loaded = server.pages.get();
+            for (String action : new String[]{"LIKED", "SEARCH"}) {
+                MainActivity before = app.activity.get();
+                runOnMainSync(() -> app.startActivity(new Intent("app.onlyfy." + action).setClass(app, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)));
+                await(() -> app.activity.get() != null && app.activity.get() != before && app.phoneVisible(), "The shortcut " + action + " opened no new screen");
+                SystemClock.sleep(4_000L);
+                check(app.playing && server.pages.get() == loaded, "The shortcut " + action + " from the home screen stopped the music or loaded the page again");
+            }
+            MainActivity phone = app.activity.get();
+            await(phone::keyboardShown, "Search did not open the keyboard", 20_000L);
+            // A link opens in the page, over nothing that was still open.
+            android.app.AlertDialog[] menu = new android.app.AlertDialog[1];
+            runOnMainSync(() -> menu[0] = phone.settings());
+            waitForIdleSync();
+            check(menu[0].isShowing(), "The settings did not open");
+            runOnMainSync(() -> app.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://open.spotify.com/album/testalbum?si=test"))
+                .setClass(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+            await(() -> (server.origin() + "/album/testalbum?si=test").equals(app.lastSpotifyNavigation), "The link was not followed");
+            SystemClock.sleep(2_000L);
+            check(!menu[0].isShowing(), "The menu stayed open over the link");
+            check(app.playing && server.pages.get() == loaded, "The link stopped the music or loaded the page again");
+            // In the background the page sleeps only while no music plays, and wakes up for the widget.
+            runOnMainSync(() -> phone.moveTaskToBack(true));
+            await(() -> !app.phoneVisible(), "OnlyFy did not go to the background");
+            SystemClock.sleep(35_000L);
+            check(app.playing && !app.asleep && app.session.isActive(), "The page fell asleep while music played");
+            pressWidget(app, R.id.widget_play);
+            await(() -> !app.playing, "The widget did not pause in the background");
+            await(() -> app.asleep && !app.session.isActive(), "The page did not sleep after a pause in the background");
+            SystemClock.sleep(3_000L);
+            pressWidget(app, R.id.widget_play);
+            await(() -> app.playing && !app.asleep && app.session.isActive(), "The widget did not wake the page");
+            check(server.pages.get() == loaded, "The page was loaded again after its sleep");
             // Swiped away: the process may live on, with its page or without it.
             for (boolean crashed : new boolean[]{false, true}) {
                 android.util.Log.i("OnlyFyCarTest", "Swiped away, page gone=" + crashed);

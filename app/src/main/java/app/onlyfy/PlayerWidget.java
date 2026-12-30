@@ -44,7 +44,7 @@ public class PlayerWidget extends AppWidgetProvider {
 
     /** Cheap to call on every playback report: only a visible change reaches the home screen. */
     static void refresh(FyApp app) {
-        java.util.List<Object> state = java.util.Arrays.asList(Texts.code(), hasSong(app), app.playing, PlaybackService.starting(), app.startFailed, app.title, app.artist, app.artwork);
+        java.util.List<Object> state = java.util.Arrays.asList(Texts.code(), hasSong(app), app.playing, PlaybackService.starting(), app.startFailed, app.title, app.artist, app.artwork, app.yeatFy());
         if (state.equals(shown)) return;
         shown = state;
         try {
@@ -73,10 +73,10 @@ public class PlayerWidget extends AppWidgetProvider {
         // work, for example without a sign-in, the app itself has to open.
         PendingIntent begin = app.startFailed ? open : PlaybackService.action(app, "play");
         views.setOnClickPendingIntent(R.id.widget_card, song || starting ? open : begin);
-        String hint = starting ? Texts.t("Starting music…") : app.startFailed ? Texts.t("Tap to open OnlyFy") : Texts.t("Tap to play music");
+        String hint = starting ? Texts.t("Starting music…") : app.startFailed ? Texts.t("Tap to open OnlyFy").replace("OnlyFy", app.shownName()) : Texts.t("Tap to play music");
         boolean buttons = layout == R.layout.player_widget_buttons;
         views.setTextViewText(R.id.widget_title, starting && buttons ? hint :
-            !song ? buttons ? hint : "OnlyFy" : buttons && !app.artist.isEmpty() ? app.title + " · " + app.artist : app.title);
+            !song ? buttons ? hint : app.shownName() : buttons && !app.artist.isEmpty() ? app.title + " · " + app.artist : app.title);
         views.setTextViewText(R.id.widget_artist, song && !starting ? app.artist : hint);
         boolean fills = layout == R.layout.player_widget_cover, round = layout == R.layout.player_widget_button;
         Bitmap art = song ? app.artwork : null;

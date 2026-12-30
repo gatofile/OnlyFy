@@ -14,7 +14,6 @@ import java.util.List;
 import org.mozilla.geckoview.*;
 
 public final class MainActivity extends Activity {
-    private static final String YEAT_FY = "yeat_fy";
     private FyApp app;
     private GeckoView view;
     private FrameLayout root;
@@ -65,6 +64,12 @@ public final class MainActivity extends Activity {
         updates = new UpdateChecker(this);
         if (isPhoneDisplay()) updates.prepare();
         app = (FyApp)getApplication();
+        // Android opens the icon's shortcuts in a new screen, and the one before can still be there.
+        MainActivity before = app.activity.get();
+        if (before != null) {
+            if (before.fullscreen) app.session.exitFullScreen();
+            if (before.viewAttached) { before.view.releaseSession(); before.viewAttached = false; }
+        }
         app.activity = new WeakReference<>(this);
         mobileLayout = false;
         useThemeInWindow();
@@ -149,7 +154,7 @@ public final class MainActivity extends Activity {
             @Override public GeckoResult<GeckoSession> onNewSession(GeckoSession s, String uri) {
                 // Google sign-in links and Spotify links stay in this single persistent session.
                 String spotifyTarget = SpotifyLink.webUrl(uri);
-                if (spotifyTarget != null) ui.post(() -> app.openSpotifyLink(spotifyTarget));
+                if (spotifyTarget != null) ui.post(() -> app.followLink(spotifyTarget));
                 else if (allowed(uri)) ui.post(() -> app.session.loadUri(uri));
                 else openExternal(uri);
                 return null;
@@ -423,7 +428,7 @@ public final class MainActivity extends Activity {
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     private boolean isYeatFy() {
-        return getSharedPreferences("onlyfy", MODE_PRIVATE).getBoolean(YEAT_FY, false);
+        return app.yeatFy();
     }
 
     private void applyBranding(boolean yeat) {
@@ -457,8 +462,9 @@ public final class MainActivity extends Activity {
             manager.setComponentEnabledSetting(enabled ? yeatFy : onlyFy, stateOn, keepProcess);
             manager.setComponentEnabledSetting(enabled ? onlyFy : yeatFy, stateOff, keepProcess);
         }
-        getSharedPreferences("onlyfy", MODE_PRIVATE).edit().putBoolean(YEAT_FY, enabled).apply();
+        getSharedPreferences("onlyfy", MODE_PRIVATE).edit().putBoolean(FyApp.YEAT_FY, enabled).apply();
         applyBranding(enabled);
+        PlayerWidget.refresh(app);
     }
 
     private boolean webPageVisible() {
@@ -663,18 +669,22 @@ public final class MainActivity extends Activity {
         if (Intent.ACTION_VIEW.equals(intent.getAction())) {
             String target = SpotifyLink.webUrl(intent.getDataString());
             if (target != null) {
-                closeOptions();
+                closeMenus();
                 if (fullscreen) app.session.exitFullScreen();
-                app.openSpotifyLink(target);
+                app.followLink(target);
             }
             // Consume the launch link so recreation or a launcher tap cannot replay it.
             intent.setData(null);
         }
         if ("app.onlyfy.SETTINGS".equals(intent.getAction())) root.post(this::settings);
         if ("app.onlyfy.HOME".equals(intent.getAction())) openPage("/");
-        if ("app.onlyfy.SEARCH".equals(intent.getAction())) openPage("/search");
+        if ("app.onlyfy.SEARCH".equals(intent.getAction())) {
+            closeMenus();
+            if (fullscreen) app.session.exitFullScreen();
+            if (!app.phoneUi.openSearch(app.phonePageReady)) app.openSpotifyLink("https://open.spotify.com/search");
+        }
         if ("app.onlyfy.LIKED".equals(intent.getAction())) openPage("/collection/tracks");
-        if ("app.onlyfy.LIBRARY".equals(intent.getAction())) { closeOptions(); app.phoneUi.openLibrary(); }
+        if ("app.onlyfy.LIBRARY".equals(intent.getAction())) { closeMenus(); app.phoneUi.openLibrary(); }
         if ("app.onlyfy.PLAY".equals(intent.getAction()) && !app.playing) {
             // The same way as from a widget: it also starts a player that has no song yet.
             try { startForegroundService(new Intent(this, PlaybackService.class).setAction("play")); }
@@ -684,9 +694,40 @@ public final class MainActivity extends Activity {
     }
 
     private void openPage(String path) {
-        closeOptions();
+        closeMenus();
         if (fullscreen) app.session.exitFullScreen();
         if (!app.phonePageReady || !app.phoneUi.openPage(path)) app.openSpotifyLink("https://open.spotify.com" + path);
+    }
+
+    /** Whatever is open over the page, when something else asks for a place in it. */
+    private void closeMenus() {
+        closeOptions();
+        optionsBack = null;
+        // The page waits for this menu's answer, so it closes as with Done.
+        if (onlyFySettingsDialog != null) onlyFySettingsDialog.dismiss();
+        for (AlertDialog menu : new AlertDialog[]{moreSettingsDialog, openedDialog, problemDialog, linkSetupDialog, conflictDialog, playbackRecovery})
+            dismissSilently(menu);
+    }
+
+    private static final long[] KEYBOARD_WAITS = {0, 200, 500, 1_000, 2_000};
+    private int keyboardAsked;
+    /** The page put the cursor in a field by itself, for which the browser opens no keyboard. */
+    void showKeyboard() {
+        int asked = ++keyboardAsked;
+        view.requestFocus();
+        activatePhoneBrowser();
+        // The keyboard only opens once the browser has told Android about the field.
+        for (long wait : KEYBOARD_WAITS) ui.postDelayed(() -> {
+            if (asked != keyboardAsked || !foreground || keyboardShown()) return;
+            getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(view, 0);
+        }, wait);
+    }
+
+    boolean keyboardShown() {
+        android.view.WindowInsets insets = root.getRootWindowInsets();
+        if (insets == null) return false;
+        if (Build.VERSION.SDK_INT >= 30) return insets.isVisible(android.view.WindowInsets.Type.ime());
+        return insets.getSystemWindowInsetBottom() > dp(120);
     }
 
     /** The parts that stay; menus take the colors when they open. */
@@ -1420,6 +1461,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         phoneVisible=true;
+        app.watchIdle();
         EventLog.add("Screen", "OnlyFy opened");
         app.startFailed=false;
         if (!viewAttached) {
@@ -1483,6 +1525,7 @@ public final class MainActivity extends Activity {
         EventLog.add("Screen", "OnlyFy left");
         if (app.carRequested && !app.closing) app.ensureCarDisplay();
         else if (!app.playing && !app.betweenSongs && !app.interrupted()) app.session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+        app.watchIdle();
         super.onStop();
     }
     @Override protected void onDestroy() {
@@ -1504,7 +1547,7 @@ public final class MainActivity extends Activity {
         }
         super.onDestroy();
         if (app.carRequested && !app.closing && app.activity.get() == null) app.ensureCarDisplay();
-        else if (isFinishing() && !isChangingConfigurations()) app.dismissPhoneTask();
+        else if (isFinishing() && !isChangingConfigurations()) app.phoneScreenClosed();
     }
 }
 
