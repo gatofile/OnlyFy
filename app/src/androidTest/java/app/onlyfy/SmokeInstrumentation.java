@@ -1886,6 +1886,45 @@ public final class SmokeInstrumentation extends Instrumentation {
         }
     }
 
+    /** In the background: the end of a song and a call keep what Android would not give back, and the music goes on. */
+    private void checkInterruptions(FyApp app) {
+        await(PlaybackService::inForeground, "The player was not in the foreground before the call");
+        runOnMainSync(() -> {
+            // What Spotify's player reports at the end of each song.
+            songAt(app, 30);
+            app.session.getMediaSessionDelegate().onPause(app.session, app.media);
+            check(app.betweenSongs && PlaybackService.inForeground(), "The end of a song took the player out of the foreground");
+            app.session.getMediaSessionDelegate().onPlay(app.session, app.media);
+            check(app.playing && !app.betweenSongs, "The next song did not start");
+        });
+        android.media.AudioManager audio = app.getSystemService(android.media.AudioManager.class);
+        android.media.AudioFocusRequest[] calls = new android.media.AudioFocusRequest[2];
+        for (int i=0; i<calls.length; i++) calls[i] = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION).build())
+            .setOnAudioFocusChangeListener(change -> {}, new android.os.Handler(android.os.Looper.getMainLooper())).build();
+        check(audio.requestAudioFocus(calls[0]) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED, "The test call got no sound");
+        await(() -> !app.playing && app.interrupted(), "A call did not pause the music");
+        SystemClock.sleep(3_000L);
+        check(!app.playing && PlaybackService.inForeground(), "A call took the player out of the foreground");
+        // From ringing to talking.
+        audio.abandonAudioFocusRequest(calls[0]);
+        audio.requestAudioFocus(calls[1]);
+        SystemClock.sleep(6_000L);
+        check(!app.playing && app.interrupted() && PlaybackService.inForeground(), "The music did not wait for the end of the call");
+        audio.abandonAudioFocusRequest(calls[1]);
+        await(() -> app.playing, "The music did not go on after the call");
+        check(PlaybackService.inForeground() && !app.interrupted(), "The player did not go on after the call");
+        // A pause during a call stays a pause.
+        audio.requestAudioFocus(calls[0]);
+        await(() -> !app.playing && app.interrupted(), "The second call did not pause the music");
+        runOnMainSync(app::cancelFocusResume);
+        audio.abandonAudioFocusRequest(calls[0]);
+        SystemClock.sleep(5_000L);
+        check(!app.playing, "Music that was paused during a call started again");
+        runOnMainSync(() -> app.media.play());
+        await(() -> app.playing, "Music did not play after the calls");
+    }
+
     private static void songAt(FyApp app, double position) {
         app.duration = 30; app.position = position; app.playbackRate = 1;
         app.positionUpdatedAt = SystemClock.elapsedRealtime();
@@ -2235,6 +2274,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> app.playing, "Lock-screen play did not resume the browser video in the background");
             await(() -> controller.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PLAYING,
                 "Android player did not report resumed playback");
+            checkInterruptions(app);
             // Android refuses the player notification when the page starts music in the background.
             (carMediaTest ? carController : controller).getTransportControls().pause();
             await(() -> !app.playing && !PlaybackService.inForeground(), "The background player did not pause again");

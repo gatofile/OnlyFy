@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261230.001b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-30T14:51:58Z",
+  "body": "• Music goes on after a phone call. Before, it could stay silent until you closed OnlyFy and opened it again\n• During a call and between two songs, OnlyFy keeps its place in the background, so Android is less likely to freeze or close the player\n• If Spotify shows that it plays after a call but there is no sound, press Pause and Play in OnlyFy: the player then loads again by itself\n• Music that you pause during a call stays paused"
+ },
+ {
   "tag_name": "v1.6.20261228.002",
   "draft": false,
   "prerelease": false,

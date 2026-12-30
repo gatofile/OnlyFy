@@ -26,7 +26,12 @@ public final class FyApp extends Application {
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
     final PhoneUiBridge phoneUi = new PhoneUiBridge(this);
     final SleepTimer sleepTimer = new SleepTimer(this);
-    private final Runnable transitionEnd = () -> { if (!this.playing) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); } };
+    private final Runnable transitionEnd = () -> { this.betweenSongs = false; if (!this.playing && !interrupted()) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); PlaybackService.refresh(); } };
+    /** A song ended by itself and the next one has not started yet. */
+    boolean betweenSongs;
+    /** The music was paused for a call or another app, and has not played since. */
+    boolean silentAfterCall;
+    private long pauseAskedAt;
     boolean playing, ready, loading, pagePainted, closing, navigationStarted;
     boolean phonePageReady;
     // A page kept after the app was swiped away opens at once, unless it is old.
@@ -201,6 +206,7 @@ public final class FyApp extends Application {
             @Override public void onPlay(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (closing) return;
                 ui.removeCallbacks(transitionEnd);
+                betweenSongs = silentAfterCall = false;
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 startFailed = false;
                 EventLog.add("Music", "playing" + (phoneVisible() ? "" : ", OnlyFy not on screen"));
@@ -215,12 +221,18 @@ public final class FyApp extends Application {
             @Override public void onPause(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
                 position = currentPosition(); positionUpdatedAt = SystemClock.elapsedRealtime();
-                playing = false; if (playback != null) playback.pause();
+                playing = false;
+                // Spotify's player also reports a pause at the end of every song.
+                betweenSongs = Double.isFinite(duration) && duration > 0 && duration - position < 2 && !interrupted() &&
+                    SystemClock.elapsedRealtime() - pauseAskedAt > 2_000L;
+                ui.removeCallbacks(transitionEnd);
+                if (betweenSongs) ui.postDelayed(transitionEnd, 30_000L);
+                else if (playback != null) playback.pause();
                 EventLog.add("Music", "paused at " + minutes(position) + " of " + minutes(duration));
                 PlaybackService.refresh();
                 sleepTimer.playbackChanged();
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
-                session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT);
+                session.setPriorityHint(carRequested||betweenSongs||interrupted()?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT);
             }
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
@@ -687,12 +699,19 @@ public final class FyApp extends Application {
         media=null;
         mediaFeatures=0;
         artworkGeneration++;
-        if (playback!=null) playback.stop();
+        // After a call the page is loaded again.
+        if (playback!=null && !interrupted()) playback.stop();
         PlaybackService.refresh();
         PlaybackService.ended();
     }
 
-    void cancelFocusResume() { if (playback != null) playback.cancelResume(); }
+    boolean interrupted() { return playback != null && playback.interrupted(); }
+    /** Every pause that was asked for comes here first. */
+    void cancelFocusResume() {
+        pauseAskedAt = SystemClock.elapsedRealtime();
+        betweenSongs = false;
+        if (playback != null) playback.cancelResume();
+    }
     void holdPlaybackFocus() {
         if (closing || !playing) return;
         if (playback == null) playback = new PlaybackController(this);

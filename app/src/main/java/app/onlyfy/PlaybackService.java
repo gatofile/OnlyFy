@@ -40,7 +40,7 @@ public final class PlaybackService extends Service {
         if (canAskAgain()) askPage(); else startFailed();
     };
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final Runnable endSession = () -> { if (!app.playing && !starting) finishPlayback(); waitingForNext = false; };
+    private final Runnable endSession = () -> { if (!app.playing && !starting && !app.interrupted()) finishPlayback(); waitingForNext = false; };
 
     static void playing(FyApp app) {
         app.equalizer.update();
@@ -75,6 +75,18 @@ public final class PlaybackService extends Service {
         current.ui.postDelayed(current.endSession, 15_000L);
     }
     static MediaSession.Token sessionToken() { return current == null ? null : (MediaSession.Token) current.session.getSessionToken().getToken(); }
+    /** A call or another short sound ended. When the page does not play by itself, Play is pressed in it. */
+    static void resumeAfterInterruption(FyApp app) {
+        if (app.media != null) app.media.play();
+        PlaybackService service = current;
+        if (service == null) return;
+        service.resuming = true;
+        service.ui.removeCallbacks(service.resumeFallback);
+        service.ui.postDelayed(service.resumeFallback, 4_000L);
+    }
+    static boolean startingAgain() { return current != null && (current.resuming || current.starting); }
+    /** Nothing may press Play during a call. */
+    static void interrupted() { if (startingAgain()) current.cancelCarStart(); }
     /** Music was asked for, and the web player is still loading. */
     static boolean starting() { return current != null && current.starting; }
     static boolean canResume() {
@@ -253,7 +265,8 @@ public final class PlaybackService extends Service {
             ui.postDelayed(resumeFallback, 2500L);
             return;
         }
-        if (!canResume()) { unavailable(); return; }
+        // Without a page, the start below loads it again.
+        if (stopped || app.closing) { unavailable(); return; }
         try {
             startForegroundService(new Intent(this, PlaybackService.class).setAction("play"));
         } catch (RuntimeException error) {
@@ -372,7 +385,9 @@ public final class PlaybackService extends Service {
         // A browser connection without playback must not post a notification
         // or promote the bound-only private service to foreground.
         if (!started) return;
-        if (app.playing || waitingForNext || (starting || resuming) && foreground) {
+        // Android does not give this back to an app in the background, and may then freeze or end the page.
+        // So it is kept from one song to the next, and during a call.
+        if (app.playing || waitingForNext || (starting || resuming || app.betweenSongs || app.interrupted()) && foreground) {
             if (foreground ? changed : changed || android.os.SystemClock.elapsedRealtime() >= foregroundAgainAt) goForeground();
             if (acquireFocus && app.playing) app.holdPlaybackFocus();
         } else {

@@ -1152,6 +1152,7 @@ async function testNativeNowPlaying(browser) {
           postMessage:message=>{
             if (message.homeOpened) window.launchHomeAcknowledged = true;
             if (message.playbackStalled) window.stalledPlayback = message;
+            if (message.playbackShown) window.shownPlayback = message;
           }
         })}
       };
@@ -1309,6 +1310,14 @@ async function testNativeNowPlaying(browser) {
         document.querySelector('[data-testid="context-item-link"]').pathname,{},{timeout:8000});
       await page.evaluate(()=>window.phoneMessage({phoneSurface:true,resumeTrack:window.stalledPlayback.resumeTrack,path:'/'}));
       await page.waitForFunction(()=>window.playAttempts===3);
+      // After a call Spotify can show Pause without any sound. Only the app knows, so it is asked.
+      await page.evaluate(()=>{
+        const play = document.querySelector('#play');
+        play.onclick = () => play.setAttribute('aria-label','Pause');
+      });
+      await page.locator('#play').click();
+      await page.waitForFunction(()=>window.shownPlayback?.path==='/' && window.shownPlayback.resumeTrack===
+        document.querySelector('[data-testid="context-item-link"]').pathname,{},{timeout:12000});
     }
     await page.close();
   }

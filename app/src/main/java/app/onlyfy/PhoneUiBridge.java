@@ -71,7 +71,10 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
                 setSleepTimer(sleep);
                 return;
             }
-            if (state.optBoolean("playbackStalled")) {
+            // Spotify shows that it plays. After a call that can be wrong, and only a new page helps.
+            boolean silent = state.optBoolean("playbackShown");
+            if (silent && (app.playing || !app.silentAfterCall)) return;
+            if (silent || state.optBoolean("playbackStalled")) {
                 EventLog.w("OnlyFy", "Spotify's player does not go on");
                 String track = state.optString("resumeTrack");
                 String path = state.optString("path");

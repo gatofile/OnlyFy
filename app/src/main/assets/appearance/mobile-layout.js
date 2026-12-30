@@ -8,7 +8,7 @@
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
   // A selector for a control by the name Spotify gives it, in every language.
   const named = (element,...names) => globalThis.onlyfySpotify?.named(element,...names) || ":not(*)";
-  const APP_VERSION = "1.6.20261228.002";
+  const APP_VERSION = "1.6.20261230.001b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -3162,7 +3162,14 @@
     const check = (retry)=>{
       if (document.hidden || location.pathname !== path) return;
       const transport = document.querySelector(PLAY_PAUSE);
-      if (transportPlaying(transport)) return;
+      if (transportPlaying(transport)) {
+        // Spotify can show that it plays while it is silent, as after a call. The app knows whether it does.
+        playbackCheck = setTimeout(()=>{
+          if (document.hidden || location.pathname !== path || !transportPlaying(document.querySelector(PLAY_PAUSE))) return;
+          try { phonePort?.postMessage({playbackShown:true,resumeTrack:track || null,path}); } catch (_) {}
+        },6000);
+        return;
+      }
       if (idleResume && (!transport || !transport.closest(PLAYER) ||
           songPath(currentSong(transport.closest(PLAYER))) !== track)) return;
       if (retry && transport && !transport.disabled && transport.getAttribute("aria-disabled") !== "true") {

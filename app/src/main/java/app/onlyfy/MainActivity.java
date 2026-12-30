@@ -1482,7 +1482,7 @@ public final class MainActivity extends Activity {
         phoneVisible=false;
         EventLog.add("Screen", "OnlyFy left");
         if (app.carRequested && !app.closing) app.ensureCarDisplay();
-        else if (!app.playing) app.session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+        else if (!app.playing && !app.betweenSongs && !app.interrupted()) app.session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
         super.onStop();
     }
     @Override protected void onDestroy() {

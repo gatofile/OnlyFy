@@ -11,7 +11,8 @@ final class PlaybackController {
     private final AudioFocusRequest focus;
     private final PowerManager.WakeLock wakeLock;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private boolean focusHeld, focusRequested, resumeOnFocus;
+    private boolean focusHeld, focusRequested, resumeOnFocus, delayed;
+    private long lostAt;
     private final Runnable renew = new Runnable() {
         @Override public void run() {
             if (app.playing && !app.closing) {
@@ -23,8 +24,9 @@ final class PlaybackController {
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             EventLog.add("Music", "headphones or speaker disconnected");
-            cancelResume();
+            app.cancelFocusResume();
             if (app.media != null) app.media.pause();
+            PlaybackService.refresh();
         }
     };
 
@@ -38,24 +40,32 @@ final class PlaybackController {
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAcceptsDelayedFocusGain(true)
             .setOnAudioFocusChangeListener(change -> {
-                if (app.media == null || app.closing) return;
+                if (app.closing) return;
                 EventLog.add("Music", change == AudioManager.AUDIOFOCUS_GAIN ? "sound is OnlyFy's again" + (resumeOnFocus ? ", going on" : "") :
                     change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ? "another app makes a short sound" :
                     change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ? "paused by another app for a moment" : "another app took over the sound");
                 if (change == AudioManager.AUDIOFOCUS_GAIN) {
-                    focusHeld = true;
-                    if (resumeOnFocus) { resumeOnFocus = false; if (!app.playing) app.media.play(); }
+                    focusHeld = true; delayed = false;
+                    if (resumeOnFocus) { resumeOnFocus = false; if (!app.playing) PlaybackService.resumeAfterInterruption(app); }
                 } else {
-                    focusHeld = false;
+                    // A new song during a short sound, such as a direction, does not take the sound back.
+                    if (change != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) focusHeld = delayed = false;
                     if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
                         // Do not turn a temporary duck request into a hard stop.
                         // Android handles ducking; there is no paused track to resume.
                     } else {
-                        resumeOnFocus = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && app.playing;
+                        // Between the ringing and the call itself the sound can come back for a moment,
+                        // too short for the music to have started again.
+                        resumeOnFocus = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT &&
+                            (app.playing || resumeOnFocus || PlaybackService.startingAgain());
+                        lostAt = SystemClock.elapsedRealtime();
                         if (change == AudioManager.AUDIOFOCUS_LOSS) focusRequested = false;
-                        app.media.pause();
+                        if (app.playing) app.silentAfterCall = true;
+                        PlaybackService.interrupted();
+                        if (app.media != null) app.media.pause();
                     }
                 }
+                PlaybackService.refresh();
             }).build();
         IntentFilter filter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(noisy, filter, Context.RECEIVER_NOT_EXPORTED);
@@ -63,11 +73,13 @@ final class PlaybackController {
     }
 
     void play() {
-        if (!focusRequested) {
+        // A late report of music that was just paused for a call must not ask for the sound again.
+        boolean justLost = resumeOnFocus && !delayed && SystemClock.elapsedRealtime() - lostAt < 3_000L;
+        if (!focusHeld && !justLost) {
             int result = audio.requestAudioFocus(focus);
             focusHeld = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
             focusRequested = result != AudioManager.AUDIOFOCUS_REQUEST_FAILED;
-            resumeOnFocus = result == AudioManager.AUDIOFOCUS_REQUEST_DELAYED;
+            resumeOnFocus = delayed = result == AudioManager.AUDIOFOCUS_REQUEST_DELAYED;
             if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
                 // GeckoView has already started the user-requested media. A denied or
                 // temporarily unavailable focus request must not immediately pause it.
@@ -83,11 +95,15 @@ final class PlaybackController {
     void pause() {
         ui.removeCallbacks(renew);
         if (wakeLock.isHeld()) wakeLock.release();
+        // Played during a call, and then paused by the user: that is not undone when the call ends.
+        if (delayed) resumeOnFocus = delayed = false;
         if (!resumeOnFocus && focusRequested) { audio.abandonAudioFocusRequest(focus); focusRequested = false; focusHeld = false; }
     }
 
-    void cancelResume() { resumeOnFocus = false; }
-    void stop() { cancelResume(); pause(); }
+    /** The music waits for a call or another short sound to end. */
+    boolean interrupted() { return resumeOnFocus && !app.playing; }
+    void cancelResume() { resumeOnFocus = false; if (!app.playing) pause(); }
+    void stop() { resumeOnFocus = false; pause(); }
 
     void dispose() { stop(); app.unregisterReceiver(noisy); }
 }
