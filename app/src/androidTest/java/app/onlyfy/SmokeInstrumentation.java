@@ -77,6 +77,55 @@ public final class SmokeInstrumentation extends Instrumentation {
         check(!dialog.isShowing() && activity.linkSetupDialog == dialog, "Link setup prompt appeared twice");
     }
 
+    private void checkNearbyPrompt(MainActivity activity) {
+        FyApp app = (FyApp)activity.getApplication();
+        if (android.os.Build.VERSION.SDK_INT < 31) { check(app.nearbyAllowed(), "Older Android needs no permission"); return; }
+        check(!app.nearbyAllowed(), "Nearby devices should start as not allowed");
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE);
+        // The links test has just opened Android's settings.
+        await(() -> activity.hasWindowFocus() && !(activity.linkSetupDialog != null && activity.linkSetupDialog.isShowing()), "OnlyFy is not in front");
+        runOnMainSync(() -> { prefs.edit().remove(MainActivity.NEARBY_ASKED).apply(); activity.maybeAskNearby(); });
+        await(() -> activity.nearbyDialog != null && activity.nearbyDialog.isShowing(), "Nearby devices was not explained", 5_000L);
+        check(prefs.getBoolean(MainActivity.NEARBY_ASKED, false), "The question was not recorded");
+        android.app.AlertDialog dialog = activity.nearbyDialog;
+        runOnMainSync(() -> dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
+        refuseNearby("Allow did not open Android's question");
+        await(activity::hasWindowFocus, "OnlyFy did not come back after Android's question");
+        check(!app.nearbyAllowed(), "A refusal was taken as allowed");
+        runOnMainSync(activity::maybeAskNearby);
+        waitForIdleSync();
+        check(!dialog.isShowing() && activity.nearbyDialog == dialog, "The question appeared twice");
+        // The button in the Android Auto settings asks again.
+        android.app.AlertDialog[] auto = new android.app.AlertDialog[1];
+        runOnMainSync(() -> auto[0] = activity.androidAutoSettings());
+        waitForIdleSync();
+        runOnMainSync(() -> auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-nearby").performClick());
+        refuseNearby("The Android Auto settings did not ask for Nearby devices");
+        await(auto[0].getWindow().getDecorView()::hasWindowFocus, "The settings did not stay open after Android's question");
+        // Android does not ask a third time, so the button opens the phone's settings.
+        android.content.IntentFilter filter = new android.content.IntentFilter(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        filter.addDataScheme("package");
+        ActivityMonitor monitor = addMonitor(filter, null, true);
+        runOnMainSync(() -> auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-nearby").performClick());
+        await(() -> monitor.getHits() == 1, "After two refusals the button did not open the phone's settings", 20_000L);
+        removeMonitor(monitor);
+        runOnMainSync(() -> auto[0].dismiss());
+        await(activity::hasWindowFocus, "OnlyFy did not come back after its settings");
+    }
+
+    /** Taps "Don't allow" in Android's own question. */
+    private void refuseNearby(String message) {
+        long deadline = SystemClock.elapsedRealtime() + 30_000L;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            android.view.accessibility.AccessibilityNodeInfo window = getUiAutomation().getRootInActiveWindow();
+            if (window != null) for (String id : new String[]{"permission_deny_button", "permission_deny_and_dont_ask_again_button"})
+                for (android.view.accessibility.AccessibilityNodeInfo button : window.findAccessibilityNodeInfosByViewId("com.android.permissioncontroller:id/" + id))
+                    if (button.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return;
+            SystemClock.sleep(300L);
+        }
+        throw new AssertionError(message);
+    }
+
     /** A dialog has to be drawn in its final place from its very first frame. */
     private void checkSettled(String name, java.util.function.Supplier<android.app.Dialog> open) {
         java.util.List<String> frames = new java.util.ArrayList<>();
@@ -2041,6 +2090,8 @@ public final class SmokeInstrumentation extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
+            // Its own test opens this question; it must not cover the others.
+            getTargetContext().getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE).edit().putBoolean(MainActivity.NEARBY_ASKED, true).commit();
             if (carBrowseTest) {
                 checkCarBrowse();
                 result.putString("stream","PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.\n");
@@ -2094,6 +2145,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             }
             if (updatePromptTest) {
                 checkLinkSetupPrompt(activity);
+                checkNearbyPrompt(activity);
                 checkUpdatePrompts(activity);
                 checkUpdateConsent(activity);
                 checkStartupUpdateTiming(activity);
@@ -2331,6 +2383,11 @@ public final class SmokeInstrumentation extends Instrumentation {
                 await(() -> app.session.isOpen() && app.media != null, "OnlyFy closed while the car was connected", 1_000L);
                 android.util.Log.i("OnlyFyCarTest", "Leaving the car");
                 runOnMainSync(() -> app.carConnection(false));
+                if (app.nearbyAllowed()) {
+                    // Closing ends this process too, so the caller checks what is left from outside.
+                    SystemClock.sleep(30_000L);
+                    throw new AssertionError("OnlyFy stayed open after leaving the car");
+                }
                 checkClosedAfterDrive(app, notifications);
                 // The next drive finds the same process and page, and plays. Android's own player looks at the car
                 // service for a moment when music starts, so it must be held for the whole drive, as Android Auto does.

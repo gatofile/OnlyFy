@@ -836,18 +836,52 @@ public final class FyApp extends Application {
         watchIdle();
     }
 
+    /** Android tells OnlyFy when the car's Bluetooth connects. Before Android 12 it needs no permission for that. */
+    boolean nearbyAllowed() {
+        return android.os.Build.VERSION.SDK_INT < 31 ||
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     /**
-     * After a drive: the same as swiping OnlyFy away. The process and the page stay, because some phones
-     * do not let Android Auto start an app that has ended, and then OnlyFy had to be opened by hand.
+     * After a drive. When the car's Bluetooth can start OnlyFy again, it ends completely. Otherwise it does the same
+     * as swiping OnlyFy away: some phones do not let Android Auto start an app that has ended, so the process stays.
      */
     private void closeAfterDrive() {
-        EventLog.i("OnlyFyCar", "Closing after Android Auto");
-        if (carRequested) restorePhoneLayout = true;
-        carRequested = false;
-        releaseCarDisplay();
-        dismissPhoneTask();
+        boolean completely = nearbyAllowed();
+        EventLog.i("OnlyFyCar", "Closing after Android Auto" + (completely ? ", completely" : ""));
+        if (completely) {
+            cancelFocusResume();
+            if (media != null) media.pause();
+            playing = false;
+            PlaybackService.close();
+            closeApp();
+        } else {
+            if (carRequested) restorePhoneLayout = true;
+            carRequested = false;
+            releaseCarDisplay();
+            dismissPhoneTask();
+        }
         for (android.app.ActivityManager.AppTask task : getSystemService(android.app.ActivityManager.class).getAppTasks())
             task.finishAndRemoveTask();
         PlayerWidget.refresh(this);
+    }
+
+    private void closeApp() {
+        closing = true;
+        PlayerWidget.refresh(this);
+        if (media != null) media.stop();
+        if (playback != null) { playback.dispose(); playback = null; }
+        stopService(new Intent(this, TaskLifecycleService.class));
+        stopService(new Intent(this, PlaybackService.class));
+        if (runtime == null) { android.os.Process.killProcess(android.os.Process.myPid()); return; }
+        runtime.setDelegate(new GeckoRuntime.Delegate() {
+            @Override public void onShutdown() {
+                android.os.Process.killProcess(android.os.Process.myPid());
+            }
+        });
+        releaseCarDisplay();
+        session.close();
+        runtime.shutdown();
+        ui.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 5_000L);
     }
 }

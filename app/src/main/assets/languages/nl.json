@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "Alle instellingen staan weer op standaard",
   "Spotify isn’t responding. Trying again…": "Spotify reageert niet. Opnieuw proberen…",
   "Links open in the Spotify app": "Links openen in de Spotify-app",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "De officiële Spotify-app is geïnstalleerd en Android geeft die alle Spotify-links, dus je kunt OnlyFy er niet voor kiezen.\n\nVerwijder de Spotify-app, of open de instellingen ervan en zet Ondersteunde links openen uit. Tik daarna opnieuw op Links instellen."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "De officiële Spotify-app is geïnstalleerd en Android geeft die alle Spotify-links, dus je kunt OnlyFy er niet voor kiezen.\n\nVerwijder de Spotify-app, of open de instellingen ervan en zet Ondersteunde links openen uit. Tik daarna opnieuw op Links instellen.",
+  "Start with your car": "Starten met je auto",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Sta Apparaten in de buurt toe, zodat OnlyFy wakker wordt als de bluetooth van je auto verbinding maakt en klaarstaat voor Android Auto. OnlyFy zoekt niet naar apparaten.",
+  "Allow": "Toestaan",
+  "Allow Nearby devices": "Apparaten in de buurt toestaan",
+  "Nearby devices is allowed": "Apparaten in de buurt is toegestaan",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Als het sluiten van de app aanstaat en Apparaten in de buurt is toegestaan, sluit OnlyFy na een rit helemaal af. Zonder die toestemming blijft het slapend op de achtergrond, zodat Android Auto het nog kan vinden."
  }
 }

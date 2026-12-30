@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "Alle indstillinger er tilbage til standard",
   "Spotify isn’t responding. Trying again…": "Spotify svarer ikke. Prøver igen…",
   "Links open in the Spotify app": "Links åbnes i Spotify-appen",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Den officielle Spotify-app er installeret, og Android giver den alle Spotify-links, så du kan ikke vælge OnlyFy til dem.\n\nAfinstaller Spotify-appen, eller åbn dens indstillinger, og slå Åbn understøttede links fra. Tryk derefter på Konfigurer links igen."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Den officielle Spotify-app er installeret, og Android giver den alle Spotify-links, så du kan ikke vælge OnlyFy til dem.\n\nAfinstaller Spotify-appen, eller åbn dens indstillinger, og slå Åbn understøttede links fra. Tryk derefter på Konfigurer links igen.",
+  "Start with your car": "Start sammen med bilen",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Tillad Enheder i nærheden, så OnlyFy vågner, når bilens Bluetooth opretter forbindelse, og er klar til Android Auto. OnlyFy søger ikke efter enheder.",
+  "Allow": "Tillad",
+  "Allow Nearby devices": "Tillad Enheder i nærheden",
+  "Nearby devices is allowed": "Enheder i nærheden er tilladt",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Når Luk appen er slået til, og Enheder i nærheden er tilladt, lukker OnlyFy helt efter køreturen. Uden Enheder i nærheden sover den i baggrunden, så Android Auto stadig kan finde den."
  }
 }

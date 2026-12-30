@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "Nasa default na ulit ang lahat ng setting",
   "Spotify isn’t responding. Trying again…": "Hindi sumasagot ang Spotify. Sinusubukan ulit…",
   "Links open in the Spotify app": "Sa Spotify app nagbubukas ang mga link",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Naka-install ang opisyal na Spotify app at ibinibigay rito ng Android ang lahat ng link ng Spotify, kaya hindi mo mapipili ang OnlyFy para sa mga ito.\n\nI-uninstall ang Spotify app, o buksan ang mga setting nito at i-off ang Buksan ang mga sinusuportahang link. Pagkatapos, i-tap ulit ang I-set up ang mga link."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Naka-install ang opisyal na Spotify app at ibinibigay rito ng Android ang lahat ng link ng Spotify, kaya hindi mo mapipili ang OnlyFy para sa mga ito.\n\nI-uninstall ang Spotify app, o buksan ang mga setting nito at i-off ang Buksan ang mga sinusuportahang link. Pagkatapos, i-tap ulit ang I-set up ang mga link.",
+  "Start with your car": "Magsimula kasama ng kotse mo",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Payagan ang Mga kalapit na device para magising ang OnlyFy kapag kumonekta ang Bluetooth ng kotse mo at maging handa ito para sa Android Auto. Hindi naghahanap ng mga device ang OnlyFy.",
+  "Allow": "Payagan",
+  "Allow Nearby devices": "Payagan ang Mga kalapit na device",
+  "Nearby devices is allowed": "Pinapayagan ang Mga kalapit na device",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Kapag naka-on ang Isara ang app at pinapayagan ang Mga kalapit na device, ganap na magsasara ang OnlyFy pagkatapos ng biyahe. Kung wala ang pahintulot na ito, mananatili itong tulog sa background para mahanap pa rin ito ng Android Auto."
  }
 }

@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261230.008b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-30T22:10:00Z",
+  "body": "• “Close app when Android Auto ends” can now close OnlyFy completely, so it uses no battery after a drive. For this, allow Nearby devices\n• With Nearby devices allowed, OnlyFy wakes up when your car’s Bluetooth connects, so that it is ready when Android Auto starts. OnlyFy asks for it once when you open it, and OnlyFy settings → Android Auto has a button for it\n• Without Nearby devices, OnlyFy stays asleep in the background after a drive, as before"
+ },
+ {
   "tag_name": "v1.6.20261230.007b",
   "draft": false,
   "prerelease": true,

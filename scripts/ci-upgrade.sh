@@ -75,6 +75,26 @@ case "$part" in
     test "$(adb logcat -d -s OnlyFyCar:I | grep -cF 'Closing after Android Auto')" = 2
     if adb shell dumpsys notification --noredact | grep -F 'NotificationRecord(' | grep -F 'pkg=app.onlyfi '; then echo 'The player is still shown'; exit 1; fi
     if adb logcat -d -b crash | grep -F 'app.onlyfi'; then exit 1; fi
+    # With Nearby devices allowed it ends completely, and the car's Bluetooth starts it again.
+    adb shell am force-stop app.onlyfi
+    adb shell pm grant app.onlyfi android.permission.BLUETOOTH_CONNECT
+    adb logcat -c
+    adb shell am instrument -w -e carEnd true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-end-completely.txt
+    if grep -F 'FAIL:' car-end-completely.txt; then echo "::error::Complete closing test: $(head -c 600 car-end-completely.txt | tr '\n' ' ')"; exit 1; fi
+    adb logcat -d -s OnlyFyCarTest:I | grep -F 'Leaving the car'
+    adb logcat -d -s OnlyFyCar:I | grep -F 'Closing after Android Auto, completely'
+    sleep 5
+    if adb shell pidof app.onlyfi; then echo '::error::OnlyFy is still running after the drive'; exit 1; fi
+    if adb shell dumpsys notification --noredact | grep -F 'NotificationRecord(' | grep -F 'pkg=app.onlyfi '; then echo 'The player is still shown'; exit 1; fi
+    if adb logcat -d -b crash | grep -F 'app.onlyfi'; then exit 1; fi
+    # The way Android's Bluetooth sends it: as its own user, and only to apps with the permission.
+    adb root
+    adb wait-for-device
+    adb shell su 1002 am broadcast --user 0 --receiver-include-background --receiver-permission android.permission.BLUETOOTH_CONNECT -a android.bluetooth.device.action.ACL_CONNECTED
+    for attempt in $(seq 15); do adb logcat -d -s OnlyFyCar:I | grep -F 'A Bluetooth device connected' && break; sleep 2; done
+    adb logcat -d -s OnlyFyCar:I | grep -F 'A Bluetooth device connected' || { echo '::error::The Bluetooth of the car did not start OnlyFy'; adb logcat -d | grep -F 'ACL_CONNECTED' | tail -20; exit 1; }
+    adb shell pidof app.onlyfi
+    if adb shell ps -A -o NAME | grep -F 'app.onlyfi:'; then echo '::error::Bluetooth also started the browser'; exit 1; fi
     ;;
   *) echo "Unknown part: $part"; exit 1 ;;
 esac

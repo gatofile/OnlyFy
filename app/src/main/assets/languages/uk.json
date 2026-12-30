@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "Усі налаштування знову типові",
   "Spotify isn’t responding. Trying again…": "Spotify не відповідає. Пробуємо ще раз…",
   "Links open in the Spotify app": "Посилання відкриваються в застосунку Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Офіційний застосунок Spotify встановлено, і Android передає йому всі посилання Spotify, тому вибрати для них OnlyFy не можна.\n\nВидаліть застосунок Spotify або відкрийте його налаштування й вимкніть «Відкривати підтримувані посилання». Потім знову натисніть «Налаштувати посилання»."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Офіційний застосунок Spotify встановлено, і Android передає йому всі посилання Spotify, тому вибрати для них OnlyFy не можна.\n\nВидаліть застосунок Spotify або відкрийте його налаштування й вимкніть «Відкривати підтримувані посилання». Потім знову натисніть «Налаштувати посилання».",
+  "Start with your car": "Запуск разом з автомобілем",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Дозвольте доступ до пристроїв поблизу, щоб OnlyFy прокидався, коли під’єднується Bluetooth автомобіля, і був готовий до Android Auto. OnlyFy не шукає пристроїв.",
+  "Allow": "Дозволити",
+  "Allow Nearby devices": "Дозволити пристрої поблизу",
+  "Nearby devices is allowed": "Пристрої поблизу дозволено",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Якщо закриття додатка ввімкнено й пристрої поблизу дозволено, OnlyFy повністю закривається після поїздки. Без цього дозволу він спить у фоновому режимі, щоб Android Auto міг його знайти."
  }
 }

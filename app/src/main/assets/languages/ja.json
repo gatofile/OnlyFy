@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "すべての設定をデフォルトに戻しました",
   "Spotify isn’t responding. Trying again…": "Spotifyが応答していません。再試行しています…",
   "Links open in the Spotify app": "リンクはSpotifyアプリで開きます",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "公式のSpotifyアプリがインストールされていて、AndroidがSpotifyのリンクをすべてそのアプリに渡すため、OnlyFyを選ぶことができません。\n\nSpotifyアプリをアンインストールするか、その設定を開いて「対応リンクを開く」をオフにしてください。その後、もう一度「リンクを設定」をタップしてください。"
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "公式のSpotifyアプリがインストールされていて、AndroidがSpotifyのリンクをすべてそのアプリに渡すため、OnlyFyを選ぶことができません。\n\nSpotifyアプリをアンインストールするか、その設定を開いて「対応リンクを開く」をオフにしてください。その後、もう一度「リンクを設定」をタップしてください。",
+  "Start with your car": "車と一緒に起動",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "「付近のデバイス」を許可すると、車の Bluetooth が接続されたときに OnlyFy が起動し、Android Auto の準備ができます。OnlyFy がデバイスを検索することはありません。",
+  "Allow": "許可",
+  "Allow Nearby devices": "付近のデバイスを許可",
+  "Nearby devices is allowed": "付近のデバイスは許可されています",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "アプリを閉じる設定がオンで「付近のデバイス」が許可されている場合、運転後に OnlyFy は完全に終了します。許可がない場合は、Android Auto が見つけられるようにバックグラウンドで休止します。"
  }
 }

@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "כל ההגדרות חזרו לברירת המחדל",
   "Spotify isn’t responding. Trying again…": "Spotify לא מגיב. מתבצע ניסיון נוסף…",
   "Links open in the Spotify app": "הקישורים נפתחים באפליקציית Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "אפליקציית Spotify הרשמית מותקנת ו-Android מעביר אליה את כל קישורי Spotify, ולכן אי אפשר לבחור עבורם ב-OnlyFy.\n\nמסירים את אפליקציית Spotify, או פותחים את ההגדרות שלה ומכבים את ״פתיחת קישורים נתמכים״. אחר כך מקישים שוב על ״הגדרת קישורים״."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "אפליקציית Spotify הרשמית מותקנת ו-Android מעביר אליה את כל קישורי Spotify, ולכן אי אפשר לבחור עבורם ב-OnlyFy.\n\nמסירים את אפליקציית Spotify, או פותחים את ההגדרות שלה ומכבים את ״פתיחת קישורים נתמכים״. אחר כך מקישים שוב על ״הגדרת קישורים״.",
+  "Start with your car": "הפעלה עם הרכב",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "יש לאשר את ההרשאה 'מכשירים בקרבת מקום' כדי ש-OnlyFy יתעורר כשה-Bluetooth של הרכב מתחבר ויהיה מוכן ל-Android Auto. ‏OnlyFy לא מחפש מכשירים.",
+  "Allow": "אישור",
+  "Allow Nearby devices": "אישור מכשירים בקרבת מקום",
+  "Nearby devices is allowed": "מכשירים בקרבת מקום: מאושר",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "כשסגירת האפליקציה מופעלת וההרשאה 'מכשירים בקרבת מקום' מאושרת, OnlyFy נסגר לגמרי אחרי הנסיעה. בלי ההרשאה הוא נשאר רדום ברקע, כדי ש-Android Auto עדיין יוכל למצוא אותו."
  }
 }

@@ -49,10 +49,13 @@ public final class MainActivity extends Activity {
     AlertDialog onlyFySettingsDialog, moreSettingsDialog, openedDialog;
     private Runnable optionsBack;
     private android.window.OnBackInvokedCallback backCallback;
-    AlertDialog linkSetupDialog, conflictDialog, problemDialog;
+    private Button nearbyButton;
+    AlertDialog linkSetupDialog, nearbyDialog, conflictDialog, problemDialog;
     static final String KOFI = "https://ko-fi.com/gatofile";
     static final String GITHUB = "https://github.com/gatofile/OnlyFy", PROJECTS = "https://github.com/gatofile";
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
+    static final String NEARBY_ASKED = "nearby_devices_asked";
+    private static final int NEARBY_FIRST = 31, NEARBY_FROM_SETTINGS = 32;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -632,7 +635,7 @@ public final class MainActivity extends Activity {
         startup.setVisibility(loaded ? View.GONE : View.VISIBLE);
         if(loaded) {
             if(foreground && isPhoneDisplay())
-                updates.finishStartup(linkSetupDialog==null || !linkSetupDialog.isShowing());
+                updates.finishStartup(!showing(linkSetupDialog) && !showing(nearbyDialog));
             return;
         }
 
@@ -705,7 +708,7 @@ public final class MainActivity extends Activity {
         optionsBack = null;
         // The page waits for this menu's answer, so it closes as with Done.
         if (onlyFySettingsDialog != null) onlyFySettingsDialog.dismiss();
-        for (AlertDialog menu : new AlertDialog[]{moreSettingsDialog, openedDialog, problemDialog, linkSetupDialog, conflictDialog, playbackRecovery})
+        for (AlertDialog menu : new AlertDialog[]{moreSettingsDialog, openedDialog, problemDialog, linkSetupDialog, nearbyDialog, conflictDialog, playbackRecovery})
             dismissSilently(menu);
     }
 
@@ -876,6 +879,12 @@ public final class MainActivity extends Activity {
         Switch closeAfterCar = settingsSwitch("Close app when Android Auto ends","onlyfy-close-after-car",app.closeAfterCar());
         closeAfterCar.setOnCheckedChangeListener((button, checked) -> app.saveCloseAfterCar(checked));
         addSettingsRow(content,closeAfterCar);
+        if (Build.VERSION.SDK_INT >= 31) {
+            nearbyButton = settingsButton("Allow Nearby devices","onlyfy-nearby",false);
+            showNearby();
+            nearbyButton.setOnClickListener(button -> { if (app.nearbyAllowed()) openAppSettings(); else askNearby(NEARBY_FROM_SETTINGS); });
+            addSettingsRow(content,nearbyButton);
+        }
         TextView sizeLabel = new TextView(this);
         sizeLabel.setTag("onlyfy-list-size-text");
         sizeLabel.setTextColor(Color.WHITE);
@@ -906,6 +915,10 @@ public final class MainActivity extends Activity {
         TextView help = new TextView(this);
         help.setText(Texts.t("List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library and Queue, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto."));
         help.append("\n\n" + Texts.t("The rest of the songs join the same page a little later."));
+        if (Build.VERSION.SDK_INT >= 31) {
+            help.append("\n\n" + Texts.t("Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices."));
+            help.append("\n\n" + Texts.t("When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it."));
+        }
         help.setTextColor(0xffaeb9c4);
         help.setTextSize(15);
         help.setPadding(dp(4),dp(6),dp(4),dp(4));
@@ -1085,7 +1098,7 @@ public final class MainActivity extends Activity {
         list.group("Playback");
         list.entry(R.drawable.ic_settings_background, "Background playback", "How music keeps playing", "onlyfy-background", open.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Background playback")
             .setMessage("A silent media player appears on the lock screen and in the notification shade during playback. You can pause and resume there. Paused controls remain available until the session ends. Swiping OnlyFy away from Recents stops playback and closes the app.")
-            .setPositiveButton("App settings", leaves(() -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))))
+            .setPositiveButton("App settings", leaves(this::openAppSettings))
             .setNegativeButton("Close", null).show()));
         list.entry(R.drawable.ic_settings_equalizer, "Equalizer", "Ten bars and presets", "onlyfy-equalizer", open.apply(() -> EqualizerMenu.show(this, app.equalizer)));
         list.entry(R.drawable.ic_settings_audio, "Audio quality", "What the web player allows", "onlyfy-audio", open.apply(() -> new OnlyFyDialog.Builder(this).setTitle("Spotify audio quality")
@@ -1161,7 +1174,7 @@ public final class MainActivity extends Activity {
 
     // Not choices of the person, except beta updates: an installed beta has no normal version to go back to.
     private static final java.util.Set<String> KEPT = java.util.Set.of("betaUpdates", "updateOfferWithBeta", "updateOfferStable",
-        "spotify_language", "spotify_conflict_notice_shown", LINK_SETUP_SHOWN);
+        "spotify_language", "spotify_conflict_notice_shown", LINK_SETUP_SHOWN, NEARBY_ASKED);
 
     void restoreDefaults() {
         if (isYeatFy()) setYeatFy(false);
@@ -1285,10 +1298,54 @@ public final class MainActivity extends Activity {
         if (isFinishing() || isDestroyed()) return;
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (prefs.getBoolean(LINK_SETUP_SHOWN, false)) return;
-        if (!spotifyLinksEnabled()) openLinkSettings();
+        if (!spotifyLinksEnabled()) {
+            openLinkSettings();
+            // One question after the other. Someone who goes to the settings gets it when they come back.
+            linkSetupDialog.setOnDismissListener(closed -> ui.postDelayed(this::maybeAskNearby, 500L));
+        }
         // One prompt per installation, including the first launch after upgrading.
         prefs.edit().putBoolean(LINK_SETUP_SHOWN, true).apply();
     }
+
+    /** Once per installation, also after an update: explains what Android is about to ask. */
+    void maybeAskNearby() {
+        if (isFinishing() || isDestroyed() || !foreground || showing(linkSetupDialog) || app.nearbyAllowed()) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
+        if (!prefs.getBoolean(LINK_SETUP_SHOWN, false) || prefs.getBoolean(NEARBY_ASKED, false)) return;
+        prefs.edit().putBoolean(NEARBY_ASKED, true).apply();
+        nearbyDialog = new OnlyFyDialog.Builder(this).setTitle("Start with your car")
+            .setMessage("Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.")
+            .setPositiveButton("Allow", leaves(() -> askNearby(NEARBY_FIRST)))
+            .setNegativeButton("Not now", null).create();
+        nearbyDialog.show();
+    }
+
+    private void askNearby(int from) {
+        if (Build.VERSION.SDK_INT < 31) return;
+        askedBefore = shouldShowRequestPermissionRationale(android.Manifest.permission.BLUETOOTH_CONNECT);
+        requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT}, from);
+    }
+    private boolean askedBefore;
+
+    @Override public void onRequestPermissionsResult(int from, String[] names, int[] results) {
+        super.onRequestPermissionsResult(from, names, results);
+        if (from != NEARBY_FIRST && from != NEARBY_FROM_SETTINGS || names.length == 0) return;
+        EventLog.add("App", "Nearby devices " + (app.nearbyAllowed() ? "allowed" : "not allowed"));
+        showNearby();
+        // After two refusals Android answers by itself, without asking. Only the phone's settings can change it then.
+        if (from == NEARBY_FROM_SETTINGS && !app.nearbyAllowed() && !askedBefore &&
+            !shouldShowRequestPermissionRationale(android.Manifest.permission.BLUETOOTH_CONNECT)) openAppSettings();
+    }
+
+    private void openAppSettings() {
+        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+    }
+
+    private void showNearby() {
+        if (nearbyButton != null) nearbyButton.setText(app.nearbyAllowed() ? Texts.t("Nearby devices is allowed") : Texts.t("Allow Nearby devices"));
+    }
+
+    private static boolean showing(AlertDialog dialog) { return dialog != null && dialog.isShowing(); }
 
     /** Android gives the links to the Spotify app and then does not let another app be chosen for them. */
     private boolean spotifyAppTakesLinks() {
@@ -1485,6 +1542,8 @@ public final class MainActivity extends Activity {
         // phone setup/update prompts on an external car screen.
         if (isPhoneDisplay()) {
             root.post(this::maybePromptSpotifyLinks);
+            root.post(this::maybeAskNearby);
+            showNearby();
             updates.resume();
         }
         startService(new Intent(this, TaskLifecycleService.class));
@@ -1537,7 +1596,8 @@ public final class MainActivity extends Activity {
         dismissSilently(openedDialog);
         dismissSilently(problemDialog);
         updates.close();
-        if (linkSetupDialog != null) linkSetupDialog.dismiss();
+        dismissSilently(linkSetupDialog);
+        dismissSilently(nearbyDialog);
         if (conflictDialog != null) conflictDialog.dismiss();
         ui.removeCallbacksAndMessages(null);
         if (viewAttached) { view.releaseSession(); viewAttached=false; }

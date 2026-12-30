@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "عادت جميع الإعدادات إلى وضعها الافتراضي",
   "Spotify isn’t responding. Trying again…": "لا يستجيب Spotify. جارٍ إعادة المحاولة…",
   "Links open in the Spotify app": "تُفتح الروابط في تطبيق Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "تطبيق Spotify الرسمي مثبّت، ويمنحه Android كل روابط Spotify، لذلك لا يمكنك اختيار OnlyFy لفتحها.\n\nألغِ تثبيت تطبيق Spotify، أو افتح إعداداته وأوقف «فتح الروابط المتوافقة». ثم اضغط على «إعداد الروابط» مرة أخرى."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "تطبيق Spotify الرسمي مثبّت، ويمنحه Android كل روابط Spotify، لذلك لا يمكنك اختيار OnlyFy لفتحها.\n\nألغِ تثبيت تطبيق Spotify، أو افتح إعداداته وأوقف «فتح الروابط المتوافقة». ثم اضغط على «إعداد الروابط» مرة أخرى.",
+  "Start with your car": "البدء مع سيارتك",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "اسمح بإذن «الأجهزة المجاورة» ليستيقظ OnlyFy عند اتصال بلوتوث سيارتك ويكون جاهزًا لـ Android Auto. لا يبحث OnlyFy عن الأجهزة.",
+  "Allow": "السماح",
+  "Allow Nearby devices": "السماح بالأجهزة المجاورة",
+  "Nearby devices is allowed": "الأجهزة المجاورة مسموح بها",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "عند تفعيل «إغلاق التطبيق» والسماح بالأجهزة المجاورة، يُغلق OnlyFy تمامًا بعد القيادة. من دون هذا الإذن يبقى نائمًا في الخلفية حتى يتمكن Android Auto من العثور عليه."
  }
 }

@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "所有設定已還原為預設值",
   "Spotify isn’t responding. Trying again…": "Spotify 沒有回應。正在重試…",
   "Links open in the Spotify app": "連結會在 Spotify 應用程式中開啟",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "已安裝官方 Spotify 應用程式，Android 會把所有 Spotify 連結交給它，因此無法選擇用 OnlyFy 開啟。\n\n請解除安裝 Spotify 應用程式，或開啟它的設定並關閉「開啟支援的連結」。然後再次點選「設定連結」。"
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "已安裝官方 Spotify 應用程式，Android 會把所有 Spotify 連結交給它，因此無法選擇用 OnlyFy 開啟。\n\n請解除安裝 Spotify 應用程式，或開啟它的設定並關閉「開啟支援的連結」。然後再次點選「設定連結」。",
+  "Start with your car": "隨車子啟動",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "允許「鄰近裝置」，這樣車子的藍牙連線時，OnlyFy 就會被喚醒，為 Android Auto 做好準備。OnlyFy 不會搜尋裝置。",
+  "Allow": "允許",
+  "Allow Nearby devices": "允許鄰近裝置",
+  "Nearby devices is allowed": "已允許鄰近裝置",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "開啟「關閉應用程式」並允許「鄰近裝置」後，OnlyFy 會在行車結束後完全關閉。沒有這項權限時，它會在背景休眠，讓 Android Auto 仍能找到它。"
  }
 }

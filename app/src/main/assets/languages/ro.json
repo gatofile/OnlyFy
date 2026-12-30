@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "Toate setările au revenit la valorile implicite",
   "Spotify isn’t responding. Trying again…": "Spotify nu răspunde. Se încearcă din nou…",
   "Links open in the Spotify app": "Linkurile se deschid în aplicația Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplicația oficială Spotify este instalată și Android îi dă toate linkurile Spotify, așa că nu poți alege OnlyFy pentru ele.\n\nDezinstalează aplicația Spotify sau deschide-i setările și dezactivează Deschide linkurile acceptate. Apoi atinge din nou Configurează linkurile."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplicația oficială Spotify este instalată și Android îi dă toate linkurile Spotify, așa că nu poți alege OnlyFy pentru ele.\n\nDezinstalează aplicația Spotify sau deschide-i setările și dezactivează Deschide linkurile acceptate. Apoi atinge din nou Configurează linkurile.",
+  "Start with your car": "Pornire odată cu mașina",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Permite Dispozitive din apropiere, ca OnlyFy să se trezească atunci când se conectează Bluetooth-ul mașinii și să fie pregătit pentru Android Auto. OnlyFy nu caută dispozitive.",
+  "Allow": "Permite",
+  "Allow Nearby devices": "Permite Dispozitive din apropiere",
+  "Nearby devices is allowed": "Dispozitive din apropiere este permis",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Când închiderea aplicației este activată și Dispozitive din apropiere este permis, OnlyFy se închide complet după drum. Fără această permisiune, rămâne adormit în fundal, ca Android Auto să îl poată găsi în continuare."
  }
 }

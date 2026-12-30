@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "Semua setelan sudah kembali ke default",
   "Spotify isn’t responding. Trying again…": "Spotify tidak merespons. Mencoba lagi…",
   "Links open in the Spotify app": "Link terbuka di aplikasi Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplikasi resmi Spotify terinstal dan Android memberikan semua link Spotify kepadanya, jadi kamu tidak bisa memilih OnlyFy untuk link itu.\n\nCopot aplikasi Spotify, atau buka setelannya dan nonaktifkan Buka link yang didukung. Lalu ketuk Siapkan link lagi."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Aplikasi resmi Spotify terinstal dan Android memberikan semua link Spotify kepadanya, jadi kamu tidak bisa memilih OnlyFy untuk link itu.\n\nCopot aplikasi Spotify, atau buka setelannya dan nonaktifkan Buka link yang didukung. Lalu ketuk Siapkan link lagi.",
+  "Start with your car": "Mulai bersama mobilmu",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Izinkan Perangkat di sekitar agar OnlyFy aktif saat Bluetooth mobilmu terhubung dan siap untuk Android Auto. OnlyFy tidak mencari perangkat.",
+  "Allow": "Izinkan",
+  "Allow Nearby devices": "Izinkan Perangkat di sekitar",
+  "Nearby devices is allowed": "Perangkat di sekitar diizinkan",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Saat Tutup aplikasi aktif dan Perangkat di sekitar diizinkan, OnlyFy tertutup sepenuhnya setelah berkendara. Tanpa izin itu, OnlyFy tetap tidur di latar belakang agar Android Auto masih bisa menemukannya."
  }
 }

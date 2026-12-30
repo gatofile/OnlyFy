@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "모든 설정이 기본값으로 돌아갔습니다",
   "Spotify isn’t responding. Trying again…": "Spotify가 응답하지 않습니다. 다시 시도하는 중…",
   "Links open in the Spotify app": "링크가 Spotify 앱에서 열립니다",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "공식 Spotify 앱이 설치되어 있고 Android가 모든 Spotify 링크를 그 앱에 넘기기 때문에 OnlyFy를 선택할 수 없습니다.\n\nSpotify 앱을 제거하거나 그 앱의 설정을 열어 지원되는 링크 열기를 끄세요. 그런 다음 링크 설정을 다시 누르세요."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "공식 Spotify 앱이 설치되어 있고 Android가 모든 Spotify 링크를 그 앱에 넘기기 때문에 OnlyFy를 선택할 수 없습니다.\n\nSpotify 앱을 제거하거나 그 앱의 설정을 열어 지원되는 링크 열기를 끄세요. 그런 다음 링크 설정을 다시 누르세요.",
+  "Start with your car": "차량과 함께 시작",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "근처 기기를 허용하면 차량의 블루투스가 연결될 때 OnlyFy가 깨어나 Android Auto를 사용할 준비를 합니다. OnlyFy는 기기를 검색하지 않습니다.",
+  "Allow": "허용",
+  "Allow Nearby devices": "근처 기기 허용",
+  "Nearby devices is allowed": "근처 기기가 허용됨",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "앱 닫기가 켜져 있고 근처 기기가 허용되어 있으면 운전이 끝난 뒤 OnlyFy가 완전히 종료됩니다. 허용하지 않으면 Android Auto가 찾을 수 있도록 백그라운드에서 잠든 상태로 남아 있습니다."
  }
 }

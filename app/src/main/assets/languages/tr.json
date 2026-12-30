@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "Tüm ayarlar varsayılana döndü",
   "Spotify isn’t responding. Trying again…": "Spotify yanıt vermiyor. Yeniden deneniyor…",
   "Links open in the Spotify app": "Bağlantılar Spotify uygulamasında açılıyor",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Resmî Spotify uygulaması yüklü ve Android tüm Spotify bağlantılarını ona veriyor, bu yüzden bunlar için OnlyFy'ı seçemezsin.\n\nSpotify uygulamasını kaldır ya da ayarlarını açıp Desteklenen bağlantıları aç'ı kapat. Sonra Bağlantıları ayarla'ya yeniden dokun."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Resmî Spotify uygulaması yüklü ve Android tüm Spotify bağlantılarını ona veriyor, bu yüzden bunlar için OnlyFy'ı seçemezsin.\n\nSpotify uygulamasını kaldır ya da ayarlarını açıp Desteklenen bağlantıları aç'ı kapat. Sonra Bağlantıları ayarla'ya yeniden dokun.",
+  "Start with your car": "Arabanla birlikte başlat",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Yakındaki cihazlar iznini ver; böylece arabanın Bluetooth’u bağlandığında OnlyFy uyanır ve Android Auto için hazır olur. OnlyFy cihaz aramaz.",
+  "Allow": "İzin ver",
+  "Allow Nearby devices": "Yakındaki cihazlara izin ver",
+  "Nearby devices is allowed": "Yakındaki cihazlara izin verildi",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Uygulamayı kapatma açıkken ve Yakındaki cihazlara izin verilmişken OnlyFy sürüşten sonra tamamen kapanır. Bu izin olmadan arka planda uyur; böylece Android Auto onu yine bulabilir."
  }
 }

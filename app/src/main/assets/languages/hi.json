@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "सभी सेटिंग डिफ़ॉल्ट पर वापस आ गई हैं",
   "Spotify isn’t responding. Trying again…": "Spotify जवाब नहीं दे रहा है। फिर से कोशिश हो रही है…",
   "Links open in the Spotify app": "लिंक Spotify ऐप में खुलते हैं",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "आधिकारिक Spotify ऐप इंस्टॉल है और Android, Spotify के सभी लिंक उसी को देता है, इसलिए आप उनके लिए OnlyFy नहीं चुन सकते।\n\nSpotify ऐप को अनइंस्टॉल करें, या उसकी सेटिंग खोलकर इस्तेमाल किए जा सकने वाले लिंक खोलें को बंद करें। फिर लिंक सेट करें पर दोबारा टैप करें।"
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "आधिकारिक Spotify ऐप इंस्टॉल है और Android, Spotify के सभी लिंक उसी को देता है, इसलिए आप उनके लिए OnlyFy नहीं चुन सकते।\n\nSpotify ऐप को अनइंस्टॉल करें, या उसकी सेटिंग खोलकर इस्तेमाल किए जा सकने वाले लिंक खोलें को बंद करें। फिर लिंक सेट करें पर दोबारा टैप करें।",
+  "Start with your car": "अपनी कार के साथ शुरू करें",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "‘आस-पास मौजूद डिवाइस’ की अनुमति दें, ताकि आपकी कार का ब्लूटूथ कनेक्ट होने पर OnlyFy जाग जाए और Android Auto के लिए तैयार रहे। OnlyFy डिवाइस नहीं खोजता।",
+  "Allow": "अनुमति दें",
+  "Allow Nearby devices": "आस-पास मौजूद डिवाइस की अनुमति दें",
+  "Nearby devices is allowed": "आस-पास मौजूद डिवाइस की अनुमति है",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "जब ‘ऐप बंद करें’ चालू हो और ‘आस-पास मौजूद डिवाइस’ की अनुमति हो, तो सफ़र के बाद OnlyFy पूरी तरह बंद हो जाता है। इस अनुमति के बिना यह बैकग्राउंड में सोया रहता है, ताकि Android Auto इसे फिर भी ढूँढ सके।"
  }
 }

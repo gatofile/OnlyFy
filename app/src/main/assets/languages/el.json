@@ -246,6 +246,12 @@
   "All settings are back to their defaults": "Όλες οι ρυθμίσεις επανήλθαν στις προεπιλογές",
   "Spotify isn’t responding. Trying again…": "Το Spotify δεν αποκρίνεται. Νέα προσπάθεια…",
   "Links open in the Spotify app": "Οι σύνδεσμοι ανοίγουν στην εφαρμογή Spotify",
-  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Η επίσημη εφαρμογή Spotify είναι εγκατεστημένη και το Android τής δίνει όλους τους συνδέσμους Spotify, οπότε δεν μπορείς να επιλέξεις το OnlyFy για αυτούς.\n\nΚατάργησε την εγκατάσταση της εφαρμογής Spotify ή άνοιξε τις ρυθμίσεις της και απενεργοποίησε το Άνοιγμα υποστηριζόμενων συνδέσμων. Μετά πάτησε ξανά Ρύθμιση συνδέσμων."
+  "The official Spotify app is installed and Android gives it all Spotify links, so you can’t choose OnlyFy for them.\n\nUninstall the Spotify app, or open its settings and turn off Open supported links. Then tap Configure links again.": "Η επίσημη εφαρμογή Spotify είναι εγκατεστημένη και το Android τής δίνει όλους τους συνδέσμους Spotify, οπότε δεν μπορείς να επιλέξεις το OnlyFy για αυτούς.\n\nΚατάργησε την εγκατάσταση της εφαρμογής Spotify ή άνοιξε τις ρυθμίσεις της και απενεργοποίησε το Άνοιγμα υποστηριζόμενων συνδέσμων. Μετά πάτησε ξανά Ρύθμιση συνδέσμων.",
+  "Start with your car": "Έναρξη με το αυτοκίνητό σου",
+  "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Επίτρεψε τις Κοντινές συσκευές, ώστε το OnlyFy να ξυπνά όταν συνδέεται το Bluetooth του αυτοκινήτου σου και να είναι έτοιμο για το Android Auto. Το OnlyFy δεν αναζητά συσκευές.",
+  "Allow": "Να επιτρέπεται",
+  "Allow Nearby devices": "Να επιτρέπονται οι Κοντινές συσκευές",
+  "Nearby devices is allowed": "Οι Κοντινές συσκευές επιτρέπονται",
+  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Όταν το Κλείσιμο εφαρμογής είναι ενεργό και οι Κοντινές συσκευές επιτρέπονται, το OnlyFy κλείνει τελείως μετά τη διαδρομή. Χωρίς τις Κοντινές συσκευές, μένει σε αναμονή στο παρασκήνιο, ώστε το Android Auto να μπορεί ακόμα να το βρει."
  }
 }
