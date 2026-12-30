@@ -105,7 +105,8 @@ async function testDevices(browser) {
       .SwoI_U_X4O3wXD7db3su{height:100%;position:relative;overflow:hidden}.scroll{height:100%;overflow:auto}
       .hgYcPkpsyCzFmUdgrJ_U{display:contents}
       .OWScoE7Q2JnLiPvYVyBm{position:absolute;left:0;top:0;width:360px;min-height:480px;max-height:560px;display:flex;flex-direction:column}
-      .EgAo7_ZXuNWqXBv5I4ag{display:flex;justify-content:flex-end;align-items:center;height:24px;padding-inline:2px 8px;background:#5aa9ff}</style>
+      .EgAo7_ZXuNWqXBv5I4ag{display:flex;justify-content:flex-end;align-items:center;height:24px;padding-inline:2px 8px;--background-base:#5aa9ff;--text-base:#000;background:var(--background-base);color:var(--text-base)}
+      .EgAo7_ZXuNWqXBv5I4ag>svg{margin-inline-end:8px;flex:none}.Di786CSUVvZf8FY_rEXk{display:flex;align-items:center;background:none;border:0;color:inherit;font:700 13px system-ui;text-decoration:underline}</style>
       <div data-testid="root"><div id="shell"><nav id="global-nav-bar"><div><button data-testid="home-button">H</button></div><div><button data-testid="search-icon">S</button></div></nav>
       <nav id="Desktop_LeftSidebar_Id"><h2>Your Library</h2></nav>
       <main id="main-view"><h1>Home</h1><a id="album" href="/album/one">Album</a></main>
@@ -115,7 +116,7 @@ async function testDevices(browser) {
       <div data-testid="player-controls"><button data-testid="control-button-playpause" aria-label="Play">P</button></div>
       <button data-testid="lyrics-button" aria-label="Lyrics" aria-pressed="false">L</button><button data-testid="control-button-queue" aria-label="Queue" aria-pressed="false">Q</button>
       <button id="connect" aria-label="Connect to a device" aria-pressed="false">D</button>
-      <div id="bar" class="EgAo7_ZXuNWqXBv5I4ag encore-bright-accent-set Pf4VQZyvjNQ0m3VwO1Qw"><button id="words" class="Di786CSUVvZf8FY_rEXk"><span>Playing on Web Player (Firefox)</span></button></div>
+      <div id="bar" class="EgAo7_ZXuNWqXBv5I4ag encore-bright-accent-set Pf4VQZyvjNQ0m3VwO1Qw"><svg class="qmB3vdYEVntKC9QqMvTf" role="presentation" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></svg><button id="words" class="Di786CSUVvZf8FY_rEXk"><span>Playing on Web Player (Firefox)</span></button></div>
       </div></footer></div></div>`}));
     await page.goto('https://open.spotify.com/');
     await page.evaluate(kind=>{
@@ -129,7 +130,18 @@ async function testDevices(browser) {
       window.toggleDevices = ()=>{
         const open = document.getElementById('devices');
         connect.setAttribute('aria-pressed',String(!open));
-        if (open) { open.remove(); return; }
+        if (open) {
+          // Spotify puts its own view of the current song back: at once, beside the list that is still leaving, or once it has loaded.
+          const song = ()=>document.getElementById('rail').insertAdjacentHTML('beforeend','<aside data-testid="now-playing-view" aria-label="Now playing view"><p>Song</p></aside>');
+          document.querySelector('[data-testid=now-playing-view]')?.remove();
+          if (kind !== 'panel') { open.remove(); return; }
+          const way = window.songWay = ((window.songWay ?? -1)+1)%3;
+          if (way === 1) { song(); setTimeout(()=>open.remove(),200); return; }
+          open.remove();
+          way ? setTimeout(song,3000) : song();
+          return;
+        }
+        document.querySelector('[data-testid=now-playing-view]')?.remove();
         const rows = '<div role="group">' + Array.from({length:14},(_,i)=>`<div role="button" style="height:56px" class="device" data-testid="device-picker-row-sidepanel">Device ${i}</div>`).join('') + '</div>';
         if (kind === 'panel') document.getElementById('rail').innerHTML = `<aside id="Desktop_PanelContainer_Id" class="SwoI_U_X4O3wXD7db3su" aria-label="Connect to a device" tabindex="-1"><div class="scroll"><h1>Connect</h1><button id="close-devices" aria-label="Close">x</button>${rows}</div></aside>`;
         else document.body.insertAdjacentHTML('beforeend',`<div class="popover OWScoE7Q2JnLiPvYVyBm" data-encore-id="popover" role="dialog"><div class="hgYcPkpsyCzFmUdgrJ_U"><h3>Connect</h3><div class="scroll">${rows}</div></div></div>`);
@@ -148,6 +160,7 @@ async function testDevices(browser) {
     },kind);
     await page.addStyleTag({path:dir+'dark.css'});
     for (const file of ['spotify-labels.js','mobile-layout.js']) await page.addScriptTag({path:dir+file});
+    await page.evaluate(()=>window.phoneMessage({phoneSurface:true}));
     const list = page.locator('[data-fixture=devices]'), bar = page.locator('#bar');
     await page.waitForFunction(()=>document.querySelector('#bar').hasAttribute('data-onlyfy-remote-playback'));
     await page.waitForTimeout(400);
@@ -162,7 +175,13 @@ async function testDevices(browser) {
       const box = await list.boundingBox();
       assert.ok(box.x >= 0 && box.y >= 0 && box.x+box.width <= 391 && box.y+box.height <= 845 && box.width > 350 && box.height > 400 && Math.abs(box.x-(390-box.x-box.width)) <= 1,kind+': '+JSON.stringify(box));
     };
-    const closed = async ()=>{ await list.waitFor({state:'detached'}); await page.waitForTimeout(700); };
+    const player = page.locator('[data-onlyfy-now-playing]');
+    const closed = async open=>{
+      await list.waitFor({state:'detached'});
+      if (kind === 'panel') await page.locator('[data-testid=now-playing-view]').waitFor({state:'attached'});
+      await page.waitForTimeout(700);
+      assert.equal(await player.count(),open ? 1 : 0,kind+': closing the list leaves the screen as it was');
+    };
     // The words themselves; choose a device, also one further down.
     await page.locator('#words').tap(); await opened();
     assert.deepEqual(await main(),before,kind+': the page behind stays in place');
@@ -181,11 +200,18 @@ async function testDevices(browser) {
     if (kind === 'panel') { await page.locator('#words').tap(); await opened(); await page.locator('#close-devices').tap(); await closed(); }
     // Over the full player, which is still there afterwards.
     await page.locator('#art').tap(); await playerSettled(page);
+    const pill = await bar.evaluate(el=>{
+      const box = node=>node.getBoundingClientRect(), own = box(el), icon = box(el.querySelector('svg')), words = box(el.querySelector('#words'));
+      return [own.height,icon.left-own.left,words.left-icon.right,own.right-words.right,Math.abs(own.left+own.right-innerWidth) <= 2,getComputedStyle(el.querySelector('#words')).textDecorationLine]
+        .map(value=>typeof value === 'number' ? Math.round(value) : value);
+    });
+    assert.deepEqual(pill,[32,14,8,14,true,'none'],'the pill in the full player');
+    if (process.env.SCREENSHOTS) await page.screenshot({path:process.env.SCREENSHOTS+'/pill.png'});
     await page.locator('#words').tap(); await opened();
     await list.locator('.device').nth(1).tap();
     assert.equal(await page.evaluate(()=>window.chosen),'Device 1');
     if (process.env.SCREENSHOTS) await page.screenshot({path:process.env.SCREENSHOTS+'/devices-player-'+kind+'.png'});
-    await page.evaluate(()=>window.phoneMessage({type:'back',id:2,expires:Date.now()+700})); await closed();
+    await page.evaluate(()=>window.phoneMessage({type:'back',id:2,expires:Date.now()+700})); await closed(true);
     assert.equal(await page.locator('[data-onlyfy-now-playing]').isVisible(),true);
     assert.equal(await page.locator('[data-onlyfy-devices],[data-onlyfy-devices-path]').count(),0);
     await page.close();

@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261230.006b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-30T18:22:03Z",
+  "body": "• Closing the list of devices no longer opens the full player: you stay on the page you were on\n• The “Playing on …” button in the full player has a new look, with a cleaner icon"
+ },
+ {
   "tag_name": "v1.6.20261230.005b",
   "draft": false,
   "prerelease": true,

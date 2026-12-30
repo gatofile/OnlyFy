@@ -8,7 +8,7 @@
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
   // A selector for a control by the name Spotify gives it, in every language.
   const named = (element,...names) => globalThis.onlyfySpotify?.named(element,...names) || ":not(*)";
-  const APP_VERSION = "1.6.20261230.005b";
+  const APP_VERSION = "1.6.20261230.006b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -903,7 +903,7 @@
     paneCoverTimer = setTimeout(()=>{ removePaneCover(); scheduleScan(); },1800);
   }
 
-  let touched = false, devicePanel = null, devicePath = [], devicesClosedAt = -Infinity;
+  let touched = false, devicePanel = null, devicePath = [], devicesClosedAt = -Infinity, deviceListUntil = 0;
   function closeDevices(el) {
     const button = document.querySelector(PLAYER)?.querySelector(CONNECT_BUTTON);
     if (!button) return false;
@@ -917,8 +917,9 @@
   /** The panel on the right stays hidden on a phone, except for the list of devices, which fitMenus shows as a sheet. */
   function syncDevicePanel() {
     const panel = enabled ? document.querySelector(DEVICE_PANEL) : null;
-    // Spotify can go back to its own player view behind the list; that must not open the full player.
-    if (devicePanel && !panel) paneClosedAt = performance.now();
+    // Spotify puts its own player view back where the list was, sometimes before the list has gone or only once it
+    // has loaded. That must not open the full player.
+    if (devicePanel || panel) deviceListUntil = performance.now()+10000;
     devicePanel = panel;
     const path = [], layout = document.getElementById("main-view")?.parentElement;
     // Spotify remembers an open list for the next start. Nobody asked for it then.
@@ -1153,7 +1154,7 @@
     else if (!nativeNowPlayingOpen && coverTrigger && !document.hidden) {
       nativeNowPlayingOpen = true;
       // Spotify shows its own by itself once the queue or the lyrics are closed.
-      if (performance.now()-paneClosedAt < 2500 || PLAYER_BUTTONS[trail.at(-1)?.view]) return;
+      if (performance.now() < deviceListUntil || performance.now()-paneClosedAt < 2500 || PLAYER_BUTTONS[trail.at(-1)?.view]) return;
       if (phoneInteracted && !hasOtherPlayerPane(coverTrigger.player)) requestExpandedPlayer();
     }
   }

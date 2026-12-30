@@ -1382,6 +1382,53 @@ html.onlyfy-mobile-layout [data-testid="now-playing-bar"] [data-testid="volume-b
 }
 html.onlyfy-mobile-layout [data-onlyfy-remote-playback] { cursor: pointer; touch-action: manipulation; }
 html.onlyfy-mobile-layout [data-onlyfy-remote-playback]:focus-visible { outline: 2px solid currentColor; }
+html.onlyfy-mobile-layout [data-onlyfy-remote-playback] :is(button,button *) { text-decoration: none !important; }
+/* In the full player: a quiet pill in the accent color, with one clear icon in place of the cramped one. */
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] .EgAo7_ZXuNWqXBv5I4ag.encore-bright-accent-set[data-onlyfy-remote-playback] {
+  --text-base: #fff;
+  box-sizing: border-box !important;
+  position: relative !important;
+  width: fit-content !important;
+  max-width: calc(100% - 32px) !important;
+  height: 32px !important;
+  margin-inline: auto !important;
+  padding: 0 14px !important;
+  gap: 8px !important;
+  justify-content: center !important;
+  border-radius: 16px !important;
+  background: color-mix(in srgb,var(--background-base) 22%,transparent) !important;
+  color: #fff !important;
+}
+/* A finger needs more room than the pill shows. */
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] .EgAo7_ZXuNWqXBv5I4ag.encore-bright-accent-set[data-onlyfy-remote-playback]::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] .EgAo7_ZXuNWqXBv5I4ag.encore-bright-accent-set[data-onlyfy-remote-playback] > .Di786CSUVvZf8FY_rEXk {
+  position: relative;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: none !important;
+  color: #fff !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] .EgAo7_ZXuNWqXBv5I4ag.encore-bright-accent-set[data-onlyfy-remote-playback] > .Di786CSUVvZf8FY_rEXk > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] .EgAo7_ZXuNWqXBv5I4ag.encore-bright-accent-set[data-onlyfy-remote-playback] > .qmB3vdYEVntKC9QqMvTf {
+  flex: none !important;
+  width: 18px !important;
+  height: 18px !important;
+  margin: 0 !important;
+  background: var(--background-base) !important;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2M6 21h4'/%3E%3Crect x='13' y='9' width='9' height='12' rx='2'/%3E%3Ccircle cx='17.5' cy='16' r='1.6'/%3E%3Cpath d='M17.5 12h.01'/%3E%3C/svg%3E") center / contain no-repeat !important;
+}
+html.onlyfy-mobile-layout [data-onlyfy-now-playing] .EgAo7_ZXuNWqXBv5I4ag.encore-bright-accent-set[data-onlyfy-remote-playback] > .qmB3vdYEVntKC9QqMvTf > * { display: none !important; }
 html.onlyfy-mobile-layout :is([data-testid="connect-bar"],.Root__connect-bar,.main-connectBar-connectBar):not([data-onlyfy-remote-playback]) {
   display: none !important;
 }

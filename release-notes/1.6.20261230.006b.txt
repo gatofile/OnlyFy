@@ -1,0 +1,2 @@
+• Closing the list of devices no longer opens the full player: you stay on the page you were on
+• The “Playing on …” button in the full player has a new look, with a cleaner icon
