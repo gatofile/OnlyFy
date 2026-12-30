@@ -66,8 +66,26 @@ public final class FyApp extends Application {
     private long lastHeadlessRecovery;
     boolean savedMobileLayout(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("mobile_viewport",true);}
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
-    boolean closeAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("close_after_car",false);}
-    void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("close_after_car",close).apply();}
+    /** After a drive OnlyFy ends completely, unless it was chosen to sleep or to stay open. The older "close_after_car"
+        is not read, because it was off without anyone choosing that. */
+    boolean sleepAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("sleep_after_car",false);}
+    void saveSleepAfterCar(boolean sleep){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("sleep_after_car",sleep).apply();}
+    boolean closeAfterCar(){return !sleepAfterCar() && getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("end_after_car",true);}
+    void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("end_after_car",close).apply();}
+    private boolean afterCarChosen() {
+        android.content.SharedPreferences prefs = getSharedPreferences("onlyfy",MODE_PRIVATE);
+        return prefs.contains("end_after_car") || prefs.contains("sleep_after_car");
+    }
+    /** Wanted, and also allowed by Android. */
+    boolean bluetoothWake(){return wantsBluetoothWake() && nearbyAllowed();}
+    boolean wantsBluetoothWake(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("bluetooth_wake",true);}
+    /** Switched off, Android does not start OnlyFy for Bluetooth at all. */
+    void saveBluetoothWake(boolean wake) {
+        getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("bluetooth_wake",wake).apply();
+        getPackageManager().setComponentEnabledSetting(new android.content.ComponentName(this, BluetoothReceiver.class),
+            wake ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP);
+    }
     static final String GOOGLE_APP="com.google.android.googlequicksearchbox";
     /** What a car or the Google app just did with OnlyFy. No titles, names or texts. */
     void noteCar(String client,String what){
@@ -520,7 +538,7 @@ public final class FyApp extends Application {
     }
 
     private void scheduleCarEnd() {
-        if (closing || !closeAfterCar()) return;
+        if (closing || !closeAfterCar() && !sleepAfterCar()) return;
         // The phone may be asleep in a pocket: stay awake just long enough to close.
         if (carEndLock == null) {
             carEndLock = getSystemService(android.os.PowerManager.class)
@@ -535,7 +553,7 @@ public final class FyApp extends Application {
     private void finishAfterCar() {
         MainActivity phone = activity.get();
         // The system can look at the car service while a widget starts the music.
-        if (closing || backgroundRequested || !carSession.shouldClose(closeAfterCar(), CarMediaService.connected(),
+        if (closing || backgroundRequested || !carSession.shouldClose(closeAfterCar() || sleepAfterCar(), afterCarChosen(), CarMediaService.connected(),
                 phone != null && phone.isPhoneVisible(), playing)) {
             if (carEndLock != null && carEndLock.isHeld()) carEndLock.release();
             return;
@@ -843,12 +861,12 @@ public final class FyApp extends Application {
     }
 
     /**
-     * After a drive. When the car's Bluetooth can start OnlyFy again, it ends completely. Otherwise it does the same
-     * as swiping OnlyFy away: some phones do not let Android Auto start an app that has ended, so the process stays.
+     * After a drive. Normally OnlyFy ends completely and uses no battery; the car's Bluetooth starts it again.
+     * Sleeping is a choice, the same as swiping OnlyFy away: the process and the page stay, so the next drive starts fast.
      */
     private void closeAfterDrive() {
-        boolean completely = nearbyAllowed();
-        EventLog.i("OnlyFyCar", "Closing after Android Auto" + (completely ? ", completely" : ""));
+        boolean completely = closeAfterCar();
+        EventLog.i("OnlyFyCar", completely ? "Closing completely after Android Auto" : "Sleeping after Android Auto");
         if (completely) {
             cancelFocusResume();
             if (media != null) media.pause();

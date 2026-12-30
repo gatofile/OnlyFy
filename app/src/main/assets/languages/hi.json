@@ -250,8 +250,11 @@
   "Start with your car": "अपनी कार के साथ शुरू करें",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "‘आस-पास मौजूद डिवाइस’ की अनुमति दें, ताकि आपकी कार का ब्लूटूथ कनेक्ट होने पर OnlyFy जाग जाए और Android Auto के लिए तैयार रहे। OnlyFy डिवाइस नहीं खोजता।",
   "Allow": "अनुमति दें",
-  "Allow Nearby devices": "आस-पास मौजूद डिवाइस की अनुमति दें",
-  "Nearby devices is allowed": "आस-पास मौजूद डिवाइस की अनुमति है",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "जब ‘ऐप बंद करें’ चालू हो और ‘आस-पास मौजूद डिवाइस’ की अनुमति हो, तो सफ़र के बाद OnlyFy पूरी तरह बंद हो जाता है। इस अनुमति के बिना यह बैकग्राउंड में सोया रहता है, ताकि Android Auto इसे फिर भी ढूँढ सके।"
+  "Wake up with your car’s Bluetooth": "कार के Bluetooth के साथ जागे",
+  "Sleep when Android Auto ends": "Android Auto खत्म होने पर सो जाए",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "सोने पर सफ़र के बाद संगीत रुक जाता है और OnlyFy स्क्रीन से हट जाता है, लेकिन तैयार रहता है और अगली बार जल्दी शुरू होता है। ‘ऐप बंद करें’ इसे पूरी तरह बंद कर देता है: बैटरी खर्च नहीं होती, लेकिन यह धीरे शुरू होता है। दोनों बंद हों, तो OnlyFy खुला रहता है।",
+  "If OnlyFy still doesn’t start": "अगर OnlyFy फिर भी शुरू न हो",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "आपको इसकी ज़रूरत नहीं पड़नी चाहिए। अगर OnlyFy अक्सर कार में ग्रे रहता है या शुरू नहीं होता, तो बैटरी सेटिंग खोलें और OnlyFy के लिए बिना पाबंदी वाला विकल्प चुनें।",
+  "Battery settings": "बैटरी सेटिंग"
  }
 }

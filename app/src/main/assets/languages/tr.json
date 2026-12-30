@@ -250,8 +250,11 @@
   "Start with your car": "Arabanla birlikte başlat",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Yakındaki cihazlar iznini ver; böylece arabanın Bluetooth’u bağlandığında OnlyFy uyanır ve Android Auto için hazır olur. OnlyFy cihaz aramaz.",
   "Allow": "İzin ver",
-  "Allow Nearby devices": "Yakındaki cihazlara izin ver",
-  "Nearby devices is allowed": "Yakındaki cihazlara izin verildi",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Uygulamayı kapatma açıkken ve Yakındaki cihazlara izin verilmişken OnlyFy sürüşten sonra tamamen kapanır. Bu izin olmadan arka planda uyur; böylece Android Auto onu yine bulabilir."
+  "Wake up with your car’s Bluetooth": "Arabanın Bluetooth’u ile uyan",
+  "Sleep when Android Auto ends": "Android Auto bitince uyu",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Uyku açıkken sürüşten sonra müzik durur ve OnlyFy ekrandan kalkar, ama hazır kalır ve bir sonraki sefer hızlı başlar. Uygulamayı kapatma onu tamamen sonlandırır: pil kullanmaz, ama daha yavaş başlar. İkisi de kapalıyken OnlyFy açık kalır.",
+  "If OnlyFy still doesn’t start": "OnlyFy hâlâ başlamıyorsa",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Buna ihtiyacın olmamalı. OnlyFy arabada sık sık gri kalıyorsa veya başlamıyorsa pil ayarlarını aç ve OnlyFy için kısıtlamasız seçeneği seç.",
+  "Battery settings": "Pil ayarları"
  }
 }

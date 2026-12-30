@@ -71,18 +71,18 @@ case "$part" in
     adb shell am instrument -w -e carEnd true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-end.txt
     if grep -F 'FAIL:' car-end.txt; then echo "::error::Closing test: $(head -c 600 car-end.txt | tr '\n' ' ')"; exit 1; fi
     adb logcat -d -s OnlyFyCarTest:I | grep -F 'Leaving the car'
-    grep -F 'PASS: OnlyFy closes after a drive and is ready for the next one.' car-end.txt || { adb logcat -d -b crash; adb logcat -d -s OnlyFy:V OnlyFyCar:V OnlyFyCarTest:V AndroidRuntime:E; exit 1; }
-    test "$(adb logcat -d -s OnlyFyCar:I | grep -cF 'Closing after Android Auto')" = 2
+    grep -F 'PASS: OnlyFy sleeps after a drive and is ready for the next one.' car-end.txt || { adb logcat -d -b crash; adb logcat -d -s OnlyFy:V OnlyFyCar:V OnlyFyCarTest:V AndroidRuntime:E; exit 1; }
+    test "$(adb logcat -d -s OnlyFyCar:I | grep -cF 'Sleeping after Android Auto')" = 2
     if adb shell dumpsys notification --noredact | grep -F 'NotificationRecord(' | grep -F 'pkg=app.onlyfi '; then echo 'The player is still shown'; exit 1; fi
     if adb logcat -d -b crash | grep -F 'app.onlyfi'; then exit 1; fi
-    # With Nearby devices allowed it ends completely, and the car's Bluetooth starts it again.
+    # Normally it ends completely, and the car's Bluetooth starts it again.
     adb shell am force-stop app.onlyfi
     adb shell pm grant app.onlyfi android.permission.BLUETOOTH_CONNECT
     adb logcat -c
-    adb shell am instrument -w -e carEnd true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-end-completely.txt
+    adb shell am instrument -w -e carEnd true -e closeCompletely true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-end-completely.txt
     if grep -F 'FAIL:' car-end-completely.txt; then echo "::error::Complete closing test: $(head -c 600 car-end-completely.txt | tr '\n' ' ')"; exit 1; fi
     adb logcat -d -s OnlyFyCarTest:I | grep -F 'Leaving the car'
-    adb logcat -d -s OnlyFyCar:I | grep -F 'Closing after Android Auto, completely'
+    adb logcat -d -s OnlyFyCar:I | grep -F 'Closing completely after Android Auto'
     sleep 5
     if adb shell pidof app.onlyfi; then echo '::error::OnlyFy is still running after the drive'; exit 1; fi
     if adb shell dumpsys notification --noredact | grep -F 'NotificationRecord(' | grep -F 'pkg=app.onlyfi '; then echo 'The player is still shown'; exit 1; fi

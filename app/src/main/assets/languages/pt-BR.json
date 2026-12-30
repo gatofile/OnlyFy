@@ -250,8 +250,11 @@
   "Start with your car": "Iniciar com o seu carro",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Permita Dispositivos por perto para que o OnlyFy acorde quando o Bluetooth do seu carro se conectar e esteja pronto para o Android Auto. O OnlyFy não procura dispositivos.",
   "Allow": "Permitir",
-  "Allow Nearby devices": "Permitir Dispositivos por perto",
-  "Nearby devices is allowed": "Dispositivos por perto está permitido",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Com o fechamento do app ativado e Dispositivos por perto permitido, o OnlyFy fecha por completo depois da viagem. Sem essa permissão, ele fica adormecido em segundo plano para que o Android Auto ainda possa encontrá-lo."
+  "Wake up with your car’s Bluetooth": "Acordar com o Bluetooth do seu carro",
+  "Sleep when Android Auto ends": "Dormir quando o Android Auto terminar",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Ao dormir, a música para e o OnlyFy sai da tela depois da viagem, mas continua pronto e inicia rápido na próxima vez. Fechar o app encerra tudo: não usa bateria, mas inicia mais devagar. Com as duas opções desativadas, o OnlyFy continua aberto.",
+  "If OnlyFy still doesn’t start": "Se o OnlyFy ainda não iniciar",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Você não deve precisar disto. Se o OnlyFy costuma ficar cinza ou não inicia no carro, abra as configurações da bateria e escolha a opção sem restrições para o OnlyFy.",
+  "Battery settings": "Configurações da bateria"
  }
 }

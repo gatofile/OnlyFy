@@ -250,8 +250,11 @@
   "Start with your car": "Έναρξη με το αυτοκίνητό σου",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Επίτρεψε τις Κοντινές συσκευές, ώστε το OnlyFy να ξυπνά όταν συνδέεται το Bluetooth του αυτοκινήτου σου και να είναι έτοιμο για το Android Auto. Το OnlyFy δεν αναζητά συσκευές.",
   "Allow": "Να επιτρέπεται",
-  "Allow Nearby devices": "Να επιτρέπονται οι Κοντινές συσκευές",
-  "Nearby devices is allowed": "Οι Κοντινές συσκευές επιτρέπονται",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Όταν το Κλείσιμο εφαρμογής είναι ενεργό και οι Κοντινές συσκευές επιτρέπονται, το OnlyFy κλείνει τελείως μετά τη διαδρομή. Χωρίς τις Κοντινές συσκευές, μένει σε αναμονή στο παρασκήνιο, ώστε το Android Auto να μπορεί ακόμα να το βρει."
+  "Wake up with your car’s Bluetooth": "Αφύπνιση με το Bluetooth του αυτοκινήτου",
+  "Sleep when Android Auto ends": "Αναμονή όταν τελειώνει το Android Auto",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Με την Αναμονή, η μουσική σταματά και το OnlyFy φεύγει από την οθόνη μετά τη διαδρομή, αλλά μένει έτοιμο και ξεκινά γρήγορα την επόμενη φορά. Το Κλείσιμο εφαρμογής το τερματίζει τελείως: δεν καταναλώνει μπαταρία, αλλά ξεκινά πιο αργά. Αν είναι και τα δύο ανενεργά, το OnlyFy μένει ανοιχτό.",
+  "If OnlyFy still doesn’t start": "Αν το OnlyFy εξακολουθεί να μην ξεκινά",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Κανονικά δεν θα το χρειαστείς. Αν το OnlyFy μένει συχνά γκρι ή δεν ξεκινά στο αυτοκίνητο, άνοιξε τις ρυθμίσεις μπαταρίας και διάλεξε για το OnlyFy την επιλογή χωρίς περιορισμούς.",
+  "Battery settings": "Ρυθμίσεις μπαταρίας"
  }
 }

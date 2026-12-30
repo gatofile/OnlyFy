@@ -250,8 +250,11 @@
   "Start with your car": "Iniciar con tu auto",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Permite Dispositivos cercanos para que OnlyFy se active cuando se conecte el Bluetooth de tu auto y esté listo para Android Auto. OnlyFy no busca dispositivos.",
   "Allow": "Permitir",
-  "Allow Nearby devices": "Permitir Dispositivos cercanos",
-  "Nearby devices is allowed": "Dispositivos cercanos está permitido",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Con el cierre de la app activado y Dispositivos cercanos permitido, OnlyFy se cierra por completo después de manejar. Sin ese permiso, se queda dormido en segundo plano para que Android Auto pueda encontrarlo."
+  "Wake up with your car’s Bluetooth": "Despertar con el Bluetooth de tu auto",
+  "Sleep when Android Auto ends": "Dormir al terminar Android Auto",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Al dormir, la música se detiene y OnlyFy desaparece de la pantalla después de manejar, pero queda listo y la próxima vez inicia rápido. Cerrar la app lo termina por completo: no usa batería, pero inicia más lento. Con ambas opciones desactivadas, OnlyFy queda abierto.",
+  "If OnlyFy still doesn’t start": "Si OnlyFy sigue sin iniciar",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "No deberías necesitar esto. Si OnlyFy suele quedarse gris o no inicia en el auto, abre la configuración de la batería y elige para OnlyFy la opción sin restricciones.",
+  "Battery settings": "Configuración de la batería"
  }
 }

@@ -250,8 +250,11 @@
   "Start with your car": "隨車子啟動",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "允許「鄰近裝置」，這樣車子的藍牙連線時，OnlyFy 就會被喚醒，為 Android Auto 做好準備。OnlyFy 不會搜尋裝置。",
   "Allow": "允許",
-  "Allow Nearby devices": "允許鄰近裝置",
-  "Nearby devices is allowed": "已允許鄰近裝置",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "開啟「關閉應用程式」並允許「鄰近裝置」後，OnlyFy 會在行車結束後完全關閉。沒有這項權限時，它會在背景休眠，讓 Android Auto 仍能找到它。"
+  "Wake up with your car’s Bluetooth": "隨車子的藍牙喚醒",
+  "Sleep when Android Auto ends": "Android Auto 結束後休眠",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "休眠時，行車結束後音樂會停止，OnlyFy 會從畫面上消失，但仍保持就緒，下次可快速啟動。「關閉應用程式」會將它完全結束：不耗電，但啟動較慢。兩項都關閉時，OnlyFy 會保持開啟。",
+  "If OnlyFy still doesn’t start": "如果 OnlyFy 仍無法啟動",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "通常不需要這麼做。如果 OnlyFy 在車上經常顯示為灰色或無法啟動，請開啟電池設定，並為 OnlyFy 選擇無限制的選項。",
+  "Battery settings": "電池設定"
  }
 }

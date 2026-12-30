@@ -250,8 +250,11 @@
   "Start with your car": "Starten met je auto",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Sta Apparaten in de buurt toe, zodat OnlyFy wakker wordt als de bluetooth van je auto verbinding maakt en klaarstaat voor Android Auto. OnlyFy zoekt niet naar apparaten.",
   "Allow": "Toestaan",
-  "Allow Nearby devices": "Apparaten in de buurt toestaan",
-  "Nearby devices is allowed": "Apparaten in de buurt is toegestaan",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Als het sluiten van de app aanstaat en Apparaten in de buurt is toegestaan, sluit OnlyFy na een rit helemaal af. Zonder die toestemming blijft het slapend op de achtergrond, zodat Android Auto het nog kan vinden."
+  "Wake up with your car’s Bluetooth": "Wakker worden met de bluetooth van je auto",
+  "Sleep when Android Auto ends": "Slapen als Android Auto stopt",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Bij slapen stopt na een rit de muziek en verdwijnt OnlyFy van het scherm, maar het blijft klaarstaan en start de volgende keer snel. App sluiten sluit het helemaal af: het gebruikt geen batterij, maar start langzamer. Staan ze allebei uit, dan blijft OnlyFy open.",
+  "If OnlyFy still doesn’t start": "Als OnlyFy nog steeds niet start",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Dit zou je niet nodig moeten hebben. Blijft OnlyFy vaak grijs of start het niet in de auto, open dan de batterij-instellingen en kies voor OnlyFy de optie zonder beperkingen.",
+  "Battery settings": "Batterij-instellingen"
  }
 }

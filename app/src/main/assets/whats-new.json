@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261230.009b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-30T23:30:00Z",
+  "body": "• OnlyFy now closes completely when Android Auto ends, so it uses no battery between drives. With Nearby devices allowed, it wakes up when your car’s Bluetooth connects\n• New switch “Sleep when Android Auto ends”: OnlyFy stays ready in the background instead, so it starts faster in the car. With both switches off, it stays open, as before\n• New switch “Wake up with your car’s Bluetooth”, which replaces the Nearby devices button. It is on, but Android asks for your permission first\n• As a last resort, “If OnlyFy still doesn’t start” opens the battery settings\nAll of this is in OnlyFy settings → Android Auto"
+ },
+ {
   "tag_name": "v1.6.20261230.008b",
   "draft": false,
   "prerelease": true,

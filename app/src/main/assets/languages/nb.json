@@ -250,8 +250,11 @@
   "Start with your car": "Start sammen med bilen",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Tillat Enheter i nærheten, så OnlyFy våkner når bilens Bluetooth kobler til og er klar for Android Auto. OnlyFy søker ikke etter enheter.",
   "Allow": "Tillat",
-  "Allow Nearby devices": "Tillat Enheter i nærheten",
-  "Nearby devices is allowed": "Enheter i nærheten er tillatt",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Når lukking av appen er på og Enheter i nærheten er tillatt, avsluttes OnlyFy helt etter kjøreturen. Uten Enheter i nærheten sover den i bakgrunnen, så Android Auto fortsatt kan finne den."
+  "Wake up with your car’s Bluetooth": "Våkne med bilens Bluetooth",
+  "Sleep when Android Auto ends": "Sov når Android Auto avsluttes",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Med Sov stopper musikken og OnlyFy forsvinner fra skjermen etter kjøreturen, men appen er fortsatt klar og starter raskt neste gang. Lukk appen avslutter den helt: Den bruker ikke batteri, men starter saktere. Når begge er av, forblir OnlyFy åpen.",
+  "If OnlyFy still doesn’t start": "Hvis OnlyFy fortsatt ikke starter",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Du skal ikke trenge dette. Hvis OnlyFy ofte forblir grå eller ikke starter i bilen, åpner du batteriinnstillingene og velger alternativet uten begrensninger for OnlyFy.",
+  "Battery settings": "Batteriinnstillinger"
  }
 }

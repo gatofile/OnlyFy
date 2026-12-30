@@ -47,9 +47,10 @@ The **Safety pause** message comes from Android Auto itself, after a lot of scro
 **OnlyFy settings → Android Auto** has these options:
 
 - **List size** sets how many songs load before a playlist or album opens: 10 to 100, or the whole list, which is the default. The rest of the songs join the same page a little later.
-- **Close app when Android Auto ends** stops the music and closes the player and the window when you leave the car. With **Nearby devices** allowed, OnlyFy ends completely, so it uses no battery. Without it, OnlyFy stays asleep in the background, so that Android Auto can still find it. It is off by default.
-
-**Allow Nearby devices** in the same place lets Android wake OnlyFy when your car’s Bluetooth connects, so that it is ready for Android Auto. OnlyFy asks for it once, when you open it. It does not search for devices, and any Bluetooth device you connect wakes it, without starting the browser or the music. Without Bluetooth, such as a screen that only uses a cable or Wi-Fi, nothing wakes it, and Android Auto has to start OnlyFy by itself. Android 11 and older need no permission for this.
+- **Wake up with your car’s Bluetooth** lets Android start OnlyFy when your car’s Bluetooth connects, so that it is ready for Android Auto. It is on, but needs the **Nearby devices** permission, which OnlyFy asks for once, when you open it. OnlyFy does not search for devices, and any Bluetooth device you connect wakes it, without starting the browser or the music. Without Bluetooth, such as a screen that only uses a cable or Wi-Fi, Android Auto has to start OnlyFy by itself. Android 11 and older need no permission for this.
+- **Close app when Android Auto ends** stops the music and ends OnlyFy completely when you leave the car, so it uses no battery between drives. It is on by default.
+- **Sleep when Android Auto ends** replaces closing: the music stops and OnlyFy leaves the screen, but it stays ready in the background, so it starts faster the next time. With both off, OnlyFy stays open.
+- **If OnlyFy still doesn’t start** is a last resort. It opens the phone’s battery settings, where you can choose the option without restrictions.
 
 OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)
 

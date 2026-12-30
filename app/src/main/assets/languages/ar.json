@@ -250,8 +250,11 @@
   "Start with your car": "البدء مع سيارتك",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "اسمح بإذن «الأجهزة المجاورة» ليستيقظ OnlyFy عند اتصال بلوتوث سيارتك ويكون جاهزًا لـ Android Auto. لا يبحث OnlyFy عن الأجهزة.",
   "Allow": "السماح",
-  "Allow Nearby devices": "السماح بالأجهزة المجاورة",
-  "Nearby devices is allowed": "الأجهزة المجاورة مسموح بها",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "عند تفعيل «إغلاق التطبيق» والسماح بالأجهزة المجاورة، يُغلق OnlyFy تمامًا بعد القيادة. من دون هذا الإذن يبقى نائمًا في الخلفية حتى يتمكن Android Auto من العثور عليه."
+  "Wake up with your car’s Bluetooth": "الاستيقاظ مع بلوتوث سيارتك",
+  "Sleep when Android Auto ends": "النوم عند انتهاء Android Auto",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "مع النوم، تتوقف الموسيقى ويختفي OnlyFy من الشاشة بعد القيادة، لكنه يبقى جاهزًا ويبدأ بسرعة في المرة التالية. أما «إغلاق التطبيق» فينهيه تمامًا: لا يستهلك البطارية، لكنه يبدأ ببطء أكبر. عند إيقاف الاثنين يبقى OnlyFy مفتوحًا.",
+  "If OnlyFy still doesn’t start": "إذا ظل OnlyFy لا يبدأ",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "لا يُفترض أن تحتاج إلى هذا. إذا بقي OnlyFy رماديًا كثيرًا أو لم يبدأ في السيارة، فافتح إعدادات البطارية واختر لـ OnlyFy الخيار الذي بلا قيود.",
+  "Battery settings": "إعدادات البطارية"
  }
 }

@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
     AlertDialog onlyFySettingsDialog, moreSettingsDialog, openedDialog;
     private Runnable optionsBack;
     private android.window.OnBackInvokedCallback backCallback;
-    private Button nearbyButton;
+    private Switch bluetoothSwitch;
     AlertDialog linkSetupDialog, nearbyDialog, conflictDialog, problemDialog;
     static final String KOFI = "https://ko-fi.com/gatofile";
     static final String GITHUB = "https://github.com/gatofile/OnlyFy", PROJECTS = "https://github.com/gatofile";
@@ -876,15 +876,20 @@ public final class MainActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20),dp(12),dp(20),dp(8));
+        bluetoothSwitch = settingsSwitch("Wake up with your car’s Bluetooth","onlyfy-bluetooth-wake",app.bluetoothWake());
+        bluetoothSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (checked == app.bluetoothWake()) return; // Only shows what Android answered.
+            app.saveBluetoothWake(checked);
+            if (checked && !app.nearbyAllowed()) askNearby(NEARBY_FROM_SETTINGS);
+        });
+        addSettingsRow(content,bluetoothSwitch);
+        Switch sleepAfterCar = settingsSwitch("Sleep when Android Auto ends","onlyfy-sleep-after-car",app.sleepAfterCar());
         Switch closeAfterCar = settingsSwitch("Close app when Android Auto ends","onlyfy-close-after-car",app.closeAfterCar());
-        closeAfterCar.setOnCheckedChangeListener((button, checked) -> app.saveCloseAfterCar(checked));
+        // One or the other, or neither.
+        sleepAfterCar.setOnCheckedChangeListener((button, checked) -> { app.saveSleepAfterCar(checked); if (checked) closeAfterCar.setChecked(false); });
+        closeAfterCar.setOnCheckedChangeListener((button, checked) -> { app.saveCloseAfterCar(checked); if (checked) sleepAfterCar.setChecked(false); });
         addSettingsRow(content,closeAfterCar);
-        if (Build.VERSION.SDK_INT >= 31) {
-            nearbyButton = settingsButton("Allow Nearby devices","onlyfy-nearby",false);
-            showNearby();
-            nearbyButton.setOnClickListener(button -> { if (app.nearbyAllowed()) openAppSettings(); else askNearby(NEARBY_FROM_SETTINGS); });
-            addSettingsRow(content,nearbyButton);
-        }
+        addSettingsRow(content,sleepAfterCar);
         TextView sizeLabel = new TextView(this);
         sizeLabel.setTag("onlyfy-list-size-text");
         sizeLabel.setTextColor(Color.WHITE);
@@ -915,14 +920,16 @@ public final class MainActivity extends Activity {
         TextView help = new TextView(this);
         help.setText(Texts.t("List size is how many songs load before a playlist or album opens in the car. Infinite loads every song before the list opens. A new size is used the next time you open a list.\n\nWhen Close app is on, OnlyFy closes and its player goes away shortly after you leave the car.\n\nSign in to Spotify in OnlyFy on your phone while parked. In Android Auto, use Home, Library and Queue, or tap the search icon to find music. Open Now Playing for artwork and playback controls, including Shuffle and Loop when your car supports them. The phone app can stay closed while you use OnlyFy in Android Auto."));
         help.append("\n\n" + Texts.t("The rest of the songs join the same page a little later."));
-        if (Build.VERSION.SDK_INT >= 31) {
-            help.append("\n\n" + Texts.t("Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices."));
-            help.append("\n\n" + Texts.t("When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it."));
-        }
+        help.append("\n\n" + Texts.t("Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices."));
+        help.append("\n\n" + Texts.t("With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open."));
         help.setTextColor(0xffaeb9c4);
         help.setTextSize(15);
         help.setPadding(dp(4),dp(6),dp(4),dp(4));
         content.addView(help,new LinearLayout.LayoutParams(-1,-2));
+        // The last thing in the list: OnlyFy should start without it.
+        Button battery = settingsButton("If OnlyFy still doesn’t start","onlyfy-battery",false);
+        battery.setOnClickListener(button -> batteryHelp());
+        addSettingsRow(content,battery);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
         return new OnlyFyDialog.Builder(this).setTitle("Android Auto").setView(scroll).setPositiveButton("Close",null).show();
@@ -1181,6 +1188,7 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         boolean checked = updates.automaticUpdatesEnabled();
         app.saveAdBlocker(true);
+        app.saveBluetoothWake(true);
         android.content.SharedPreferences.Editor edit = prefs.edit();
         for (String name : prefs.getAll().keySet()) if (!KEPT.contains(name)) edit.remove(name);
         edit.apply();
@@ -1309,7 +1317,7 @@ public final class MainActivity extends Activity {
 
     /** Once per installation, also after an update: explains what Android is about to ask. */
     void maybeAskNearby() {
-        if (isFinishing() || isDestroyed() || !foreground || showing(linkSetupDialog) || app.nearbyAllowed()) return;
+        if (isFinishing() || isDestroyed() || !foreground || showing(linkSetupDialog) || app.nearbyAllowed() || !app.wantsBluetoothWake()) return;
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
         if (!prefs.getBoolean(LINK_SETUP_SHOWN, false) || prefs.getBoolean(NEARBY_ASKED, false)) return;
         prefs.edit().putBoolean(NEARBY_ASKED, true).apply();
@@ -1342,7 +1350,24 @@ public final class MainActivity extends Activity {
     }
 
     private void showNearby() {
-        if (nearbyButton != null) nearbyButton.setText(app.nearbyAllowed() ? Texts.t("Nearby devices is allowed") : Texts.t("Allow Nearby devices"));
+        if (bluetoothSwitch != null) bluetoothSwitch.setChecked(app.bluetoothWake());
+    }
+
+    AlertDialog batteryHelp() {
+        return new OnlyFyDialog.Builder(this).setTitle("If OnlyFy still doesn’t start")
+            .setMessage("You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.")
+            .setPositiveButton("Battery settings", leaves(this::openBatterySettings))
+            .setNegativeButton("Close", null).show();
+    }
+
+    /** Xiaomi has its own page for this. Elsewhere it is under Battery, in Android's page about the app. */
+    private void openBatterySettings() {
+        if ("xiaomi".equalsIgnoreCase(Build.MANUFACTURER)) try {
+            startActivity(new Intent().setClassName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")
+                .putExtra("package_name", getPackageName()).putExtra("package_label", "OnlyFy"));
+            return;
+        } catch (android.content.ActivityNotFoundException | SecurityException missing) { EventLog.add("App", "Xiaomi's battery page did not open"); }
+        openAppSettings();
     }
 
     private static boolean showing(AlertDialog dialog) { return dialog != null && dialog.isShowing(); }

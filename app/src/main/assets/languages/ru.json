@@ -250,8 +250,11 @@
   "Start with your car": "Запуск вместе с машиной",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Разрешите доступ к устройствам поблизости, чтобы OnlyFy просыпался при подключении Bluetooth машины и был готов к Android Auto. OnlyFy не ищет устройства.",
   "Allow": "Разрешить",
-  "Allow Nearby devices": "Разрешить устройства поблизости",
-  "Nearby devices is allowed": "Устройства поблизости разрешены",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Если закрытие приложения включено и устройства поблизости разрешены, OnlyFy полностью закрывается после поездки. Без этого разрешения он спит в фоновом режиме, чтобы Android Auto мог его найти."
+  "Wake up with your car’s Bluetooth": "Просыпаться по Bluetooth машины",
+  "Sleep when Android Auto ends": "Засыпать после Android Auto",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "В режиме сна после поездки музыка останавливается, а OnlyFy исчезает с экрана, но остаётся наготове и в следующий раз запускается быстро. Закрытие приложения завершает его полностью: батарея не расходуется, но запуск медленнее. Если выключено и то и другое, OnlyFy остаётся открытым.",
+  "If OnlyFy still doesn’t start": "Если OnlyFy всё равно не запускается",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Обычно это не нужно. Если OnlyFy в машине часто остаётся серым или не запускается, откройте настройки батареи и выберите для OnlyFy вариант без ограничений.",
+  "Battery settings": "Настройки батареи"
  }
 }

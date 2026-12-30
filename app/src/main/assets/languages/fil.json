@@ -250,8 +250,11 @@
   "Start with your car": "Magsimula kasama ng kotse mo",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Payagan ang Mga kalapit na device para magising ang OnlyFy kapag kumonekta ang Bluetooth ng kotse mo at maging handa ito para sa Android Auto. Hindi naghahanap ng mga device ang OnlyFy.",
   "Allow": "Payagan",
-  "Allow Nearby devices": "Payagan ang Mga kalapit na device",
-  "Nearby devices is allowed": "Pinapayagan ang Mga kalapit na device",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Kapag naka-on ang Isara ang app at pinapayagan ang Mga kalapit na device, ganap na magsasara ang OnlyFy pagkatapos ng biyahe. Kung wala ang pahintulot na ito, mananatili itong tulog sa background para mahanap pa rin ito ng Android Auto."
+  "Wake up with your car’s Bluetooth": "Gumising kasabay ng Bluetooth ng kotse mo",
+  "Sleep when Android Auto ends": "Matulog kapag natapos ang Android Auto",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Sa Matulog, hihinto ang musika at mawawala sa screen ang OnlyFy pagkatapos ng biyahe, pero mananatili itong handa at mabilis na magsisimula sa susunod. Ganap itong tinatapos ng Isara ang app: hindi ito gumagamit ng baterya, pero mas mabagal magsimula. Kapag naka-off ang dalawa, mananatiling bukas ang OnlyFy.",
+  "If OnlyFy still doesn’t start": "Kung ayaw pa ring magsimula ng OnlyFy",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Hindi mo dapat kailanganin ito. Kung madalas manatiling gray ang OnlyFy o hindi ito nagsisimula sa kotse, buksan ang mga setting ng baterya at piliin ang opsyong walang paghihigpit para sa OnlyFy.",
+  "Battery settings": "Mga setting ng baterya"
  }
 }

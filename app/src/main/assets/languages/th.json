@@ -250,8 +250,11 @@
   "Start with your car": "เริ่มพร้อมกับรถของคุณ",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "อนุญาต “อุปกรณ์ที่อยู่ใกล้เคียง” เพื่อให้ OnlyFy ตื่นเมื่อบลูทูธของรถเชื่อมต่อ และพร้อมสำหรับ Android Auto โดย OnlyFy จะไม่ค้นหาอุปกรณ์",
   "Allow": "อนุญาต",
-  "Allow Nearby devices": "อนุญาตอุปกรณ์ที่อยู่ใกล้เคียง",
-  "Nearby devices is allowed": "อนุญาตอุปกรณ์ที่อยู่ใกล้เคียงแล้ว",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "เมื่อเปิดการปิดแอปและอนุญาตอุปกรณ์ที่อยู่ใกล้เคียง OnlyFy จะปิดโดยสมบูรณ์หลังขับรถ หากไม่อนุญาต แอปจะหลับอยู่ในพื้นหลังเพื่อให้ Android Auto ยังหาเจอ"
+  "Wake up with your car’s Bluetooth": "ตื่นเมื่อบลูทูธของรถเชื่อมต่อ",
+  "Sleep when Android Auto ends": "หลับเมื่อ Android Auto สิ้นสุด",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "เมื่อหลับ เพลงจะหยุดและ OnlyFy จะหายจากหน้าจอหลังขับรถ แต่ยังพร้อมและเริ่มได้เร็วในครั้งถัดไป ส่วนการปิดแอปจะปิดโดยสมบูรณ์ ไม่ใช้แบตเตอรี่แต่เริ่มช้ากว่า หากปิดทั้งสองตัวเลือก OnlyFy จะเปิดอยู่ต่อไป",
+  "If OnlyFy still doesn’t start": "หาก OnlyFy ยังไม่เริ่มทำงาน",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "ปกติคุณไม่จำเป็นต้องใช้ตัวเลือกนี้ หาก OnlyFy มักเป็นสีเทาหรือไม่เริ่มในรถ ให้เปิดการตั้งค่าแบตเตอรี่แล้วเลือกตัวเลือกแบบไม่จำกัดสำหรับ OnlyFy",
+  "Battery settings": "การตั้งค่าแบตเตอรี่"
  }
 }

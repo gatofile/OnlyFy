@@ -250,8 +250,11 @@
   "Start with your car": "Uruchamianie z samochodem",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Zezwól na Urządzenia w pobliżu, aby OnlyFy wybudzało się, gdy połączy się Bluetooth samochodu, i było gotowe na Android Auto. OnlyFy nie wyszukuje urządzeń.",
   "Allow": "Zezwól",
-  "Allow Nearby devices": "Zezwól na Urządzenia w pobliżu",
-  "Nearby devices is allowed": "Urządzenia w pobliżu są dozwolone",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Gdy zamykanie aplikacji jest włączone, a Urządzenia w pobliżu są dozwolone, OnlyFy po jeździe zamyka się całkowicie. Bez tej zgody pozostaje uśpione w tle, aby Android Auto nadal mogło je znaleźć."
+  "Wake up with your car’s Bluetooth": "Wybudzaj przez Bluetooth samochodu",
+  "Sleep when Android Auto ends": "Uśpij po zakończeniu Android Auto",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Po uśpieniu muzyka milknie, a OnlyFy znika z ekranu po jeździe, ale pozostaje gotowe i następnym razem uruchamia się szybko. Zamknięcie aplikacji kończy ją całkowicie: nie zużywa baterii, ale uruchamia się wolniej. Gdy obie opcje są wyłączone, OnlyFy pozostaje otwarte.",
+  "If OnlyFy still doesn’t start": "Jeśli OnlyFy nadal się nie uruchamia",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "To nie powinno być potrzebne. Jeśli OnlyFy w samochodzie często pozostaje szare lub się nie uruchamia, otwórz ustawienia baterii i wybierz dla OnlyFy opcję bez ograniczeń.",
+  "Battery settings": "Ustawienia baterii"
  }
 }

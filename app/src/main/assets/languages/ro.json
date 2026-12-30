@@ -250,8 +250,11 @@
   "Start with your car": "Pornire odată cu mașina",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Permite Dispozitive din apropiere, ca OnlyFy să se trezească atunci când se conectează Bluetooth-ul mașinii și să fie pregătit pentru Android Auto. OnlyFy nu caută dispozitive.",
   "Allow": "Permite",
-  "Allow Nearby devices": "Permite Dispozitive din apropiere",
-  "Nearby devices is allowed": "Dispozitive din apropiere este permis",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Când închiderea aplicației este activată și Dispozitive din apropiere este permis, OnlyFy se închide complet după drum. Fără această permisiune, rămâne adormit în fundal, ca Android Auto să îl poată găsi în continuare."
+  "Wake up with your car’s Bluetooth": "Trezire cu Bluetooth-ul mașinii",
+  "Sleep when Android Auto ends": "Adormire când se termină Android Auto",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "La adormire, muzica se oprește și OnlyFy dispare de pe ecran după drum, dar rămâne pregătit și pornește repede data viitoare. Închiderea aplicației îl oprește complet: nu consumă baterie, dar pornește mai încet. Cu ambele dezactivate, OnlyFy rămâne deschis.",
+  "If OnlyFy still doesn’t start": "Dacă OnlyFy tot nu pornește",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Nu ar trebui să ai nevoie de asta. Dacă OnlyFy rămâne des gri sau nu pornește în mașină, deschide setările bateriei și alege pentru OnlyFy opțiunea fără restricții.",
+  "Battery settings": "Setările bateriei"
  }
 }

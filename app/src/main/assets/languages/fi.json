@@ -250,8 +250,11 @@
   "Start with your car": "Käynnistys auton kanssa",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Salli Lähellä olevat laitteet, jotta OnlyFy herää, kun autosi Bluetooth yhdistyy, ja on valmiina Android Autoa varten. OnlyFy ei etsi laitteita.",
   "Allow": "Salli",
-  "Allow Nearby devices": "Salli Lähellä olevat laitteet",
-  "Nearby devices is allowed": "Lähellä olevat laitteet on sallittu",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Kun Sulje sovellus on päällä ja Lähellä olevat laitteet on sallittu, OnlyFy sulkeutuu kokonaan ajon jälkeen. Ilman lupaa se jää nukkumaan taustalle, jotta Android Auto löytää sen yhä."
+  "Wake up with your car’s Bluetooth": "Herää auton Bluetoothilla",
+  "Sleep when Android Auto ends": "Nuku, kun Android Auto päättyy",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Nukkuessa musiikki pysähtyy ja OnlyFy poistuu näytöltä ajon jälkeen, mutta se pysyy valmiina ja käynnistyy ensi kerralla nopeasti. Sulje sovellus lopettaa sen kokonaan: se ei kuluta akkua, mutta käynnistyy hitaammin. Kun molemmat ovat pois päältä, OnlyFy pysyy auki.",
+  "If OnlyFy still doesn’t start": "Jos OnlyFy ei vieläkään käynnisty",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Tätä ei pitäisi tarvita. Jos OnlyFy jää autossa usein harmaaksi tai ei käynnisty, avaa akkuasetukset ja valitse OnlyFylle vaihtoehto ilman rajoituksia.",
+  "Battery settings": "Akkuasetukset"
  }
 }

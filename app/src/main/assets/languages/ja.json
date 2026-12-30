@@ -250,8 +250,11 @@
   "Start with your car": "車と一緒に起動",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "「付近のデバイス」を許可すると、車の Bluetooth が接続されたときに OnlyFy が起動し、Android Auto の準備ができます。OnlyFy がデバイスを検索することはありません。",
   "Allow": "許可",
-  "Allow Nearby devices": "付近のデバイスを許可",
-  "Nearby devices is allowed": "付近のデバイスは許可されています",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "アプリを閉じる設定がオンで「付近のデバイス」が許可されている場合、運転後に OnlyFy は完全に終了します。許可がない場合は、Android Auto が見つけられるようにバックグラウンドで休止します。"
+  "Wake up with your car’s Bluetooth": "車のBluetoothで起動準備する",
+  "Sleep when Android Auto ends": "Android Autoの終了時に休止する",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "休止では、運転後に音楽が止まり OnlyFy は画面から消えますが、準備された状態のままなので次回すばやく起動します。「アプリを閉じる」は完全に終了します。バッテリーは使いませんが、起動は遅くなります。両方オフの場合、OnlyFy は開いたままです。",
+  "If OnlyFy still doesn’t start": "それでも OnlyFy が起動しない場合",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "通常は必要ありません。車で OnlyFy がよくグレーのままになる、または起動しない場合は、バッテリー設定を開き、OnlyFy に制限なしのオプションを選んでください。",
+  "Battery settings": "バッテリー設定"
  }
 }

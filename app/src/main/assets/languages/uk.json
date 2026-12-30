@@ -250,8 +250,11 @@
   "Start with your car": "Запуск разом з автомобілем",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Дозвольте доступ до пристроїв поблизу, щоб OnlyFy прокидався, коли під’єднується Bluetooth автомобіля, і був готовий до Android Auto. OnlyFy не шукає пристроїв.",
   "Allow": "Дозволити",
-  "Allow Nearby devices": "Дозволити пристрої поблизу",
-  "Nearby devices is allowed": "Пристрої поблизу дозволено",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Якщо закриття додатка ввімкнено й пристрої поблизу дозволено, OnlyFy повністю закривається після поїздки. Без цього дозволу він спить у фоновому режимі, щоб Android Auto міг його знайти."
+  "Wake up with your car’s Bluetooth": "Прокидатися з Bluetooth автомобіля",
+  "Sleep when Android Auto ends": "Засинати після Android Auto",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "У режимі сну після поїздки музика зупиняється, а OnlyFy зникає з екрана, але залишається напоготові й наступного разу запускається швидко. Закриття застосунку завершує його повністю: батарея не витрачається, але запуск повільніший. Якщо вимкнено обидва варіанти, OnlyFy залишається відкритим.",
+  "If OnlyFy still doesn’t start": "Якщо OnlyFy все одно не запускається",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Зазвичай це не потрібно. Якщо OnlyFy в автомобілі часто залишається сірим або не запускається, відкрийте налаштування батареї та виберіть для OnlyFy варіант без обмежень.",
+  "Battery settings": "Налаштування батареї"
  }
 }

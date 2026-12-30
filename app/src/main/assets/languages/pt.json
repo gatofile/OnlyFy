@@ -250,8 +250,11 @@
   "Start with your car": "Iniciar com o teu carro",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Permite Dispositivos próximos, para que o OnlyFy acorde quando o Bluetooth do teu carro se ligar e esteja pronto para o Android Auto. O OnlyFy não procura dispositivos.",
   "Allow": "Permitir",
-  "Allow Nearby devices": "Permitir Dispositivos próximos",
-  "Nearby devices is allowed": "Dispositivos próximos está permitido",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Com o fecho da app ligado e Dispositivos próximos permitido, o OnlyFy fecha por completo depois da viagem. Sem essa autorização, fica adormecido em segundo plano, para que o Android Auto ainda o consiga encontrar."
+  "Wake up with your car’s Bluetooth": "Acordar com o Bluetooth do teu carro",
+  "Sleep when Android Auto ends": "Adormecer quando o Android Auto terminar",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Ao adormecer, a música para e o OnlyFy sai do ecrã depois da viagem, mas continua pronto e inicia depressa na vez seguinte. Fechar a app termina-o por completo: não gasta bateria, mas inicia mais devagar. Com as duas opções desligadas, o OnlyFy continua aberto.",
+  "If OnlyFy still doesn’t start": "Se o OnlyFy continuar sem iniciar",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Não deves precisar disto. Se o OnlyFy ficar muitas vezes cinzento ou não iniciar no carro, abre as definições da bateria e escolhe a opção sem restrições para o OnlyFy.",
+  "Battery settings": "Definições da bateria"
  }
 }

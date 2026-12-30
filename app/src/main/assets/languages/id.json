@@ -250,8 +250,11 @@
   "Start with your car": "Mulai bersama mobilmu",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Izinkan Perangkat di sekitar agar OnlyFy aktif saat Bluetooth mobilmu terhubung dan siap untuk Android Auto. OnlyFy tidak mencari perangkat.",
   "Allow": "Izinkan",
-  "Allow Nearby devices": "Izinkan Perangkat di sekitar",
-  "Nearby devices is allowed": "Perangkat di sekitar diizinkan",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Saat Tutup aplikasi aktif dan Perangkat di sekitar diizinkan, OnlyFy tertutup sepenuhnya setelah berkendara. Tanpa izin itu, OnlyFy tetap tidur di latar belakang agar Android Auto masih bisa menemukannya."
+  "Wake up with your car’s Bluetooth": "Bangun dengan Bluetooth mobilmu",
+  "Sleep when Android Auto ends": "Tidur saat Android Auto berakhir",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Saat tidur, musik berhenti dan OnlyFy hilang dari layar setelah berkendara, tetapi tetap siap dan cepat dimulai berikutnya. Tutup aplikasi mengakhirinya sepenuhnya: tidak memakai baterai, tetapi mulainya lebih lambat. Jika keduanya nonaktif, OnlyFy tetap terbuka.",
+  "If OnlyFy still doesn’t start": "Jika OnlyFy masih tidak mau mulai",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Seharusnya kamu tidak memerlukan ini. Jika OnlyFy sering tetap abu-abu atau tidak mulai di mobil, buka setelan baterai dan pilih opsi tanpa batasan untuk OnlyFy.",
+  "Battery settings": "Setelan baterai"
  }
 }

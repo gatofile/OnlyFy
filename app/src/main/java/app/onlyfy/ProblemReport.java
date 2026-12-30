@@ -25,7 +25,7 @@ final class ProblemReport {
             "\nLanguage: " + Texts.code() +
             "\nMobile layout: " + onOff(app.savedMobileLayout()) + ", animations: " + onOff(app.animations()) +
             "\nAd blocker: " + onOff(app.adBlocker()) + ", equalizer: " + onOff(app.equalizer.on()) + (app.equalizer.active() ? " and working" : "") +
-            "\nClose after car: " + onOff(app.closeAfterCar()) + ", Nearby devices: " + (app.nearbyAllowed() ? "allowed" : "not allowed") + ", car list size: " + (app.carListSize() == CatalogPagination.WHOLE_LIST ? "whole list" : app.carListSize()) +
+            "\nAfter car: " + (app.closeAfterCar() ? "close" : app.sleepAfterCar() ? "sleep" : "stay open") + ", Bluetooth wake: " + onOff(app.wantsBluetoothWake()) + ", Nearby devices: " + (app.nearbyAllowed() ? "allowed" : "not allowed") + ", car list size: " + (app.carListSize() == CatalogPagination.WHOLE_LIST ? "whole list" : app.carListSize()) +
             "\nBeta updates: " + onOff(betas) +
             "\nNow: " + (app.playing ? "music playing" : app.media != null ? "music paused" : "no music") + ", page " + (app.phonePageReady ? "ready" : "not ready") + (app.pageFailed ? ", Spotify error page" : "") +
             (errors.isEmpty() ? "" : "\n\nCrashes Android still remembers, also old ones:\n" + errors) +

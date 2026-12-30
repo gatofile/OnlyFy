@@ -18,13 +18,14 @@ final class CarSessionEnd {
     /**
      * Leaving OnlyFy for another app during the drive is not the end: the phone is
      * still connected. Without a connection report (older Android Auto), only a
-     * paused app that the car has released is closed.
+     * paused app that the car has released is closed, and only for someone who chose that:
+     * Android Auto and the Google app also look at OnlyFy for a moment without any drive.
      */
-    boolean shouldClose(boolean enabled, boolean carBound, boolean phoneVisible, boolean playing) {
+    boolean shouldClose(boolean enabled, boolean chosen, boolean carBound, boolean phoneVisible, boolean playing) {
         if (connected) return false;
         // The app stays ready for the next drive, so nothing of this one may be left.
         boolean wasUsed = used, reported = seenConnection;
         used = seenConnection = false;
-        return wasUsed && enabled && !phoneVisible && (reported || !carBound && !playing);
+        return wasUsed && enabled && !phoneVisible && (reported || chosen && !carBound && !playing);
     }
 }

@@ -250,8 +250,11 @@
   "Start with your car": "Khởi động cùng ô tô",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Cho phép Thiết bị ở gần để OnlyFy thức dậy khi Bluetooth của ô tô kết nối và sẵn sàng cho Android Auto. OnlyFy không tìm kiếm thiết bị.",
   "Allow": "Cho phép",
-  "Allow Nearby devices": "Cho phép Thiết bị ở gần",
-  "Nearby devices is allowed": "Đã cho phép Thiết bị ở gần",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Khi bật đóng ứng dụng và cho phép Thiết bị ở gần, OnlyFy đóng hoàn toàn sau chuyến đi. Nếu không có quyền này, ứng dụng ngủ trong nền để Android Auto vẫn tìm thấy."
+  "Wake up with your car’s Bluetooth": "Thức dậy cùng Bluetooth của ô tô",
+  "Sleep when Android Auto ends": "Ngủ khi Android Auto kết thúc",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Khi ngủ, nhạc dừng và OnlyFy rời khỏi màn hình sau chuyến đi, nhưng vẫn sẵn sàng và lần sau khởi động nhanh. Đóng ứng dụng sẽ kết thúc hoàn toàn: không tốn pin, nhưng khởi động chậm hơn. Khi tắt cả hai, OnlyFy vẫn mở.",
+  "If OnlyFy still doesn’t start": "Nếu OnlyFy vẫn không khởi động",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Bạn thường không cần đến mục này. Nếu OnlyFy hay bị xám hoặc không khởi động trong xe, hãy mở cài đặt pin và chọn tùy chọn không hạn chế cho OnlyFy.",
+  "Battery settings": "Cài đặt pin"
  }
 }

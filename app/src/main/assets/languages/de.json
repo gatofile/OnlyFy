@@ -250,8 +250,11 @@
   "Start with your car": "Mit dem Auto starten",
   "Allow Nearby devices, so that OnlyFy wakes up when your car’s Bluetooth connects and is ready for Android Auto. OnlyFy does not search for devices.": "Erlaube Geräte in der Nähe, damit OnlyFy aufwacht, wenn sich das Bluetooth deines Autos verbindet, und für Android Auto bereit ist. OnlyFy sucht nicht nach Geräten.",
   "Allow": "Erlauben",
-  "Allow Nearby devices": "Geräte in der Nähe erlauben",
-  "Nearby devices is allowed": "Geräte in der Nähe ist erlaubt",
-  "When Close app is on and Nearby devices is allowed, OnlyFy ends completely after a drive. Without Nearby devices, it stays asleep in the background, so that Android Auto can still find it.": "Wenn das Schließen der App eingeschaltet und Geräte in der Nähe erlaubt ist, beendet sich OnlyFy nach der Fahrt vollständig. Ohne diese Erlaubnis schläft es im Hintergrund weiter, damit Android Auto es noch findet."
+  "Wake up with your car’s Bluetooth": "Mit dem Bluetooth des Autos aufwachen",
+  "Sleep when Android Auto ends": "Schlafen, wenn Android Auto endet",
+  "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Beim Schlafen stoppt nach der Fahrt die Musik und OnlyFy verschwindet vom Bildschirm, bleibt aber bereit und startet beim nächsten Mal schnell. „App schließen“ beendet es vollständig: Es verbraucht keinen Akku, startet aber langsamer. Ist beides aus, bleibt OnlyFy offen.",
+  "If OnlyFy still doesn’t start": "Wenn OnlyFy trotzdem nicht startet",
+  "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Das solltest du nicht brauchen. Wenn OnlyFy im Auto oft grau bleibt oder nicht startet, öffne die Akkueinstellungen und wähle für OnlyFy die Option ohne Einschränkungen.",
+  "Battery settings": "Akkueinstellungen"
  }
 }
