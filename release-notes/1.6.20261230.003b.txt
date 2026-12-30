@@ -1,0 +1,1 @@
+• A link or icon shortcut now also closes Spotify's own menus and windows that were still open, such as the one behind your profile picture. You see only the new page

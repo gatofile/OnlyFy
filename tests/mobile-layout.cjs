@@ -1565,6 +1565,34 @@ async function testTapBesideMenu(browser) {
     assert.ok((await did()).includes('click ' + target),'The page stayed blocked after a menu that closes with ' + how);
     await page.evaluate(()=>document.activeElement.blur());
   }
+  // A link or an icon shortcut closes them too, and the page it opens stays usable.
+  for (const how of ['pointerdown','mousedown','Escape','never','new']) for (const [name,message,path] of [
+    ['link',{openPage:'/playlist/linked'},'/playlist/linked'],['link to the page that is open',{openPage:'/'},'/'],
+    ['Search',{openSearch:true},'/search'],['Library',{openLibrary:true},'/']]) {
+    await page.evaluate(()=>history.replaceState(null,'','/'));
+    await page.evaluate(how=>window.open_(how === 'new' ? 'Escape' : how,true),how);
+    if (how !== 'new') {
+      await shown('menu');
+      await page.locator('#menu button').first().tap();
+      await shown('sub');
+      await page.evaluate(()=>window.chosen.splice(0));
+    }
+    await page.evaluate(message=>window.phoneMessage(message),message);
+    await gone();
+    await page.waitForTimeout(100);
+    await gone();
+    assert.equal(await page.evaluate(()=>location.pathname),path,`The ${name} did not open over a menu that closes with ${how}`);
+    assert.deepEqual(await page.evaluate(()=>window.chosen),[],'Closing the menu chose something in it');
+    await page.waitForFunction(()=>!document.getElementById('onlyfy-menu-shield'));
+    await clear();
+  }
+  // And a dialog.
+  await page.evaluate(()=>{ history.replaceState(null,'','/'); document.body.insertAdjacentHTML('beforeend','<div role="dialog" aria-modal="true" id="details" style="position:fixed;inset:100px 20px;background:#333"><input><button aria-label="Close">x</button></div>');
+    const el = document.getElementById('details'); el.addEventListener('keydown',event=>{ if (event.key === 'Escape') el.remove(); }); el.querySelector('button').onclick = ()=>el.remove(); });
+  await page.waitForTimeout(300);
+  await page.evaluate(()=>window.phoneMessage({openPage:'/playlist/linked'}));
+  await page.locator('#details').waitFor({state:'detached'});
+  await page.evaluate(()=>{ history.replaceState(null,'','/'); window.did.length = 0; });
   // Nothing behind the menu can be touched, also with a banner somewhere on the page; a dialog's own menu leaves the dialog in reach.
   const shield = there=>page.waitForFunction(there=>!!document.getElementById('onlyfy-menu-shield') === there,there);
   await shield(false);

@@ -8,7 +8,7 @@
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
   // A selector for a control by the name Spotify gives it, in every language.
   const named = (element,...names) => globalThis.onlyfySpotify?.named(element,...names) || ":not(*)";
-  const APP_VERSION = "1.6.20261230.002b";
+  const APP_VERSION = "1.6.20261230.003b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2921,6 +2921,15 @@
     }
     scheduleScan();
   }
+  /** A link or shortcut shows its page with nothing left open over it, also none of Spotify's own menus. */
+  function closeEverythingOpen() {
+    for (const {cancel} of [...confirmations.values()].reverse()) if (visible(cancel)) cancel.click();
+    closeMenusBeside(new Set([...openMenus(),...positionedMenus.keys()]));
+    // Dialogs, and menus that have only just opened or that the normal layout leaves alone.
+    const others = [MENU_SELECTOR,OPTION_POPUP,DEVICE_PICKER,'[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog[open]'].join(",");
+    for (const el of [...document.querySelectorAll(others)].reverse())
+      if (el.isConnected && visible(el) && !positionedMenus.get(el)?.dismissed && !el.closest(PLAYER + "," + SEARCH_DROPDOWN)) dismissNativePopup(el);
+  }
   function guardMenuTap(event) {
     if (!event.isTrusted) return;
     if (event.type === "pointerdown") {
@@ -3059,6 +3068,7 @@
   }
 
   function goToPage(path) {
+    closeEverythingOpen();
     requestedHome = false;
     expandRequest = null;
     closeExpandedPlayer(false);
@@ -3081,6 +3091,7 @@
         if (message?.openHome && !requestedHome) {
           requestedHome = true;
           phoneInteracted = false;
+          closeEverythingOpen();
           expandRequest = null;
           closeExpandedPlayer(false);
           dismissPlayerPanesForSearch();
@@ -3092,6 +3103,7 @@
         }
         if (message?.openSearch) openSearch();
         if (message?.openLibrary) {
+          closeEverythingOpen();
           libraryWanted = true;
           scheduleScan();
         }
