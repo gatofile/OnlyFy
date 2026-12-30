@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261230.004b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-30T17:22:15Z",
+  "body": "• The mobile layout can no longer be zoomed by accident, with two fingers or a double tap. With Mobile layout off you can still zoom"
+ },
+ {
   "tag_name": "v1.6.20261230.003b",
   "draft": false,
   "prerelease": true,

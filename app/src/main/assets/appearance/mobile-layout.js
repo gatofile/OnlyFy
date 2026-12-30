@@ -8,7 +8,7 @@
   const mentions = (name,text) => !!globalThis.onlyfySpotify?.mentions(name,text);
   // A selector for a control by the name Spotify gives it, in every language.
   const named = (element,...names) => globalThis.onlyfySpotify?.named(element,...names) || ":not(*)";
-  const APP_VERSION = "1.6.20261230.003b";
+  const APP_VERSION = "1.6.20261230.004b";
   const NATIVE_MODE_PROMPT = "__ONLYFY_DISPLAY_MODE__";
   const NATIVE_SETTINGS_PROMPT = "__ONLYFY_SETTINGS__";
   const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,[data-encore-id="dialog"],[data-encore-id="modal"],[data-testid*="dialog" i]:not(button),[data-testid*="modal" i]:not(button),#generic-modal';
@@ -2089,6 +2089,9 @@
   // Gecko's mobile viewport still defaults to desktop width on pages without
   // a device-width viewport. Restore the site's original value on switch-off.
   let viewport, originalViewport;
+  const PHONE_VIEWPORT = "width=device-width, initial-scale=1";
+  // The phone layout already fits the screen, so two fingers or a double tap must not zoom it.
+  const NO_ZOOM = ", maximum-scale=1, user-scalable=no";
   function syncViewport() {
     if (!document.head) return;
     if (enabled || expandedPlayer) {
@@ -2101,8 +2104,8 @@
           document.head.appendChild(viewport);
         }
       }
-      if (viewport.content !== "width=device-width, initial-scale=1")
-        viewport.content = "width=device-width, initial-scale=1";
+      const content = PHONE_VIEWPORT + (enabled ? NO_ZOOM : "");
+      if (viewport.content !== content) viewport.content = content;
     } else if (viewport) {
       if (originalViewport === undefined) viewport.remove();
       else if (originalViewport === null) viewport.removeAttribute("content");

@@ -1,6 +1,35 @@
 // Synthetic signed-in controls. Run with playwright-core and CHROME=/path/to/chrome.
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+// Two fingers moving apart: the phone layout stays as it is, the desktop layout zooms.
+async function testNoZoom(browser) {
+  for (const mobile of [true,false]) {
+    const page = await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+    await page.route('https://open.spotify.com/**',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
+    await page.goto('https://open.spotify.com/');
+    await page.evaluate(mobile=>{
+      window.prompt=(message,mode)=>{ window.mode=mode; };
+      window.browser={storage:{local:{get:async()=>({onlyfyMobileLayout:mobile}),set:async()=>{}}}};
+    },mobile);
+    await page.addStyleTag({path:dir+'dark.css'});
+    for (const file of ['spotify-labels.js','mobile-layout.js']) await page.addScriptTag({path:dir+file});
+    await page.waitForFunction(mobile=>document.documentElement.classList.contains('onlyfy-mobile-layout')===mobile,mobile);
+    await page.waitForTimeout(500);
+    const before = await page.evaluate(()=>visualViewport.scale);
+    const devtools = await page.context().newCDPSession(page);
+    const fingers = (type,gap)=>devtools.send('Input.dispatchTouchEvent',{type,
+      touchPoints:type==='touchEnd'?[]:[{x:195,y:400-gap,id:0},{x:195,y:400+gap,id:1}]});
+    await fingers('touchStart',30);
+    for (let gap=40; gap<=200; gap+=10) { await fingers('touchMove',gap); await page.waitForTimeout(16); }
+    await fingers('touchEnd');
+    await page.waitForTimeout(300);
+    const after = await page.evaluate(()=>visualViewport.scale);
+    if (mobile) assert.deepEqual([before,after],[1,1],'The phone layout must not zoom');
+    else assert.ok(after > before*1.2,`The desktop layout can be zoomed: ${before} to ${after}`);
+    await page.close();
+  }
+  console.log('PASS: two fingers zoom the desktop layout, never the phone layout.');
+}
 // The full player is open and its opening movement is over.
 const playerSettled = async page => {
   await page.locator('[data-onlyfy-now-playing]').waitFor();
@@ -161,7 +190,7 @@ async function test(browser) {
     window.onlyfyRestorePhoneLayout(true);
     return [document.querySelector('meta[name=viewport]').content,document.documentElement.classList.contains("onlyfy-library-open")];
   });
-  assert.deepEqual(phoneLayout,["width=device-width, initial-scale=1",false]);
+  assert.deepEqual(phoneLayout,["width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no",false]);
   await page.evaluate(()=>{
     document.querySelector('#bell').addEventListener('click',()=>{
       document.body.insertAdjacentHTML('beforeend','<div class="spotify" role="tooltip">Notifications</div>');
@@ -3152,5 +3181,5 @@ async function testFailedPages(browser) {
 (async()=>{
   if(process.env.SHOTS) require('node:fs').mkdirSync('phone-screens',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROME});
-  try { await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testBack(browser); await testMessages(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testFailedPages(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
+  try { await testNoZoom(browser); await testSpotifyLanguages(browser); await testOnboardingClutter(browser); await testArtistLayout(browser); await testRecommendedSongs(browser); await testSearchVisibility(browser); await testNativeNowPlaying(browser); await testPlayerAnimation(browser); await testMenuAnimation(browser); await testTapBesideMenu(browser); await testBack(browser); await testMessages(browser); await testPaneAnimation(browser); await testSleepTimerAndSwipes(browser); await testFadeAndLanguage(browser); await testAccent(browser); await testLibraryMenus(browser); await testFailedPages(browser); await testHomeStrip(browser); await test(browser); } finally { await browser.close(); }
 })();
