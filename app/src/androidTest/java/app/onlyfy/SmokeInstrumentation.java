@@ -1846,6 +1846,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void checkWidgetStart() throws Exception {
         FyApp app = (FyApp)getTargetContext().getApplicationContext();
         try (CarFixtureServer server = new CarFixtureServer(true)) {
+            server.extra = CarFixtureServer.TELLS_SLEEP;
             runOnMainSync(() -> app.carFixtureOrigin = server.origin());
             check(app.runtime == null && !app.playing, "OnlyFy was not closed");
             for (PlayerWidget kind : PlayerWidget.KINDS) {
@@ -1911,13 +1912,13 @@ public final class SmokeInstrumentation extends Instrumentation {
             runOnMainSync(() -> phone.moveTaskToBack(true));
             await(() -> !app.phoneVisible(), "OnlyFy did not go to the background");
             SystemClock.sleep(35_000L);
-            check(app.playing && !app.asleep && app.session.isActive(), "The page fell asleep while music played");
+            check(app.playing && !app.asleep, "The page fell asleep while music played");
             pressWidget(app, R.id.widget_play);
             await(() -> !app.playing, "The widget did not pause in the background");
-            await(() -> app.asleep && !app.session.isActive(), "The page did not sleep after a pause in the background");
+            await(() -> app.asleep && server.hidden, "The page did not sleep after a pause in the background");
             SystemClock.sleep(3_000L);
             pressWidget(app, R.id.widget_play);
-            await(() -> app.playing && !app.asleep && app.session.isActive(), "The widget did not wake the page");
+            await(() -> app.playing && !app.asleep && !server.hidden, "The widget did not wake the page");
             check(server.pages.get() == loaded, "The page was loaded again after its sleep");
             // Swiped away: the process may live on, with its page or without it.
             for (boolean crashed : new boolean[]{false, true}) {

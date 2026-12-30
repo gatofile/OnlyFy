@@ -14,6 +14,9 @@ final class CarFixtureServer implements AutoCloseable {
     final java.util.concurrent.atomic.AtomicInteger pages=new java.util.concurrent.atomic.AtomicInteger(), ads=new java.util.concurrent.atomic.AtomicInteger();
     /** Pages that fail before the server works: "text" as from Spotify's servers, "dialog" as from Spotify itself. */
     final java.util.Queue<String> failures=new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /** Tells the server whenever the browser puts the page to sleep or wakes it. */
+    static final String TELLS_SLEEP="<script>document.addEventListener('visibilitychange',()=>fetch('/visibility/'+document.visibilityState))</script>";
+    volatile boolean hidden;
     /** As without internet: every connection ends before an answer. */
     volatile boolean down;
     CarFixtureServer() throws IOException { this(false); }
@@ -39,6 +42,7 @@ final class CarFixtureServer implements AutoCloseable {
                     while((line=in.readLine())!=null&&!line.isEmpty()) {}
                     boolean retrySearch=request.startsWith("GET /search/Retry%20album ");
                     if(request.startsWith("GET /ads/slideup.js ")) ads.incrementAndGet();
+                    else if(request.startsWith("GET /visibility/")) hidden=request.startsWith("GET /visibility/hidden");
                     else if(!request.startsWith("GET /favicon")) pages.incrementAndGet();
                     boolean searchReady=retrySearch&&++searchLoads>1;
                     byte[] content=(withAd?html.replaceFirst("<body>","<body><script src=\"/ads/slideup.js\"></script>"):html).replace("</body>",extra+"</body>").replace("SEARCH_READY",Boolean.toString(searchReady)).getBytes(StandardCharsets.UTF_8);
