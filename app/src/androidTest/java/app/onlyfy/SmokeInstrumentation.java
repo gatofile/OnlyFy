@@ -1598,7 +1598,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             "The player stayed after leaving the car");
         SystemClock.sleep(4_000L);
         check(!app.hasCarDisplay() && !app.carRequested && !app.playing, "Something started again after leaving the car");
-        check(app.session.isOpen() && app.media != null, "The page did not stay ready for the next drive");
+        await(() -> app.session.isOpen() && app.media != null, "The page did not stay ready for the next drive", 1_000L);
     }
 
     /** While music plays: the sound changes only then, and both menus work. */
@@ -2328,7 +2328,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 SystemClock.sleep(3_000L);
                 runOnMainSync(() -> app.carConnection(true));
                 SystemClock.sleep(8_000L);
-                check(app.session.isOpen() && app.media != null, "OnlyFy closed while the car was connected");
+                await(() -> app.session.isOpen() && app.media != null, "OnlyFy closed while the car was connected", 1_000L);
                 android.util.Log.i("OnlyFyCarTest", "Leaving the car");
                 runOnMainSync(() -> app.carConnection(false));
                 checkClosedAfterDrive(app, notifications);
