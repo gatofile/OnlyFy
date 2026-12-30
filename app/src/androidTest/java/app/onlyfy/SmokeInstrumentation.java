@@ -1592,14 +1592,13 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
 
     private void checkClosedAfterDrive(FyApp app, android.app.NotificationManager notifications) {
-        await(() -> !app.session.isOpen(), "OnlyFy stayed open after leaving the car");
         await(() -> app.activity.get() == null && getTargetContext().getSystemService(android.app.ActivityManager.class).getAppTasks().isEmpty(),
             "The window stayed after leaving the car");
         await(() -> PlaybackService.sessionToken() == null && notifications.getActiveNotifications().length == 0,
             "The player stayed after leaving the car");
         SystemClock.sleep(4_000L);
-        check(!app.session.isOpen() && !app.hasCarDisplay() && !app.carRequested && !app.closing && !app.playing && app.media == null,
-            "Something started again after leaving the car");
+        check(!app.hasCarDisplay() && !app.carRequested && !app.playing, "Something started again after leaving the car");
+        check(app.session.isOpen() && app.media != null, "The page did not stay ready for the next drive");
     }
 
     /** While music plays: the sound changes only then, and both menus work. */
@@ -2333,12 +2332,13 @@ public final class SmokeInstrumentation extends Instrumentation {
                 android.util.Log.i("OnlyFyCarTest", "Leaving the car");
                 runOnMainSync(() -> app.carConnection(false));
                 checkClosedAfterDrive(app, notifications);
-                // The next drive finds the same process and gets its page back.
+                // The next drive finds the same process and page, and plays.
                 runOnMainSync(app::ensureCarDisplay);
-                await(() -> app.session.isOpen() && app.hasCarDisplay(), "The next drive did not open the page again");
-                runOnMainSync(() -> app.carConnection(true));
+                await(app::hasCarDisplay, "The next drive did not show the page again");
+                runOnMainSync(() -> { app.carConnection(true); app.media.play(); });
+                await(() -> app.playing, "Music did not play on the next drive");
                 SystemClock.sleep(8_000L);
-                check(app.session.isOpen() && app.hasCarDisplay(), "OnlyFy closed during the next drive");
+                check(app.playing && app.hasCarDisplay(), "OnlyFy closed during the next drive");
                 android.util.Log.i("OnlyFyCarTest", "Leaving the car again");
                 runOnMainSync(() -> app.carConnection(false));
                 checkClosedAfterDrive(app, notifications);

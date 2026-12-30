@@ -47,7 +47,7 @@ The **Safety pause** message comes from Android Auto itself, after a lot of scro
 **OnlyFy settings → Android Auto** has two options:
 
 - **List size** sets how many songs load before a playlist or album opens: 10 to 100, or the whole list, which is the default. The rest of the songs join the same page a little later.
-- **Close app when Android Auto ends** stops the music, closes Spotify's page and removes the player and the window when you leave the car. OnlyFy itself stays ready, so that Android Auto finds it on the next drive. It is off by default.
+- **Close app when Android Auto ends** does the same as swiping OnlyFy away when you leave the car: the music stops, and the player and the window go. OnlyFy stays ready in the background, so that Android Auto finds it on the next drive. It is off by default.
 
 OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)
 

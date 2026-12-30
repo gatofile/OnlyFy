@@ -217,7 +217,7 @@ public final class FyApp extends Application {
                 MainActivity current = activity.get(); if (current != null) ui.post(current::updateMiniPlayer);
             }
             @Override public void onPlay(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
-                if (closing || !session.isOpen()) return;
+                if (closing) return;
                 ui.removeCallbacks(transitionEnd);
                 betweenSongs = silentAfterCall = false; pauseAskedAt = 0;
                 playedAt = SystemClock.elapsedRealtime();
@@ -537,13 +537,11 @@ public final class FyApp extends Application {
         // The system can look at the car service while a widget starts the music.
         if (closing || backgroundRequested || !carSession.shouldClose(closeAfterCar(), CarMediaService.connected(),
                 phone != null && phone.isPhoneVisible(), playing)) {
-            releaseCarEndLock();
+            if (carEndLock != null && carEndLock.isHeld()) carEndLock.release();
             return;
         }
-        if (session != null) closeAfterDrive();
-        releaseCarEndLock();
+        closeAfterDrive(); // The lock ends by itself, a few seconds after this.
     }
-    private void releaseCarEndLock() { if (carEndLock != null && carEndLock.isHeld()) carEndLock.release(); }
 
     /** Called on everything that can begin or end a time in which nobody uses the app. */
     void watchIdle() {
@@ -691,8 +689,6 @@ public final class FyApp extends Application {
     private void startPageWhenProtected() {
         if (!navigationStarted && error == null && extensions.containsKey("ublock") && extensions.containsKey("appearance")) {
             navigationStarted = true;
-            // The drive can end while the extensions still start.
-            if (!session.isOpen()) session.open(runtime);
             runtime.getWebExtensionController().setTabActive(session, true);
             String target = pendingSpotifyLink == null ? "https://open.spotify.com/" : pendingSpotifyLink;
             pendingSpotifyLink = null;
@@ -841,34 +837,17 @@ public final class FyApp extends Application {
     }
 
     /**
-     * After a drive: the music, the player, Spotify's page and the window go. The process stays, without a page.
-     * Some phones do not let Android Auto start an app that has ended, and then OnlyFy had to be opened by hand.
+     * After a drive: the same as swiping OnlyFy away. The process and the page stay, because some phones
+     * do not let Android Auto start an app that has ended, and then OnlyFy had to be opened by hand.
      */
     private void closeAfterDrive() {
         EventLog.i("OnlyFyCar", "Closing after Android Auto");
-        cancelFocusResume();
-        if (media != null) media.pause();
-        playing = false;
-        sleepTimer.cancel();
-        PlaybackService.close();
-        closing = true;
-        try {
-            if (media != null) media.stop();
-            if (playback != null) { playback.dispose(); playback = null; }
-            stopService(new Intent(this, TaskLifecycleService.class));
-            stopService(new Intent(this, PlaybackService.class));
-            carRequested = false;
-            releaseCarDisplay();
-            session.close();
-            browserProcessStopped();
-            carBrowse.browserClosed();
-            phonePageReady = pagePainted = false;
-            title = "Spotify"; artist = album = ""; artwork = null;
-            position = duration = 0;
-            for (android.app.ActivityManager.AppTask task : getSystemService(android.app.ActivityManager.class).getAppTasks())
-                task.finishAndRemoveTask();
-        } finally { closing = false; }
+        if (carRequested) restorePhoneLayout = true;
+        carRequested = false;
+        releaseCarDisplay();
+        dismissPhoneTask();
+        for (android.app.ActivityManager.AppTask task : getSystemService(android.app.ActivityManager.class).getAppTasks())
+            task.finishAndRemoveTask();
         PlayerWidget.refresh(this);
-        EventLog.add("App", "closed, ready for the next drive");
     }
 }

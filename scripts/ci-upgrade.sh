@@ -73,8 +73,6 @@ case "$part" in
     adb logcat -d -s OnlyFyCarTest:I | grep -F 'Leaving the car'
     grep -F 'PASS: OnlyFy closes after a drive and is ready for the next one.' car-end.txt || { adb logcat -d -b crash; adb logcat -d -s OnlyFy:V OnlyFyCar:V OnlyFyCarTest:V AndroidRuntime:E; exit 1; }
     test "$(adb logcat -d -s OnlyFyCar:I | grep -cF 'Closing after Android Auto')" = 2
-    # The page is really loaded again for the next drive, and not only its window.
-    adb logcat -d -s OnlyFyCar:I OnlyFyCarTest:I | tr -d '\r' | sed -n '/Leaving the car$/,/Leaving the car again/p' | grep -F 'Car page start host=open.spotify.com'
     if adb shell dumpsys notification --noredact | grep -F 'NotificationRecord(' | grep -F 'pkg=app.onlyfi '; then echo 'The player is still shown'; exit 1; fi
     if adb logcat -d -b crash | grep -F 'app.onlyfi'; then exit 1; fi
     ;;
