@@ -1,0 +1,2 @@
+• With “Close app when Android Auto ends” on, OnlyFy no longer ends completely after a drive. The music, the player and the window still close, but OnlyFy stays ready, so Android Auto can open it on the next drive without you opening it on the phone first
+• Report a problem now also says how much the phone limits OnlyFy in the background

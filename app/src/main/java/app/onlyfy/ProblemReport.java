@@ -44,7 +44,14 @@ final class ProblemReport {
     private static String battery(FyApp app) {
         android.os.PowerManager power = app.getSystemService(android.os.PowerManager.class);
         return (power.isIgnoringBatteryOptimizations(app.getPackageName()) ? "no limits for OnlyFy" : "Android may limit OnlyFy") +
-            (power.isPowerSaveMode() ? ", battery saver on" : "");
+            (power.isPowerSaveMode() ? ", battery saver on" : "") + background(app);
+    }
+    /** How freely the phone lets OnlyFy run while it is not on screen. */
+    private static String background(FyApp app) {
+        if (Build.VERSION.SDK_INT < 28) return "";
+        int group = app.getSystemService(android.app.usage.UsageStatsManager.class).getAppStandbyBucket();
+        return (app.getSystemService(android.app.ActivityManager.class).isBackgroundRestricted() ? ", not allowed in the background" : "") +
+            ", standby group " + group;
     }
 
     private static String onOff(boolean on) { return on ? "on" : "off"; }

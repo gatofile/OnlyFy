@@ -1591,6 +1591,17 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(() -> app.playing && "OnlyFy Test".equals(app.title), "Music did not go on after the sleep timer");
     }
 
+    private void checkClosedAfterDrive(FyApp app, android.app.NotificationManager notifications) {
+        await(() -> !app.session.isOpen(), "OnlyFy stayed open after leaving the car");
+        await(() -> app.activity.get() == null && getTargetContext().getSystemService(android.app.ActivityManager.class).getAppTasks().isEmpty(),
+            "The window stayed after leaving the car");
+        await(() -> PlaybackService.sessionToken() == null && notifications.getActiveNotifications().length == 0,
+            "The player stayed after leaving the car");
+        SystemClock.sleep(4_000L);
+        check(!app.session.isOpen() && !app.hasCarDisplay() && !app.carRequested && !app.closing && !app.playing && app.media == null,
+            "Something started again after leaving the car");
+    }
+
     /** While music plays: the sound changes only then, and both menus work. */
     private void checkEqualizerAndColors(MainActivity activity, FyApp app, android.media.session.MediaController controller) {
         // The closing test starts with it on, as after an earlier start.
@@ -2309,8 +2320,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> controller.getPlaybackState().getState() == android.media.session.PlaybackState.STATE_PAUSED,
                 "Android player did not report paused");
             if (carEndTest) {
-                // The paused player is what stays behind when the car disconnects. Closing
-                // ends this process too, so the caller checks what is left from outside.
+                // The paused player is what stays behind when the car disconnects.
                 check(notifications.getActiveNotifications().length == 1, "The paused player should still be shown");
                 runOnMainSync(() -> {
                     app.saveCloseAfterCar(true);
@@ -2319,11 +2329,25 @@ public final class SmokeInstrumentation extends Instrumentation {
                 SystemClock.sleep(3_000L);
                 runOnMainSync(() -> app.carConnection(true));
                 SystemClock.sleep(8_000L);
-                check(!app.closing, "OnlyFy closed while the car was connected");
+                check(app.session.isOpen() && app.media != null, "OnlyFy closed while the car was connected");
                 android.util.Log.i("OnlyFyCarTest", "Leaving the car");
                 runOnMainSync(() -> app.carConnection(false));
-                SystemClock.sleep(30_000L);
-                throw new AssertionError("OnlyFy stayed open after leaving the car");
+                checkClosedAfterDrive(app, notifications);
+                // The next drive finds the same process and gets its page back.
+                runOnMainSync(app::ensureCarDisplay);
+                await(() -> app.session.isOpen() && app.hasCarDisplay(), "The next drive did not open the page again");
+                runOnMainSync(() -> app.carConnection(true));
+                SystemClock.sleep(8_000L);
+                check(app.session.isOpen() && app.hasCarDisplay(), "OnlyFy closed during the next drive");
+                android.util.Log.i("OnlyFyCarTest", "Leaving the car again");
+                runOnMainSync(() -> app.carConnection(false));
+                checkClosedAfterDrive(app, notifications);
+                // And so does the phone.
+                MainActivity reopened = (MainActivity)startActivitySync(intent);
+                await(() -> app.session.isOpen() && app.activity.get() == reopened, "OnlyFy did not open on the phone after a drive");
+                result.putString("stream", "PASS: OnlyFy closes after a drive and is ready for the next one.\n");
+                finish(Activity.RESULT_OK, result);
+                return;
             }
             if (carMediaTest) carController.getTransportControls().playFromMediaId(CarMediaService.CURRENT, null);
             else controller.getTransportControls().play();

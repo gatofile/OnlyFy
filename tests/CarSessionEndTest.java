@@ -25,6 +25,12 @@ public final class CarSessionEndTest {
 
         end = new CarSessionEnd(); end.connection(true); end.connection(false);
         check(!end.shouldClose(true, false, false, false), "Closed although the car never used OnlyFy");
+        end.used();
+        check(!end.shouldClose(true, false, false, true), "A drive without OnlyFy counted for later");
+        end = drive(); end.connection(false);
+        check(end.shouldClose(true, false, false, false), "Did not close after the first drive");
+        end.used(); end.connection(true); end.connection(false);
+        check(end.shouldClose(true, false, false, true), "Did not close after the second drive");
         end = new CarSessionEnd(); end.used();
         check(!end.shouldClose(true, false, false, true), "Unreported session closed playing music");
         end.used();

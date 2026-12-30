@@ -21,9 +21,10 @@ final class CarSessionEnd {
      * paused app that the car has released is closed.
      */
     boolean shouldClose(boolean enabled, boolean carBound, boolean phoneVisible, boolean playing) {
-        if (connected || !used) return false;
-        boolean reported = seenConnection;
+        if (connected) return false;
+        // The app stays ready for the next drive, so nothing of this one may be left.
+        boolean wasUsed = used, reported = seenConnection;
         used = seenConnection = false;
-        return enabled && !phoneVisible && (reported || !carBound && !playing);
+        return wasUsed && enabled && !phoneVisible && (reported || !carBound && !playing);
     }
 }

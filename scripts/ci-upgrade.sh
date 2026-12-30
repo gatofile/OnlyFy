@@ -71,9 +71,10 @@ case "$part" in
     adb shell am instrument -w -e carEnd true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-end.txt
     if grep -F 'FAIL:' car-end.txt; then echo "::error::Closing test: $(head -c 600 car-end.txt | tr '\n' ' ')"; exit 1; fi
     adb logcat -d -s OnlyFyCarTest:I | grep -F 'Leaving the car'
-    adb logcat -d -s OnlyFyCar:I | grep -F 'Closing after Android Auto'
-    sleep 5
-    if adb shell pidof app.onlyfi; then echo 'OnlyFy is still running'; exit 1; fi
+    grep -F 'PASS: OnlyFy closes after a drive and is ready for the next one.' car-end.txt || { adb logcat -d -b crash; adb logcat -d -s OnlyFy:V OnlyFyCar:V OnlyFyCarTest:V AndroidRuntime:E; exit 1; }
+    test "$(adb logcat -d -s OnlyFyCar:I | grep -cF 'Closing after Android Auto')" = 2
+    # The page is really loaded again for the next drive, and not only its window.
+    adb logcat -d -s OnlyFyCar:I OnlyFyCarTest:I | tr -d '\r' | sed -n '/Leaving the car$/,/Leaving the car again/p' | grep -F 'Car page start host=open.spotify.com'
     if adb shell dumpsys notification --noredact | grep -F 'NotificationRecord(' | grep -F 'pkg=app.onlyfi '; then echo 'The player is still shown'; exit 1; fi
     if adb logcat -d -b crash | grep -F 'app.onlyfi'; then exit 1; fi
     ;;
