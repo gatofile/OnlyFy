@@ -2332,15 +2332,27 @@ public final class SmokeInstrumentation extends Instrumentation {
                 android.util.Log.i("OnlyFyCarTest", "Leaving the car");
                 runOnMainSync(() -> app.carConnection(false));
                 checkClosedAfterDrive(app, notifications);
-                // The next drive finds the same process and page, and plays.
+                // The next drive finds the same process and page, and plays. Android's own player looks at the car
+                // service for a moment when music starts, so it must be held for the whole drive, as Android Auto does.
+                AtomicBoolean joined = new AtomicBoolean();
+                runOnMainSync(() -> {
+                    carBrowser = new android.media.browse.MediaBrowser(getTargetContext(),
+                        new android.content.ComponentName(getTargetContext(), CarMediaService.class),
+                        new android.media.browse.MediaBrowser.ConnectionCallback() {
+                            @Override public void onConnected() { joined.set(true); }
+                        }, null);
+                    carBrowser.connect();
+                });
+                await(joined::get, "The car could not connect again after a drive");
                 runOnMainSync(app::ensureCarDisplay);
                 await(app::hasCarDisplay, "The next drive did not show the page again");
                 runOnMainSync(() -> { app.carConnection(true); app.media.play(); });
                 await(() -> app.playing, "Music did not play on the next drive");
                 SystemClock.sleep(8_000L);
-                check(app.playing && app.hasCarDisplay(), "OnlyFy closed during the next drive");
+                check(app.playing && app.hasCarDisplay(), "OnlyFy closed during the next drive: playing=" + app.playing +
+                    " display=" + app.hasCarDisplay() + " car=" + app.carRequested + "\n" + EventLog.recent(40));
                 android.util.Log.i("OnlyFyCarTest", "Leaving the car again");
-                runOnMainSync(() -> app.carConnection(false));
+                runOnMainSync(() -> { carBrowser.disconnect(); app.carConnection(false); });
                 checkClosedAfterDrive(app, notifications);
                 // And so does the phone.
                 MainActivity reopened = (MainActivity)startActivitySync(intent);
