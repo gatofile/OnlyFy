@@ -9,7 +9,7 @@ adb logcat -c
 case "$part" in
   car)
     adb shell am instrument -w -e carBrowse true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-browse.txt
-    grep -F 'PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.' car-browse.txt || { echo "::error::Car test: $(head -c 600 car-browse.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d | grep -Ei 'OnlyFy|GeckoConsole|GeckoView|geckoview|androidruntime|native messag|extension|127.0.0.1' | tail -250; exit 1; }
+    grep -F 'PASS: Android Auto browse, playlist selection, shuffle/loop, real metadata, pause/resume and no phone Activity.' car-browse.txt || { echo "::error::Car test: $(head -c 600 car-browse.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d -b all | grep -Ei 'lmkd|lowmemorykiller|am_kill|am_low_memory|am_proc_start|am_proc_died|Killing [0-9]+:' | tail -40; adb logcat -d | grep -Ei 'OnlyFy|GeckoConsole|GeckoView|geckoview|androidruntime|native messag|extension|127.0.0.1' | grep -v 'handleMessage GeckoView:WebExtension:Message' | tail -250; exit 1; }
     ;;
   start)
     adb shell am instrument -w -e carStart true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee car-start.txt
