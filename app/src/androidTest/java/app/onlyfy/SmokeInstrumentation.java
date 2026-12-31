@@ -2062,7 +2062,21 @@ public final class SmokeInstrumentation extends Instrumentation {
             check(app.playing && !app.asleep, "The page fell asleep while music played");
             pressWidget(app, R.id.widget_play);
             await(() -> !app.playing, "The widget did not pause in the background");
-            await(() -> app.asleep && server.hidden, "The page did not sleep after a pause in the background");
+            // Short of memory, Android may end a paused page before it sleeps. The widget then has to bring it back, and it has to sleep after that.
+            for (int ended = 0; ; ended++) {
+                await(() -> app.asleep && server.hidden || !app.session.isOpen(), "The page did not sleep after a pause in the background");
+                if (app.asleep && app.session.isOpen()) break;
+                check(ended < 3, "Android ended the paused page each time, so its sleep could not be checked");
+                android.util.Log.i("OnlyFyCarTest", "Android ended the paused page before its sleep, time " + (ended + 1));
+                SystemClock.sleep(1_500L);
+                pressWidget(app, R.id.widget_play);
+                await(() -> app.playing && app.session.isOpen(), "The widget did not bring back the page that Android ended");
+                check(!app.phoneVisible(), "The widget opened OnlyFy for the page that Android ended");
+                SystemClock.sleep(3_000L);
+                loaded = server.pages.get();
+                pressWidget(app, R.id.widget_play);
+                await(() -> !app.playing, "The widget did not pause the page that came back");
+            }
             SystemClock.sleep(3_000L);
             pressWidget(app, R.id.widget_play);
             await(() -> app.playing && !app.asleep && !server.hidden, "The widget did not wake the page");

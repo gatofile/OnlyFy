@@ -25,7 +25,7 @@ case "$part" in
     grep -F 'PASS: error pages of Spotify stay hidden and are loaded again.' failed-page.txt || { echo "::error::Error page test: $(head -c 600 failed-page.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d -s OnlyFy:V OnlyFyCarTest:V AndroidRuntime:E; exit 1; }
     adb shell am force-stop app.onlyfi
     adb shell am instrument -w -e widgetStart true app.onlyfi.test/app.onlyfy.SmokeInstrumentation | tee widget-start.txt
-    grep -F 'PASS: a widget starts, pauses and resumes the music without opening OnlyFy.' widget-start.txt || { echo "::error::Widget test: $(head -c 600 widget-start.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d | grep -Ei 'OnlyFy|androidruntime|127.0.0.1' | tail -250; exit 1; }
+    grep -F 'PASS: a widget starts, pauses and resumes the music without opening OnlyFy.' widget-start.txt || { echo "::error::Widget test: $(head -c 600 widget-start.txt | tr '\n' ' ')"; adb logcat -d -b crash; adb logcat -d -b all | grep -Ei 'lmkd|lowmemorykiller|am_kill|am_low_memory|Killing [0-9]+:' | tail -40; adb logcat -d | grep -Ei 'OnlyFy|androidruntime|127.0.0.1' | tail -250; exit 1; }
     ;;
   *) echo "Unknown part: $part"; exit 1 ;;
 esac
