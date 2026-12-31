@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
 
 /** The text of a problem report. The user sees all of it before it goes anywhere. */
 final class ProblemReport {
-    private static final int MAX_ERRORS = 25, MAX_LOG = 300, MAX_URL = 7000;
+    private static final int MAX_ERRORS = 25, MAX_LOG = 500, MAX_URL = 7000;
     private static final String LOG = "\n\nLog, newest last:\n";
 
     static String details(FyApp app, String version, boolean betas, String errors) {
@@ -17,7 +17,7 @@ final class ProblemReport {
             "\nPhone: " + Build.MANUFACTURER + " " + Build.MODEL +
             "\nAndroid " + Build.VERSION.RELEASE + " (" + Build.SUPPORTED_ABIS[0] + ")" +
             "\nBrowser engine: " + org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION +
-            "\nAndroid Auto: " + installed(app, "com.google.android.projection.gearhead") + ", connected: " + (CarMediaService.connected() ? "yes" : "no") +
+            "\nAndroid Auto: " + installed(app, "com.google.android.projection.gearhead") + updated(app, "com.google.android.projection.gearhead") + ", connected: " + (CarMediaService.connected() ? "yes" : "no") +
             "\nGoogle app: " + installed(app, FyApp.GOOGLE_APP) +
             "\nNetwork: " + app.network() +
             "\nMemory: " + memory(app) +
@@ -36,12 +36,19 @@ final class ProblemReport {
         try { return app.getPackageManager().getPackageInfo(name, 0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException missing) { return "not installed"; }
     }
+    /** A problem that begins with an update of Android Auto shows here. */
+    private static String updated(FyApp app, String name) {
+        try {
+            return " (updated " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT)
+                .format(new java.util.Date(app.getPackageManager().getPackageInfo(name, 0).lastUpdateTime)) + ")";
+        } catch (android.content.pm.PackageManager.NameNotFoundException missing) { return ""; }
+    }
     private static String memory(FyApp app) {
         android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
         app.getSystemService(android.app.ActivityManager.class).getMemoryInfo(info);
         return (info.availMem >> 20) + " MB free of " + (info.totalMem >> 20) + " MB" + (info.lowMemory ? ", low" : "");
     }
-    private static String battery(FyApp app) {
+    static String battery(FyApp app) {
         android.os.PowerManager power = app.getSystemService(android.os.PowerManager.class);
         return (power.isIgnoringBatteryOptimizations(app.getPackageName()) ? "no limits for OnlyFy" : "Android may limit OnlyFy") +
             (power.isPowerSaveMode() ? ", battery saver on" : "") + background(app);

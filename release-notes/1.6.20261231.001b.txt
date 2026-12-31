@@ -1,0 +1,7 @@
+A test version to find out why Android Auto sometimes does not open OnlyFy. Nothing else changes.
+
+• The log now follows Android Auto from the moment your car's Bluetooth connects, and says in words how far it got: whether Android Auto was running, whether it reached OnlyFy, and where it stopped
+• It also notes when the phone held OnlyFy back, what the phone allows OnlyFy at that moment, and what started OnlyFy
+• Report a problem now holds a longer log, and says when Android Auto was last updated
+
+If OnlyFy does not open in the car: open it on the phone afterwards, and send the log with OnlyFy settings → Report a problem. As before, the log has no names of songs, lists or devices

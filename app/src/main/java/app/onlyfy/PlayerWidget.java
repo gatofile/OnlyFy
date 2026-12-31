@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
@@ -37,6 +38,13 @@ public class PlayerWidget extends AppWidgetProvider {
     private static java.util.List<Object> shown;
 
     int layout() { return R.layout.player_widget; }
+
+    @Override public void onReceive(Context context, Intent intent) {
+        // This also starts OnlyFy when it was closed.
+        String action = String.valueOf(intent.getAction());
+        EventLog.add("App", "home screen widget: " + action.substring(action.lastIndexOf('.') + 1));
+        super.onReceive(context, intent);
+    }
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         manager.updateAppWidget(ids, views((FyApp)context.getApplicationContext(), layout()));

@@ -79,6 +79,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         @Override public void onServiceConnected(ComponentName name, IBinder binder) {
             if (getSessionToken() == null && binder instanceof PlaybackService.LocalBinder) {
                 setSessionToken(((PlaybackService.LocalBinder) binder).token());
+                app.carWatch.start.playerReady();
+                EventLog.add("Car", "player ready for the car");
                 PlaybackService.refresh();
                 if(startBrowser){handler.removeCallbacks(prewarm);handler.post(prewarm);}
             }
@@ -90,19 +92,27 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
         super.onCreate();
         app = (FyApp)getApplication();
         instance = this;
+        app.carWatch.start.serviceMade();
+        EventLog.add("Car", "car service started");
         // A bound-only playback service exposes a session without initiating
         // network activity, playback, audio focus, or a foreground notification.
         bound = bindService(new Intent(this, PlaybackService.class), connection, Context.BIND_AUTO_CREATE);
+        if (!bound) EventLog.w("OnlyFyCar", "The player service did not start for the car");
     }
 
+    // Only for the log: an app reached the car service, which comes before onGetRoot names it.
+    @Override public IBinder onBind(Intent intent) { EventLog.add("Car", "an app reaches the car service"); return super.onBind(intent); }
+    @Override public boolean onUnbind(Intent intent) { EventLog.add("Car", "every app left the car service"); return super.onUnbind(intent); }
+
     @Override public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
-        if(!trustedCaller(this,clientPackageName,clientUid)){app.noteCar(clientPackageName,"refused");return null;}
+        if(!trustedCaller(this,clientPackageName,clientUid)){app.noteCar(clientPackageName,"refused");app.carWatch.start.refused();return null;}
         app.noteCarRequest(clientPackageName,rootHints);
         String root=rootFor(clientPackageName);
         // Prewarm on Android Auto connection, even if the phone UI is closed.
         // Do not start playback or acquire audio focus; only load the browser.
         if("com.google.android.projection.gearhead".equals(clientPackageName)){
             startBrowser=true;
+            app.carWatch.start.asked();
             handler.removeCallbacks(prewarm);
             // Starting the browser keeps this thread busy, and Android Auto shows only
             // its circle until it has the session. So the session goes first.
@@ -123,7 +133,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private void prewarm() {
         startBrowser=false;
         if(instance!=this)return;
-        if(!app.closing)try{app.ensureCarDisplay();}catch(RuntimeException error){EventLog.w("OnlyFyCar", "Browser prewarm",error);}
+        if(app.closing)EventLog.w("OnlyFyCar", "OnlyFy is still closing, so the browser does not start");
+        else try{app.ensureCarDisplay();}catch(RuntimeException error){EventLog.w("OnlyFyCar", "Browser prewarm",error);}
         handler.removeCallbacks(fillForYou);handler.postDelayed(fillForYou,FILL_FOR_YOU_MS);
     }
 
@@ -197,6 +208,9 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
             items.add(tab("home", "Home", R.drawable.ic_car_home));
             items.add(tab("library", "Library", R.drawable.ic_car_library));
             items.add(tab("queue", "Queue", R.drawable.ic_car_queue));
+            String caller=caller();
+            if("com.google.android.projection.gearhead".equals(caller))app.carWatch.start.tabs();
+            app.noteCar(caller,"asked for the tabs");
             result.sendResult(compat(items)); return;
         }
         if (FOR_YOU.equals(parentId) || parentId.startsWith(OLD_FOR_YOU)) {
@@ -286,6 +300,7 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     private void timeoutReply(BrowseReply reply) {
         if(reply.sent)return;
         String actual=actualParent(reply.parent);
+        EventLog.w("OnlyFyCar", "A page of the car got no answer in "+RESPONSE_BUDGET_MS/1000+" s");
         awaitingLateReply.add(reply.parent);
         // A very long list shows what it has, and all of it once that is read.
         String target=browseTarget(actual);
@@ -694,6 +709,8 @@ public final class CarMediaService extends MediaBrowserServiceCompat {
     }
 
     @Override public void onDestroy() {
+        if (instance == this) app.carWatch.start.serviceEnded();
+        EventLog.add("Car", "car service ended");
         if (instance == this) { instance = null; app.carBrowse.clearCatalog(); PlaybackService.carDisconnected(); app.carDisconnected(); PlaybackService.refresh(); }
         for(String parent:new java.util.ArrayList<>(waitingReplies.keySet()))finishReplies(parent,Collections.emptyList());
         answerSearch(Collections.emptyList());

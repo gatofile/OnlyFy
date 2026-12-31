@@ -140,6 +140,7 @@ public final class FyApp extends Application {
     // Long enough for a wireless connection that drops and returns at once.
     private static final long CAR_END_GRACE_MS=5_000L;
     private final CarSessionEnd carSession=new CarSessionEnd();
+    final CarWatch carWatch=new CarWatch(this);
     private androidx.lifecycle.LiveData<Integer> carConnection;
     private android.os.PowerManager.WakeLock carEndLock;
     private final Runnable carEnded=this::finishAfterCar;
@@ -157,7 +158,11 @@ public final class FyApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
         boolean main = getPackageName().equals(getProcessNameOrNull());
-        if (main) { EventLog.start(this); logNetwork(); }
+        if (main) {
+            EventLog.start(this); logNetwork();
+            // From the start, so the log also shows a drive on which Android Auto never opened OnlyFy.
+            ui.post(this::watchCarConnection);
+        }
         Texts.load(this);
         Theme.load(this);
         equalizer = new Equalizer(this);
@@ -525,8 +530,9 @@ public final class FyApp extends Application {
             carConnection = new androidx.car.app.connection.CarConnection(this).getType();
             carConnection.observeForever(type -> {
                 EventLog.add("Car", "connection " + (type == null || type == 0 ? "none" : type == 1 ? "car with Android built in" : type == 2 ? "Android Auto" : "type " + type));
-                carConnection(type != null &&
-                    type != androidx.car.app.connection.CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
+                boolean connected = type != null && type != androidx.car.app.connection.CarConnection.CONNECTION_TYPE_NOT_CONNECTED;
+                carWatch.connection(connected);
+                carConnection(connected);
             });
         } catch (RuntimeException error) {
             EventLog.w("OnlyFyCar", "Car connection state unavailable", error);

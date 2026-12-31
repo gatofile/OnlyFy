@@ -75,7 +75,7 @@ final class EventLog {
         // Android can write the reason down a little after the start.
         if (Build.VERSION.SDK_INT >= 35 && !startReasonFound(context))
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                if (!startReasonFound(context)) add("App", "Android gave no reason for this start");
+                if (!startReasonFound(context)) add("App", "Android gave no reason for this start" + knownStarts(context));
             }, 5000L);
     }
     @android.annotation.TargetApi(35)
@@ -85,6 +85,17 @@ final class EventLog {
                 if (start.getPid() == android.os.Process.myPid()) { add("App", "was started by " + startReason(start.getReason())); return true; }
         } catch (RuntimeException unavailable) { Log.w("OnlyFy", "No start reason", unavailable); }
         return false;
+    }
+    /** What Android knows instead, to see why this start is missing. */
+    @android.annotation.TargetApi(35)
+    private static String knownStarts(Context context) {
+        try {
+            List<android.app.ApplicationStartInfo> starts = context.getSystemService(ActivityManager.class).getHistoricalProcessStartReasons(0);
+            if (starts.isEmpty()) return "; it knows no starts at all";
+            android.app.ApplicationStartInfo newest = starts.get(0);
+            return "; it knows " + starts.size() + ", the newest by " + startReason(newest.getReason()) +
+                " for process " + newest.getPid() + ", this is " + android.os.Process.myPid();
+        } catch (RuntimeException unavailable) { return ""; }
     }
     private static String startReason(int reason) {
         return switch (reason) {

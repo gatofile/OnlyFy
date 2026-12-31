@@ -72,6 +72,7 @@ public final class CarArtworkProvider extends ContentProvider {
             return Uri.parse("content://"+AUTHORITY+"/"+key);
         } catch(Exception ignored) {return null;}
     }
+    private static final java.util.concurrent.atomic.AtomicBoolean asked=new java.util.concurrent.atomic.AtomicBoolean();
     @Override public boolean onCreate(){return true;}
     @Override public String getType(Uri uri){return "image/*";}
     @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String sort){return null;}
@@ -85,6 +86,8 @@ public final class CarArtworkProvider extends ContentProvider {
             !uri.getLastPathSegment().matches("[a-f0-9]{64}"))throw new FileNotFoundException();
         int uid=Binder.getCallingUid();
         String caller=getCallingPackage();
+        // This also starts OnlyFy when it was closed. Once says enough.
+        if(!asked.getAndSet(true))EventLog.add("Car","first cover asked by "+(caller==null?"unknown":caller.substring(caller.lastIndexOf('.')+1)));
         if(uid!=Process.myUid() && uid!=Process.SYSTEM_UID && !trusted(context,caller,uid))
             throw new FileNotFoundException();
         if(FyApp.GOOGLE_APP.equals(caller)&&context.getApplicationContext() instanceof FyApp)((FyApp)context.getApplicationContext()).noteCar(caller,"took a cover");
