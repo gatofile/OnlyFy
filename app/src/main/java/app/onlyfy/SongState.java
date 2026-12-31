@@ -11,6 +11,7 @@ final class SongState {
     void report(String song, boolean going, boolean next, boolean sounding) { this.song = song; this.going = going; this.next = next; if (sounding) heard = song; }
     /** The song that plays now has begun to sound. */
     void sounds() { heard = song; }
+    @Override public String toString() { return "song=" + song + " heard=" + heard + " going=" + going + " next=" + next; }
     /** The player is not paused, and has a song that was not heard yet or one that follows. */
     boolean expectsMusic() { return going && !song.isEmpty() && (next || !song.equals(heard)); }
 }

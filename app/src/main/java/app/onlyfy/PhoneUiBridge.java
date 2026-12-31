@@ -133,12 +133,6 @@ final class PhoneUiBridge implements WebExtension.MessageDelegate, WebExtension.
     }
 
     @Override public GeckoResult<Object> onMessage(String nativeApp, Object message, WebExtension.MessageSender sender) {
-        if ("onlyfy_phone".equals(nativeApp) && message instanceof JSONObject && ((JSONObject)message).optJSONObject("player") != null) {
-            Uri page = Uri.parse(sender.url == null ? "" : sender.url);
-            if (sender.session != app.session || !sender.isTopLevel() ||
-                !("https".equals(page.getScheme()) && "open.spotify.com".equals(page.getHost())) && !app.isCarFixture(page)) return GeckoResult.fromValue(null);
-            return player(((JSONObject)message).optJSONObject("player"));
-        }
         if ("onlyfy_phone_bg".equals(nativeApp) && sender.session==null && message instanceof JSONObject) {
             Uri origin=Uri.parse(((JSONObject)message).optString("source"));
             if (("https".equals(origin.getScheme()) && "open.spotify.com".equals(origin.getHost()))

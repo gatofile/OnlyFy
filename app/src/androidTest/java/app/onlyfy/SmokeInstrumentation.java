@@ -2114,7 +2114,8 @@ public final class SmokeInstrumentation extends Instrumentation {
     /** In the background: ads are out of the list, and music that nobody stopped comes back by itself. */
     private void checkMusicGoesOn(FyApp app, CarFixtureServer server) {
         await(() -> server.afterSong == 2, "An ad was left in the list of the player");
-        await(() -> app.songState.expectsMusic(), "The app does not know that a song follows");
+        try { await(() -> app.songState.expectsMusic(), "The app does not know that a song follows"); }
+        catch (AssertionError error) { throw new AssertionError(error.getMessage() + ": " + app.songState); }
         int before = server.pages.get();
         runOnMainSync(() -> {
             songAt(app, 30);
