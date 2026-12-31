@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261231.004b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-31T17:52:15Z",
+  "body": "OnlyFy now takes ads out before they play, and music that stops by itself comes back.\n\n• Ads are removed from the list of songs Spotify gives its player, so the next song follows directly. Before, an ad was only silenced, and the music could stay stuck on it\n• An ad that still gets through is ended at once\n• When a song ends and the next one does not start, OnlyFy presses Play, and if needed loads the player again. This works in the background and in the car, without opening OnlyFy\n• The same happens when Android closes the player while music plays, or when the connection was gone and comes back within five minutes\n• Music that you paused stays paused\n• The log tells when an ad was removed and why music stopped or came back\n\nThe switch for the ad blocker in More settings also covers this.\n\nThis is a test: it was checked with an imitation of Spotify, not with real ads. If you hear or see an ad, or the music stops, send the log with OnlyFy settings → Report a problem"
+ },
+ {
   "tag_name": "v1.6.20261231.003b",
   "draft": false,
   "prerelease": true,

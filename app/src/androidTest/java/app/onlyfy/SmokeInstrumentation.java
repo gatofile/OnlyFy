@@ -1993,7 +1993,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     private void checkWidgetStart() throws Exception {
         FyApp app = (FyApp)getTargetContext().getApplicationContext();
         try (CarFixtureServer server = new CarFixtureServer(true)) {
-            server.extra = CarFixtureServer.TELLS_SLEEP;
+            server.extra = CarFixtureServer.TELLS_SLEEP + CarFixtureServer.TELLS_NEXT;
             runOnMainSync(() -> app.carFixtureOrigin = server.origin());
             check(app.runtime == null && !app.playing, "OnlyFy was not closed");
             for (PlayerWidget kind : PlayerWidget.KINDS) {
@@ -2060,6 +2060,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> !app.phoneVisible(), "OnlyFy did not go to the background");
             SystemClock.sleep(35_000L);
             check(app.playing && !app.asleep, "The page fell asleep while music played");
+            checkMusicGoesOn(app, server);
+            loaded = server.pages.get();
             pressWidget(app, R.id.widget_play);
             await(() -> !app.playing, "The widget did not pause in the background");
             // Short of memory, Android may end a paused page before it sleeps. The widget then has to bring it back, and it has to sleep after that.
@@ -2109,6 +2111,40 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
 
     /** The player is gone: Play on a car or headphones brings the music back, as Android sends it. */
+    /** In the background: ads are out of the list, and music that nobody stopped comes back by itself. */
+    private void checkMusicGoesOn(FyApp app, CarFixtureServer server) {
+        await(() -> server.afterSong == 2, "An ad was left in the list of the player");
+        await(() -> app.songState.expectsMusic(), "The app does not know that a song follows");
+        int before = server.pages.get();
+        runOnMainSync(() -> {
+            songAt(app, 30);
+            app.session.getMediaSessionDelegate().onPause(app.session, app.media);
+        });
+        SystemClock.sleep(5_000L);
+        check(PlaybackService.inForeground(), "OnlyFy left the foreground while the next song was missing");
+        await(() -> app.playing && server.pages.get() > before, "The music did not go on after a next song that did not start");
+        check(!app.phoneVisible(), "OnlyFy opened by itself for the next song");
+        // A page is loaded for this only once in a while.
+        SystemClock.sleep(31_000L);
+        check(app.playing, "The music that came back stopped");
+        int loaded = server.pages.get(), ended = 0;
+        for (var process : app.getSystemService(android.app.ActivityManager.class).getRunningAppProcesses())
+            if (process.processName.matches(".*:.*tab.*")) { android.os.Process.killProcess(process.pid); ended++; }
+        check(ended > 0, "The page has no process of its own while music plays");
+        await(() -> app.playing && server.pages.get() > loaded, "The music did not go on after Android ended the page");
+        check(!app.phoneVisible(), "OnlyFy opened by itself after Android ended the page");
+        await(() -> !app.backgroundRequested, "The start in the background did not end");
+        check(app.playing, "The music stopped after the start in the background");
+        // A pause that was asked for stays one.
+        int quiet = server.pages.get();
+        runOnMainSync(() -> { app.cancelFocusResume(); app.media.pause(); });
+        await(() -> !app.playing, "The music did not pause");
+        SystemClock.sleep(12_000L);
+        check(!app.playing && server.pages.get() == quiet, "Music that was paused came back by itself");
+        pressWidget(app, R.id.widget_play);
+        await(() -> app.playing, "The widget did not go on after the pause");
+    }
+
     private void checkMediaButtons(FyApp app) throws Exception {
         for (int key : new int[]{android.view.KeyEvent.KEYCODE_MEDIA_PLAY, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE}) {
             android.util.Log.i("OnlyFyCarTest", "Media button " + key);

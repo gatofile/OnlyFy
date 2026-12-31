@@ -378,7 +378,7 @@ public final class MainActivity extends Activity {
         miniPlay = miniButton("▶");
         miniPlay.setOnClickListener(v -> {
             if (app.media == null) return;
-            if (app.playing) app.media.pause(); else app.media.play();
+            if (app.playing) { app.cancelFocusResume(); app.media.pause(); } else app.media.play();
         });
         miniPlayer.addView(miniPlay, new LinearLayout.LayoutParams(dp(48), dp(48)));
         Button next = miniButton("▶|");
@@ -540,6 +540,13 @@ public final class MainActivity extends Activity {
     boolean retryFailedPage() {
         if (!foreground || isFinishing()) return false;
         reloadBrowser("the page failed to load");
+        return true;
+    }
+
+    /** False when the phone does not show the page, and the page has to load without it. */
+    boolean reloadForMusic() {
+        if (!foreground || !phoneVisible || isFinishing() || isDestroyed()) return false;
+        reloadBrowser("the music had stopped by itself");
         return true;
     }
 

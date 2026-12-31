@@ -40,7 +40,7 @@ public final class PlaybackService extends Service {
         if (canAskAgain()) askPage(); else startFailed();
     };
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final Runnable endSession = () -> { if (!app.playing && !starting && !app.interrupted()) finishPlayback(); waitingForNext = false; };
+    private final Runnable endSession = () -> { if (!app.playing && !starting && !resuming && !app.interrupted()) finishPlayback(); waitingForNext = false; };
 
     static void playing(FyApp app) {
         app.equalizer.update();
@@ -84,6 +84,22 @@ public final class PlaybackService extends Service {
         service.resuming = true;
         service.ui.removeCallbacks(service.resumeFallback);
         service.ui.postDelayed(service.resumeFallback, 4_000L);
+    }
+    /** The page is loaded again to go on with the music. Until then nothing that keeps OnlyFy alive is given back. */
+    static void recovering() {
+        PlaybackService service = current;
+        if (service == null) return;
+        service.cancelCarStart();
+        service.resuming = true;
+        service.ui.removeCallbacks(service.endSession);
+        service.ui.postDelayed(service.endSession, 30_000L);
+    }
+    /** Presses Play in the new page, as a widget does after Android ended OnlyFy's page. */
+    static void startAgain() {
+        PlaybackService service = current;
+        if (service == null || service.app.playing) return;
+        service.startMusic();
+        service.resuming = false;
     }
     static boolean startingAgain() { return current != null && (current.resuming || current.starting); }
     /** Nothing may press Play during a call. */

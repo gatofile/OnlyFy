@@ -17,6 +17,15 @@ final class CarFixtureServer implements AutoCloseable {
     /** Tells the server whenever the browser puts the page to sleep or wakes it. */
     static final String TELLS_SLEEP="<script>document.addEventListener('visibilitychange',()=>fetch('/visibility/'+document.visibilityState))</script>";
     volatile boolean hidden;
+    /** Reports a song to Spotify's playback service, and tells the server where the list in the answer leads after it. */
+    static final String TELLS_NEXT="<script>(async()=>{const answer=await fetch('/track-playback/v1/devices/test/state',{method:'PUT',body:JSON.stringify({state_ref:{state_machine_id:'m',state_id:'one',paused:false}})});"+
+        "const list=(await answer.json()).state_machine;fetch('/after/'+list.states[0].transitions.advance.state_index);})()</script>";
+    /** A song, an ad and another song. */
+    private static final String LIST="{\"state_machine\":{\"state_machine_id\":\"m\",\"tracks\":[{\"content_type\":\"TRACK\",\"metadata\":{\"uri\":\"spotify:track:one\"}},"+
+        "{\"content_type\":\"AD\",\"metadata\":{\"uri\":\"spotify:ad:two\"}},{\"content_type\":\"TRACK\",\"metadata\":{\"uri\":\"spotify:track:three\"}}],"+
+        "\"states\":[{\"state_id\":\"one\",\"track\":0,\"transitions\":{\"advance\":{\"state_index\":1,\"paused\":false}}},{\"state_id\":\"two\",\"track\":1,\"transitions\":{\"advance\":{\"state_index\":2,\"paused\":false}}},"+
+        "{\"state_id\":\"three\",\"track\":2,\"transitions\":{}}]},\"updated_state_ref\":{\"state_index\":0,\"paused\":false}}";
+    volatile int afterSong=-1;
     /** As without internet: every connection ends before an answer. */
     volatile boolean down;
     CarFixtureServer() throws IOException { this(false); }
@@ -39,15 +48,21 @@ final class CarFixtureServer implements AutoCloseable {
                     if(request==null) continue;
                     android.util.Log.i("OnlyFyCarTest","Fixture received HTTP request");
                     String line;
-                    while((line=in.readLine())!=null&&!line.isEmpty()) {}
+                    int body=0;
+                    while((line=in.readLine())!=null&&!line.isEmpty())
+                        if(line.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:")) body=Integer.parseInt(line.substring(15).trim());
+                    while(body-->0&&in.read()>=0) {}
+                    boolean list=request.startsWith("PUT /track-playback/");
                     boolean retrySearch=request.startsWith("GET /search/Retry%20album ");
                     if(request.startsWith("GET /ads/slideup.js ")) ads.incrementAndGet();
                     else if(request.startsWith("GET /visibility/")) hidden=request.startsWith("GET /visibility/hidden");
-                    else if(!request.startsWith("GET /favicon")) pages.incrementAndGet();
+                    else if(request.startsWith("GET /after/")) afterSong=Character.digit(request.charAt(11),10);
+                    else if(!list&&!request.startsWith("GET /favicon")) pages.incrementAndGet();
                     boolean searchReady=retrySearch&&++searchLoads>1;
                     byte[] content=(withAd?html.replaceFirst("<body>","<body><script src=\"/ads/slideup.js\"></script>"):html).replace("</body>",extra+"</body>").replace("SEARCH_READY",Boolean.toString(searchReady)).getBytes(StandardCharsets.UTF_8);
                     OutputStream out=socket.getOutputStream();
-                    String failure=request.startsWith("GET /favicon")?null:failures.poll();
+                    if(list) content=LIST.getBytes(StandardCharsets.UTF_8);
+                    String failure=list||request.startsWith("GET /favicon")?null:failures.poll();
                     if("text".equals(failure)) content="upstream request timeout".getBytes(StandardCharsets.UTF_8);
                     if("dialog".equals(failure)) content=("<!doctype html><script>window.spotify=1</script><div id=\"main\"></div><div role=\"dialog\" aria-modal=\"true\"><h1>Something went wrong</h1>"+
                         "<p>Try reloading the page.</p><button onclick=\"location.reload()\">Reload page</button></div>").getBytes(StandardCharsets.UTF_8);

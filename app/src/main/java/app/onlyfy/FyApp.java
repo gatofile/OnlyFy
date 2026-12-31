@@ -26,7 +26,7 @@ public final class FyApp extends Application {
     final CarBrowseBridge carBrowse = new CarBrowseBridge(this);
     final PhoneUiBridge phoneUi = new PhoneUiBridge(this);
     final SleepTimer sleepTimer = new SleepTimer(this);
-    private final Runnable transitionEnd = () -> { this.betweenSongs = false; if (!this.playing && !interrupted()) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); PlaybackService.refresh(); } watchIdle(); };
+    private final Runnable transitionEnd = () -> { this.betweenSongs = false; if (!this.playing && !interrupted() && !PlaybackService.startingAgain()) { if (playback != null) playback.stop(); if (session != null) session.setPriorityHint(carRequested?GeckoSession.PRIORITY_HIGH:GeckoSession.PRIORITY_DEFAULT); PlaybackService.refresh(); } watchIdle(); };
     /** A song ended by itself and the next one has not started yet. */
     boolean betweenSongs;
     /** The music was paused for a call or another app, and has not played since. */
@@ -239,6 +239,7 @@ public final class FyApp extends Application {
             @Override public void onDeactivated(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
                 EventLog.add("Music", "Spotify's player closed");
+                if (playing || betweenSongs) expectNextSong();
                 playing = false; media = null; mediaFeatures = 0; artworkGeneration++;
                 ui.removeCallbacks(transitionEnd); ui.postDelayed(transitionEnd, 15_000L);
                 PlaybackService.refresh(); PlaybackService.ended();
@@ -249,6 +250,9 @@ public final class FyApp extends Application {
                 if (closing) return;
                 ui.removeCallbacks(transitionEnd);
                 betweenSongs = silentAfterCall = false; pauseAskedAt = 0;
+                stopRecovery();
+                songState.sounds();
+                if (SystemClock.elapsedRealtime() - recoveredAt > 2 * 60_000L) recoveries = 0;
                 playedAt = SystemClock.elapsedRealtime();
                 media = m; playing = true; positionUpdatedAt = SystemClock.elapsedRealtime();
                 startFailed = false;
@@ -270,7 +274,7 @@ public final class FyApp extends Application {
                 betweenSongs = Double.isFinite(duration) && duration > 0 && duration - position < 2 && !interrupted() &&
                     (pauseAskedAt == 0 || SystemClock.elapsedRealtime() - pauseAskedAt > 2_000L);
                 ui.removeCallbacks(transitionEnd);
-                if (betweenSongs) ui.postDelayed(transitionEnd, 30_000L);
+                if (betweenSongs) { ui.postDelayed(transitionEnd, 30_000L); expectNextSong(); }
                 else if (playback != null) playback.pause();
                 EventLog.add("Music", "paused at " + minutes(position) + " of " + minutes(duration));
                 PlaybackService.refresh();
@@ -281,6 +285,7 @@ public final class FyApp extends Application {
             }
             @Override public void onStop(GeckoSession s, org.mozilla.geckoview.MediaSession m) {
                 if (media != m) return;
+                if (playing || betweenSongs) expectNextSong();
                 playing = false;
                 EventLog.add("Music", "stopped at " + minutes(currentPosition()) + " of " + minutes(duration));
                 ui.removeCallbacks(transitionEnd); ui.postDelayed(transitionEnd, 15_000L);
@@ -462,6 +467,8 @@ public final class FyApp extends Application {
     }
 
     private void connectionBack() {
+        String why = waitingRecovery;
+        if (why != null) { stopRecovery(); recoverPlayback(why); return; }
         if (!pageFailed || !notLoaded || phoneVisible()) return;
         ui.removeCallbacks(failedPageRetry);
         retryFailedPage();
@@ -805,15 +812,101 @@ public final class FyApp extends Application {
     }
 
     void browserProcessStopped() {
-        playing=false;
+        boolean wanted=playing||betweenSongs&&songState.expectsMusic();
+        playing=betweenSongs=false;
+        songState.clear();
         media=null;
         mediaFeatures=0;
         artworkGeneration++;
         // After a call the page is loaded again.
-        if (playback!=null && !interrupted()) playback.stop();
+        if (playback!=null && !interrupted() && !wanted) playback.stop();
+        if (wanted) recoverPlayback("Android ended the page while music played");
         PlaybackService.refresh();
-        PlaybackService.ended();
+        if (!PlaybackService.startingAgain()) PlaybackService.ended();
         watchIdle();
+    }
+
+    final SongState songState = new SongState();
+    private static final long NEXT_SONG_MS = 3_000L, NEXT_SONG_RELOAD_MS = 6_000L, RECOVER_GAP_MS = 30_000L;
+    private static final int RECOVERIES = 3;
+    private long recoveredAt;
+    private int recoveries;
+    /** The page loads again for the music, and Play comes next. */
+    private boolean recovering;
+    private String waitingRecovery;
+    // Music that comes back long after it stopped would only surprise.
+    private static final long WAIT_CONNECTION_MS = 5 * 60_000L;
+    private final Runnable waitedLongEnough = () -> { cancelRecovery(); PlaybackService.ended(); };
+    private final Runnable nextSong = this::checkNextSong, nextSongAgain = this::checkNextSongAgain, startAgain = this::startAgain;
+
+    /** A song ended by itself. The next one normally sounds within a second. */
+    private void expectNextSong() {
+        ui.removeCallbacks(nextSong); ui.removeCallbacks(nextSongAgain);
+        ui.postDelayed(nextSong, NEXT_SONG_MS);
+    }
+    /** Music sounds, or a pause was asked for. */
+    private void stopRecovery() {
+        ui.removeCallbacks(nextSong); ui.removeCallbacks(nextSongAgain); ui.removeCallbacks(startAgain);
+        ui.removeCallbacks(waitedLongEnough);
+        waitingRecovery = null;
+        recovering = false;
+    }
+    private void cancelRecovery() {
+        boolean preparing = recovering || waitingRecovery != null;
+        stopRecovery();
+        if (preparing) PlaybackService.interrupted();
+    }
+    private boolean nextSongMissing() {
+        return !closing && !playing && !interrupted() && pauseAskedAt == 0 && songState.expectsMusic();
+    }
+    private void checkNextSong() {
+        if (!nextSongMissing()) return;
+        EventLog.w("OnlyFy", "The next song did not start, connection: " + network());
+        keepPlaying();
+        if (media != null) media.play();
+        ui.postDelayed(nextSongAgain, NEXT_SONG_RELOAD_MS);
+    }
+    private void checkNextSongAgain() { if (nextSongMissing()) recoverPlayback("the next song did not start"); }
+
+    /** Music stopped that nobody stopped: the page is loaded again and goes on with the music, also in the background. */
+    void recoverPlayback(String why) {
+        if (closing || session == null || interrupted() || pauseAskedAt != 0) return;
+        long now = SystemClock.elapsedRealtime();
+        // A test page is on the phone itself.
+        if (network.contains("no ") && carFixtureOrigin == null) {
+            if (waitingRecovery != null) return;
+            EventLog.w("OnlyFy", "Waiting for a connection: " + why);
+            stopRecovery();
+            waitingRecovery = why;
+            PlaybackService.recovering();
+            ui.postDelayed(waitedLongEnough, WAIT_CONNECTION_MS);
+            return;
+        }
+        if (recoveredAt != 0 && now - recoveredAt < RECOVER_GAP_MS || recoveries >= RECOVERIES) {
+            EventLog.w("OnlyFy", "Not loaded again: " + why + ", tries " + recoveries);
+            if (!playing) PlaybackService.ended();
+            return;
+        }
+        stopRecovery();
+        recovering = true;
+        recoveredAt = now; recoveries++;
+        EventLog.w("OnlyFy", "The music goes on in a new page: " + why + ", connection: " + network());
+        PlaybackService.recovering();
+        keepPlaying();
+        playing = betweenSongs = false; media = null; mediaFeatures = 0; artworkGeneration++;
+        songState.clear();
+        MainActivity phone = activity.get();
+        if (phone == null || !phone.reloadForMusic()) {
+            // Without an open page, asking for music opens one.
+            if (session.isOpen()) { pageStarted(); session.reload(); }
+        }
+        PlaybackService.refresh();
+        // By then the old page no longer answers.
+        ui.postDelayed(startAgain, 1_500L);
+    }
+    private void startAgain() {
+        recovering = false;
+        if (!closing && !playing && !interrupted() && pauseAskedAt == 0) PlaybackService.startAgain();
     }
 
     boolean interrupted() { return playback != null && playback.interrupted(); }
@@ -821,6 +914,7 @@ public final class FyApp extends Application {
     void cancelFocusResume() {
         pauseAskedAt = SystemClock.elapsedRealtime();
         betweenSongs = false;
+        cancelRecovery();
         if (playback != null) playback.cancelResume();
     }
     void holdPlaybackFocus() {
