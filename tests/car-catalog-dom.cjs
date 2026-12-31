@@ -498,6 +498,38 @@ const {chromium}=require("playwright-core");
  assert.deepEqual(whole.map(x=>x.title),Array.from({length:420},(_,i)=>"Whole "+(i+1)));
  assert.ok(whole.every(x=>x.artwork),"A row was read before its cover");
  console.log("PASS: whole 420-track playlist read in "+wholeRequests+" pages of 20, slowest page "+slowestPage+" ms");
+ // Below the last song the page goes on with suggestions. They are neither read nor scrolled through.
+ await page.evaluate(()=>{
+   history.pushState({},"","/playlist/below");
+   document.querySelector("main").innerHTML='<div id="below" data-onlyfy-scroll-owner style="height:700px;overflow:auto"><div style="height:300px">Header</div><div role="grid" aria-rowcount="260" data-testid="playlist-tracklist" style="height:14504px;position:relative"></div><div style="height:5000px"><div data-testid="tracklist-row"><a href="/track/suggested">Suggested</a></div></div></div>';
+   const scroller=document.querySelector("#below"),space=scroller.children[1];window.belowFurthest=0;window.belowUps=0;let belowLast=0;
+   const rows=()=>{const first=Math.min(240,Math.max(0,Math.floor((scroller.scrollTop-300)/56)-8));
+     space.innerHTML=Array.from({length:Math.min(30,259-first)},(_,k)=>{const i=first+k;return '<div role="row" aria-rowindex="'+(i+2)+'" data-testid="tracklist-row" style="position:absolute;width:100%;top:'+i*56+'px;height:56px"><img src="https://i.scdn.co/image/below'+i+'"><a href="/track/below'+i+'">Below '+(i+1)+'</a></div>'}).join("");};
+   scroller.addEventListener("scroll",()=>{belowFurthest=Math.max(belowFurthest,scroller.scrollTop);if(scroller.scrollTop<belowLast)belowUps++;belowLast=scroller.scrollTop;setTimeout(rows,60);});rows();
+ });
+ batch=await req("browse","/playlist/below");
+ const below=batch.items.slice(1),belowTimes=[];
+ while(batch.nextCursor&&belowTimes.length<8){
+   const started=Date.now();
+   batch=await req("browsePage","/playlist/below",{cursor:batch.nextCursor,trackBatchSize:100});
+   belowTimes.push(Date.now()-started);assert.ok(batch.ok);
+   below.push(...batch.items.slice(1));
+ }
+ assert.deepEqual(below.map(x=>x.title),Array.from({length:259},(_,i)=>"Below "+(i+1)));
+ assert.ok(below.every(x=>x.artwork),"A row was read before its cover");
+ assert.equal(batch.complete,true);
+ assert.ok(await page.evaluate(()=>belowFurthest)<14804,"The suggestions were scrolled through");
+ assert.ok(belowTimes.at(-1)<2000,"The end of the list took "+belowTimes.at(-1)+" ms");
+ await page.waitForTimeout(100);
+ assert.deepEqual(await page.evaluate(()=>[belowUps,document.querySelector("#below").scrollTop]),[1,0],"The page goes back to the top once, after the last song");
+ // Without a next part it goes back by itself.
+ batch=await req("browse","/playlist/below");
+ batch=await req("browsePage","/playlist/below",{cursor:batch.nextCursor,trackBatchSize:100});
+ assert.ok(batch.nextCursor);
+ assert.ok(await page.evaluate(()=>document.querySelector("#below").scrollTop)>1000,"The page stays in place between parts");
+ await page.waitForTimeout(1900);
+ assert.equal(await page.evaluate(()=>document.querySelector("#below").scrollTop),0);
+ console.log("PASS: 259 songs with suggestions below them; page times "+belowTimes.join(", ")+" ms");
  // A fully mounted short playlist opens without waiting for more tracks.
  for(const [declared,complete] of [[13,true],[80,undefined]]){
    await page.evaluate(declared=>{
@@ -697,27 +729,27 @@ const {chromium}=require("playwright-core");
    await other.close();
  }
  // A library row without a link opens by the address in its title's id. Where that does nothing, it is clicked.
- for(const routed of [true,false]){
+ for(const kind of ["playlist","artist"])for(const routed of [true,false]){
    const other=await browser.newPage({viewport:{width:1080,height:900}});
    await other.route("https://open.spotify.com/**",route=>route.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html><html><body>
-     <aside id="Desktop_LeftSidebar_Id"><div role="grid"><div role="row"><div role="gridcell"><div role="group" data-encore-id="listRow" aria-labelledby="listrow-title-spotify:playlist:roadtrip"><div class="layer"></div>
-       <img src="https://i.scdn.co/image/road" width="48" height="48"><div><p data-encore-id="text" id="listrow-title-spotify:playlist:roadtrip">Road trip</p><p id="listrow-subtitle-spotify:playlist:roadtrip">Playlist • me</p></div></div></div></div></div></aside>
+     <aside id="Desktop_LeftSidebar_Id"><div role="grid"><div role="row"><div role="gridcell"><div role="group" data-encore-id="listRow" aria-labelledby="listrow-title-spotify:${kind}:roadtrip"><div class="layer"></div>
+       <img src="https://i.scdn.co/image/road" width="48" height="48"><div><p data-encore-id="text" id="listrow-title-spotify:${kind}:roadtrip">Road trip</p><p id="listrow-subtitle-spotify:${kind}:roadtrip">${kind==="artist"?"Artist":"Playlist • me"}</p></div></div></div></div></div></aside>
      <main id="main-view">Home</main>
      <script>window.clicks=0;const open=()=>{document.querySelector("main").innerHTML='<h1>Road trip</h1><div role="grid" aria-rowcount="4" data-testid="playlist-tracklist">'+
          [1,2,3].map(i=>'<div role="row" aria-rowindex="'+(i+1)+'" data-testid="tracklist-row"><a href="/track/road'+i+'">Road '+i+'</a></div>').join("")+'</div>';};
-       ${routed?'addEventListener("popstate",()=>{if(location.pathname==="/playlist/roadtrip")open();});':""}
-       document.querySelector("aside").addEventListener("click",e=>{clicks++;if(e.target.className==="layer"||e.target.id.startsWith("listrow-title")){history.pushState({},"","/playlist/roadtrip");open();}});</script></body></html>`}));
+       ${routed?'addEventListener("popstate",()=>{if(location.pathname==="/'+kind+'/roadtrip")open();});':""}
+       document.querySelector("aside").addEventListener("click",e=>{clicks++;if(e.target.className==="layer"||e.target.id.startsWith("listrow-title")){history.pushState({},"","/${kind}/roadtrip");open();}});</script></body></html>`}));
    await other.route(/scdn\.co/,r=>r.abort());
    await other.goto("https://open.spotify.com/");
    await other.addScriptTag({content:fs.readFileSync("app/src/main/assets/appearance/car-catalog.js","utf8")});
    const ask=(action,target,extra={})=>other.evaluate(x=>onlyfyCatalog({allowScroll:true,...x},{cancelled:false,preservePlayback:true}),{action,target,...extra});
    const library=await ask("browse","library"),item=library.items.find(x=>x.title==="Road trip");
-   assert.match(item.path,/^\/onlyfy-local\/playlist\//);assert.equal(item.resolvedRoute,"/playlist/roadtrip");
+   assert.ok(item.path.startsWith("/onlyfy-local/"+kind+"/"));assert.equal(item.resolvedRoute,"/"+kind+"/roadtrip");
    const started=Date.now(),opened=await ask("browse",item.path,{entry:item,trackBatchSize:10}),took=Date.now()-started;
    assert.deepEqual(opened.items.map(x=>x.title),["Play all","Road 1","Road 2","Road 3"]);
    assert.equal(await other.evaluate(()=>clicks>0),!routed);
    if(routed)assert.ok(took<2300,"Opening by address took "+took+" ms");
-   console.log("PASS: linkless library list "+(routed?"opened by its address":"clicked when its address did nothing")+", "+took+" ms");
+   console.log("PASS: linkless library "+kind+" "+(routed?"opened by its address":"clicked when its address did nothing")+", "+took+" ms");
    await other.close();
  }
  {

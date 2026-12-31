@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261230.011b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-31T00:30:00Z",
+  "body": "• Long playlists finish loading sooner in Android Auto: OnlyFy stops at the last song instead of scrolling on through Spotify's suggestions, and no longer goes back to the top between parts\n• Artists from your Library open as fast as playlists, also while music plays"
+ },
+ {
   "tag_name": "v1.6.20261230.010b",
   "draft": false,
   "prerelease": true,

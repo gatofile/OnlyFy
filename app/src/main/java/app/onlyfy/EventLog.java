@@ -71,12 +71,20 @@ final class EventLog {
     /** Whether the car, Bluetooth or the phone's user started this process, and whether it was held back after it was made. */
     private static void startedBy(Context context) {
         long waited = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime();
-        String by = "";
-        if (Build.VERSION.SDK_INT >= 35) try {
-            for (android.app.ApplicationStartInfo start : context.getSystemService(ActivityManager.class).getHistoricalProcessStartReasons(4))
-                if (start.getPid() == android.os.Process.myPid()) { by = "by " + startReason(start.getReason()) + ", "; break; }
+        add("App", "started " + String.format(Locale.ROOT, "%.1f s after its process was made", waited / 1000.0));
+        // Android can write the reason down a little after the start.
+        if (Build.VERSION.SDK_INT >= 35 && !startReasonFound(context))
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                if (!startReasonFound(context)) add("App", "Android gave no reason for this start");
+            }, 5000L);
+    }
+    @android.annotation.TargetApi(35)
+    private static boolean startReasonFound(Context context) {
+        try {
+            for (android.app.ApplicationStartInfo start : context.getSystemService(ActivityManager.class).getHistoricalProcessStartReasons(0))
+                if (start.getPid() == android.os.Process.myPid()) { add("App", "was started by " + startReason(start.getReason())); return true; }
         } catch (RuntimeException unavailable) { Log.w("OnlyFy", "No start reason", unavailable); }
-        add("App", "started " + by + String.format(Locale.ROOT, "%.1f s after its process was made", waited / 1000.0));
+        return false;
     }
     private static String startReason(int reason) {
         return switch (reason) {

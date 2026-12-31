@@ -1,0 +1,2 @@
+• Long playlists finish loading sooner in Android Auto: OnlyFy stops at the last song instead of scrolling on through Spotify's suggestions, and no longer goes back to the top between parts
+• Artists from your Library open as fast as playlists, also while music plays

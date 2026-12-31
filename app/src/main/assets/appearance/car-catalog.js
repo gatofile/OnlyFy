@@ -675,17 +675,31 @@
     if(grids.length===1)return grids[0];
     return root;
   }
-  async function settledRows(p,timeout=14000){
+  async function settledRows(p,timeout=14000,steady=300){
     let sig="", since=0;
     return waitFor(()=>{
       if(!surfaceReady(p))return null;
       const root=detailRoot(p), rows=entries(root,"track",p);
       // Loading overlays must not be mistaken for a playable page.
       if(!rows.length||root.querySelector?.('[data-testid="tracklist-skeleton"]')){sig="";return null;}
+      if(!steady)return rows;
       const next=rows.length+"|"+rows[0].path+"|"+rows.at(-1).path;
       if(next!==sig){sig=next;since=Date.now();return null;}
-      return Date.now()-since>=300?rows:null;
+      return Date.now()-since>=steady?rows:null;
     },timeout);
+  }
+  // How far down linked rows with covers follow each other without a gap, from the top of the viewport.
+  // Spotify also draws rows below the viewport.
+  function readyEdge(root,scroll){
+    const box=scroll.getBoundingClientRect();
+    let edge=null,height=0;
+    for(const row of root?.querySelectorAll?.(trackRows)||[]){
+      const rect=row.getBoundingClientRect();
+      if(rect.bottom<=box.top)continue;
+      if(rect.top>(edge??box.top)+4||!row.querySelector('a[href*="/track/"]')||!row.querySelector("img[src]"))break;
+      edge=rect.bottom;height=rect.height;
+    }
+    return edge===null?null:{bottom:edge-box.top,height};
   }
   // True once linked rows with covers fill the viewport, so nothing is skipped.
   function rowsCover(root,scroll){
@@ -714,11 +728,25 @@
     const rows=[...grid.querySelectorAll("[aria-rowindex]")];
     if(rows.length===0||rows.length>=expected-1)return null;
     const last=Number(rows.at(-1).getAttribute("aria-rowindex"));
-    return last>0?{last,expected}:null;
+    return last>0?{last,expected,row:rows.at(-1)}:null;
   }
   // Read virtualised lists in bounded batches. The next cursor is an actual
   // scroll position, not a guessed song ID; static lists use the skip index.
+  // A long list is read in parts. The page stays where a part ended, so the next one goes on from there.
+  // It returns to where it was once the list is read, or when no next part is asked for.
+  let kept=null;
+  function restoreKept(){
+    if(!kept)return;
+    const {p,scroll,left,position}=kept;
+    if(currentToken){kept.timer=setTimeout(restoreKept,1500);return;}
+    kept=null;
+    // Another page can use the same scroller, and a song that was played can have moved it.
+    if(scroll.isConnected!==false&&sameRoute(route(),p)&&Math.abs(scroll.scrollTop-left)<=4)scroll.scrollTop=position;
+  }
   async function collectDetail(p,cursor,batchSize){
+    const before=kept;
+    if(before)clearTimeout(before.timer);
+    kept=null;
     const root=detailRoot(p);
     if(!cursor)listOrder={source:p,first:new Map(),at:new Map(),moved:false};
     const grid=root?.closest?.("[aria-rowcount]")||root?.querySelector?.("[aria-rowcount]");
@@ -735,14 +763,14 @@
     const restore=new Map();
     const findScroll=root=>{
       scroll=scrollOwner(root);
-      if(scroll&&!restore.has(scroll))restore.set(scroll,scroll.scrollTop);
+      if(scroll&&!restore.has(scroll))restore.set(scroll,before&&before.p===p&&before.scroll===scroll&&Math.abs(scroll.scrollTop-before.left)<=4?before.position:scroll.scrollTop);
       return scroll;
     };
     const playlist=p.startsWith("/playlist/");
     const start=Math.max(0,Math.min(10000000,Number(cursor?.scroll)||0));
     let skip=Math.max(0,Math.min(100000,Number(cursor?.skip)||0));
     const out=new Map(),beforeCursor=new Set(),deadline=Date.now()+16000;
-    let tailSince=0,stalled=0,lastPosition=start;
+    let tailSince=0,stalled=0,lastSince=0,lastPosition=start;
     nextCursor=null;
     try{
       if(findScroll(detailRoot(p))){
@@ -780,6 +808,16 @@
           if(!cursor&&scroll&&rows.length)nextCursor={scroll:top,skip:rows.length};
           break;
         }
+        // The last song is here. Below it are only suggestions, so there is nothing left to scroll to.
+        if(cursor&&scroll&&indexed&&indexed.last>=indexed.expected){
+          const ready=readyEdge(root,scroll);
+          lastSince=lastSince||Date.now();
+          if(ready&&ready.bottom>=indexed.row.getBoundingClientRect().bottom-scroll.getBoundingClientRect().top-4||Date.now()-lastSince>=700){
+            listComplete=true;break;
+          }
+          await sleep(100);
+          continue;
+        }
         if(out.size===batchSize&&scroll&&(top<end-4||!cursor)){
           nextCursor={scroll:top,skip:rows.length};
           break;
@@ -807,7 +845,9 @@
           continue;
         }
         tailSince=0;
-        const next=Math.min(end,top+Math.floor(scroll.clientHeight*0.8));
+        // On to the last row that was read, and never less than most of the viewport.
+        const ready=readyEdge(root,scroll);
+        const next=Math.min(end,Math.floor(Math.max(top+scroll.clientHeight*0.8,ready?top+ready.bottom-ready.height:0)));
         if(next<=top+1)break;
         if(Date.now()>deadline){nextCursor={scroll:next,skip:0};break;}
         scroll.scrollTop=next;await scrollSettled(p,scroll);
@@ -816,7 +856,14 @@
         }
         if(scroll.scrollTop<=top+1){if(++stalled>=3)break;}else{stalled=0;skip=0;}
       }
-    }finally{for(const [owner,position] of restore)if(owner.isConnected!==false)owner.scrollTop=position;}
+    }finally{
+      for(const [owner,position] of restore){
+        if(owner.isConnected===false)continue;
+        if(nextCursor&&owner===scroll&&scroll.scrollTop!==position&&!currentToken?.cancelled)
+          kept={p,scroll,left:scroll.scrollTop,position,timer:setTimeout(restoreKept,1500)};
+        else owner.scrollTop=position;
+      }
+    }
     return [...out.values()];
   }
   async function collect(root,kind,source,filtered=false,progress=null,allowScroll=true) {
@@ -1048,7 +1095,7 @@
     if(resolved&&path(resolved)){
       if(sameRoute(route(),resolved))return resolved;
       // When the address alone does not open the list, its row is clicked below.
-      if(!currentToken?.preservePlayback||kind!=="artist")try{if(await navigate(resolved))return resolved;}
+      try{if(await navigate(resolved))return resolved;}
       catch(error){if(!(error instanceof NavigationNeeded))throw error;failed=error;}
     }
     const row=await getLocal(target);
@@ -1101,7 +1148,8 @@
     const kind=detail?"track":null;
     if(detail){
       // A spinner or header alone is not a successful detail load.
-      if(!await settledRows(p))throw new NavigationNeeded(p);
+      // The next part of a list is scrolled to anyway, which waits for its rows.
+      if(!await settledRows(p,14000,cursor?0:300))throw new NavigationNeeded(p);
       const items=await collectDetail(p,cursor,batchSize);
       if(!items.length&&!cursor)throw new NavigationNeeded(p);
       return [{path:p,title:"Play all",subtitle:"",playAll:true},...items];
