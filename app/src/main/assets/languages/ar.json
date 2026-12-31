@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "مع النوم، تتوقف الموسيقى ويختفي OnlyFy من الشاشة بعد القيادة، لكنه يبقى جاهزًا ويبدأ بسرعة في المرة التالية. أما «إغلاق التطبيق» فينهيه تمامًا: لا يستهلك البطارية، لكنه يبدأ ببطء أكبر. عند إيقاف الاثنين يبقى OnlyFy مفتوحًا.",
   "If OnlyFy still doesn’t start": "إذا ظل OnlyFy لا يبدأ",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "لا يُفترض أن تحتاج إلى هذا. إذا بقي OnlyFy رماديًا كثيرًا أو لم يبدأ في السيارة، فافتح إعدادات البطارية واختر لـ OnlyFy الخيار الذي بلا قيود.",
-  "Battery settings": "إعدادات البطارية"
+  "Battery settings": "إعدادات البطارية",
+  "Turn on Autostart": "تشغيل «التشغيل التلقائي»",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "«التشغيل التلقائي» متوقف لـ OnlyFy، لذلك قد يمنعه هذا الهاتف من الفتح في السيارة. في الصفحة التالية، شغّل «التشغيل التلقائي» لـ OnlyFy.",
+  "After it closes, OnlyFy has to start again for every drive.": "بعد إغلاقه، يجب أن يبدأ OnlyFy من جديد في كل رحلة."
  }
 }

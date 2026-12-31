@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "La adormire, muzica se oprește și OnlyFy dispare de pe ecran după drum, dar rămâne pregătit și pornește repede data viitoare. Închiderea aplicației îl oprește complet: nu consumă baterie, dar pornește mai încet. Cu ambele dezactivate, OnlyFy rămâne deschis.",
   "If OnlyFy still doesn’t start": "Dacă OnlyFy tot nu pornește",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Nu ar trebui să ai nevoie de asta. Dacă OnlyFy rămâne des gri sau nu pornește în mașină, deschide setările bateriei și alege pentru OnlyFy opțiunea fără restricții.",
-  "Battery settings": "Setările bateriei"
+  "Battery settings": "Setările bateriei",
+  "Turn on Autostart": "Activează pornirea automată",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Pornirea automată este dezactivată pentru OnlyFy, așa că acest telefon îl poate împiedica să se deschidă în mașină. Pe pagina următoare, activează pornirea automată pentru OnlyFy.",
+  "After it closes, OnlyFy has to start again for every drive.": "După închidere, OnlyFy trebuie să pornească din nou la fiecare drum."
  }
 }

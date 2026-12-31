@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Bij slapen stopt na een rit de muziek en verdwijnt OnlyFy van het scherm, maar het blijft klaarstaan en start de volgende keer snel. App sluiten sluit het helemaal af: het gebruikt geen batterij, maar start langzamer. Staan ze allebei uit, dan blijft OnlyFy open.",
   "If OnlyFy still doesn’t start": "Als OnlyFy nog steeds niet start",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Dit zou je niet nodig moeten hebben. Blijft OnlyFy vaak grijs of start het niet in de auto, open dan de batterij-instellingen en kies voor OnlyFy de optie zonder beperkingen.",
-  "Battery settings": "Batterij-instellingen"
+  "Battery settings": "Batterij-instellingen",
+  "Turn on Autostart": "Automatisch starten aanzetten",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Automatisch starten staat uit voor OnlyFy, dus deze telefoon kan voorkomen dat het in de auto opent. Zet op de volgende pagina automatisch starten aan voor OnlyFy.",
+  "After it closes, OnlyFy has to start again for every drive.": "Na het sluiten moet OnlyFy voor elke rit opnieuw starten."
  }
 }

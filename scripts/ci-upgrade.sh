@@ -75,7 +75,7 @@ case "$part" in
     test "$(adb logcat -d -s OnlyFyCar:I | grep -cF 'Sleeping after Android Auto')" = 2
     if adb shell dumpsys notification --noredact | grep -F 'NotificationRecord(' | grep -F 'pkg=app.onlyfi '; then echo 'The player is still shown'; exit 1; fi
     if adb logcat -d -b crash | grep -F 'app.onlyfi'; then exit 1; fi
-    # Normally it ends completely, and the car's Bluetooth starts it again.
+    # If chosen, it ends completely, and the car's Bluetooth starts it again.
     adb shell am force-stop app.onlyfi
     adb shell pm grant app.onlyfi android.permission.BLUETOOTH_CONNECT
     adb logcat -c

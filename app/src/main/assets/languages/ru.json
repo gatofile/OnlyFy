@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "В режиме сна после поездки музыка останавливается, а OnlyFy исчезает с экрана, но остаётся наготове и в следующий раз запускается быстро. Закрытие приложения завершает его полностью: батарея не расходуется, но запуск медленнее. Если выключено и то и другое, OnlyFy остаётся открытым.",
   "If OnlyFy still doesn’t start": "Если OnlyFy всё равно не запускается",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Обычно это не нужно. Если OnlyFy в машине часто остаётся серым или не запускается, откройте настройки батареи и выберите для OnlyFy вариант без ограничений.",
-  "Battery settings": "Настройки батареи"
+  "Battery settings": "Настройки батареи",
+  "Turn on Autostart": "Включить автозапуск",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Автозапуск для OnlyFy выключен, поэтому телефон может не дать ему открыться в машине. На следующей странице включите автозапуск для OnlyFy.",
+  "After it closes, OnlyFy has to start again for every drive.": "После закрытия OnlyFy приходится запускаться заново для каждой поездки."
  }
 }

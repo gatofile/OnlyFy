@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "休眠時，行車結束後音樂會停止，OnlyFy 會從畫面上消失，但仍保持就緒，下次可快速啟動。「關閉應用程式」會將它完全結束：不耗電，但啟動較慢。兩項都關閉時，OnlyFy 會保持開啟。",
   "If OnlyFy still doesn’t start": "如果 OnlyFy 仍無法啟動",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "通常不需要這麼做。如果 OnlyFy 在車上經常顯示為灰色或無法啟動，請開啟電池設定，並為 OnlyFy 選擇無限制的選項。",
-  "Battery settings": "電池設定"
+  "Battery settings": "電池設定",
+  "Turn on Autostart": "開啟自動啟動",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "OnlyFy 的自動啟動已關閉，因此這支手機可能會阻止它在車上開啟。請在下一頁為 OnlyFy 開啟自動啟動。",
+  "After it closes, OnlyFy has to start again for every drive.": "關閉後，每次行車 OnlyFy 都必須重新啟動。"
  }
 }

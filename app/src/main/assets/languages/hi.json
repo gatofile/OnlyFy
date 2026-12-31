@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "सोने पर सफ़र के बाद संगीत रुक जाता है और OnlyFy स्क्रीन से हट जाता है, लेकिन तैयार रहता है और अगली बार जल्दी शुरू होता है। ‘ऐप बंद करें’ इसे पूरी तरह बंद कर देता है: बैटरी खर्च नहीं होती, लेकिन यह धीरे शुरू होता है। दोनों बंद हों, तो OnlyFy खुला रहता है।",
   "If OnlyFy still doesn’t start": "अगर OnlyFy फिर भी शुरू न हो",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "आपको इसकी ज़रूरत नहीं पड़नी चाहिए। अगर OnlyFy अक्सर कार में ग्रे रहता है या शुरू नहीं होता, तो बैटरी सेटिंग खोलें और OnlyFy के लिए बिना पाबंदी वाला विकल्प चुनें।",
-  "Battery settings": "बैटरी सेटिंग"
+  "Battery settings": "बैटरी सेटिंग",
+  "Turn on Autostart": "ऑटोस्टार्ट चालू करें",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "OnlyFy के लिए ऑटोस्टार्ट बंद है, इसलिए यह फ़ोन इसे कार में खुलने से रोक सकता है। अगले पेज पर OnlyFy के लिए ऑटोस्टार्ट चालू करें।",
+  "After it closes, OnlyFy has to start again for every drive.": "बंद होने के बाद, OnlyFy को हर सफ़र के लिए फिर से शुरू होना पड़ता है।"
  }
 }

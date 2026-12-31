@@ -66,16 +66,22 @@ public final class FyApp extends Application {
     private long lastHeadlessRecovery;
     boolean savedMobileLayout(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("mobile_viewport",true);}
     void saveMobileLayout(boolean mobile){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("mobile_viewport",mobile).apply();}
-    /** After a drive OnlyFy ends completely, unless it was chosen to sleep or to stay open. The older "close_after_car"
+    /** After a drive OnlyFy sleeps, unless it was chosen to end completely or to stay open. The older "close_after_car"
         is not read, because it was off without anyone choosing that. */
-    boolean sleepAfterCar(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("sleep_after_car",false);}
+    boolean sleepAfterCar(){
+        android.content.SharedPreferences prefs = getSharedPreferences("onlyfy",MODE_PRIVATE);
+        // Whoever chose something about closing before sleeping was the default keeps that.
+        return prefs.getBoolean("sleep_after_car",!prefs.contains("end_after_car"));
+    }
     void saveSleepAfterCar(boolean sleep){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("sleep_after_car",sleep).apply();}
-    boolean closeAfterCar(){return !sleepAfterCar() && getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("end_after_car",true);}
+    boolean closeAfterCar(){return !sleepAfterCar() && getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("end_after_car",false);}
     void saveCloseAfterCar(boolean close){getSharedPreferences("onlyfy",MODE_PRIVATE).edit().putBoolean("end_after_car",close).apply();}
     private boolean afterCarChosen() {
         android.content.SharedPreferences prefs = getSharedPreferences("onlyfy",MODE_PRIVATE);
         return prefs.contains("end_after_car") || prefs.contains("sleep_after_car");
     }
+    /** The phone keeps OnlyFy from starting by itself. A test can say so on a phone without that switch. */
+    java.util.function.BooleanSupplier autostartOff = () -> Autostart.off(this);
     /** Wanted, and also allowed by Android. */
     boolean bluetoothWake(){return wantsBluetoothWake() && nearbyAllowed();}
     boolean wantsBluetoothWake(){return getSharedPreferences("onlyfy",MODE_PRIVATE).getBoolean("bluetooth_wake",true);}
@@ -867,8 +873,8 @@ public final class FyApp extends Application {
     }
 
     /**
-     * After a drive. Normally OnlyFy ends completely and uses no battery; the car's Bluetooth starts it again.
-     * Sleeping is a choice, the same as swiping OnlyFy away: the process and the page stay, so the next drive starts fast.
+     * After a drive. Normally OnlyFy sleeps, the same as swiping it away: the process and the page stay, so the next drive starts fast.
+     * Ending completely is a choice: it uses no battery, but the phone has to let the car start OnlyFy again.
      */
     private void closeAfterDrive() {
         boolean completely = closeAfterCar();

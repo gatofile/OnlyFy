@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Khi ngủ, nhạc dừng và OnlyFy rời khỏi màn hình sau chuyến đi, nhưng vẫn sẵn sàng và lần sau khởi động nhanh. Đóng ứng dụng sẽ kết thúc hoàn toàn: không tốn pin, nhưng khởi động chậm hơn. Khi tắt cả hai, OnlyFy vẫn mở.",
   "If OnlyFy still doesn’t start": "Nếu OnlyFy vẫn không khởi động",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Bạn thường không cần đến mục này. Nếu OnlyFy hay bị xám hoặc không khởi động trong xe, hãy mở cài đặt pin và chọn tùy chọn không hạn chế cho OnlyFy.",
-  "Battery settings": "Cài đặt pin"
+  "Battery settings": "Cài đặt pin",
+  "Turn on Autostart": "Bật tự khởi chạy",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Tự khởi chạy đang tắt cho OnlyFy, nên điện thoại này có thể ngăn ứng dụng mở trên ô tô. Ở trang tiếp theo, hãy bật tự khởi chạy cho OnlyFy.",
+  "After it closes, OnlyFy has to start again for every drive.": "Sau khi đóng, OnlyFy phải khởi động lại cho mỗi chuyến đi."
  }
 }

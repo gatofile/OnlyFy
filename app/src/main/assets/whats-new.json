@@ -1,5 +1,12 @@
 [
  {
+  "tag_name": "v1.6.20261231.002b",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-31T13:11:20Z",
+  "body": "OnlyFy now sleeps after a drive, and Xiaomi phones get help with Autostart.\n\n• After a drive, OnlyFy now sleeps instead of closing completely, so it is ready faster for the next one. If you had already chosen to close it or keep it open, that stays as it was\n• Xiaomi, Redmi and POCO phones may stop OnlyFy from opening in the car when their Autostart switch is off. OnlyFy now notices this, explains it once, and takes you to the right page with one button\n• Choosing Close app when Android Auto ends explains Autostart again if it is off\n• While Autostart is off, the Android Auto settings say so at the top, with a button to turn it on. The message goes away once it is on\n\nThis is a test: it is not confirmed yet that Autostart is why Android Auto sometimes does not open OnlyFy. If it still happens, open OnlyFy on the phone afterwards and send the log with OnlyFy settings → Report a problem"
+ },
+ {
   "tag_name": "v1.6.20261231.001b",
   "draft": false,
   "prerelease": true,

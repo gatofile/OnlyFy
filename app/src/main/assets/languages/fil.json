@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Sa Matulog, hihinto ang musika at mawawala sa screen ang OnlyFy pagkatapos ng biyahe, pero mananatili itong handa at mabilis na magsisimula sa susunod. Ganap itong tinatapos ng Isara ang app: hindi ito gumagamit ng baterya, pero mas mabagal magsimula. Kapag naka-off ang dalawa, mananatiling bukas ang OnlyFy.",
   "If OnlyFy still doesn’t start": "Kung ayaw pa ring magsimula ng OnlyFy",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Hindi mo dapat kailanganin ito. Kung madalas manatiling gray ang OnlyFy o hindi ito nagsisimula sa kotse, buksan ang mga setting ng baterya at piliin ang opsyong walang paghihigpit para sa OnlyFy.",
-  "Battery settings": "Mga setting ng baterya"
+  "Battery settings": "Mga setting ng baterya",
+  "Turn on Autostart": "I-on ang Autostart",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Naka-off ang Autostart para sa OnlyFy, kaya puwede itong pigilan ng teleponong ito na bumukas sa kotse. Sa susunod na page, i-on ang Autostart para sa OnlyFy.",
+  "After it closes, OnlyFy has to start again for every drive.": "Kapag nagsara na, kailangang magsimulang muli ang OnlyFy sa bawat biyahe."
  }
 }

@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Při uspání se po jízdě hudba zastaví a OnlyFy zmizí z obrazovky, ale zůstane připravené a příště se spustí rychle. Zavřít aplikaci ho úplně ukončí: nespotřebuje žádnou baterii, ale spouští se pomaleji. Když je obojí vypnuté, OnlyFy zůstane otevřené.",
   "If OnlyFy still doesn’t start": "Když se OnlyFy stále nespouští",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Tohle bys neměl(a) potřebovat. Pokud OnlyFy v autě často zůstává šedé nebo se nespustí, otevři nastavení baterie a vyber pro OnlyFy možnost bez omezení.",
-  "Battery settings": "Nastavení baterie"
+  "Battery settings": "Nastavení baterie",
+  "Turn on Autostart": "Zapnout automatické spuštění",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Automatické spuštění je pro OnlyFy vypnuté, takže telefon může zabránit jeho otevření v autě. Na další stránce zapni automatické spuštění pro OnlyFy.",
+  "After it closes, OnlyFy has to start again for every drive.": "Po zavření se OnlyFy musí před každou jízdou znovu spustit."
  }
 }

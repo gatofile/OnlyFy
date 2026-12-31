@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Po uśpieniu muzyka milknie, a OnlyFy znika z ekranu po jeździe, ale pozostaje gotowe i następnym razem uruchamia się szybko. Zamknięcie aplikacji kończy ją całkowicie: nie zużywa baterii, ale uruchamia się wolniej. Gdy obie opcje są wyłączone, OnlyFy pozostaje otwarte.",
   "If OnlyFy still doesn’t start": "Jeśli OnlyFy nadal się nie uruchamia",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "To nie powinno być potrzebne. Jeśli OnlyFy w samochodzie często pozostaje szare lub się nie uruchamia, otwórz ustawienia baterii i wybierz dla OnlyFy opcję bez ograniczeń.",
-  "Battery settings": "Ustawienia baterii"
+  "Battery settings": "Ustawienia baterii",
+  "Turn on Autostart": "Włącz autostart",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Autostart jest wyłączony dla OnlyFy, więc ten telefon może uniemożliwić jego otwarcie w samochodzie. Na następnej stronie włącz autostart dla OnlyFy.",
+  "After it closes, OnlyFy has to start again for every drive.": "Po zamknięciu OnlyFy musi uruchamiać się od nowa przed każdą jazdą."
  }
 }

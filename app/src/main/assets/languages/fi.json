@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Nukkuessa musiikki pysähtyy ja OnlyFy poistuu näytöltä ajon jälkeen, mutta se pysyy valmiina ja käynnistyy ensi kerralla nopeasti. Sulje sovellus lopettaa sen kokonaan: se ei kuluta akkua, mutta käynnistyy hitaammin. Kun molemmat ovat pois päältä, OnlyFy pysyy auki.",
   "If OnlyFy still doesn’t start": "Jos OnlyFy ei vieläkään käynnisty",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Tätä ei pitäisi tarvita. Jos OnlyFy jää autossa usein harmaaksi tai ei käynnisty, avaa akkuasetukset ja valitse OnlyFylle vaihtoehto ilman rajoituksia.",
-  "Battery settings": "Akkuasetukset"
+  "Battery settings": "Akkuasetukset",
+  "Turn on Autostart": "Ota automaattinen käynnistys käyttöön",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Automaattinen käynnistys on pois päältä OnlyFylta, joten tämä puhelin voi estää sitä avautumasta autossa. Ota seuraavalla sivulla automaattinen käynnistys käyttöön OnlyFylle.",
+  "After it closes, OnlyFy has to start again for every drive.": "Sulkemisen jälkeen OnlyFyn on käynnistyttävä uudelleen joka ajolle."
  }
 }

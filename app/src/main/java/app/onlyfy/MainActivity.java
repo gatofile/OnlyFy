@@ -50,11 +50,12 @@ public final class MainActivity extends Activity {
     private Runnable optionsBack;
     private android.window.OnBackInvokedCallback backCallback;
     private Switch bluetoothSwitch;
-    AlertDialog linkSetupDialog, nearbyDialog, conflictDialog, problemDialog;
+    private View autostartNotice;
+    AlertDialog linkSetupDialog, nearbyDialog, autostartDialog, conflictDialog, problemDialog;
     static final String KOFI = "https://ko-fi.com/gatofile";
     static final String GITHUB = "https://github.com/gatofile/OnlyFy", PROJECTS = "https://github.com/gatofile";
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
-    static final String NEARBY_ASKED = "nearby_devices_asked";
+    static final String NEARBY_ASKED = "nearby_devices_asked", AUTOSTART_ASKED = "autostart_asked";
     private static final int NEARBY_FIRST = 31, NEARBY_FROM_SETTINGS = 32;
 
     @Override public void onCreate(Bundle state) {
@@ -635,7 +636,7 @@ public final class MainActivity extends Activity {
         startup.setVisibility(loaded ? View.GONE : View.VISIBLE);
         if(loaded) {
             if(foreground && isPhoneDisplay())
-                updates.finishStartup(!showing(linkSetupDialog) && !showing(nearbyDialog));
+                updates.finishStartup(!showing(linkSetupDialog) && !showing(nearbyDialog) && !showing(autostartDialog));
             return;
         }
 
@@ -708,7 +709,7 @@ public final class MainActivity extends Activity {
         optionsBack = null;
         // The page waits for this menu's answer, so it closes as with Done.
         if (onlyFySettingsDialog != null) onlyFySettingsDialog.dismiss();
-        for (AlertDialog menu : new AlertDialog[]{moreSettingsDialog, openedDialog, problemDialog, linkSetupDialog, nearbyDialog, conflictDialog, playbackRecovery})
+        for (AlertDialog menu : new AlertDialog[]{moreSettingsDialog, openedDialog, problemDialog, linkSetupDialog, nearbyDialog, autostartDialog, conflictDialog, playbackRecovery})
             dismissSilently(menu);
     }
 
@@ -876,6 +877,21 @@ public final class MainActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20),dp(12),dp(20),dp(8));
+        // First, since nothing below helps while the phone does not let OnlyFy start.
+        LinearLayout notice = new LinearLayout(this);
+        notice.setTag("onlyfy-autostart-notice");
+        notice.setOrientation(LinearLayout.VERTICAL);
+        notice.setPadding(dp(12),dp(10),dp(12),dp(12));
+        notice.setBackground(OnlyFyDialog.shape(this,Theme.secondary,Theme.accent,14));
+        TextView reason = settingsText("Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.");
+        reason.setPadding(0,0,0,dp(10));
+        notice.addView(reason,new LinearLayout.LayoutParams(-1,-2));
+        Button turnOn = settingsButton("Turn on Autostart","onlyfy-autostart",true);
+        turnOn.setOnClickListener(button -> openAutostart());
+        notice.addView(turnOn,new LinearLayout.LayoutParams(-1,-2));
+        addSettingsRow(content,notice);
+        autostartNotice = notice;
+        showAutostart();
         bluetoothSwitch = settingsSwitch("Wake up with your car’s Bluetooth","onlyfy-bluetooth-wake",app.bluetoothWake());
         bluetoothSwitch.setOnCheckedChangeListener((button, checked) -> {
             if (checked == app.bluetoothWake()) return; // Only shows what Android answered.
@@ -887,9 +903,15 @@ public final class MainActivity extends Activity {
         Switch closeAfterCar = settingsSwitch("Close app when Android Auto ends","onlyfy-close-after-car",app.closeAfterCar());
         // One or the other, or neither.
         sleepAfterCar.setOnCheckedChangeListener((button, checked) -> { app.saveSleepAfterCar(checked); if (checked) closeAfterCar.setChecked(false); });
-        closeAfterCar.setOnCheckedChangeListener((button, checked) -> { app.saveCloseAfterCar(checked); if (checked) sleepAfterCar.setChecked(false); });
-        addSettingsRow(content,closeAfterCar);
+        closeAfterCar.setOnCheckedChangeListener((button, checked) -> {
+            app.saveCloseAfterCar(checked);
+            if (!checked) return;
+            sleepAfterCar.setChecked(false);
+            // Without it, nothing may start OnlyFy again for the next drive.
+            if (app.autostartOff.getAsBoolean()) explainAutostart(Texts.t("After it closes, OnlyFy has to start again for every drive."));
+        });
         addSettingsRow(content,sleepAfterCar);
+        addSettingsRow(content,closeAfterCar);
         TextView sizeLabel = new TextView(this);
         sizeLabel.setTag("onlyfy-list-size-text");
         sizeLabel.setTextColor(Color.WHITE);
@@ -1181,7 +1203,7 @@ public final class MainActivity extends Activity {
 
     // Not choices of the person, except beta updates: an installed beta has no normal version to go back to.
     private static final java.util.Set<String> KEPT = java.util.Set.of("betaUpdates", "updateOfferWithBeta", "updateOfferStable",
-        "spotify_language", "spotify_conflict_notice_shown", LINK_SETUP_SHOWN, NEARBY_ASKED);
+        "spotify_language", "spotify_conflict_notice_shown", LINK_SETUP_SHOWN, NEARBY_ASKED, AUTOSTART_ASKED);
 
     void restoreDefaults() {
         if (isYeatFy()) setYeatFy(false);
@@ -1326,6 +1348,42 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Allow", leaves(() -> askNearby(NEARBY_FIRST)))
             .setNegativeButton("Not now", null).create();
         nearbyDialog.show();
+    }
+
+    /** Once per installation, and only on a phone that keeps OnlyFy from starting by itself. */
+    void maybeAskAutostart() {
+        if (isFinishing() || isDestroyed() || !foreground) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("onlyfy", MODE_PRIVATE);
+        if (!prefs.getBoolean(LINK_SETUP_SHOWN, false) || prefs.getBoolean(AUTOSTART_ASKED, false)) return;
+        // One question after the other, and not over a menu.
+        for (AlertDialog open : new AlertDialog[]{linkSetupDialog, nearbyDialog, onlyFySettingsDialog, moreSettingsDialog, openedDialog, problemDialog, conflictDialog, playbackRecovery})
+            if (showing(open)) return;
+        if (!app.autostartOff.getAsBoolean()) return;
+        prefs.edit().putBoolean(AUTOSTART_ASKED, true).apply();
+        explainAutostart("");
+    }
+
+    private void explainAutostart(String why) {
+        dismissSilently(autostartDialog);
+        String message = Texts.t("Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.");
+        autostartDialog = new OnlyFyDialog.Builder(this).setTitle("Turn on Autostart")
+            .setMessage(why.isEmpty() ? message : why + "\n\n" + message)
+            .setPositiveButton("Turn on Autostart", leaves(this::openAutostart))
+            .setNegativeButton("Not now", null).show();
+    }
+
+    /** The phone's list of apps with this switch. Its page about OnlyFy has the switch too. */
+    private void openAutostart() {
+        for (Intent page : Autostart.pages()) try {
+            startActivity(page);
+            return;
+        } catch (android.content.ActivityNotFoundException | SecurityException missing) { EventLog.add("App", "An autostart page of the phone did not open"); }
+        openAppSettings();
+    }
+
+    /** Goes away once it is switched on. */
+    private void showAutostart() {
+        if (autostartNotice != null) autostartNotice.setVisibility(app.autostartOff.getAsBoolean() ? View.VISIBLE : View.GONE);
     }
 
     private void askNearby(int from) {
@@ -1568,7 +1626,9 @@ public final class MainActivity extends Activity {
         if (isPhoneDisplay()) {
             root.post(this::maybePromptSpotifyLinks);
             root.post(this::maybeAskNearby);
+            root.post(this::maybeAskAutostart);
             showNearby();
+            showAutostart();
             updates.resume();
         }
         startService(new Intent(this, TaskLifecycleService.class));
@@ -1623,6 +1683,7 @@ public final class MainActivity extends Activity {
         updates.close();
         dismissSilently(linkSetupDialog);
         dismissSilently(nearbyDialog);
+        dismissSilently(autostartDialog);
         if (conflictDialog != null) conflictDialog.dismiss();
         ui.removeCallbacksAndMessages(null);
         if (viewAttached) { view.releaseSession(); viewAttached=false; }

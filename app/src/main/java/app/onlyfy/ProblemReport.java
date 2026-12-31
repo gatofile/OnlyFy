@@ -60,17 +60,7 @@ final class ProblemReport {
         return (app.getSystemService(android.app.ActivityManager.class).isBackgroundRestricted() ? ", not allowed in the background" : "") +
             ", standby group " + group + autostart(app);
     }
-    /** Xiaomi's own switch for apps that start in the background. Android has no official way to read it. */
-    private static String autostart(FyApp app) {
-        if (!"xiaomi".equalsIgnoreCase(Build.MANUFACTURER)) return "";
-        String state = "unknown";
-        try {
-            Object mode = android.app.AppOpsManager.class.getMethod("checkOpNoThrow", int.class, int.class, String.class)
-                .invoke(app.getSystemService(android.app.AppOpsManager.class), 10008, android.os.Process.myUid(), app.getPackageName());
-            state = Integer.valueOf(android.app.AppOpsManager.MODE_ALLOWED).equals(mode) ? "on" : "off (" + mode + ")";
-        } catch (ReflectiveOperationException | RuntimeException unavailable) { /* Stays unknown. */ }
-        return ", Xiaomi autostart: " + state;
-    }
+    private static String autostart(FyApp app) { return Autostart.exists() ? ", Xiaomi autostart: " + Autostart.state(app) : ""; }
 
     private static String onOff(boolean on) { return on ? "on" : "off"; }
 

@@ -48,8 +48,9 @@ The **Safety pause** message comes from Android Auto itself, after a lot of scro
 
 - **List size** sets how many songs load before a playlist, album or artist opens: 10 to 100, or the whole list, which is the default. The rest of the songs join the same page a little later. If a very long playlist takes too long to open, choose a smaller size: its first songs then show sooner.
 - **Wake up with your car’s Bluetooth** lets Android start OnlyFy when your car’s Bluetooth connects, so that it is ready for Android Auto. It is on, but needs the **Nearby devices** permission, which OnlyFy asks for once, when you open it. OnlyFy does not search for devices, and any Bluetooth device you connect wakes it, without starting the browser or the music. Without Bluetooth, such as a screen that only uses a cable or Wi-Fi, Android Auto has to start OnlyFy by itself. Android 11 and older need no permission for this.
-- **Close app when Android Auto ends** stops the music and ends OnlyFy completely when you leave the car, so it uses no battery between drives. It is on by default.
-- **Sleep when Android Auto ends** replaces closing: the music stops and OnlyFy leaves the screen, but it stays ready in the background, so it starts faster the next time. With both off, OnlyFy stays open.
+- **Sleep when Android Auto ends** stops the music and takes OnlyFy off the screen when you leave the car, but keeps it ready in the background, so it starts fast the next time. It is on by default.
+- **Close app when Android Auto ends** replaces sleeping: OnlyFy ends completely, so it uses no battery between drives, but starts slower. With both off, OnlyFy stays open.
+- **Turn on Autostart** only appears on Xiaomi, Redmi and POCO phones that have Autostart off for OnlyFy, which can stop it from opening in the car. The button opens the phone's page for it. OnlyFy also asks once when you open it, and when you choose to close the app after a drive.
 - **If OnlyFy still doesn’t start** is a last resort. It opens the phone’s battery settings, where you can choose the option without restrictions.
 
 OnlyFy is distributed through GitHub. If Android Auto hides the app, its **Unknown sources** developer option can help. This feature uses phone-based Android Auto. [Android Auto testing instructions](https://developer.android.com/training/cars/testing#unknown-sources)

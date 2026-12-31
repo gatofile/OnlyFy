@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Uyku açıkken sürüşten sonra müzik durur ve OnlyFy ekrandan kalkar, ama hazır kalır ve bir sonraki sefer hızlı başlar. Uygulamayı kapatma onu tamamen sonlandırır: pil kullanmaz, ama daha yavaş başlar. İkisi de kapalıyken OnlyFy açık kalır.",
   "If OnlyFy still doesn’t start": "OnlyFy hâlâ başlamıyorsa",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Buna ihtiyacın olmamalı. OnlyFy arabada sık sık gri kalıyorsa veya başlamıyorsa pil ayarlarını aç ve OnlyFy için kısıtlamasız seçeneği seç.",
-  "Battery settings": "Pil ayarları"
+  "Battery settings": "Pil ayarları",
+  "Turn on Autostart": "Otomatik başlatmayı aç",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "OnlyFy için otomatik başlatma kapalı; bu yüzden bu telefon onun arabada açılmasını engelleyebilir. Sonraki sayfada OnlyFy için otomatik başlatmayı aç.",
+  "After it closes, OnlyFy has to start again for every drive.": "Kapandıktan sonra OnlyFy’ın her yolculukta yeniden başlaması gerekir."
  }
 }

@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "เมื่อหลับ เพลงจะหยุดและ OnlyFy จะหายจากหน้าจอหลังขับรถ แต่ยังพร้อมและเริ่มได้เร็วในครั้งถัดไป ส่วนการปิดแอปจะปิดโดยสมบูรณ์ ไม่ใช้แบตเตอรี่แต่เริ่มช้ากว่า หากปิดทั้งสองตัวเลือก OnlyFy จะเปิดอยู่ต่อไป",
   "If OnlyFy still doesn’t start": "หาก OnlyFy ยังไม่เริ่มทำงาน",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "ปกติคุณไม่จำเป็นต้องใช้ตัวเลือกนี้ หาก OnlyFy มักเป็นสีเทาหรือไม่เริ่มในรถ ให้เปิดการตั้งค่าแบตเตอรี่แล้วเลือกตัวเลือกแบบไม่จำกัดสำหรับ OnlyFy",
-  "Battery settings": "การตั้งค่าแบตเตอรี่"
+  "Battery settings": "การตั้งค่าแบตเตอรี่",
+  "Turn on Autostart": "เปิดการเริ่มอัตโนมัติ",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "การเริ่มอัตโนมัติของ OnlyFy ปิดอยู่ โทรศัพท์เครื่องนี้จึงอาจไม่ให้ OnlyFy เปิดในรถ ในหน้าถัดไป ให้เปิดการเริ่มอัตโนมัติสำหรับ OnlyFy",
+  "After it closes, OnlyFy has to start again for every drive.": "หลังจากปิดแล้ว OnlyFy ต้องเริ่มใหม่ทุกครั้งที่ขับรถ"
  }
 }

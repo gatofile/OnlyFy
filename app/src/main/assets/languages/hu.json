@@ -255,6 +255,9 @@
   "With Sleep, the music stops and OnlyFy leaves the screen after a drive, but it stays ready and starts fast the next time. Close app ends it completely: it uses no battery, but starts slower. With both off, OnlyFy stays open.": "Alváskor a zene leáll, és az OnlyFy eltűnik a képernyőről vezetés után, de készenlétben marad, és legközelebb gyorsan indul. Az app bezárása teljesen leállítja: nem használ akkumulátort, de lassabban indul. Ha mindkettő ki van kapcsolva, az OnlyFy nyitva marad.",
   "If OnlyFy still doesn’t start": "Ha az OnlyFy még mindig nem indul el",
   "You should not need this. If OnlyFy often stays gray or does not start in the car, open the battery settings and choose the option without restrictions for OnlyFy.": "Erre általában nincs szükség. Ha az OnlyFy gyakran szürke marad vagy nem indul el az autóban, nyisd meg az akkumulátor beállításait, és válaszd az OnlyFy számára a korlátozás nélküli lehetőséget.",
-  "Battery settings": "Akkumulátor beállításai"
+  "Battery settings": "Akkumulátor beállításai",
+  "Turn on Autostart": "Automatikus indítás bekapcsolása",
+  "Autostart is off for OnlyFy, so this phone can stop it from opening in the car. On the next page, switch on Autostart for OnlyFy.": "Az automatikus indítás ki van kapcsolva az OnlyFy számára, ezért ez a telefon megakadályozhatja, hogy megnyíljon az autóban. A következő oldalon kapcsold be az automatikus indítást az OnlyFy számára.",
+  "After it closes, OnlyFy has to start again for every drive.": "Bezárás után az OnlyFynak minden úthoz újra el kell indulnia."
  }
 }

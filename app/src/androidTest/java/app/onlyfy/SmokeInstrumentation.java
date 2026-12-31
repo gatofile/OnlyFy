@@ -124,6 +124,62 @@ public final class SmokeInstrumentation extends Instrumentation {
         await(activity::hasWindowFocus, "OnlyFy did not come back after the battery settings");
     }
 
+    /** The emulator has no such switch, so the test says whether it is off. */
+    private void checkAutostart(MainActivity activity) {
+        FyApp app = (FyApp)activity.getApplication();
+        check(!app.autostartOff.getAsBoolean(), "A phone without the switch was taken for one that has it off");
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("onlyfy", android.content.Context.MODE_PRIVATE);
+        java.util.function.BooleanSupplier real = app.autostartOff;
+        android.app.AlertDialog[] auto = new android.app.AlertDialog[1];
+        // Choices from before sleeping was the default.
+        boolean hadSleep = prefs.contains("sleep_after_car"), sleep = app.sleepAfterCar(), hadClose = prefs.contains("end_after_car"), close = app.closeAfterCar();
+        try {
+            prefs.edit().remove("sleep_after_car").remove("end_after_car").commit();
+            check(app.sleepAfterCar() && !app.closeAfterCar(), "Sleeping should be the default");
+            app.saveCloseAfterCar(true);
+            check(app.closeAfterCar() && !app.sleepAfterCar(), "An earlier choice to close was lost");
+            app.saveCloseAfterCar(false);
+            check(!app.closeAfterCar() && !app.sleepAfterCar(), "An earlier choice to stay open was lost");
+            prefs.edit().remove("end_after_car").remove(MainActivity.AUTOSTART_ASKED).commit();
+            runOnMainSync(activity::maybeAskAutostart);
+            check(activity.autostartDialog == null && !prefs.getBoolean(MainActivity.AUTOSTART_ASKED, false), "Autostart was asked for without need");
+            runOnMainSync(() -> { app.autostartOff = () -> true; activity.maybeAskAutostart(); });
+            waitForIdleSync();
+            android.app.AlertDialog first = activity.autostartDialog;
+            check(first != null && first.isShowing() && prefs.getBoolean(MainActivity.AUTOSTART_ASKED, false), "Autostart was not explained");
+            opensAppSettings(first.getButton(android.content.DialogInterface.BUTTON_POSITIVE), "Autostart did not open the phone's settings");
+            await(activity::hasWindowFocus, "OnlyFy did not come back after the autostart settings");
+            runOnMainSync(activity::maybeAskAutostart);
+            waitForIdleSync();
+            check(activity.autostartDialog == first && !first.isShowing(), "Autostart was explained twice");
+            // The settings say why it does not work, and closing explains it again.
+            runOnMainSync(() -> auto[0] = activity.androidAutoSettings());
+            waitForIdleSync();
+            View content = auto[0].getWindow().getDecorView(), notice = content.findViewWithTag("onlyfy-autostart-notice");
+            check(notice != null && notice.isShown(), "The Android Auto settings do not say that autostart is off");
+            android.widget.Switch closes = content.findViewWithTag("onlyfy-close-after-car");
+            runOnMainSync(() -> closes.setChecked(true));
+            waitForIdleSync();
+            check(activity.autostartDialog != first && activity.autostartDialog.isShowing() && app.closeAfterCar(), "Closing did not explain autostart");
+            runOnMainSync(() -> activity.autostartDialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+            waitForIdleSync();
+            check(auto[0].isShowing() && app.closeAfterCar() && notice.isShown(), "Not now should keep the choice and the reason");
+            await(content::hasWindowFocus, "The Android Auto settings did not come back");
+            opensAppSettings(content.findViewWithTag("onlyfy-autostart"), "The notice did not open the phone's settings");
+            await(content::hasWindowFocus, "The Android Auto settings did not stay open");
+            runOnMainSync(() -> { auto[0].dismiss(); app.autostartOff = real; auto[0] = activity.androidAutoSettings(); });
+            waitForIdleSync();
+            check(!auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-autostart-notice").isShown(), "The notice stayed after switching autostart on");
+        } finally {
+            runOnMainSync(() -> { app.autostartOff = real; if (auto[0] != null) auto[0].dismiss(); });
+            android.content.SharedPreferences.Editor edit = prefs.edit().remove("sleep_after_car").remove("end_after_car").putBoolean(MainActivity.AUTOSTART_ASKED, true);
+            if (hadSleep) edit.putBoolean("sleep_after_car", sleep);
+            if (hadClose) edit.putBoolean("end_after_car", close);
+            edit.commit();
+        }
+        await(activity::hasWindowFocus, "OnlyFy did not come back after its settings");
+    }
+
     private static int bluetoothReceiver(FyApp app) {
         return app.getPackageManager().getComponentEnabledSetting(new android.content.ComponentName(app, BluetoothReceiver.class));
     }
@@ -262,8 +318,10 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         android.widget.Switch afterCar = auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-close-after-car");
         android.widget.Switch sleeps = auto[0].getWindow().getDecorView().findViewWithTag("onlyfy-sleep-after-car");
-        check(afterCar!=null && afterCar.isChecked() && settingsApp.closeAfterCar(),"Closing after Android Auto should default on");
-        check(sleeps!=null && !sleeps.isChecked() && !settingsApp.sleepAfterCar(),"Sleeping after Android Auto should default off");
+        check(sleeps!=null && sleeps.isChecked() && settingsApp.sleepAfterCar(),"Sleeping after Android Auto should default on");
+        check(afterCar!=null && !afterCar.isChecked() && !settingsApp.closeAfterCar(),"Closing after Android Auto should default off");
+        runOnMainSync(()->afterCar.setChecked(true));
+        check(settingsApp.closeAfterCar() && !settingsApp.sleepAfterCar() && !sleeps.isChecked(),"Closing could not be chosen after Android Auto");
         runOnMainSync(()->sleeps.setChecked(true));
         check(settingsApp.sleepAfterCar() && !settingsApp.closeAfterCar() && !afterCar.isChecked(),"Sleeping did not replace closing after Android Auto");
         runOnMainSync(()->sleeps.setChecked(false));
@@ -1763,7 +1821,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 runOnMainSync(() -> {
                     activity.updates.setBetaUpdates(beta);
                     activity.updates.setAutomaticUpdates(false);
-                    app.saveAnimations(false); app.saveSleepAfterCar(true); app.saveBluetoothWake(false); app.saveSleepMinutes(45);
+                    app.saveAnimations(false); app.saveSleepAfterCar(false); app.saveCloseAfterCar(true); app.saveBluetoothWake(false); app.saveSleepMinutes(45);
                     app.equalizer.setBar(2, 7); app.equalizer.turn(true);
                     Theme.saveBlack(activity, true); Theme.saveChoice(activity, 3); activity.themeChanged();
                     Texts.choose(app, "de"); app.languageChanged();
@@ -1775,13 +1833,13 @@ public final class SmokeInstrumentation extends Instrumentation {
                 check(message.get().contains(stays) == beta, "Wrong words about beta updates: " + message.get());
                 runOnMainSync(() -> dialog[0].getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
                 waitForIdleSync();
-                check(Theme.choice() == 3 && app.equalizer.on() && app.sleepAfterCar(), "Cancel restored the defaults");
+                check(Theme.choice() == 3 && app.equalizer.on() && app.closeAfterCar(), "Cancel restored the defaults");
                 runOnMainSync(() -> dialog[0] = activity.confirmRestore());
                 waitForIdleSync();
                 runOnMainSync(() -> dialog[0].getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
                 waitForIdleSync();
                 check(activity.updates.betaUpdatesEnabled() == beta, "Restoring the defaults changed beta updates");
-                check(activity.updates.automaticUpdatesEnabled() && app.animations() && app.closeAfterCar() && !app.sleepAfterCar() && app.wantsBluetoothWake() && bluetoothReceiver(app) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && app.sleepMinutes() == 30 && app.savedMobileLayout(), "A setting was not restored");
+                check(activity.updates.automaticUpdatesEnabled() && app.animations() && app.sleepAfterCar() && !app.closeAfterCar() && app.wantsBluetoothWake() && bluetoothReceiver(app) == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && app.sleepMinutes() == 30 && app.savedMobileLayout(), "A setting was not restored");
                 check(app.carListSize() == CatalogPagination.pageSize(CatalogPagination.DEFAULT_PAGE), "The list size was not restored");
                 check(Theme.choice() == 0 && !Theme.black(), "The colors were not restored");
                 check(!app.equalizer.on() && !app.equalizer.active() && app.equalizer.preset() == 0, "The equalizer was not restored");
@@ -2176,6 +2234,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             if (updatePromptTest) {
                 checkLinkSetupPrompt(activity);
                 checkNearbyPrompt(activity);
+                checkAutostart(activity);
                 checkUpdatePrompts(activity);
                 checkUpdateConsent(activity);
                 checkStartupUpdateTiming(activity);
@@ -2405,6 +2464,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 check(notifications.getActiveNotifications().length == 1, "The paused player should still be shown");
                 runOnMainSync(() -> {
                     app.saveSleepAfterCar(!closeCompletely);
+                    app.saveCloseAfterCar(closeCompletely);
                     app.ensureCarDisplay();
                 });
                 SystemClock.sleep(3_000L);
