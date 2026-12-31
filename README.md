@@ -46,7 +46,7 @@ The **Safety pause** message comes from Android Auto itself, after a lot of scro
 
 **OnlyFy settings → Android Auto** has these options:
 
-- **List size** sets how many songs load before a playlist or album opens: 10 to 100, or the whole list, which is the default. The rest of the songs join the same page a little later.
+- **List size** sets how many songs load before a playlist, album or artist opens: 10 to 100, or the whole list, which is the default. The rest of the songs join the same page a little later. If a very long playlist takes too long to open, choose a smaller size: its first songs then show sooner.
 - **Wake up with your car’s Bluetooth** lets Android start OnlyFy when your car’s Bluetooth connects, so that it is ready for Android Auto. It is on, but needs the **Nearby devices** permission, which OnlyFy asks for once, when you open it. OnlyFy does not search for devices, and any Bluetooth device you connect wakes it, without starting the browser or the music. Without Bluetooth, such as a screen that only uses a cable or Wi-Fi, Android Auto has to start OnlyFy by itself. Android 11 and older need no permission for this.
 - **Close app when Android Auto ends** stops the music and ends OnlyFy completely when you leave the car, so it uses no battery between drives. It is on by default.
 - **Sleep when Android Auto ends** replaces closing: the music stops and OnlyFy leaves the screen, but it stays ready in the background, so it starts faster the next time. With both off, OnlyFy stays open.
@@ -70,15 +70,15 @@ Updates use the standard APK; the smaller ARM64 file stays on the release page f
 
 ### Version numbers
 
-A version such as `1.6.20261230.006` has three parts:
+A version such as `1.6.20261231.001` has three parts:
 
 | Part | Meaning |
 | --- | --- |
 | `1.6` | The version of OnlyFy |
-| `20261230` | The date: year, month, day |
-| `006` | The number of the release on that day, starting at `000` |
+| `20261231` | The date: year, month, day |
+| `001` | The number of the release on that day, starting at `000` |
 
-A `b` at the end, as in `1.6.20261230.006b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
+A `b` at the end, as in `1.6.20261230.011b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
 
 ## Report a problem
 

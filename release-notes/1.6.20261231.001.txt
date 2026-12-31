@@ -1,0 +1,12 @@
+Everything new since 1.6.20261230.006:
+
+• Playlists, albums and artists from your Library open much faster in Android Auto
+• Long playlists load much faster in Android Auto. OnlyFy no longer goes back to the top while it reads them, and stops at the last song
+• List size now also sets how many songs are read first, so a small size shows the first songs sooner
+• OnlyFy now closes completely when Android Auto ends, so it uses no battery between drives. If you want it to stay open, turn off “Close app when Android Auto ends”
+• New switch “Wake up with your car’s Bluetooth”: OnlyFy starts when your car connects, so it is ready for Android Auto. It is on, but newer Android versions first ask you to allow Nearby devices
+• New switch “Sleep when Android Auto ends”: OnlyFy stays ready in the background instead of closing, so it starts faster in the car
+• As a last resort, “If OnlyFy still doesn’t start” opens the battery settings
+• Report a problem now also says how much the phone limits OnlyFy in the background, and what started it
+
+The switches are in OnlyFy settings → Android Auto
