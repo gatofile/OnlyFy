@@ -2064,8 +2064,12 @@ public final class SmokeInstrumentation extends Instrumentation {
             await(() -> !app.playing, "The widget did not pause in the background");
             // Short of memory, Android may end a paused page before it sleeps. The widget then has to bring it back, and it has to sleep after that.
             for (int ended = 0; ; ended++) {
-                await(() -> app.asleep && server.hidden || !app.session.isOpen(), "The page did not sleep after a pause in the background");
-                if (app.asleep && app.session.isOpen()) break;
+                AtomicBoolean gone = new AtomicBoolean();
+                await(() -> {
+                    gone.set(!app.session.isOpen());
+                    return gone.get() || app.asleep && server.hidden;
+                }, "The page did not sleep after a pause in the background");
+                if (!gone.get()) break;
                 check(ended < 3, "Android ended the paused page each time, so its sleep could not be checked");
                 android.util.Log.i("OnlyFyCarTest", "Android ended the paused page before its sleep, time " + (ended + 1));
                 SystemClock.sleep(1_500L);
