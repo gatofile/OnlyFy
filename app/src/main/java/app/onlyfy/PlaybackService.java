@@ -176,6 +176,9 @@ public final class PlaybackService extends Service {
             @Override public void onSkipToPrevious() { note("pressed previous" + (supports(Feature.PREVIOUS_TRACK) ? "" : ", not possible now")); if (supports(Feature.PREVIOUS_TRACK)) { app.keepPlaying(); app.media.previousTrack(); } }
         });
         session.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS | MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        // Android remembers this after OnlyFy has ended, so that Play on a car or headphones starts it again. Android fills in the button.
+        session.setMediaButtonReceiver(PendingIntent.getBroadcast(this, 0, new Intent(Intent.ACTION_MEDIA_BUTTON).setClass(this, MediaButtons.class),
+            android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
         // Leave unoccupied transport slots available for the host to display shuffle and repeat.
         current = this;
         update(false);

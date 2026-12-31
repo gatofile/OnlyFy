@@ -95,6 +95,18 @@ case "$part" in
     adb logcat -d -s OnlyFyCar:I | grep -F 'A Bluetooth device connected' || { echo '::error::The Bluetooth of the car did not start OnlyFy'; adb logcat -d | grep -F 'ACL_CONNECTED' | tail -20; exit 1; }
     adb shell pidof app.onlyfi
     if adb shell ps -A -o NAME | grep -F 'app.onlyfi:'; then echo '::error::Bluetooth also started the browser'; exit 1; fi
+    # The sound of the car connects on its own too. Only once it is connected does it count.
+    adb shell 'kill -9 $(pidof app.onlyfi)'
+    sleep 3
+    adb logcat -c
+    for state in 1 2; do
+      if adb logcat -d -s OnlyFyCar:I | grep -F 'for its sound'; then echo '::error::Sound that still connects counted as connected'; exit 1; fi
+      adb shell su 1002 am broadcast --user 0 --receiver-include-background --receiver-permission android.permission.BLUETOOTH_CONNECT -a android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED --ei android.bluetooth.profile.extra.STATE "$state"
+      sleep 3
+    done
+    for attempt in $(seq 15); do adb logcat -d -s OnlyFyCar:I | grep -F 'for its sound' && break; sleep 2; done
+    adb logcat -d -s OnlyFyCar:I | grep -F 'for its sound' || { echo '::error::The sound of the car did not start OnlyFy'; adb logcat -d | grep -F 'a2dp.profile' | tail -20; exit 1; }
+    adb shell pidof app.onlyfi
     ;;
   *) echo "Unknown part: $part"; exit 1 ;;
 esac

@@ -1,7 +1,9 @@
 package app.onlyfy;
 
+import android.bluetooth.BluetoothA2dp;
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -12,10 +14,19 @@ import android.content.Intent;
  */
 public final class BluetoothReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
+        String action = String.valueOf(intent.getAction());
+        // The sound connects a little after the device, and also when a device that stayed connected gets its sound back.
+        boolean sound = switch (action) {
+            case BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, LE_AUDIO ->
+                intent.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_DISCONNECTED) == BluetoothProfile.STATE_CONNECTED;
+            default -> false;
+        };
         // Which device it is stays out of the log.
-        if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(intent.getAction()))
-            ((FyApp)context.getApplicationContext()).carWatch.bluetooth(kind(intent));
+        if (sound || BluetoothDevice.ACTION_ACL_CONNECTED.equals(action))
+            ((FyApp)context.getApplicationContext()).carWatch.bluetooth(kind(intent) + (sound ? ", for its sound" : ""));
     }
+    /** BluetoothLeAudio has this name only from Android 13. */
+    private static final String LE_AUDIO = "android.bluetooth.action.LE_AUDIO_CONNECTION_STATE_CHANGED";
     /** Only the kind, to tell a car from headphones. */
     @SuppressWarnings("deprecation")
     private static String kind(Intent intent) {

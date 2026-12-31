@@ -1,0 +1,9 @@
+OnlyFy now has two more ways to come back after Android closed it.
+
+• Play on your car, headphones or watch now starts the music when OnlyFy is closed, if it was the last player you used. OnlyFy does not open on the screen
+• OnlyFy also wakes up when your car’s sound connects over Bluetooth, not only when the car itself connects. The Wake up with your car’s Bluetooth switch covers both
+• The log tells which of these woke OnlyFy
+
+Some cars press Play by themselves when they connect. The music can then start on its own, as with other players.
+
+This is a test: it is not confirmed yet that this solves Android Auto sometimes not opening OnlyFy. If it still happens, open OnlyFy on the phone afterwards and send the log with OnlyFy settings → Report a problem

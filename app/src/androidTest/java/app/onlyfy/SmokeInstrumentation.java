@@ -2100,7 +2100,39 @@ public final class SmokeInstrumentation extends Instrumentation {
                 SystemClock.sleep(1_000L);
                 if (!crashed) runOnMainSync(() -> app.dismissPhoneTask());
             }
+            checkMediaButtons(app);
         }
+    }
+
+    /** The player is gone: Play on a car or headphones brings the music back, as Android sends it. */
+    private void checkMediaButtons(FyApp app) throws Exception {
+        for (int key : new int[]{android.view.KeyEvent.KEYCODE_MEDIA_PLAY, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE}) {
+            android.util.Log.i("OnlyFyCarTest", "Media button " + key);
+            runOnMainSync(() -> app.dismissPhoneTask());
+            await(() -> !app.playing && PlaybackService.sessionToken() == null, "The player did not end before the media button");
+            SystemClock.sleep(1_500L);
+            sendMediaButton(app, android.view.KeyEvent.KEYCODE_MEDIA_NEXT);
+            SystemClock.sleep(1_500L);
+            check(!PlaybackService.starting() && !app.playing, "Next started a player that was closed");
+            sendMediaButton(app, key);
+            await(() -> app.playing, "The media button " + key + " did not start the music");
+            check(app.activity.get() == null && !app.carRequested, "The media button opened OnlyFy or acted as a car");
+            SystemClock.sleep(1_000L);
+        }
+        // Now the whole way through Android, which has to remember OnlyFy as the last player.
+        runOnMainSync(() -> app.dismissPhoneTask());
+        await(() -> !app.playing && PlaybackService.sessionToken() == null, "The player did not end before Android's media button");
+        SystemClock.sleep(1_500L);
+        String remembered = shell("dumpsys media_session").lines().filter(line -> line.toLowerCase(java.util.Locale.ROOT).contains("button")).collect(java.util.stream.Collectors.joining("; "));
+        shell("cmd media_session dispatch play");
+        await(() -> app.playing, "Android did not pass Play to OnlyFy. It remembers: " + remembered);
+        check(app.activity.get() == null, "Android's media button opened OnlyFy");
+    }
+
+    private void sendMediaButton(FyApp app, int key) {
+        for (int action : new int[]{android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP})
+            app.sendBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setClass(app, MediaButtons.class)
+                .putExtra(Intent.EXTRA_KEY_EVENT, new android.view.KeyEvent(action, key)));
     }
 
     /** In the background: the end of a song and a call keep what Android would not give back, and the music goes on. */

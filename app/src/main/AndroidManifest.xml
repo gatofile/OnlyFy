@@ -29,7 +29,15 @@
         </receiver>
         <!-- Exported, because Android's Bluetooth runs as another user than the system. Only Android can send this. -->
         <receiver android:name=".BluetoothReceiver" android:exported="true">
-            <intent-filter><action android:name="android.bluetooth.device.action.ACL_CONNECTED" /></intent-filter>
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+                <action android:name="android.bluetooth.action.LE_AUDIO_CONNECTION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- Play on a car or headphones while OnlyFy is closed. Only Android sends it. -->
+        <receiver android:name=".MediaButtons" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter>
         </receiver>
         <receiver android:name=".PlayerWidget" android:exported="false" android:label="OnlyFy player">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
