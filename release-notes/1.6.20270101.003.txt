@@ -1,0 +1,12 @@
+Everything new since 1.6.20261231.001:
+
+• No ads: they are taken out before Spotify plays them, so the next song follows directly
+• Music that stops by itself starts again, also in the background and in the car. Music you paused stays paused
+• After a drive, OnlyFy now sleeps instead of closing, so it is ready faster for the next one. If you already chose to close it or keep it open, that stays
+• Xiaomi, Redmi and POCO phones can stop OnlyFy from opening in the car when Autostart is off. OnlyFy now tells you and takes you to the right page
+• Play on your car, headphones or watch starts the music when OnlyFy is closed, if it was the last player you used. Some cars press Play by themselves when they connect
+• OnlyFy also wakes up when your car’s sound connects over Bluetooth
+• The phone layout comes back right away after Android Auto
+• Report a problem has a new look, and Save to Downloads puts the whole log in a .txt file
+• The log now shows how far Android Auto got when OnlyFy does not open, and why music stopped
+• A car search right after the music stops no longer comes back empty

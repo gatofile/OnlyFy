@@ -72,19 +72,23 @@ Updates use the standard APK; the smaller ARM64 file stays on the release page f
 
 ### Version numbers
 
-A version such as `1.6.20261231.001` has three parts:
+A version such as `1.6.20270101.003` has three parts:
 
 | Part | Meaning |
 | --- | --- |
 | `1.6` | The version of OnlyFy |
-| `20261231` | The date: year, month, day |
-| `001` | The number of the release on that day, starting at `000` |
+| `20270101` | The date: year, month, day |
+| `003` | The number of the release on that day, starting at `000` |
 
-A `b` at the end, as in `1.6.20261230.011b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
+A `b` at the end, as in `1.6.20270101.003b`, means a beta version. A stable release can have the same number as the beta it was made from. Versions up to 1.5.49.52b used the old numbering.
 
 ## Report a problem
 
-**OnlyFy settings → Report a problem** collects the app version, phone model, settings, recent crashes and a log of what OnlyFy did, and lets you read all of it. The log stays on your phone and holds no names of songs or lists, searches, links or accounts. Nothing is sent until you choose to open a GitHub issue or share the text. **Save to Downloads** puts the report with the whole log in a `.txt` file in the Downloads folder (on Android 8 and 9 you choose the folder).
+**OnlyFy settings → Report a problem** collects the app version, phone model, settings, recent crashes and a log of what OnlyFy did. Tap **What is in the report** to read all of it. The log stays on your phone and holds no names of songs or lists, searches, links or accounts. Nothing is sent until you choose where:
+
+- **Save to Downloads** puts the report with the whole log in a `.txt` file in the Downloads folder. On Android 8 and 9 you choose the folder.
+- **Share** sends the report with another app. Very long logs are cut to the newest part.
+- **Open GitHub** starts a public issue, for which you need a free GitHub account.
 
 ## Spotify account and playback
 

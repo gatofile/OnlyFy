@@ -63,6 +63,8 @@ elif gradle_version == '1.6.20261228.002':
     extension_version = '1.6.20261228.20'
 elif gradle_version == '1.6.20261230.006':
     extension_version = '1.6.20261230.60'
+elif gradle_version == '1.6.20270101.003':
+    extension_version = '1.6.20270101.30'
 # Beta 1.6.20261231.001b came after the stable release with its number.
 elif gradle_version == '1.6.20261231.001b':
     extension_version = '1.6.20261231.10'

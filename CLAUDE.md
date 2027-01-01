@@ -49,7 +49,7 @@ For the workflow:
 - In the upgrade matrix (`previous`), use only releases that still exist: the last stable, and the last beta if there is one.
   All releases before 1.6.20261226.002 were deleted; their tags remain.
 - A beta's last step checks that `releases/latest` is still the last stable. Update that tag.
-- `1.6.20261225.011`, `1.6.20261226.002`, `1.6.20261228.002` and `1.6.20261230.006` have the number of their beta, so they add the `0` to the extension version (`.\10/` in the upgrade job, and a case in `tests/catalog-car.py`).
+- `1.6.20261225.011`, `1.6.20261226.002`, `1.6.20261228.002`, `1.6.20261230.006` and `1.6.20270101.003` have the number of their beta, so they add the `0` to the extension version (`.\10/` in the upgrade job, and a case in `tests/catalog-car.py`).
   A beta with the number of a stable release that is already out does the same: `1.6.20261231.001b` came after `1.6.20261231.001`.
   A release with a new number uses the normal rule, `.\1/`, as in the `011b` workflow.
 - Keep every test. `publish` needs `phone-review`, `app-tests`, `release` and `upgrade`. Do not add `needs` to `release`; it runs beside the tests to save time.
