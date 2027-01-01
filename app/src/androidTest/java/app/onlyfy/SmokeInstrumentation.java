@@ -727,6 +727,12 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> dialog[0] = activity.showProblemReport(errors[0]));
         waitForIdleSync();
         TextView details = dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-report-details");
+        check(!details.isShown(), "The long text of the report should start closed");
+        runOnMainSync(() -> dialog[0].getWindow().getDecorView().findViewWithTag("onlyfy-report-show").performClick());
+        check(details.isShown(), "The text of the report cannot be read");
+        for (String tag : new String[]{"onlyfy-report-save", "onlyfy-report-share", "onlyfy-report-github"})
+            check(dialog[0].getWindow().getDecorView().findViewWithTag(tag).isShown(), tag + " is missing");
+        check(dialog[0].getButton(android.content.DialogInterface.BUTTON_NEUTRAL).getVisibility() != View.VISIBLE, "The report has more than one button at the bottom");
         String text = details.getText().toString();
         check(text.contains("OnlyFy " + version) && text.contains(android.os.Build.MODEL) && text.contains("Report test [link]") && text.contains("Log, newest last:") && text.contains("limit 3999"),
             "The report should show everything it contains: " + text);

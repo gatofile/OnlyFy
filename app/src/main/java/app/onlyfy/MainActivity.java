@@ -980,9 +980,6 @@ public final class MainActivity extends Activity {
         if (problemDialog != null && problemDialog.isShowing()) return problemDialog;
         String version = installedVersion();
         String details = ProblemReport.details(app,version,updates.betaUpdatesEnabled(),errors);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20),dp(4),dp(20),dp(8));
         EditText description = new EditText(this);
         description.setTag("onlyfy-report-text");
         description.setHint(Texts.t("What went wrong, and what were you doing?"));
@@ -996,25 +993,34 @@ public final class MainActivity extends Activity {
         description.setMaxLines(6);
         description.setPadding(dp(12),dp(10),dp(12),dp(10));
         description.setBackground(OnlyFyDialog.shape(this,Theme.secondary,Theme.secondaryBorder,14));
-        addSettingsRow(content,description);
-        addSettingsRow(content,settingsText("Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:"));
-        // Sharing and copying have a limit for the length of a text, and a file has none.
-        Button save = settingsButton("Save to Downloads","onlyfy-report-save",false);
-        save.setOnClickListener(button -> saveReport(description.getText().toString(),version,errors));
-        addSettingsRow(content,save);
+        SettingsList list = new SettingsList(this);
+        list.add(description);
+        ((LinearLayout.LayoutParams)description.getLayoutParams()).bottomMargin = dp(14);
+        AlertDialog[] menu = new AlertDialog[1];
+        java.util.function.Function<Runnable,Runnable> leave = action -> () -> {
+            menu[0].setOnDismissListener(null);
+            menu[0].dismiss();
+            action.run();
+        };
+        list.group(null);
+        // First, because sharing and GitHub have a limit for the length of a text, and a file has none.
+        list.entry(R.drawable.ic_settings_download, "Save to Downloads", "A .txt file with the whole log", "onlyfy-report-save",
+            () -> saveReport(description.getText().toString(),version,errors));
+        list.entry(R.drawable.ic_settings_share, "Share", "Send it with another app", "onlyfy-report-share",
+            leave.apply(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT,"Problem in OnlyFy " + version)
+                .putExtra(Intent.EXTRA_TEXT,ProblemReport.text(description.getText().toString(),details)),Texts.t("Share report")))));
+        list.entry(R.drawable.ic_settings_link, "Open GitHub", "Public, and needs a free account", "onlyfy-report-github",
+            leave.apply(() -> openExternal(ProblemReport.issueUrl(description.getText().toString(),version,details))));
+        list.group(null);
         TextView added = settingsText(details);
         added.setTag("onlyfy-report-details");
         added.setTextSize(13);
         added.setTextIsSelectable(true);
-        content.addView(added,new LinearLayout.LayoutParams(-1,-2));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(content);
-        problemDialog = new OnlyFyDialog.Builder(this).setTitle("Report a problem").setView(scroll)
-            .setPositiveButton("Open GitHub",leaves(() -> openExternal(ProblemReport.issueUrl(description.getText().toString(),version,details))))
-            .setNeutralButton("Share",leaves(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_SUBJECT,"Problem in OnlyFy " + version)
-                .putExtra(Intent.EXTRA_TEXT,ProblemReport.text(description.getText().toString(),details)),Texts.t("Share report")))))
-            .setNegativeButton("Cancel",null).show();
+        added.setPadding(dp(14),dp(4),dp(14),dp(14));
+        list.expands(R.drawable.ic_settings_info, "What is in the report", "Your phone, settings and the log", "onlyfy-report-show", added);
+        problemDialog = menu[0] = new OnlyFyDialog.Builder(this).setTitle("Report a problem").setSubtitle("Nothing is sent until you choose where")
+            .setView(list.view()).setPositiveButton("Close",null).show();
         return problemDialog;
     }
 
