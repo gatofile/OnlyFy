@@ -366,6 +366,12 @@ const {chromium}=require("playwright-core");
    return onlyfyCatalog({action:"searchBrowse",target:"Unresponsive"},{preservePlayback:true});
  });
  assert.deepEqual(noPlaybackReload,{ok:false,preservePlayback:true});
+ // The music stopped after the search began: nothing is lost by loading the page again.
+ const stoppedSince=await Promise.all([true,false].map(still=>page.evaluate(still=>{
+   document.querySelector("main").textContent="Loading…";
+   return onlyfyCatalog({action:"searchBrowse",target:"Unresponsive"},{preservePlayback:true,stillPlaying:()=>still});
+ },still)));
+ assert.deepEqual(stoppedSince,[{ok:false,preservePlayback:true},{ok:false,redirect:"/search/Unresponsive"}]);
  // The header can appear immediately while the actual list is still blank.
  await page.evaluate(()=>{
    history.pushState({},"","/playlist/longlist");

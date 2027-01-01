@@ -1469,7 +1469,8 @@
       // Reloading the document also tears down Spotify's active player.
       const browsingArtist=(request.action==="browse"||request.action==="browsePage") &&
         /^\/(?:onlyfy-local\/)?artist\//.test(request.target);
-      if(token.preservePlayback&&(browsingSearch||browsingHome||browsingArtist))return {ok:false,preservePlayback:true};
+      // The music may have been stopped while this was read: then there is nothing left to keep.
+      if(token.preservePlayback&&token.stillPlaying?.()!==false&&(browsingSearch||browsingHome||browsingArtist))return {ok:false,preservePlayback:true};
       return {ok:false,redirect:error.target};
     }
     finally{currentToken=null;}

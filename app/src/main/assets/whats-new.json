@@ -4,7 +4,7 @@
   "draft": false,
   "prerelease": true,
   "published_at": "2027-01-01T20:00:00Z",
-  "body": "The Report a problem menu has a new look.\n\n• Save to Downloads, Share and Open GitHub are now together in one list, each with a short explanation, like in the other menus\n• The long text with your phone, settings and the log starts closed. Tap What is in the report to read it\n• The menu is much shorter, with one button at the bottom to go back\n\nNothing else changed since 1.6.20270101.002b."
+  "body": "The Report a problem menu has a new look.\n\n• Save to Downloads, Share and Open GitHub are now together in one list, each with a short explanation, like in the other menus\n• The long text with your phone, settings and the log starts closed. Tap What is in the report to read it\n• The menu is much shorter, with one button at the bottom to go back\n• Android Auto: a search right after the music stops no longer comes back empty when the search page was stuck"
  },
  {
   "tag_name": "v1.6.20270101.002b",

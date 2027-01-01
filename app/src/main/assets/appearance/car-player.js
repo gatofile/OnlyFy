@@ -348,7 +348,7 @@
     if (!["resume","shuffle","repeat","browse","searchBrowse","browsePage","play","playList","search"].includes(data.action) || active) return;
     if (lastResult?.id===data.id) { send(lastResult); return; }
     if (lastResult && data.id<lastResult.id) return;
-    const token=active={id:data.id,cancelled:false,clicked:false,preservePlayback:playing()};
+    const token=active={id:data.id,cancelled:false,clicked:false,preservePlayback:playing(),stillPlaying:playing};
     let result={ok:false};
     try { result=await (data.action==="resume" ? (data.patient===true?patientResume(token,data.restart===true):resume(token,data.restart===true)):["shuffle","repeat"].includes(data.action)?toggleMode(data.action,token):data.action==="playList"?playList(data,token):data.action==="play"?playSong(data,token):globalThis.onlyfyCatalog(data,token)); } catch (_) {}
     if (token.cancelled) {
