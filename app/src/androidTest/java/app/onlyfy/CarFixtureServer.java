@@ -17,6 +17,9 @@ final class CarFixtureServer implements AutoCloseable {
     /** Tells the server whenever the browser puts the page to sleep or wakes it. */
     static final String TELLS_SLEEP="<script>document.addEventListener('visibilitychange',()=>fetch('/visibility/'+document.visibilityState))</script>";
     volatile boolean hidden;
+    /** Tells the server how large the browser draws the page, in hundredths, and how wide the page is. */
+    static final String TELLS_SCALE="<script>{let told='';setInterval(()=>{const now=Math.round(devicePixelRatio*100)+'/'+innerWidth;if(now!==told){told=now;fetch('/scale/'+now);}},200);}</script>";
+    volatile int scale, width;
     /** Reports a song to Spotify's playback service, and tells the server where the list in the answer leads after it. */
     static final String TELLS_NEXT="<script>(async()=>{const answer=await fetch('/track-playback/v1/devices/test/state',{method:'PUT',body:JSON.stringify({state_ref:{state_machine_id:'m',state_id:'one',paused:false}})});"+
         "const list=(await answer.json()).state_machine;fetch('/after/'+list.states[0].transitions.advance.state_index);})()</script>";
@@ -56,6 +59,10 @@ final class CarFixtureServer implements AutoCloseable {
                     boolean retrySearch=request.startsWith("GET /search/Retry%20album ");
                     if(request.startsWith("GET /ads/slideup.js ")) ads.incrementAndGet();
                     else if(request.startsWith("GET /visibility/")) hidden=request.startsWith("GET /visibility/hidden");
+                    else if(request.startsWith("GET /scale/")) {
+                        String[] told=request.split(" ")[1].split("/");
+                        width=Integer.parseInt(told[3]); scale=Integer.parseInt(told[2]);
+                    }
                     else if(request.startsWith("GET /after/")) afterSong=Character.digit(request.charAt(11),10);
                     else if(!list&&!request.startsWith("GET /favicon")) pages.incrementAndGet();
                     boolean searchReady=retrySearch&&++searchLoads>1;

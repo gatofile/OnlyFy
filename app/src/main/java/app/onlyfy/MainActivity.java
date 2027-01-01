@@ -1616,10 +1616,22 @@ public final class MainActivity extends Activity {
             app.releaseCarDisplay();
             viewComposited=false;
             viewAttached=true;
+            boolean kept=view.isAttachedToWindow();
+            if (kept) root.removeView(view);
             view.setSession(app.session);
+            if (kept) returnViewToWindow();
         }
         restorePhoneViewport();
         view.post(this::restorePhoneViewport);
+    }
+
+    /** The browser takes the scale of the page from the screen that a view was last added to. That was the car's
+        private screen, so a view that stayed in its window is added again. Otherwise the page keeps the car's scale
+        and shows its wide layout on the phone. */
+    private void returnViewToWindow() {
+        root.addView(view, 0, new FrameLayout.LayoutParams(-1,-1));
+        if (!showingOptions()) view.requestFocus();
+        EventLog.add("Screen", "the page is back from the private screen");
     }
 
     private boolean isPhoneDisplay() {

@@ -1,0 +1,8 @@
+The phone layout now comes back right away after Android Auto.
+
+• In the car, OnlyFy uses a private screen with another size. When you went back to the phone, the page could keep the size of that screen, so you saw the wide layout until you closed and reopened OnlyFy. The page now gets the size of your phone each time you come back
+• The log tells when the page comes back from the car's screen
+
+Nothing else changed since 1.6.20261231.004b.
+
+If you still see the wrong layout after a drive, send the log with OnlyFy settings → Report a problem

@@ -1143,9 +1143,39 @@ public final class SmokeInstrumentation extends Instrumentation {
             runOnMainSync(() -> carBrowser.disconnect());
         }
     }
+    /** The car and the phone draw the page at different scales. The phone gets its own back, also in a screen that stayed open. */
+    private void checkPhoneScale(FyApp app, CarFixtureServer server, MainActivity phone) throws java.io.IOException {
+        int own = Math.round(phone.getResources().getDisplayMetrics().density * 100);
+        check(own > 150, "This phone has the scale of the car, so the test says nothing");
+        for (int drive = 0; drive < 3; drive++) {
+            awaitScale(server, own, "on the phone, after going to the car " + drive + " times");
+            runOnMainSync(() -> phone.moveTaskToBack(true));
+            await(app::hasCarDisplay, "The car did not get the page back");
+            awaitScale(server, 100, "in the car");
+            android.os.ParcelFileDescriptor start = getUiAutomation().executeShellCommand(
+                "am start -n " + getTargetContext().getPackageName() + "/app.onlyfy.MainActivity");
+            try (java.io.InputStream output = new android.os.ParcelFileDescriptor.AutoCloseInputStream(start)) {
+                while (output.read() != -1) {}
+            }
+            await(() -> !app.hasCarDisplay() && phone.isPhoneVisible(), "The phone did not take the page back");
+            check(app.activity.get() == phone, "The phone opened a new screen, so the test says nothing");
+        }
+        awaitScale(server, own, "on the phone at the end");
+        check(server.width < 600, "The page is too wide for the phone layout: " + server.width);
+    }
+
+    private void awaitScale(CarFixtureServer server, int scale, String where) {
+        try {
+            await(() -> Math.abs(server.scale - scale) < 5, "", 15_000L);
+        } catch (AssertionError failure) {
+            throw new AssertionError("The page is drawn at " + server.scale + " % instead of " + scale + " % " + where + ", " + server.width + " wide", failure);
+        }
+    }
+
     private void checkCarBrowse() throws Exception {
         FyApp app=(FyApp)getTargetContext().getApplicationContext();
         try(CarFixtureServer server=new CarFixtureServer()) {
+            server.extra = CarFixtureServer.TELLS_SCALE;
             runOnMainSync(() -> {
                 app.carFixtureOrigin = server.origin();
                 checkCarServiceUpgrade(app);
@@ -1197,6 +1227,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             Activity phone = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             await(() -> !app.hasCarDisplay(),"Phone did not take over the car browser");
+            checkPhoneScale(app, server, (MainActivity)phone);
             runOnMainSync(phone::finish);
             await(() -> app.activity.get()==null && app.hasCarDisplay(),"Car browser did not reattach after phone exit");
             check(app.playing && carHasTitle("Car song"),"Closing the phone interrupted Android Auto playback");
