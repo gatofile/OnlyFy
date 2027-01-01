@@ -56,7 +56,9 @@ public final class MainActivity extends Activity {
     static final String GITHUB = "https://github.com/gatofile/OnlyFy", PROJECTS = "https://github.com/gatofile";
     static final String LINK_SETUP_SHOWN = "spotify_link_setup_shown";
     static final String NEARBY_ASKED = "nearby_devices_asked", AUTOSTART_ASKED = "autostart_asked";
-    private static final int NEARBY_FIRST = 31, NEARBY_FROM_SETTINGS = 32;
+    private static final int NEARBY_FIRST = 31, NEARBY_FROM_SETTINGS = 32, SAVE_REPORT = 33;
+    /** Waits for the place that the phone asks for. */
+    private String reportText;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -996,6 +998,10 @@ public final class MainActivity extends Activity {
         description.setBackground(OnlyFyDialog.shape(this,Theme.secondary,Theme.secondaryBorder,14));
         addSettingsRow(content,description);
         addSettingsRow(content,settingsText("Nothing is sent until you choose where. GitHub opens in your browser with this filled in; reports there are public and need a free GitHub account. This is added to your text:"));
+        // Sharing and copying have a limit for the length of a text, and a file has none.
+        Button save = settingsButton("Save to Downloads","onlyfy-report-save",false);
+        save.setOnClickListener(button -> saveReport(description.getText().toString(),version,errors));
+        addSettingsRow(content,save);
         TextView added = settingsText(details);
         added.setTag("onlyfy-report-details");
         added.setTextSize(13);
@@ -1010,6 +1016,51 @@ public final class MainActivity extends Activity {
                 .putExtra(Intent.EXTRA_TEXT,ProblemReport.text(description.getText().toString(),details)),Texts.t("Share report")))))
             .setNegativeButton("Cancel",null).show();
         return problemDialog;
+    }
+
+    private void saveReport(String description, String version, String errors) {
+        String name = ProblemReport.fileName(version), about = ProblemReport.about(app,version,updates.betaUpdatesEnabled(),errors);
+        new Thread(() -> {
+            String text = ProblemReport.wholeText(description,about);
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                writeReport(name,() -> ProblemReport.saveToDownloads(app,name,text));
+                return;
+            }
+            // Before Android 10, the phone's own file picker asks where it goes.
+            ui.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                reportText = text;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("text/plain").putExtra(Intent.EXTRA_TITLE,name),SAVE_REPORT);
+                } catch (ActivityNotFoundException none) { reportSaved(name,none); }
+            });
+        },"onlyfy-report").start();
+    }
+
+    private interface Saving { void run() throws java.io.IOException; }
+
+    private void writeReport(String name, Saving saving) {
+        Exception problem = null;
+        try { saving.run(); } catch (java.io.IOException | RuntimeException failed) { problem = failed; }
+        Exception result = problem;
+        ui.post(() -> reportSaved(name,result));
+    }
+
+    private void reportSaved(String name, Exception problem) {
+        if (problem != null) EventLog.w("OnlyFy","The report was not saved",problem);
+        if (isFinishing() || isDestroyed()) return;
+        Toast.makeText(this,problem == null ? String.format(Texts.t("Report saved as %s"),name) : Texts.t("Couldn't save the report"),Toast.LENGTH_LONG).show();
+    }
+
+    @Override protected void onActivityResult(int from, int result, Intent data) {
+        super.onActivityResult(from,result,data);
+        if (from != SAVE_REPORT) return;
+        String text = reportText;
+        reportText = null;
+        if (result != RESULT_OK || data == null || data.getData() == null || text == null) return;
+        Uri file = data.getData();
+        new Thread(() -> writeReport("OnlyFy-report.txt",() -> ProblemReport.write(app,file,text)),"onlyfy-report").start();
     }
 
     private TextView settingsText(String text) {

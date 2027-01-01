@@ -1,0 +1,8 @@
+A problem report can now be saved as a file.
+
+• OnlyFy settings → Report a problem has a new button, Save to Downloads. It puts a .txt file in the Downloads folder of your phone, which you can send like any other file
+• The file has no size limit, so it holds the whole log. Share and copy only hold the newest part
+• What you typed in the report is in the file too
+• On Android 8 and 9, your phone asks where to save the file
+
+Nothing else changed since 1.6.20270101.001b.

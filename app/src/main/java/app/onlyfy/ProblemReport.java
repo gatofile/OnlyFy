@@ -12,7 +12,50 @@ final class ProblemReport {
     private static final int MAX_ERRORS = 25, MAX_LOG = 500, MAX_URL = 7000;
     private static final String LOG = "\n\nLog, newest last:\n";
 
+    /** What the menu shows, and what is shared. */
     static String details(FyApp app, String version, boolean betas, String errors) {
+        return about(app, version, betas, errors) + LOG + EventLog.recent(MAX_LOG);
+    }
+
+    /** A file has no limit, so it gets the whole log. */
+    static String wholeText(String description, String about) {
+        return text(description, about) + LOG + EventLog.recent(Integer.MAX_VALUE) + "\n";
+    }
+
+    static String fileName(String version) {
+        return "OnlyFy-report-" + version + "-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date()) + ".txt";
+    }
+
+    /** Puts the text in the phone's Downloads folder, which needs no permission from Android 10 on. */
+    @android.annotation.TargetApi(29)
+    static void saveToDownloads(android.content.Context context, String name, String text) throws java.io.IOException {
+        android.content.ContentResolver files = context.getContentResolver();
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+        values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+        values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+        values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri file = files.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (file == null) throw new java.io.IOException("No place in Downloads");
+        try {
+            write(context, file, text);
+            values.clear();
+            values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+            files.update(file, values, null, null);
+        } catch (java.io.IOException | RuntimeException failed) {
+            files.delete(file, null, null);
+            throw failed;
+        }
+    }
+
+    static void write(android.content.Context context, Uri file, String text) throws java.io.IOException {
+        try (java.io.OutputStream out = context.getContentResolver().openOutputStream(file)) {
+            if (out == null) throw new java.io.IOException("The file cannot be written");
+            out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
+    static String about(FyApp app, String version, boolean betas, String errors) {
         return "OnlyFy " + version +
             "\nPhone: " + Build.MANUFACTURER + " " + Build.MODEL +
             "\nAndroid " + Build.VERSION.RELEASE + " (" + Build.SUPPORTED_ABIS[0] + ")" +
@@ -28,8 +71,7 @@ final class ProblemReport {
             "\nAfter car: " + (app.closeAfterCar() ? "close" : app.sleepAfterCar() ? "sleep" : "stay open") + ", Bluetooth wake: " + onOff(app.wantsBluetoothWake()) + ", Nearby devices: " + (app.nearbyAllowed() ? "allowed" : "not allowed") + ", car list size: " + (app.carListSize() == CatalogPagination.WHOLE_LIST ? "whole list" : app.carListSize()) +
             "\nBeta updates: " + onOff(betas) +
             "\nNow: " + (app.playing ? "music playing" : app.media != null ? "music paused" : "no music") + ", page " + (app.phonePageReady ? "ready" : "not ready") + (app.pageFailed ? ", Spotify error page" : "") +
-            (errors.isEmpty() ? "" : "\n\nCrashes Android still remembers, also old ones:\n" + errors) +
-            LOG + EventLog.recent(MAX_LOG);
+            (errors.isEmpty() ? "" : "\n\nCrashes Android still remembers, also old ones:\n" + errors);
     }
 
     private static String installed(FyApp app, String name) {

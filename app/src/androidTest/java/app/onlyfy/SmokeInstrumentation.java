@@ -733,8 +733,41 @@ public final class SmokeInstrumentation extends Instrumentation {
         String url = ProblemReport.issueUrl("It & breaks?\nBadly", version, text + "\nlast line".repeat(2000));
         check(url.length() <= 7000 && url.startsWith("https://github.com/gatofile/OnlyFy/issues/new?title=It%20%26%20breaks%3F&body=It%20%26%20breaks%3F%0ABadly") &&
             url.contains("last%20line"), "Wrong report address: " + url.length() + " " + url.substring(0, 200));
+        checkSavedReport(dialog[0], version);
         runOnMainSync(() -> dialog[0].dismiss());
         waitForIdleSync();
+    }
+
+    /** The file in Downloads has what was typed and the whole log, more than the menu shows. */
+    private void checkSavedReport(android.app.AlertDialog dialog, String version) {
+        android.content.ContentResolver files = getTargetContext().getContentResolver();
+        android.net.Uri downloads = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        String[] columns = {"_id", "_display_name", "relative_path"};
+        String mine = "_display_name LIKE 'OnlyFy-report-%'";
+        files.delete(downloads, mine, null);
+        runOnMainSync(() -> {
+            View content = dialog.getWindow().getDecorView();
+            ((TextView)content.findViewWithTag("onlyfy-report-text")).setText("It stopped – twice");
+            content.findViewWithTag("onlyfy-report-save").performClick();
+        });
+        String[] saved = new String[3];
+        await(() -> {
+            try (android.database.Cursor found = files.query(downloads, columns, mine + " AND is_pending = 0", null, null)) {
+                if (found == null || !found.moveToFirst()) return false;
+                for (int i = 0; i < 3; i++) saved[i] = found.getString(i);
+                return true;
+            }
+        }, "The report was not saved in Downloads");
+        check(saved[1].startsWith("OnlyFy-report-" + version + "-") && saved[1].endsWith(".txt") && saved[2].startsWith("Download"),
+            "The report has a wrong name or place: " + saved[2] + saved[1]);
+        android.net.Uri file = android.net.Uri.withAppendedPath(downloads, saved[0]);
+        try (java.io.InputStream in = files.openInputStream(file)) {
+            String text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            check(text.startsWith("It stopped – twice\n\nOnlyFy " + version) && text.contains(android.os.Build.MODEL) && text.contains("Report test [link]") &&
+                text.contains("limit 3999") && text.split("\n").length > 1000, "The saved report misses something: " + text.length() + " " + text.substring(0, Math.min(600, text.length())));
+        } catch (java.io.IOException error) { throw new AssertionError(error); }
+        check(dialog.isShowing(), "Saving the report closed its menu");
+        files.delete(file, null, null);
     }
 
     private void checkBetaIndex() {
