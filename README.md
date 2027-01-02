@@ -8,17 +8,16 @@ An unofficial Android app that turns Spotify’s web player into a phone app, wi
 
 **[Download the latest APK](https://github.com/gatofile/OnlyFy/releases/latest)** · [Guide](docs/guide.md) · [Report a problem](https://github.com/gatofile/OnlyFy/issues/new/choose) · [Support on Ko-fi](https://ko-fi.com/gatofile)
 
-<!-- Screenshots: add the files to docs/images, then remove this line and the closing line below.
 <p align="center">
-  <img src="docs/images/player.png" alt="Expanded player" width="24%">
-  <img src="docs/images/home.png" alt="Home" width="24%">
-  <img src="docs/images/widgets.png" alt="Home screen widgets" width="24%">
-  <img src="docs/images/equalizer.png" alt="Equalizer" width="24%">
+  <img src="docs/images/player.webp" alt="Full-screen player" width="28.9%">
+  <img src="docs/images/home.webp" alt="Home" width="28.7%">
+  <img src="docs/images/widgets.webp" alt="The five home screen widgets" width="37.4%">
 </p>
+<p align="center"><b>Android Auto</b></p>
 <p align="center">
-  <img src="docs/images/android-auto.png" alt="OnlyFy in Android Auto" width="98%">
+  <img src="docs/images/android-auto-home.webp" alt="Home in Android Auto" width="48%">
+  <img src="docs/images/android-auto-player.webp" alt="Now Playing in Android Auto" width="48%">
 </p>
--->
 
 ## Features
 
