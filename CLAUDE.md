@@ -39,7 +39,7 @@ Change all of these:
 4. `release-notes/<version>.txt`, under 1500 characters (the update message cuts off the rest), and the same notes as the first entry
    in `app/src/main/assets/whats-new.json`. Notes for a stable release cover everything since the last stable one,
    and leave out things that were added and removed again in between.
-5. `README.md` when features changed.
+5. `docs/guide.md` when features changed, and `README.md` when the change matters for its short feature list.
 6. A new `.github/workflows/build-release-<version>.yml`. Pushing it to `main`, or merging a PR that contains it, builds, tests and publishes the release.
 
 For the workflow:

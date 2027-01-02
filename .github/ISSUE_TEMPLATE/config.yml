@@ -1,0 +1,6 @@
+# Keep blank issues on: the app's own problem report opens one with the details filled in.
+blank_issues_enabled: true
+contact_links:
+  - name: Question or help
+    url: https://github.com/gatofile/OnlyFy/discussions
+    about: Ask how something works, or show your setup.

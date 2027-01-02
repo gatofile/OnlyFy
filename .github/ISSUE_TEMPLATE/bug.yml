@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in OnlyFy does not work
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The easiest way is **OnlyFy settings → Report a problem** in the app: it fills in the details for you.
+        Issues are public, so leave out your email, password and account name.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OnlyFy version
+      placeholder: 1.6.20270101.003
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 15
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - Phone
+        - Android Auto
+        - Widgets
+        - Updates or installing
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots, report file or car model
+      description: Optional. For Android Auto, the car model and whether it is wireless help a lot.
